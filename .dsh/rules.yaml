@@ -53,4 +53,3 @@ rules:
     action: allow
     reason: "Git is the team's normal workflow (status, diff, commit, fetch, push); it must not need an approval card. Force-pushes to master are still forbidden by team rules, not by this sandbox rule."
     description: Allow git commands in the project shell.
-

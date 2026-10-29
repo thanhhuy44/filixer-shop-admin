@@ -3,23 +3,40 @@ import type { ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
 import {
   createFileRoute,
+  Navigate,
   Outlet,
   useRouterState,
 } from "@tanstack/react-router";
 
 import { AdminShell } from "@/features/shell/components/admin-shell";
-import { ForbiddenCard } from "@/features/shell/components/forbidden-card";
+import { BackendErrorCard } from "@/features/shell/components/backend-error-card";
+import { resolveGuardState } from "@/features/shell/guard-state";
+import { readStaffStubRole } from "@/features/shell/staff-stub";
 import { LocaleProvider, useLocale } from "@/i18n/context";
 import { orpc } from "@/orpc/client";
 
 /**
  * Protected layout for every `/admin/*` screen.
  *
- * The role now comes from the real `staff.me` procedure (TASK-1.2): the
- * procedure enforces the session server-side and returns `accessibleModules`,
- * so the shell no longer needs a fallback role. A missing/expired session lands
- * on the access card instead of rendering an admin shell with guessed rights.
+ * Three outcomes, kept apart because they need different copy and a different
+ * action from the user (spec §3.4 error states):
+ *
+ * - **no session** (`UNAUTHORIZED`) → `/sign-in`. Telling someone "your role
+ *   does not include this page" when they are simply logged out was the bug.
+ * - **role lacks the module** → `ForbiddenCard`, rendered by `AdminShell` from
+ *   the RBAC matrix. That is the only real 403.
+ * - **backend failure** (anything else) → error card with a working retry;
+ *   retrying is the only useful action for an outage.
+ *
+ * The decision itself lives in `resolveGuardState` (pure, unit-tested); this
+ * route only maps query state to components.
+ *
+ * `retry: false`: a 401/403 does not become a 200 on the third attempt, so the
+ * default three retries only delay the correct screen (and every e2e route).
  */
+
+const SIGN_IN_PATH = "/sign-in";
+
 const ShellSkeleton = (): ReactNode => (
   <div
     data-testid="shell-skeleton"
@@ -32,29 +49,59 @@ const ShellSkeleton = (): ReactNode => (
   </div>
 );
 
-const AccessDenied = (): ReactNode => {
-  const { t } = useLocale();
-
-  return (
-    <main className="p-6">
-      <ForbiddenCard moduleLabel={t("shell.no_session")} t={t} />
-    </main>
-  );
-};
-
 const AuthedContent = (): ReactNode => {
+  const { t } = useLocale();
   const pathname = useRouterState({
     select: (state) => state.location.pathname,
   });
-  const staffMe = useQuery({ ...orpc.staff.me.queryOptions(), retry: false });
 
-  if (staffMe.isPending) return <ShellSkeleton />;
-  // `isError` and "no session" both leave `data` undefined, and the procedure
-  // itself throws UNAUTHORIZED, so one guard covers both cases.
-  if (!staffMe.data) return <AccessDenied />;
+  const stubRole = readStaffStubRole();
+  const staffMe = useQuery({
+    ...orpc.staff.me.queryOptions(),
+    retry: false,
+    // With the dev stub on, the shell renders without asking the backend —
+    // that is the whole point of the stub (design review without a database).
+    enabled: stubRole === null,
+  });
+
+  if (stubRole !== null) {
+    return (
+      <AdminShell role={stubRole} pathname={pathname}>
+        <Outlet />
+      </AdminShell>
+    );
+  }
+
+  const guard = resolveGuardState({
+    isPending: staffMe.isPending,
+    isError: staffMe.isError,
+    error: staffMe.error,
+    hasData: staffMe.data !== undefined,
+  });
+
+  if (guard === "pending") return <ShellSkeleton />;
+  if (guard === "auth-required") return <Navigate to={SIGN_IN_PATH} replace />;
+
+  if (guard === "backend-error") {
+    return (
+      <main className="p-6">
+        <BackendErrorCard
+          t={t}
+          isRetrying={staffMe.isFetching}
+          onRetry={() => {
+            void staffMe.refetch();
+          }}
+        />
+      </main>
+    );
+  }
+
+  const role = staffMe.data?.staff.role;
+
+  if (!role) return <Navigate to={SIGN_IN_PATH} replace />;
 
   return (
-    <AdminShell role={staffMe.data.staff.role} pathname={pathname}>
+    <AdminShell role={role} pathname={pathname}>
       <Outlet />
     </AdminShell>
   );
