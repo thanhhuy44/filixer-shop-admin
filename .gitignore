@@ -18,3 +18,7 @@ coverage
 # git worktrees used for parallel work
 .wt/
 
+
+# Playwright artifacts
+playwright-report/
+test-results/

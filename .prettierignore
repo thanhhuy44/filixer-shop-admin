@@ -9,3 +9,5 @@ drizzle/**
 .wt
 dist
 .output
+playwright-report
+test-results
