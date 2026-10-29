@@ -4,7 +4,7 @@
 >
 > - **Remote**: `origin` -> `https://github.com/thanhhuy44/filixer-shop-admin` (private)
 > - **Default Branch**: `master` (production / release branch; currently at `19fda4f`)
-> - **Current Working Baseline**: `nightly/2026-10-29` @ `f734717` (PR #1 through PR #22 merged, `bun run verify` passing 11 files / 70 tests; `master` currently at `19fda4f`)
+> - **Current Working Baseline**: `nightly/2026-10-29` @ `6e7753b` (PR #1 through PR #23 merged, `bun run verify` passing 11 files / 70 tests; `master` currently at `19fda4f`)
 > - **Branch Flow**: Feature / Chore branch (`feature/<phase>-<task-id>` or `chore/<name>`) -> PR targeting `nightly/YYYY-MM-DD` evening session branch. Only Chief merges PRs. Master receives merges the following day after user self-testing.
 > - **Pre-push Gate**: `bun run verify` is enforced by git hook before pushing.
 >
@@ -879,3 +879,19 @@
 - **Acceptance Criteria**:
   - Full output of `bun run verify` pasted into delivery report.
 - **Gate**: `bun run verify` (Exit code: 0).
+
+---
+
+## Backlog & Technical Debt
+
+### [ ] DEBT-01: Fail-Fast Server Environment Validation in Isolated Child Process
+
+- **Priority**: P3 (Non-blocking for Phase 2)
+- **Owner**: QC / Backend
+- **Files**:
+  - Create: `src/env/__test__/fail-fast.test.ts`
+- **Description**: Because `src/test/setup.ts` assigns deterministic environment variables unconditionally to preserve suite stability, `serverEnv` fail-fast throw behavior is never exercised inside the default test suite. Create a dedicated test in `src/env/__test__/fail-fast.test.ts` that spawns `bun -e 'import("./src/env/server.ts")'` in an isolated child process with `DATABASE_URL`, `BETTER_AUTH_SECRET`, and `BETTER_AUTH_URL` stripped from the child environment. Assert non-zero exit code and verify stderr contains the descriptive Zod validation error message.
+- **Acceptance Criteria**:
+  - Child process execution confirms fail-fast throw when server secrets are omitted.
+  - Test does not pollute or share process state with `src/test/setup.ts`.
+- **Gate**: `bun run test src/env/` (Exit code: 0).
