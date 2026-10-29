@@ -26,6 +26,10 @@ bun run lint                   # ESLint
 bun run format                 # Prettier write + ESLint fix
 bun run check                  # Prettier check only
 
+# Verification gate (run before every PR)
+bun run verify                 # check && lint && build && test
+bun run ui:gate                # feature unit tests only (src/features/)
+
 # Testing (Vitest)
 bun run test                   # Run all unit tests
 bun run test:watch             # Run tests in watch mode
@@ -83,8 +87,9 @@ Two aliases resolve to `src/`: `@/` (Node subpath imports in package.json) and `
 
 ### Environment Variables
 
-- `src/env.ts` - Type-safe env via `@t3-oss/env-core`. Server vars use `process.env`, client vars require `VITE_` prefix and use `import.meta.env`.
-- `.env.local` - Local secrets (DATABASE_URL, BETTER_AUTH_SECRET). Gitignored (`*.local`).
+- `src/env/server.ts` - Server-only env contract via `@t3-oss/env-core`, reads `process.env` exclusively so secrets never reach the client bundle. `serverEnv` fails fast at import; `assertStorageEnv()` / `assertVnpayEnv()` guard features that need S3 or VNPay.
+- `src/env/client.ts` - Client env contract (`clientEnv`), `VITE_` prefix only, reads `import.meta.env`. Never import `./server` from here.
+- `.env.local` - Local secrets (DATABASE_URL, BETTER_AUTH_SECRET). Gitignored (`*.local`). `.env.example` lists every required name.
 
 ### UI & Styling
 
@@ -198,7 +203,7 @@ When building end-to-end features, follow this order:
 ## Config Details
 
 - **TypeScript**: strict mode, `ES2022` target, bundler module resolution, `verbatimModuleSyntax`.
-- **Prettier**: no semicolons, single quotes, trailing commas.
+- **Prettier**: semicolons, double quotes, trailing commas (per `prettier.config.js`: `semi: true`, `singleQuote: false`, `trailingComma: "all"`).
 - **ESLint**: TanStack config base with relaxed cycle/import-order/require-await rules.
 - **Vite plugins order**: devtools, tailwindcss, tanstackStart, viteReact (react must come AFTER tanstackStart).
 - **Package manager**: bun (uses `bun.lock` for deterministic dependency resolution).

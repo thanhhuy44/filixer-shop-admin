@@ -205,10 +205,12 @@ The sidebar operates on a 240px fixed width desktop shell (`lg:w-60`), collapsib
   1. _Title & Description Card_: Form input, Markdown / Rich description editor.
   2. _Media Gallery Card_:
      - Drag-and-drop file upload target (AWS S3 Presigned direct upload).
+     - Client-side pre-upload processing: Browser canvas automatically resizes and converts images to WebP (max dimension 2000px, 85% quality) before direct PUT upload to S3 presigned URL (Decision 3c + 3a). No Lambda/worker required.
      - Grid of uploaded thumbnails with drag re-order handle (`grip-vertical`), badge `Cover`, alt-text modal, and delete button.
   3. _Options & Variant Matrix Card_:
      - Interactive Option Generator: Tags for `Color` (`[Black]`, `[White]`), `Size` (`[S]`, `[M]`, `[L]`).
      - "Generate Combinations" button calculating Cartesian product ($2 \times 3 = 6$ variants).
+     - Variant Hard Cap: Strict limit of **100 variants per product** (Decision 2a). UI displays helper counter (e.g. `6 / 100 variants`) and disables generation with a warning banner if Cartesian combinations exceed 100.
      - Variant Table: Thumbnail selector, Title (`Black / S`), SKU (auto-generated e.g. `HOODIE-BLK-S`), Barcode, Price (`290,000 ₫`), Cost Price (COGS), Initial Stock per warehouse location, and Edit modal trigger.
 - **Right Column (Metadata & Organization)**:
   1. _Status Card_: Radio group (`Draft`, `Active`, `Archived`).
@@ -484,14 +486,21 @@ Every user-facing label is symmetrically mapped between `en` and `vi`:
 
 ---
 
-## 10. Design Decisions & Constraints (Confirmed for MVP)
+## 10. Design Decisions & Constraints (RESOLVED for MVP)
 
-1. **Carrier Tracking (Manual Entry for MVP)**:
-   - _Q_: Vietnamese Carrier API (GHN, GHTK, Viettel Post) vs. manual?
-   - _Decision_: Carrier API integrations deferred to future phase. Staff will enter carrier name and tracking number manually in the fulfillment drawer (`06-order-detail-fulfillment.svg`).
-2. **Variant Matrix Upper Bound (Cap = 100)**:
-   - _Q_: Variant matrix limit?
-   - _Decision_: Hard cap of **100 variants per product** (Shopify benchmark) to protect browser render performance and prevent massive Cartesian payloads.
-3. **Image Compression (Client-Side Pre-Upload)**:
-   - _Q_: Image optimization worker vs. client-side canvas compression?
-   - _Decision_: Frontend compresses images client-side (WebP format, max 2000px dimension, quality 85%) before direct PUT upload to S3 presigned URL. Serverless image worker deferred.
+_All 3 architectural design questions have been officially resolved and approved by User & Chief (2026-10-29):_
+
+1. **Shipping & Carrier Tracking — Option 1a (Manual Entry for MVP)**:
+   - _Status_: **RESOLVED**
+   - _Rule_: No 3PL carrier API integrations (GHN, GHTK, Viettel Post, VNPost) in MVP. In the fulfillment drawer (`06-order-detail-fulfillment.svg`), staff select or enter the carrier name and type the tracking number manually. Automatic label generation and webhook sync are deferred to post-MVP.
+2. **Variant Matrix Upper Bound — Option 2a (Hard Cap = 100 Variants/Product)**:
+   - _Status_: **RESOLVED**
+   - _Rule_: Hard limit of **100 variants per product** (benchmarked against Shopify). Enforced consistently across all layers:
+     - Frontend UI guard: Disables combination generation and displays an amber warning badge when Cartesian product > 100.
+     - API & Zod validation: Schema applies `.max(100)` to the variants array.
+     - Database guard: Prevents variant explosion and protects browser DOM rendering performance.
+3. **Media Storage & Image Optimization — Option 3c + 3a (S3 Presigned URL + Client-Side Canvas Compression)**:
+   - _Status_: **RESOLVED**
+   - _Rule_: No serverless/Lambda image processing worker in MVP.
+     - Frontend uses in-browser HTML5 Canvas to resize and compress images (WebP format, maximum dimension 2000px, 85% quality) _before_ issuing direct HTTP PUT to the S3 presigned URL.
+     - Keeps backend architecture lean, avoids server CPU spikes, and eliminates worker infrastructure complexity while guaranteeing fast CDN delivery.

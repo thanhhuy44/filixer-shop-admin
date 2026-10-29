@@ -7,6 +7,8 @@ import {
 } from "@tanstack/react-router";
 import { TanStackRouterDevtoolsPanel } from "@tanstack/react-router-devtools";
 
+import { clientEnv } from "@/env/client.ts";
+
 import TanStackQueryDevtools from "../components/devtools";
 import appCss from "../styles.css?url";
 
@@ -25,7 +27,7 @@ export const Route = createRootRouteWithContext<MyRouterContext>()({
         content: "width=device-width, initial-scale=1",
       },
       {
-        title: "TanStack Start Starter",
+        title: clientEnv.VITE_APP_TITLE ?? "Shop Admin",
       },
     ],
     links: [
