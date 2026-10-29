@@ -131,7 +131,7 @@ The Shop Admin application empowers store operators, inventory clerks, fulfillme
 - **Objective**: Configure store metadata, better-auth session integration, role-based access control, responsive layout shell (collapsible sidebar with rail icons, header with search trigger and staff dropdown, breadcrumbs trail, 403 Forbidden card, 10 admin route stubs).
 - **Prerequisites**: Phase 0 completed.
 - **Deliverables**:
-  - Drizzle schema & migration `drizzle/0002_store_rbac.sql` for `store_settings`, `staff_members`, and `audit_logs` (following `0000` todos and `0001` auth schema), wired with better-auth `drizzleAdapter(db, { provider: "pg" })`.
+  - Drizzle schema & migration `drizzle/0002_brief_garia.sql` for `stores` and `staff_members` (following `0000_flaky_rhodey.sql` todos and `0001_opposite_captain_america.sql` auth schema), wired with better-auth `drizzleAdapter(db, { provider: "pg" })`.
   - oRPC router for store settings and staff management adhering to `StaffMeOutputSchema` with server-side RBAC procedure middlewares (`FORBIDDEN` for marketing on settings/audit_logs, read-only catalog and order-scoped customers for fulfillment).
   - Shell layout components: `Sidebar` (shadcn registry with Lucide module icons), `Header` (`SidebarTrigger` on mobile, breadcrumbs, Cmd+K search trigger, language switcher, staff avatar dropdown), `Breadcrumbs`, `ForbiddenCard` (403).
   - Route guard `src/routes/_authed.tsx` enforcing session authentication, inspecting `staff.me.accessibleModules`, and rendering 10 thin route stubs under `/admin/*`.
