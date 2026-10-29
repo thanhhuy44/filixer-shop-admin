@@ -101,17 +101,28 @@ The Shop Admin application empowers store operators, inventory clerks, fulfillme
 
 ## 3. Phase Breakdown & Milestones
 
-### Phase 0: Engineering Foundation, Git Strategy & Baseline Verification Gate
+### Phase 0.5: Design Spec & UI Shell Blueprint [COMPLETED 2026-10-29]
+
+- **Objective**: Establish complete visual design system, design token architecture, interaction states, and comprehensive wireframes for all 11 core admin modules.
+- **Status**: **DONE (2026-10-29)**. Authored by Designer at `.claude/specs/shop-admin-design.md` and 8 vector SVG wireframes in `.claude/specs/shop-admin-design/`.
+- **Deliverables**:
+  - Full UI/UX specification document (`shop-admin-design.md`, 30KB).
+  - 8 Vector SVG wireframes (`01-layout-shell.svg` through `08-staff-rbac.svg`).
+  - WCAG 2.1 AA token contrast matrix, anti-UI-slop guidelines, responsive layout rules (desktop + mobile down to 390px), zero-useState search params state management.
+- **Gate Criteria**: Design specs and wireframes pass cross-check against BRD; exit criteria satisfied. Passed.
+
+### Phase 0: Engineering Foundation, Git Strategy & Baseline Verification Gate [COMPLETED 2026-10-29]
 
 - **Objective**: Establish a clean repository baseline, git version control, verify scripts, install missing dependencies, configure environment contracts, setup Drizzle migration and seed runners.
+- **Status**: **DONE (2026-10-29)**. Git branch `main` initialised with clean tree, unified gates `bun run verify` & `bun run ui:gate` passing with Exit 0, env runtime separated into `src/env/server.ts` and `src/env/client.ts`, seeder scaffolded in `src/db/seed.ts`, git hooks active.
 - **Prerequisites**: Existing template scaffold in `/home/spotless/Repositories/filixer-shop-admin`.
 - **Deliverables**:
   - Initialized Git repository on `main` branch with clean git status.
   - `package.json` scripts: `verify` (`bun run check && bun run lint && bun run build && bun run test`) and `ui:gate`.
   - Resolved `node_modules` via `bun install` passing `bun run verify` with Exit 0.
-  - Complete `.env.example` (including all `DATABASE_*`, `BETTER_AUTH_*`, `S3_*`, and `VNPAY_*` variable keys) and validated `src/env.ts` (enforcing strict runtime separation: server vars from `process.env`, client vars from `import.meta.env` with `VITE_` prefix, and fail-fast validation on missing secrets).
+  - Complete `.env.example` (including all `DATABASE_*`, `BETTER_AUTH_*`, `S3_*`, and `VNPAY_*` variable keys) and validated runtime env (enforcing strict runtime separation: server vars from `process.env`, client vars from `import.meta.env` with `VITE_` prefix, and fail-fast validation on missing secrets).
   - Baseline migration & seed script for store initialization.
-- **Gate Criteria**: `bun run verify` exits with code 0; `git status` clean.
+- **Gate Criteria**: `bun run verify` exits with code 0; `git status` clean. Passed.
 
 ### Phase 1: Store Setup, RBAC & Admin Layout Shell
 
@@ -239,10 +250,13 @@ The Shop Admin application empowers store operators, inventory clerks, fulfillme
 ## 4. Critical Path & Dependency Graph
 
 ```
-Phase 0: Engineering Foundation & Git Setup (BLOCKING ALL)
+Phase 0.5: Design Spec & UI Shell Wireframes (DESIGN COMPLETE)
    │
    ▼
-Phase 1: Store Setup & Staff RBAC
+Phase 0: Engineering Foundation & Git Setup (BASELINE GATE GREEN)
+   │
+   ▼
+Phase 1: Store Setup & Staff RBAC (Implementation of Shell & Auth Guard)
    │
    ├───► Phase 2: Catalog & Media ───────► Phase 3: Collections
    │        │                                    │
