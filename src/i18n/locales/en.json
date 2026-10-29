@@ -60,5 +60,52 @@
       "campaigns": "Email and banner campaigns will appear here.",
       "audit_logs": "Staff actions and security events will appear here."
     }
+  },
+  "settings": {
+    "tab_general": "General",
+    "tab_locations": "Locations",
+    "tab_shipping": "Shipping",
+    "tab_payments": "Payments",
+    "tab_staff": "Staff",
+    "tab_pending": {
+      "general": "Store name, currency and locale land with the settings module.",
+      "locations": "Physical locations and stock routing land with inventory.",
+      "shipping": "Carrier and rate configuration lands with the shipping module.",
+      "payments": "VNPay, COD and bank transfer setup lands with the payments module."
+    },
+    "staff_heading": "Team members",
+    "staff_empty_title": "No team members yet",
+    "staff_empty_body": "Invite a teammate and pick the role they need.",
+    "column_member": "Member",
+    "column_role": "Role",
+    "column_status": "Status",
+    "column_created": "Created",
+    "column_actions": "Actions",
+    "status": {
+      "active": "Active",
+      "invited": "Invited",
+      "suspended": "Suspended"
+    },
+    "actions_for": "Member actions",
+    "change_role": "Change role",
+    "remove_member": "Remove member",
+    "invite_member": "Invite member",
+    "invite_title": "Invite a teammate",
+    "invite_body": "They get an email invitation; access starts as invited until they accept.",
+    "invite_email": "Email",
+    "invite_email_invalid": "Enter a valid email address.",
+    "invite_role": "Role",
+    "invite_submit": "Send invitation",
+    "cancel": "Cancel",
+    "confirm_continue": "Continue",
+    "confirm_second_step": "This cannot be undone. Confirm to finish.",
+    "remove_title": "Remove this member?",
+    "remove_body": "They lose access to this store immediately.",
+    "role_capability": {
+      "owner": "Full access, including billing and staff.",
+      "manager": "Every module; settings partially, audit read-only.",
+      "fulfillment": "Orders, products (read only) and inventory.",
+      "marketing": "Products, collections, customers, discounts and campaigns."
+    }
   }
 }

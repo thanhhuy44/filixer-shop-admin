@@ -2,9 +2,18 @@ import type { ReactNode } from "react";
 
 import { createFileRoute } from "@tanstack/react-router";
 
-import { ModulePage } from "@/features/shell/components/module-page";
+import { SettingsPage } from "@/features/settings";
+import { SettingsProvider } from "@/features/settings/context";
 
-const Page = (): ReactNode => <ModulePage path="/admin/settings" />;
+/**
+ * `/admin/settings`. The shell (sidebar/header/locale) comes from `_authed`;
+ * this route only assembles the feature module.
+ */
+const Page = (): ReactNode => (
+  <SettingsProvider>
+    <SettingsPage />
+  </SettingsProvider>
+);
 
 export const Route = createFileRoute("/_authed/admin/settings")({
   component: Page,
