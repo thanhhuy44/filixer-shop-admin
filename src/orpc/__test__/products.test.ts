@@ -1,12 +1,7 @@
-import { createProcedureClient, ORPCError } from "@orpc/server";
+import { createProcedureClient } from "@orpc/server";
 import { describe, expect, it, vi } from "vitest";
 
 import { db } from "@/db/index.ts";
-import {
-  MAX_VARIANTS_PER_PRODUCT,
-  productMediaTypeEnum,
-  productStatusEnum,
-} from "@/db/schema.ts";
 import type { AuthenticatedUser } from "@/orpc/procedure.ts";
 import type { StaffRole } from "@/orpc/rbac.ts";
 import { generateMediaPresignedUrl } from "@/orpc/router/media.ts";
@@ -145,6 +140,17 @@ describe("Catalog Schemas & Constraints (TASK-2.2)", () => {
       sizeBytes: 1024,
     });
     expect(invalidType.success).toBe(false);
+  });
+
+  it("validates GenerateVariantCombinationsInputSchema defaults and requirements", () => {
+    const valid = GenerateVariantCombinationsInputSchema.safeParse({
+      options: [{ name: "Size", values: ["S"] }],
+    });
+    expect(valid.success).toBe(true);
+    if (valid.success) {
+      expect(valid.data.baseSku).toBe("PROD");
+      expect(valid.data.basePrice).toBe(0);
+    }
   });
 });
 
@@ -621,6 +627,136 @@ describe("Database Operation & Conflict Mapping via Mocks", () => {
     const res = await client({ id: mockDeleted.id });
     expect(res.id).toBe(mockDeleted.id);
     deleteSpy.mockRestore();
+  });
+
+  it("listProducts parses ListProductsInputSchema and returns items with total", async () => {
+    const parsed = ListProductsInputSchema.parse({});
+    expect(parsed.page).toBe(1);
+    expect(parsed.limit).toBe(20);
+    expect(parsed.status).toBe("all");
+    expect(parsed.q).toBe("");
+
+    const client = createProcedureClient(listProducts, {
+      context: () => ({
+        user: mockUser,
+        staff: createMockStaff("owner"),
+        store: mockStore,
+      }),
+    });
+
+    const countSpy = vi.spyOn(db, "select").mockReturnValueOnce({
+      from: () => ({
+        where: async () => [{ count: 1 }],
+      }),
+    } as any);
+
+    const mockItem = {
+      id: crypto.randomUUID(),
+      title: "Listed Product",
+      slug: "listed-product",
+      status: "active" as const,
+      createdAt: new Date("2026-10-29T10:00:00Z"),
+      updatedAt: new Date("2026-10-29T11:00:00Z"),
+      variants: [{ id: "v1", sku: "LISTED-01", price: "250000" }],
+      media: [{ url: "https://example.com/thumb.jpg", position: 0 }],
+      vendor: "Test Vendor",
+      productType: "Apparel",
+    };
+
+    const findManySpy = vi
+      .spyOn(db.query.products, "findMany")
+      .mockResolvedValueOnce([mockItem] as any);
+
+    const res = await client({ page: 1, limit: 10, status: "all", q: "" });
+    expect(res.total).toBe(1);
+    expect(res.items).toHaveLength(1);
+    expect(res.items[0]?.title).toBe("Listed Product");
+    expect(res.items[0]?.priceMin).toBe(250000);
+    expect(res.items[0]?.priceMax).toBe(250000);
+    expect(res.items[0]?.sku).toBe("LISTED-01");
+    expect(res.items[0]?.thumbnailUrl).toBe("https://example.com/thumb.jpg");
+
+    countSpy.mockRestore();
+    findManySpy.mockRestore();
+  });
+
+  it("getProduct returns full detail for existing product", async () => {
+    const client = createProcedureClient(getProduct, {
+      context: () => ({
+        user: mockUser,
+        staff: createMockStaff("owner"),
+        store: mockStore,
+      }),
+    });
+
+    const mockDetail = {
+      id: crypto.randomUUID(),
+      title: "Detail Product",
+      slug: "detail-product",
+      description: "Description",
+      vendor: "Vendor",
+      productType: "Category",
+      status: "draft" as const,
+      createdAt: new Date("2026-10-29T10:00:00Z"),
+      updatedAt: new Date("2026-10-29T11:00:00Z"),
+      options: [
+        {
+          id: crypto.randomUUID(),
+          name: "Size",
+          position: 0,
+          values: [{ id: crypto.randomUUID(), value: "M", position: 0 }],
+        },
+      ],
+      variants: [
+        {
+          id: crypto.randomUUID(),
+          productId: crypto.randomUUID(),
+          title: "M",
+          sku: "DETAIL-M",
+          barcode: null,
+          price: "150000",
+          compareAtPrice: null,
+          costPrice: null,
+          weight: null,
+          createdAt: new Date("2026-10-29T10:00:00Z"),
+          updatedAt: new Date("2026-10-29T11:00:00Z"),
+        },
+      ],
+      media: [],
+    };
+
+    const findFirstSpy = vi
+      .spyOn(db.query.products, "findFirst")
+      .mockResolvedValueOnce(mockDetail);
+
+    const res = await client({ id: mockDetail.id });
+    expect(res.id).toBe(mockDetail.id);
+    expect(res.title).toBe("Detail Product");
+    expect(res.options[0]?.name).toBe("Size");
+    expect(res.variants[0]?.sku).toBe("DETAIL-M");
+
+    findFirstSpy.mockRestore();
+  });
+
+  it("getProduct throws NOT_FOUND when product is not found", async () => {
+    const client = createProcedureClient(getProduct, {
+      context: () => ({
+        user: mockUser,
+        staff: createMockStaff("owner"),
+        store: mockStore,
+      }),
+    });
+
+    const findFirstSpy = vi
+      .spyOn(db.query.products, "findFirst")
+      .mockResolvedValueOnce(undefined);
+
+    await expect(client({ id: crypto.randomUUID() })).rejects.toMatchObject({
+      code: "NOT_FOUND",
+      message: "Product not found",
+    });
+
+    findFirstSpy.mockRestore();
   });
 });
 
