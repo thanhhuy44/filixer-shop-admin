@@ -22,6 +22,7 @@ export default [
       "drizzle/**",
       ".wt/**",
       "dist/**",
+      ".output/**",
     ],
   },
 ];
