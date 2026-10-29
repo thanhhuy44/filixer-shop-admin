@@ -26,7 +26,8 @@
     "db:seed": "tsx src/db/seed.ts",
     "verify": "bun run check && bun run lint && bun run build && bun run test",
     "ui:gate": "bun run test src/features/",
-    "e2e:shots": "playwright test --grep @shots"
+    "e2e:shots": "playwright test --grep @shots",
+    "e2e:stubbed": "E2E_STAFF_STUB=owner playwright test"
   },
   "dependencies": {
     "@aws-sdk/client-s3": "^3.1159.0",
