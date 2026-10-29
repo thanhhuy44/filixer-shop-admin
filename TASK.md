@@ -4,7 +4,7 @@
 >
 > - **Remote**: `origin` -> `https://github.com/thanhhuy44/filixer-shop-admin` (private)
 > - **Default Branch**: `master` (production / release branch; currently at `19fda4f`)
-> - **Current Working Baseline**: `nightly/2026-10-29` @ `6970d4b` (PR #1 through PR #16 merged, `bun run verify` passing 8 files / 41 tests)
+> - **Current Working Baseline**: `nightly/2026-10-29` @ `72344b0` (PR #1 through PR #18 merged, `bun run verify` passing 9 files / 47 tests; `master` currently at `19fda4f`)
 > - **Branch Flow**: Feature / Chore branch (`feature/<phase>-<task-id>` or `chore/<name>`) -> PR targeting `nightly/YYYY-MM-DD` evening session branch. Only Chief merges PRs. Master receives merges the following day after user self-testing.
 > - **Pre-push Gate**: `bun run verify` is enforced by git hook before pushing.
 >
@@ -17,7 +17,7 @@
 | ------------- | --------------------------------------------------------- | ----------- | ------------------------------- | --------------------------------- |
 | **Phase 0.5** | UI/UX Design System & Vector Wireframe Blueprint          | 2           | Designer                        | `[x] completed (2026-10-29)`      |
 | **Phase 0**   | Engineering Foundation, Git Strategy & Baseline Gate      | 7           | Backend, DevOps, QC             | `[x] completed (2026-10-29)`      |
-| **Phase 1**   | Store Setup, Staff RBAC & Layout Shell                    | 6           | Backend, Frontend, Designer     | `[ ] in_progress (3/6 completed)` |
+| **Phase 1**   | Store Setup, Staff RBAC & Layout Shell                    | 6           | Backend, Frontend, Designer     | `[ ] in_progress (4/6 completed)` |
 | **Phase 2**   | Catalog Management (Products, Options, Variants, Media)   | 5           | Backend, Frontend, Designer, QC | `[ ] pending`                     |
 | **Phase 3**   | Collections & Smart Categorization                        | 3           | Backend, Frontend               | `[ ] pending`                     |
 | **Phase 4**   | Multi-Location Inventory & Stock Adjustments              | 4           | Backend, Frontend, QC           | `[ ] pending`                     |
@@ -283,18 +283,18 @@
   - Inputs validated strictly via Zod schemas.
 - **Gate**: `bun run verify` (Exit code: 0).
 
-### [ ] TASK-1.3: Admin Layout Navigation Shell & i18n Dictionary
+### [x] TASK-1.3: Admin Layout Navigation Shell & i18n Dictionary
 
 - **Owner**: Frontend
 - **Size**: M
-- **Dependencies**: TASK-1.2
+- **Dependencies**: TASK-1.1
 - **Files**:
   - Create: `src/features/shell/nav.ts`, `src/components/layout/sidebar.tsx`, `src/components/layout/header.tsx`, `src/components/layout/breadcrumbs.tsx`, `src/features/shell/components/forbidden-card.tsx`, `src/i18n/locales/en.json`, `src/i18n/locales/vi.json`
   - Create: 10 route stubs in `src/routes/_authed/` (`index.tsx`, `orders.tsx`, `products.tsx`, `collections.tsx`, `inventory.tsx`, `customers.tsx`, `discounts.tsx`, `campaigns.tsx`, `settings.tsx`, `audit-logs.tsx`)
-  - Modify: `src/routes/_authed.tsx`, `src/components/ui/sidebar.tsx`
+  - Modify: `src/routes/_authed.tsx`, `src/components/ui/sidebar.tsx`, `package.json`, `bun.lock`, `tsconfig.json`
   - Test: `src/features/shell/__test__/nav.test.ts`, `src/features/shell/__test__/header.test.tsx`, `src/test/i18n.test.ts`
 - **Description**: Complete responsive admin shell with `/admin/*` routing prefix across all 10 core modules:
-  - **Sidebar Rail & Registry Polish**: Add 1 Lucide icon per module to ensure collapsed 64px icon rail renders properly without clipped text pills. Add targeted `/* eslint-disable no-shadow -- vendor */` comment in `src/components/ui/sidebar.tsx:95` to clean upstream warnings.
+  - **Sidebar Rail & Registry Polish**: Add 1 Lucide icon per module to ensure collapsed 64px icon rail renders properly without clipped text pills. Add targeted `/* eslint-disable no-shadow -- vendor */` comment in `src/components/ui/sidebar.tsx:98` to clean upstream warnings.
   - **Header (`header.tsx`)**:
     - Left: Mobile hamburger menu button (`<768px`, triggers Sheet drawer) + dynamic Breadcrumbs trail.
     - Center/Right: Quick Search / `Cmd+K` trigger ("Tìm nhanh sản phẩm, đơn hàng..."), language toggle pill (`VI` / `EN`), Theme toggle (light/dark), Staff avatar dropdown.
@@ -310,9 +310,12 @@
   - 10 thin route stubs render cleanly with zero 404s.
   - Symmetrical `en`/`vi` key match verified via test.
 - **Gate**: `bun run test src/features/shell && bun run ui:gate && bun run verify` (Exit code: 0).
-- **Progress Note (2026-10-29)**:
-  - Part 1 (nav model, shadcn sidebar & breadcrumb registry components, i18n bundle) merged into `master` via PR #2 (`a6e96f7`) and PR #5 (`004b5a4`).
-  - Part 2 (Lucide module icons, `header.tsx`, `_authed.tsx` layout guard, `ForbiddenCard`, 10 `/admin/*` route stubs, `<Link>` + `matchRoute`) scheduled for completion at 19:00 slot.
+- **Verification Evidence (2026-10-29)**:
+  - Part 1 merged via PR #2 (`a6e96f7`) and PR #5 (`004b5a4`).
+  - Part 2 merged into `nightly/2026-10-29` via PR #17 as `364c62a`.
+  - Added Lucide icons per module for 64px rail, `header.tsx` with Cmd+K and staff dropdown, `_authed.tsx` guard with `ForbiddenCard`, 10 route stubs under `/admin/*`, `cmdk@1.1.1` dependency, and i18n runtime (`useLocale` with 50 keys per locale, diff 0).
+  - Gate: `bunx tsc --noEmit` (Exit 0), `bun run verify` (Exit 0, 9 files / 47 tests passed), `bun run ui:gate` (Exit 0, 7 files / 42 tests passed).
+  - Note: Guard currently uses temporary `FALLBACK_ROLE = "owner"` pending live `staff.me` integration in TASK-1.2.
 
 ### [ ] TASK-1.4: Staff & Settings Feature UI with Unit Tests
 
