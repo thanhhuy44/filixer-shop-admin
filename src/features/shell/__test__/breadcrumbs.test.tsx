@@ -96,21 +96,23 @@ describe("Breadcrumbs", () => {
   it("links every crumb except the current page", () => {
     render(<Breadcrumbs crumbs={breadcrumbsFor("/admin/products/42")} t={t} />);
 
-    const links = screen.getAllByRole("link");
+    // The registry's BreadcrumbPage also carries role="link" plus
+    // aria-disabled, so assert on real anchors to prove it is not navigable.
+    const anchors = screen
+      .getAllByRole("link")
+      .filter((element) => element.tagName === "A");
 
-    expect(links.map((link) => link.getAttribute("href"))).toEqual([
+    expect(anchors.map((anchor) => anchor.getAttribute("href"))).toEqual([
       "/admin",
       "/admin/products",
     ]);
-    expect(screen.queryByRole("link", { name: "42" })).not.toBeInTheDocument();
+    expect(screen.getByText("42").tagName).toBe("SPAN");
   });
 
   it("marks the last crumb as the current page", () => {
     render(<Breadcrumbs crumbs={breadcrumbsFor("/admin/products/42")} t={t} />);
 
-    const current = screen.getByText("42");
-
-    expect(current).toHaveAttribute("aria-current", "page");
+    expect(screen.getByText("42")).toHaveAttribute("aria-current", "page");
   });
 
   it("exposes the trail as a labelled landmark with an ordered list", () => {

@@ -1,21 +1,31 @@
+import { Fragment } from "react";
 import type { ReactNode } from "react";
 
-import type { Breadcrumb } from "../breadcrumbs";
+import {
+  Breadcrumb,
+  BreadcrumbItem,
+  BreadcrumbLink,
+  BreadcrumbList,
+  BreadcrumbPage,
+  BreadcrumbSeparator,
+} from "@/components/ui/breadcrumb";
+
+import type { Breadcrumb as BreadcrumbData } from "../breadcrumbs";
 
 /**
- * Breadcrumb trail — spec §3.2.
+ * Breadcrumb trail — spec §3.2. Built from the shadcn registry component so the
+ * separator, `role="link"` current page and `aria-current` semantics stay the
+ * registry's job.
  *
- * Same contract as Sidebar: crumbs and `t` arrive as props, so it renders in a
- * unit test without a Router context. The last crumb is the current page and
- * is not a link.
+ * Source: https://ui.shadcn.com/docs/components/base/breadcrumb (fetched 2026-10-29)
  */
 
 export interface BreadcrumbsProps {
-  readonly crumbs: readonly Breadcrumb[];
+  readonly crumbs: readonly BreadcrumbData[];
   readonly t: (key: string) => string;
 }
 
-const labelOf = (crumb: Breadcrumb, t: (key: string) => string): string =>
+const labelOf = (crumb: BreadcrumbData, t: (key: string) => string): string =>
   crumb.kind === "module" ? t(crumb.labelKey) : crumb.segment;
 
 export const Breadcrumbs = ({
@@ -25,37 +35,27 @@ export const Breadcrumbs = ({
   if (crumbs.length === 0) return null;
 
   return (
-    <nav aria-label={t("shell.breadcrumb_label")} data-testid="breadcrumbs">
-      <ol className="flex flex-wrap items-center gap-1.5 text-xs">
+    <Breadcrumb aria-label={t("shell.breadcrumb_label")}>
+      <BreadcrumbList className="text-xs">
         {crumbs.map((crumb, index) => {
           const isLast = index === crumbs.length - 1;
 
           return (
-            <li key={crumb.id} className="flex items-center gap-1.5">
-              {isLast ? (
-                <span
-                  aria-current="page"
-                  className="font-medium text-foreground"
-                >
-                  {labelOf(crumb, t)}
-                </span>
-              ) : (
-                <>
-                  <a
-                    href={crumb.path}
-                    className="text-fg-secondary transition-colors duration-[120ms] hover:text-accent"
-                  >
+            <Fragment key={crumb.id}>
+              <BreadcrumbItem>
+                {isLast ? (
+                  <BreadcrumbPage>{labelOf(crumb, t)}</BreadcrumbPage>
+                ) : (
+                  <BreadcrumbLink href={crumb.path} className="ease-precision">
                     {labelOf(crumb, t)}
-                  </a>
-                  <span aria-hidden="true" className="text-muted-foreground">
-                    /
-                  </span>
-                </>
-              )}
-            </li>
+                  </BreadcrumbLink>
+                )}
+              </BreadcrumbItem>
+              {isLast ? null : <BreadcrumbSeparator />}
+            </Fragment>
           );
         })}
-      </ol>
-    </nav>
+      </BreadcrumbList>
+    </Breadcrumb>
   );
 };

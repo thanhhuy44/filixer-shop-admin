@@ -75,6 +75,11 @@
   --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
   --color-sidebar-border: var(--sidebar-border);
   --color-sidebar-ring: var(--sidebar-ring);
+
+  /* §2.4 motion: interactive hover/focus easing (not linear, not Tailwind's
+     default `ease-in-out`). Declared in the `--ease-*` namespace so it is used
+     as the `ease-precision` utility. */
+  --ease-precision: cubic-bezier(0.16, 1, 0.3, 1);
 }
 
 /* Light mode — every hex below is copied verbatim from spec §2.1.
