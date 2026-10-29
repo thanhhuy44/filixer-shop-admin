@@ -25,7 +25,8 @@
     "db:studio": "drizzle-kit studio",
     "db:seed": "tsx src/db/seed.ts",
     "verify": "bun run check && bun run lint && bun run build && bun run test",
-    "ui:gate": "bun run test src/features/"
+    "ui:gate": "bun run test src/features/",
+    "e2e:shots": "playwright test --grep @shots"
   },
   "dependencies": {
     "@aws-sdk/client-s3": "^3.1159.0",
@@ -69,6 +70,7 @@
     "zod": "^4.3.6"
   },
   "devDependencies": {
+    "@playwright/test": "1.62.0",
     "@tailwindcss/typography": "^0.5.16",
     "@tanstack/devtools-vite": "latest",
     "@tanstack/eslint-config": "latest",
