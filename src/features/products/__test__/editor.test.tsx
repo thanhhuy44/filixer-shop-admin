@@ -1,3 +1,9 @@
+import {
+  createMemoryHistory,
+  createRootRoute,
+  createRouter,
+  RouterProvider,
+} from "@tanstack/react-router";
 import { fireEvent, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
@@ -8,6 +14,7 @@ import { DEFAULT_LOCALE } from "@/i18n/locale";
 
 import { ProductEditor } from "../components/form/editor";
 import { GeneralSection } from "../components/form/general-section";
+import { MediaUploader } from "../components/form/media-uploader";
 import { OptionsSection } from "../components/form/options-section";
 import { VariantMatrix } from "../components/form/variant-matrix";
 import type { OptionDraft, VariantDraft } from "../editor-model";
@@ -252,16 +259,30 @@ describe("GeneralSection", () => {
 });
 
 describe("ProductEditor", () => {
-  const renderEditor = (): void => {
-    render(
-      <LocaleProvider>
-        <ProductEditor categories={["Apparel"]} />
-      </LocaleProvider>,
-    );
+  /**
+   * The editor uses `useBlocker` for the dirty-state guard, so it must render
+   * inside a router; a single root route is enough for these assertions.
+   */
+  const renderEditor = async (): Promise<void> => {
+    const rootRoute = createRootRoute({
+      component: () => (
+        <LocaleProvider>
+          <ProductEditor categories={["Apparel"]} />
+        </LocaleProvider>
+      ),
+    });
+    const router = createRouter({
+      routeTree: rootRoute,
+      context: {},
+      history: createMemoryHistory({ initialEntries: ["/admin/products/new"] }),
+    });
+
+    await router.load();
+    render(<RouterProvider router={router} />);
   };
 
-  it("renders the two-column editor with the sticky action bar", () => {
-    renderEditor();
+  it("renders the two-column editor with the sticky action bar", async () => {
+    await renderEditor();
 
     expect(screen.getByTestId("product-editor")).toBeInTheDocument();
     expect(screen.getByTestId("general-section")).toBeInTheDocument();
@@ -271,7 +292,7 @@ describe("ProductEditor", () => {
   });
 
   it("generates variant rows from options and flags an invalid price", async () => {
-    renderEditor();
+    await renderEditor();
 
     await userEvent.click(
       screen.getByRole("button", { name: label("products.options_add") }),
@@ -303,5 +324,108 @@ describe("ProductEditor", () => {
       "aria-invalid",
       "true",
     );
+  });
+});
+
+describe("MediaUploader", () => {
+  const IMAGES = [
+    { id: "a", url: "blob:a", primary: true },
+    { id: "b", url: "blob:b", primary: false },
+  ];
+
+  it("reorders with the keyboard buttons", async () => {
+    const onMove = vi.fn();
+
+    render(
+      <MediaUploader
+        items={IMAGES}
+        t={t}
+        onFiles={() => {}}
+        onRemove={() => {}}
+        onMakePrimary={() => {}}
+        onMove={onMove}
+      />,
+    );
+
+    await userEvent.click(
+      screen.getByRole("button", { name: "products.media_move_left 2" }),
+    );
+
+    expect(onMove).toHaveBeenCalledWith("b", "a");
+  });
+
+  it("compresses and hands the file to onUpload when an upload exists", async () => {
+    const onUpload = vi.fn(async () => "https://cdn.example/a.webp");
+
+    render(
+      <MediaUploader
+        items={[]}
+        t={t}
+        onFiles={() => {}}
+        onRemove={() => {}}
+        onMakePrimary={() => {}}
+        onUpload={onUpload}
+      />,
+    );
+
+    const file = new File(["x"], "a.png", { type: "image/png" });
+
+    fireEvent.change(screen.getByLabelText("products.media_input"), {
+      target: { files: [file] },
+    });
+
+    expect(onUpload).toHaveBeenCalledWith(file);
+  });
+
+  it("says upload is not wired when no upload handler is provided", () => {
+    render(
+      <MediaUploader
+        items={[]}
+        t={t}
+        onFiles={() => {}}
+        onRemove={() => {}}
+        onMakePrimary={() => {}}
+      />,
+    );
+
+    expect(screen.getByRole("status")).toHaveTextContent(
+      "products.media_upload_pending",
+    );
+  });
+});
+
+describe("dirty exit guard", () => {
+  const renderInRouter = async (): Promise<void> => {
+    const rootRoute = createRootRoute({
+      component: () => (
+        <LocaleProvider>
+          <ProductEditor />
+        </LocaleProvider>
+      ),
+    });
+    const router = createRouter({
+      routeTree: rootRoute,
+      context: {},
+      history: createMemoryHistory({ initialEntries: ["/admin/products/new"] }),
+    });
+
+    await router.load();
+    render(<RouterProvider router={router} />);
+  };
+
+  it("does not block a clean draft, but blocks once it is dirty", async () => {
+    await renderInRouter();
+
+    const cleanEvent = new Event("beforeunload", { cancelable: true });
+    window.dispatchEvent(cleanEvent);
+    expect(cleanEvent.defaultPrevented).toBe(false);
+
+    fireEvent.change(screen.getByLabelText(label("products.field_title")), {
+      target: { value: "Áo" },
+    });
+
+    const dirtyEvent = new Event("beforeunload", { cancelable: true });
+    window.dispatchEvent(dirtyEvent);
+    expect(dirtyEvent.defaultPrevented).toBe(true);
   });
 });

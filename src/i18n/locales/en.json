@@ -193,6 +193,14 @@
     "editor_discard": "Discard changes",
     "editor_save": "Save product",
     "error_sku_required": "SKU is required",
-    "error_price_negative": "Prices cannot be negative"
+    "error_price_negative": "Prices cannot be negative",
+    "media_uploading": "Uploading…",
+    "media_upload_pending": "Upload is not wired yet (waits on the presigned-URL procedure) — images are previewed only.",
+    "media_move_left": "Move left",
+    "media_move_right": "Move right",
+    "leave_title": "Leave without saving?",
+    "leave_body": "This product has unsaved changes. Leaving now discards them.",
+    "leave_confirm": "Leave",
+    "leave_stay": "Stay"
   }
 }
