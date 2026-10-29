@@ -1,0 +1,225 @@
+import { useState } from "react";
+import type { ReactNode } from "react";
+
+import { Button } from "@/components/ui/button";
+import { useLocale } from "@/i18n/context";
+
+import { buildVariantMatrix, validateVariants } from "../../editor-model";
+import type { OptionDraft, VariantDraft } from "../../editor-model";
+import type { ProductStatus } from "../../model";
+import { GeneralSection } from "./general-section";
+import type { MediaItem } from "./media-uploader";
+import { MediaUploader } from "./media-uploader";
+import { OptionsSection } from "./options-section";
+import { SidebarCards } from "./sidebar-cards";
+import { VariantMatrix } from "./variant-matrix";
+
+/**
+ * Product editor — TASK-2.4. Two-column layout (main ≈65%, sidebar ≈35%,
+ * stacked on mobile) with a sticky action bar. Draft state lives here because it
+ * is genuinely local form state; nothing is persisted until the catalog
+ * procedures exist (TASK-2.2), so `onSave` is injected.
+ */
+
+export interface ProductEditorProps {
+  readonly initial?: Partial<EditorDraft>;
+  readonly categories?: readonly string[];
+  readonly onSave?: (draft: EditorDraft) => void;
+  readonly onDiscard?: () => void;
+}
+
+export interface EditorDraft {
+  readonly title: string;
+  readonly handle: string;
+  readonly handleTouched: boolean;
+  readonly description: string;
+  readonly status: ProductStatus;
+  readonly category: string;
+  readonly productType: string;
+  readonly vendor: string;
+  readonly tags: string;
+  readonly baseSku: string;
+  readonly options: readonly OptionDraft[];
+  readonly variants: readonly VariantDraft[];
+  readonly images: readonly MediaItem[];
+}
+
+const EMPTY_DRAFT: EditorDraft = {
+  title: "",
+  handle: "",
+  handleTouched: false,
+  description: "",
+  status: "draft",
+  category: "",
+  productType: "",
+  vendor: "",
+  tags: "",
+  baseSku: "",
+  options: [],
+  variants: [],
+  images: [],
+};
+
+export const ProductEditor = ({
+  initial,
+  categories = [],
+  onSave,
+  onDiscard,
+}: ProductEditorProps): ReactNode => {
+  const { t } = useLocale();
+
+  const [draft, setDraft] = useState<EditorDraft>({
+    ...EMPTY_DRAFT,
+    ...initial,
+  });
+  const [savedSnapshot, setSavedSnapshot] = useState<string>(
+    JSON.stringify({ ...EMPTY_DRAFT, ...initial }),
+  );
+
+  const isDirty = JSON.stringify(draft) !== savedSnapshot;
+  const errors = validateVariants(draft.variants);
+  const matrix = buildVariantMatrix(
+    draft.baseSku,
+    draft.options,
+    draft.variants,
+  );
+
+  const patch = (values: Partial<EditorDraft>): void => {
+    setDraft((current) => ({ ...current, ...values }));
+  };
+
+  const changeOptions = (options: readonly OptionDraft[]): void => {
+    const rebuilt = buildVariantMatrix(draft.baseSku, options, draft.variants);
+
+    patch({ options, variants: rebuilt.variants });
+  };
+
+  const changeBaseSku = (value: string): void => {
+    patch({ baseSku: value });
+    const rebuilt = buildVariantMatrix(value, draft.options, draft.variants);
+
+    patch({ variants: rebuilt.variants });
+  };
+
+  const changeVariant = (key: string, values: Partial<VariantDraft>): void => {
+    patch({
+      variants: draft.variants.map((variant) =>
+        variant.key === key ? { ...variant, ...values } : variant,
+      ),
+    });
+  };
+
+  const discard = (): void => {
+    setDraft({ ...EMPTY_DRAFT, ...initial });
+    onDiscard?.();
+  };
+
+  const save = (): void => {
+    if (Object.keys(errors).length > 0) return;
+    onSave?.(draft);
+    setSavedSnapshot(JSON.stringify(draft));
+  };
+
+  return (
+    <div data-testid="product-editor" className="flex flex-col gap-4 pb-20">
+      <div className="grid gap-4 md:grid-cols-[65%_1fr]">
+        <div className="flex flex-col gap-4">
+          <GeneralSection
+            title={draft.title}
+            handle={draft.handle}
+            description={draft.description}
+            handleTouched={draft.handleTouched}
+            t={t}
+            onTitleChange={(title) => patch({ title })}
+            onHandleChange={(handle) => patch({ handle, handleTouched: true })}
+            onDescriptionChange={(description) => patch({ description })}
+          />
+
+          <div className="flex flex-col gap-1">
+            <label htmlFor="product-base-sku" className="text-sm font-medium">
+              {t("products.field_base_sku")}
+            </label>
+            <input
+              id="product-base-sku"
+              value={draft.baseSku}
+              onChange={(event) => changeBaseSku(event.target.value)}
+              className="h-8 w-48 rounded-lg border border-input bg-transparent px-2.5 font-mono text-sm"
+            />
+          </div>
+
+          <MediaUploader
+            items={draft.images}
+            t={t}
+            onFiles={(files) => {
+              const added: MediaItem[] = files.map((file, index) => ({
+                id: `${file.name}-${index}`,
+                url: URL.createObjectURL(file),
+                primary: draft.images.length === 0 && index === 0,
+              }));
+              patch({ images: [...draft.images, ...added] });
+            }}
+            onRemove={(id) =>
+              patch({ images: draft.images.filter((item) => item.id !== id) })
+            }
+            onMakePrimary={(id) =>
+              patch({
+                images: draft.images.map((item) => ({
+                  ...item,
+                  primary: item.id === id,
+                })),
+              })
+            }
+          />
+
+          <OptionsSection
+            options={draft.options}
+            totalVariants={matrix.total}
+            capped={matrix.capped}
+            t={t}
+            onChange={changeOptions}
+          />
+
+          <VariantMatrix
+            variants={draft.variants}
+            errors={errors}
+            t={t}
+            onChange={changeVariant}
+          />
+        </div>
+
+        <SidebarCards
+          status={draft.status}
+          category={draft.category}
+          productType={draft.productType}
+          vendor={draft.vendor}
+          tags={draft.tags}
+          categories={categories}
+          t={t}
+          onStatusChange={(status) => patch({ status })}
+          onCategoryChange={(category) => patch({ category })}
+          onProductTypeChange={(productType) => patch({ productType })}
+          onVendorChange={(vendor) => patch({ vendor })}
+          onTagsChange={(tags) => patch({ tags })}
+        />
+      </div>
+
+      <div
+        data-testid="product-editor-actions"
+        className="fixed inset-x-0 bottom-0 flex items-center justify-end gap-2 border-t border-border bg-surface px-4 py-2"
+      >
+        <span className="mr-auto text-xs text-fg-secondary">
+          {isDirty ? t("products.editor_dirty") : t("products.editor_clean")}
+        </span>
+        <Button variant="ghost" onClick={discard} disabled={!isDirty}>
+          {t("products.editor_discard")}
+        </Button>
+        <Button
+          onClick={save}
+          disabled={!isDirty || Object.keys(errors).length > 0}
+        >
+          {t("products.editor_save")}
+        </Button>
+      </div>
+    </div>
+  );
+};

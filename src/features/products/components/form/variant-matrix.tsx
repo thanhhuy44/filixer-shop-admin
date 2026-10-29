@@ -1,0 +1,109 @@
+import type { ReactNode } from "react";
+
+import { Input } from "@/components/ui/input";
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@/components/ui/table";
+
+import type { VariantDraft, VariantErrors } from "../../editor-model";
+
+/**
+ * Variant matrix — TASK-2.4. 40px rows (h-10 + py-0), inline inputs for SKU,
+ * price, compare-at, cost, barcode and initial stock; SKU stays mono. Row-level
+ * validation comes from `validateVariants` (empty SKU, negative money).
+ */
+
+export interface VariantMatrixProps {
+  readonly variants: readonly VariantDraft[];
+  readonly errors: VariantErrors;
+  readonly t: (key: string) => string;
+  readonly onChange: (key: string, patch: Partial<VariantDraft>) => void;
+}
+
+const FIELDS = [
+  ["sku", "products.variant_sku", "text"],
+  ["price", "products.variant_price", "number"],
+  ["compareAtPrice", "products.variant_compare_at", "number"],
+  ["cost", "products.variant_cost", "number"],
+  ["barcode", "products.variant_barcode", "text"],
+  ["inventory", "products.variant_inventory", "number"],
+] as const;
+
+export const VariantMatrix = ({
+  variants,
+  errors,
+  t,
+  onChange,
+}: VariantMatrixProps): ReactNode => {
+  if (variants.length === 0) {
+    return (
+      <p
+        data-testid="variant-matrix-empty"
+        className="text-sm text-fg-secondary"
+      >
+        {t("products.variants_empty")}
+      </p>
+    );
+  }
+
+  return (
+    <Table data-testid="variant-matrix">
+      <TableHeader>
+        <TableRow className="h-10">
+          <TableHead className="h-10 py-0">
+            {t("products.variant_row")}
+          </TableHead>
+          {FIELDS.map(([field, labelKey]) => (
+            <TableHead key={field} className="h-10 py-0">
+              {t(labelKey)}
+            </TableHead>
+          ))}
+        </TableRow>
+      </TableHeader>
+      <TableBody>
+        {variants.map((variant, index) => (
+          <TableRow key={variant.key} className="h-10">
+            <TableCell className="h-10 py-0 font-mono text-xs text-fg-secondary">
+              {variant.key}
+            </TableCell>
+            {FIELDS.map(([field, labelKey, type]) => {
+              const rowErrors = errors[variant.key] ?? {};
+              const error = field === "sku" ? rowErrors.sku : rowErrors.price;
+
+              return (
+                <TableCell key={field} className="h-10 py-0">
+                  <Input
+                    type={type}
+                    inputMode={type === "number" ? "decimal" : undefined}
+                    value={variant[field]}
+                    onChange={(event) =>
+                      onChange(variant.key, { [field]: event.target.value })
+                    }
+                    aria-label={`${t(labelKey)} ${index + 1}`}
+                    aria-invalid={Boolean(error)}
+                    className={`h-7 ${field === "sku" ? "font-mono" : ""}`}
+                  />
+                  {field === "sku" && rowErrors.sku ? (
+                    <span className="sr-only" role="alert">
+                      {t(rowErrors.sku)}
+                    </span>
+                  ) : null}
+                  {field === "price" && rowErrors.price ? (
+                    <span className="sr-only" role="alert">
+                      {t(rowErrors.price)}
+                    </span>
+                  ) : null}
+                </TableCell>
+              );
+            })}
+          </TableRow>
+        ))}
+      </TableBody>
+    </Table>
+  );
+};

@@ -24,6 +24,7 @@ import { Route as AuthedAdminProductsRouteImport } from './routes/_authed.admin.
 import { Route as AuthedAdminSettingsRouteImport } from './routes/_authed.admin.settings'
 import { Route as ApiAuthSplatRouteImport } from './routes/api/auth/$'
 import { Route as ApiRpcSplatRouteImport } from './routes/api.rpc.$'
+import { Route as AuthedAdminProductsNewRouteImport } from './routes/_authed.admin.products_.new'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -99,6 +100,11 @@ const ApiRpcSplatRoute = ApiRpcSplatRouteImport.update({
   path: '/api/rpc/$',
   getParentRoute: () => rootRouteImport,
 } as any)
+const AuthedAdminProductsNewRoute = AuthedAdminProductsNewRouteImport.update({
+  id: '/admin/products_/new',
+  path: '/admin/products/new',
+  getParentRoute: () => AuthedRoute,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
@@ -115,6 +121,7 @@ export interface FileRoutesByFullPath {
   '/api/auth/$': typeof ApiAuthSplatRoute
   '/api/rpc/$': typeof ApiRpcSplatRoute
   '/admin/': typeof AuthedAdminIndexRoute
+  '/admin/products/new': typeof AuthedAdminProductsNewRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
@@ -131,6 +138,7 @@ export interface FileRoutesByTo {
   '/api/auth/$': typeof ApiAuthSplatRoute
   '/api/rpc/$': typeof ApiRpcSplatRoute
   '/admin': typeof AuthedAdminIndexRoute
+  '/admin/products/new': typeof AuthedAdminProductsNewRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -149,6 +157,7 @@ export interface FileRoutesById {
   '/api/auth/$': typeof ApiAuthSplatRoute
   '/api/rpc/$': typeof ApiRpcSplatRoute
   '/_authed/admin/': typeof AuthedAdminIndexRoute
+  '/_authed/admin/products_/new': typeof AuthedAdminProductsNewRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -167,6 +176,7 @@ export interface FileRouteTypes {
     | '/api/auth/$'
     | '/api/rpc/$'
     | '/admin/'
+    | '/admin/products/new'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
@@ -183,6 +193,7 @@ export interface FileRouteTypes {
     | '/api/auth/$'
     | '/api/rpc/$'
     | '/admin'
+    | '/admin/products/new'
   id:
     | '__root__'
     | '/'
@@ -200,6 +211,7 @@ export interface FileRouteTypes {
     | '/api/auth/$'
     | '/api/rpc/$'
     | '/_authed/admin/'
+    | '/_authed/admin/products_/new'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -317,6 +329,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiRpcSplatRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/_authed/admin/products_/new': {
+      id: '/_authed/admin/products_/new'
+      path: '/admin/products/new'
+      fullPath: '/admin/products/new'
+      preLoaderRoute: typeof AuthedAdminProductsNewRouteImport
+      parentRoute: typeof AuthedRoute
+    }
   }
 }
 
@@ -331,6 +350,7 @@ interface AuthedRouteChildren {
   AuthedAdminProductsRoute: typeof AuthedAdminProductsRoute
   AuthedAdminSettingsRoute: typeof AuthedAdminSettingsRoute
   AuthedAdminIndexRoute: typeof AuthedAdminIndexRoute
+  AuthedAdminProductsNewRoute: typeof AuthedAdminProductsNewRoute
 }
 
 const AuthedRouteChildren: AuthedRouteChildren = {
@@ -344,6 +364,7 @@ const AuthedRouteChildren: AuthedRouteChildren = {
   AuthedAdminProductsRoute: AuthedAdminProductsRoute,
   AuthedAdminSettingsRoute: AuthedAdminSettingsRoute,
   AuthedAdminIndexRoute: AuthedAdminIndexRoute,
+  AuthedAdminProductsNewRoute: AuthedAdminProductsNewRoute,
 }
 
 const AuthedRouteWithChildren =
