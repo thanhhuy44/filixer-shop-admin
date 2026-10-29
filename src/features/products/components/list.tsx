@@ -1,7 +1,6 @@
 import type { ReactNode } from "react";
 
-import { MoreHorizontalIcon } from "lucide-react";
-import { PackageIcon } from "lucide-react";
+import { MoreHorizontalIcon, PackageIcon } from "lucide-react";
 
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";

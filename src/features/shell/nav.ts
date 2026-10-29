@@ -12,8 +12,18 @@
  * fulfillment/marketing, partial settings tabs for manager) are a separate
  * concern and are NOT modelled here yet.
  */
+import type { ModuleId, StaffRole } from "@/orpc/rbac";
+import { STAFF_ROLES as RBAC_STAFF_ROLES, ROLE_MODULES } from "@/orpc/rbac";
 
-export type StaffRole = "owner" | "manager" | "fulfillment" | "marketing";
+export type { StaffRole };
+
+/**
+ * Role visibility is **not** encoded here: it comes from the canonical
+ * `ROLE_MODULES` map in `src/orpc/rbac.ts` (pure, zero imports), so the sidebar
+ * and the server guards read one source of truth.
+ */
+const rolesFor = (moduleId: ModuleId): readonly StaffRole[] =>
+  RBAC_STAFF_ROLES.filter((role) => ROLE_MODULES[role].includes(moduleId));
 
 /** Every module URL the sidebar can point at; keeps `<Link to>` type-safe. */
 export type NavPath =
@@ -42,16 +52,7 @@ export interface NavSection {
   readonly items: readonly NavItem[];
 }
 
-export const STAFF_ROLES: readonly StaffRole[] = [
-  "owner",
-  "manager",
-  "fulfillment",
-  "marketing",
-];
-
-const ADMIN_ONLY: readonly StaffRole[] = ["owner", "manager"];
-const STOCK: readonly StaffRole[] = ["owner", "manager", "fulfillment"];
-const GROWTH: readonly StaffRole[] = ["owner", "manager", "marketing"];
+export const STAFF_ROLES: readonly StaffRole[] = RBAC_STAFF_ROLES;
 
 export const NAV_SECTIONS: readonly NavSection[] = [
   {
@@ -62,7 +63,7 @@ export const NAV_SECTIONS: readonly NavSection[] = [
         id: "dashboard",
         path: "/admin",
         labelKey: "nav.dashboard",
-        roles: STAFF_ROLES,
+        roles: rolesFor("dashboard"),
       },
     ],
   },
@@ -74,31 +75,31 @@ export const NAV_SECTIONS: readonly NavSection[] = [
         id: "orders",
         path: "/admin/orders",
         labelKey: "nav.orders",
-        roles: ["owner", "manager", "fulfillment"],
+        roles: rolesFor("orders"),
       },
       {
         id: "products",
         path: "/admin/products",
         labelKey: "nav.products",
-        roles: STAFF_ROLES,
+        roles: rolesFor("products"),
       },
       {
         id: "collections",
         path: "/admin/collections",
         labelKey: "nav.collections",
-        roles: GROWTH,
+        roles: rolesFor("collections"),
       },
       {
         id: "inventory",
         path: "/admin/inventory",
         labelKey: "nav.inventory",
-        roles: STOCK,
+        roles: rolesFor("inventory"),
       },
       {
         id: "customers",
         path: "/admin/customers",
         labelKey: "nav.customers",
-        roles: GROWTH,
+        roles: rolesFor("customers"),
       },
     ],
   },
@@ -110,13 +111,13 @@ export const NAV_SECTIONS: readonly NavSection[] = [
         id: "discounts",
         path: "/admin/discounts",
         labelKey: "nav.discounts",
-        roles: GROWTH,
+        roles: rolesFor("discounts"),
       },
       {
         id: "campaigns",
         path: "/admin/campaigns",
         labelKey: "nav.campaigns",
-        roles: GROWTH,
+        roles: rolesFor("campaigns"),
       },
     ],
   },
@@ -128,13 +129,13 @@ export const NAV_SECTIONS: readonly NavSection[] = [
         id: "settings",
         path: "/admin/settings",
         labelKey: "nav.settings",
-        roles: ADMIN_ONLY,
+        roles: rolesFor("settings"),
       },
       {
         id: "audit_logs",
         path: "/admin/audit-logs",
         labelKey: "nav.audit_logs",
-        roles: ADMIN_ONLY,
+        roles: rolesFor("audit_logs"),
       },
     ],
   },

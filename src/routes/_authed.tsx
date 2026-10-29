@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 
+import { useQuery } from "@tanstack/react-query";
 import {
   createFileRoute,
   Outlet,
@@ -7,31 +8,63 @@ import {
 } from "@tanstack/react-router";
 
 import { AdminShell } from "@/features/shell/components/admin-shell";
-import type { StaffRole } from "@/features/shell/nav";
-import { LocaleProvider } from "@/i18n/context";
+import { ForbiddenCard } from "@/features/shell/components/forbidden-card";
+import { LocaleProvider, useLocale } from "@/i18n/context";
+import { orpc } from "@/orpc/client";
 
 /**
  * Protected layout for every `/admin/*` screen.
  *
- * Auth is not wired yet: TASK-1.2 adds `staff.me`, and this route will take
- * `role` from it in `beforeLoad`. Until then the role falls back to `owner` so
- * the shell renders — the 403 logic itself is real and comes from `nav.ts`.
+ * The role now comes from the real `staff.me` procedure (TASK-1.2): the
+ * procedure enforces the session server-side and returns `accessibleModules`,
+ * so the shell no longer needs a fallback role. A missing/expired session lands
+ * on the access card instead of rendering an admin shell with guessed rights.
  */
-const FALLBACK_ROLE: StaffRole = "owner";
+const ShellSkeleton = (): ReactNode => (
+  <div
+    data-testid="shell-skeleton"
+    className="flex min-h-svh flex-col gap-3 p-6"
+    aria-busy="true"
+  >
+    <div className="h-10 w-full animate-pulse rounded-md bg-surface-raised" />
+    <div className="h-6 w-64 animate-pulse rounded-md bg-surface-raised" />
+    <div className="h-6 w-48 animate-pulse rounded-md bg-surface-raised" />
+  </div>
+);
 
-const AuthedLayout = (): ReactNode => {
+const AccessDenied = (): ReactNode => {
+  const { t } = useLocale();
+
+  return (
+    <main className="p-6">
+      <ForbiddenCard moduleLabel={t("shell.no_session")} t={t} />
+    </main>
+  );
+};
+
+const AuthedContent = (): ReactNode => {
   const pathname = useRouterState({
     select: (state) => state.location.pathname,
   });
+  const staffMe = useQuery({ ...orpc.staff.me.queryOptions(), retry: false });
+
+  if (staffMe.isPending) return <ShellSkeleton />;
+  // `isError` and "no session" both leave `data` undefined, and the procedure
+  // itself throws UNAUTHORIZED, so one guard covers both cases.
+  if (!staffMe.data) return <AccessDenied />;
 
   return (
-    <LocaleProvider>
-      <AdminShell role={FALLBACK_ROLE} pathname={pathname}>
-        <Outlet />
-      </AdminShell>
-    </LocaleProvider>
+    <AdminShell role={staffMe.data.staff.role} pathname={pathname}>
+      <Outlet />
+    </AdminShell>
   );
 };
+
+const AuthedLayout = (): ReactNode => (
+  <LocaleProvider>
+    <AuthedContent />
+  </LocaleProvider>
+);
 
 export const Route = createFileRoute("/_authed")({
   component: AuthedLayout,

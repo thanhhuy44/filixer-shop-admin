@@ -1,14 +1,13 @@
 import { createContext, useContext, useState } from "react";
 import type { ReactNode } from "react";
 
-import type { Product, ProductStatus } from "../model";
+import type { Product, ProductStatus, StatusFilter } from "../model";
 import {
   clearSelection as emptySelection,
   filterProducts,
   toggleAll,
   toggleSelection,
 } from "../model";
-import type { StatusFilter } from "../model";
 
 /**
  * Product list state. Rows are injected (`initialProducts`) because
