@@ -25,11 +25,14 @@ const Page = (): ReactNode => {
   const search = Route.useSearch();
   const navigate = useNavigate();
 
-  const list = useQuery(
-    orpc.products.listProducts.queryOptions({
+  // `retry: false`: a 401/403 will not turn into a 200 on the third attempt,
+  // so the default retries only delay the empty state the user ends up seeing.
+  const list = useQuery({
+    ...orpc.products.listProducts.queryOptions({
       input: { page: 1, limit: 50, status: search.status, q: search.q },
     }),
-  );
+    retry: false,
+  });
 
   const setQuery = (query: string): void => {
     void navigate({

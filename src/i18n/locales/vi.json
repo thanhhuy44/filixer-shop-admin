@@ -59,8 +59,28 @@
       "discounts": "Voucher và giảm giá tự động sẽ ở đây.",
       "campaigns": "Chiến dịch email và banner sẽ ở đây.",
       "audit_logs": "Hành động của nhân viên và sự kiện bảo mật sẽ ở đây."
-    },
-    "no_session": "trang này — đăng nhập để tiếp tục"
+    }
+  },
+  "auth": {
+    "brand": "Shop Admin",
+    "required_title": "Đăng nhập để tiếp tục",
+    "required_body": "Màn hình này cần phiên nhân viên. Đăng nhập bằng email mà chủ cửa hàng đã mời.",
+    "invite_only": "Tài khoản nhân viên chỉ được tạo qua lời mời. Hãy nhờ chủ cửa hàng thêm bạn.",
+    "email": "Email",
+    "email_invalid": "Nhập địa chỉ email hợp lệ.",
+    "password": "Mật khẩu",
+    "password_invalid": "Mật khẩu phải có ít nhất 8 ký tự.",
+    "submit": "Đăng nhập",
+    "submitting": "Đang đăng nhập…",
+    "error_invalid": "Email hoặc mật khẩu không đúng.",
+    "error_unreachable": "Không kết nối được tới server. Thử lại sau một lát.",
+    "error_generic": "Đăng nhập thất bại. Thử lại."
+  },
+  "error": {
+    "backend_title": "Không tải được trang này",
+    "backend_body": "Server không phản hồi. Dữ liệu của bạn vẫn an toàn — hãy thử lại, nếu vẫn lỗi thì kiểm tra kết nối.",
+    "retry": "Thử lại",
+    "retrying": "Đang thử lại…"
   },
   "settings": {
     "tab_general": "Chung",

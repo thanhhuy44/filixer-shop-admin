@@ -59,8 +59,28 @@
       "discounts": "Vouchers and automatic discounts will appear here.",
       "campaigns": "Email and banner campaigns will appear here.",
       "audit_logs": "Staff actions and security events will appear here."
-    },
-    "no_session": "this page — sign in to continue"
+    }
+  },
+  "auth": {
+    "brand": "Shop Admin",
+    "required_title": "Sign in to continue",
+    "required_body": "This screen needs a staff session. Sign in with the email your owner invited.",
+    "invite_only": "Staff accounts are created by invitation only. Ask the store owner to add you.",
+    "email": "Email",
+    "email_invalid": "Enter a valid email address.",
+    "password": "Password",
+    "password_invalid": "Password must be at least 8 characters.",
+    "submit": "Sign in",
+    "submitting": "Signing in…",
+    "error_invalid": "Email or password is incorrect.",
+    "error_unreachable": "Cannot reach the server. Try again in a moment.",
+    "error_generic": "Sign-in failed. Try again."
+  },
+  "error": {
+    "backend_title": "Cannot load this page",
+    "backend_body": "The server did not answer. Your data is safe — retry, and if it keeps failing check the connection.",
+    "retry": "Retry",
+    "retrying": "Retrying…"
   },
   "settings": {
     "tab_general": "General",
