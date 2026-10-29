@@ -1,0 +1,132 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 800" width="1200" height="800" style="background:#F9FAFB; font-family:'Geist', sans-serif;">
+  <style>
+    .card { fill:#FFFFFF; stroke:#E5E7EB; stroke-width:1; rx:8px; }
+    .title { font-size: 22px; font-weight: 700; fill: #111827; }
+    .tab { font-size: 13px; font-weight: 500; fill: #6B7280; }
+    .tab-active { font-size: 13px; font-weight: 600; fill: #111827; }
+    .badge-active { fill: #DCFCE7; stroke: #86EFAC; }
+    .badge-active-t { fill: #15803D; font-size: 11px; font-weight: 600; }
+    .badge-draft { fill: #F3F4F6; stroke: #D1D5DB; }
+    .badge-draft-t { fill: #4B5563; font-size: 11px; font-weight: 600; }
+    .mono { font-family: monospace; font-size: 12px; fill: #6B7280; }
+  </style>
+
+  <!-- Top Action Header -->
+  <text x="32" y="44" class="title">Product Catalog</text>
+  <text x="32" y="66" font-size="13" fill="#6B7280">Manage products, multi-attribute variants, inventory levels, and media</text>
+
+  <!-- Action CTAs -->
+  <rect x="880" y="32" width="80" height="36" rx="6" fill="#FFFFFF" stroke="#E5E7EB" />
+  <text x="898" y="55" font-size="13" fill="#374151" font-weight="500">Export</text>
+
+  <rect x="970" y="32" width="80" height="36" rx="6" fill="#FFFFFF" stroke="#E5E7EB" />
+  <text x="988" y="55" font-size="13" fill="#374151" font-weight="500">Import</text>
+
+  <rect x="1060" y="32" width="108" height="36" rx="6" fill="#0F172A" />
+  <text x="1075" y="55" font-size="13" fill="#FFFFFF" font-weight="600">+ Add Product</text>
+
+  <!-- Main Table Card Container -->
+  <rect x="32" y="90" width="1136" height="630" class="card" />
+
+  <!-- Filter & Tab Toolbar -->
+  <!-- Status Tabs -->
+  <text x="56" y="125" class="tab-active">All (142)</text>
+  <line x1="56" y1="135" x2="106" y2="135" stroke="#0F172A" stroke-width="2" />
+
+  <text x="130" y="125" class="tab">Active (128)</text>
+  <text x="214" y="125" class="tab">Draft (9)</text>
+  <text x="280" y="125" class="tab">Archived (5)</text>
+
+  <line x1="32" y1="140" x2="1168" y2="140" stroke="#E5E7EB" />
+
+  <!-- Search & Filter Controls -->
+  <rect x="56" y="156" width="420" height="36" rx="6" fill="#F9FAFB" stroke="#E5E7EB" />
+  <circle cx="76" cy="174" r="5" stroke="#9CA3AF" stroke-width="1.5" fill="none" />
+  <text x="92" y="179" font-size="13" fill="#9CA3AF">Search product title, SKU, or vendor...</text>
+
+  <rect x="490" y="156" width="110" height="36" rx="6" fill="#FFFFFF" stroke="#E5E7EB" />
+  <text x="504" y="179" font-size="13" fill="#374151">Vendor: All ▾</text>
+
+  <rect x="612" y="156" width="130" height="36" rx="6" fill="#FFFFFF" stroke="#E5E7EB" />
+  <text x="626" y="179" font-size="13" fill="#374151">Type: Apparel ▾</text>
+
+  <rect x="754" y="156" width="120" height="36" rx="6" fill="#FFFFFF" stroke="#E5E7EB" />
+  <text x="768" y="179" font-size="13" fill="#374151">More Filters (1) ▾</text>
+
+  <!-- TABLE HEADER -->
+  <rect x="32" y="206" width="1136" height="40" fill="#F9FAFB" />
+  <line x1="32" y1="246" x2="1168" y2="246" stroke="#E5E7EB" />
+  <rect x="56" y="218" width="16" height="16" rx="3" fill="#FFFFFF" stroke="#9CA3AF" />
+  
+  <text x="96" y="231" font-size="11" font-weight="600" fill="#6B7280">PRODUCT</text>
+  <text x="460" y="231" font-size="11" font-weight="600" fill="#6B7280">STATUS</text>
+  <text x="580" y="231" font-size="11" font-weight="600" fill="#6B7280">INVENTORY (ALL WAREHOUSES)</text>
+  <text x="820" y="231" font-size="11" font-weight="600" fill="#6B7280">VARIANTS</text>
+  <text x="940" y="231" font-size="11" font-weight="600" fill="#6B7280">PRICE (VND)</text>
+  <text x="1100" y="231" font-size="11" font-weight="600" fill="#6B7280">ACTIONS</text>
+
+  <!-- TABLE ROW 1 (Selected) -->
+  <rect x="32" y="246" width="1136" height="64" fill="#EFF6FF" />
+  <rect x="56" y="270" width="16" height="16" rx="3" fill="#2563EB" />
+  <!-- Media Thumbnail -->
+  <rect x="96" y="258" width="40" height="40" rx="6" fill="#E5E7EB" stroke="#D1D5DB" />
+  <text x="111" y="283" font-size="12" fill="#9CA3AF">IMG</text>
+  <text x="150" y="275" font-size="14" font-weight="600" fill="#111827">Oversized Heavyweight Hoodie</text>
+  <text x="150" y="293" class="mono">Vendor: Studio Core • Tag: Winter 2026</text>
+  <rect x="460" y="267" width="58" height="22" rx="4" class="badge-active" />
+  <text x="472" y="282" class="badge-active-t">Active</text>
+  <text x="580" y="282" font-size="13" font-weight="600" fill="#15803D">142 in stock (across 3 locations)</text>
+  <text x="820" y="282" font-size="13" fill="#374151">6 variants (2 options)</text>
+  <text x="940" y="282" font-size="13" font-weight="600" fill="#111827">490,000 ₫ - 550,000 ₫</text>
+  <text x="1120" y="282" font-size="16" fill="#6B7280">•••</text>
+
+  <!-- TABLE ROW 2 -->
+  <rect x="32" y="310" width="1136" height="64" fill="#FFFFFF" />
+  <line x1="32" y1="374" x2="1168" y2="374" stroke="#F3F4F6" />
+  <rect x="56" y="334" width="16" height="16" rx="3" fill="#FFFFFF" stroke="#9CA3AF" />
+  <rect x="96" y="322" width="40" height="40" rx="6" fill="#E5E7EB" stroke="#D1D5DB" />
+  <text x="111" y="347" font-size="12" fill="#9CA3AF">IMG</text>
+  <text x="150" y="339" font-size="14" font-weight="600" fill="#111827">Canvas Daily Tote Bag</text>
+  <text x="150" y="357" class="mono">Vendor: Pack Studio • Tag: Accessories</text>
+  <rect x="460" y="331" width="58" height="22" rx="4" class="badge-active" />
+  <text x="472" y="346" class="badge-active-t">Active</text>
+  <text x="580" y="346" font-size="13" font-weight="600" fill="#B45309">4 in stock (Low Stock)</text>
+  <text x="820" y="346" font-size="13" fill="#374151">2 variants</text>
+  <text x="940" y="346" font-size="13" font-weight="600" fill="#111827">180,000 ₫</text>
+  <text x="1120" y="346" font-size="16" fill="#6B7280">•••</text>
+
+  <!-- TABLE ROW 3 (Draft) -->
+  <rect x="32" y="374" width="1136" height="64" fill="#FFFFFF" />
+  <line x1="32" y1="438" x2="1168" y2="438" stroke="#F3F4F6" />
+  <rect x="56" y="398" width="16" height="16" rx="3" fill="#FFFFFF" stroke="#9CA3AF" />
+  <rect x="96" y="386" width="40" height="40" rx="6" fill="#E5E7EB" stroke="#D1D5DB" />
+  <text x="111" y="411" font-size="12" fill="#9CA3AF">IMG</text>
+  <text x="150" y="403" font-size="14" font-weight="600" fill="#111827">Vintage Leather Cardholder</text>
+  <text x="150" y="421" class="mono">Vendor: Craft Co • Tag: Leather, Minimal</text>
+  <rect x="460" y="395" width="58" height="22" rx="4" class="badge-draft" />
+  <text x="474" y="410" class="badge-draft-t">Draft</text>
+  <text x="580" y="410" font-size="13" fill="#6B7280">0 in stock (Unpublished)</text>
+  <text x="820" y="410" font-size="13" fill="#374151">1 variant</text>
+  <text x="940" y="410" font-size="13" font-weight="600" fill="#111827">250,000 ₫</text>
+  <text x="1120" y="410" font-size="16" fill="#6B7280">•••</text>
+
+  <!-- PAGINATION FOOTER -->
+  <rect x="32" y="670" width="1136" height="50" fill="#F9FAFB" rx="8" />
+  <text x="56" y="700" font-size="13" fill="#6B7280">Showing 1 to 20 of 142 items</text>
+  <rect x="980" y="680" width="70" height="30" rx="4" fill="#FFFFFF" stroke="#D1D5DB" />
+  <text x="998" y="700" font-size="12" fill="#6B7280">&lt; Prev</text>
+  <rect x="1060" y="680" width="70" height="30" rx="4" fill="#FFFFFF" stroke="#D1D5DB" />
+  <text x="1078" y="700" font-size="12" fill="#111827" font-weight="600">Next &gt;</text>
+
+  <!-- FLOATING BULK DOCK (Bottom Viewport) -->
+  <g transform="translate(360, 725)">
+    <rect x="0" y="0" width="480" height="48" rx="24" fill="#0F172A" filter="drop-shadow(0 4px 6px rgba(0,0,0,0.3))" />
+    <circle cx="28" cy="24" r="10" fill="#2563EB" />
+    <text x="25" y="28" font-size="11" font-weight="bold" fill="#FFFFFF">1</text>
+    <text x="48" y="29" font-size="13" font-weight="600" fill="#FFFFFF">Selected 1 product</text>
+    <line x1="170" y1="12" x2="170" y2="36" stroke="#334155" />
+    <text x="186" y="29" font-size="13" fill="#CBD5E1">Set Active</text>
+    <text x="266" y="29" font-size="13" fill="#CBD5E1">Add to Collection</text>
+    <text x="400" y="29" font-size="13" font-weight="600" fill="#F87171">Delete</text>
+  </g>
+</svg>

@@ -1,0 +1,149 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 850" width="1200" height="850" style="background:#F9FAFB; font-family:'Geist', sans-serif;">
+  <style>
+    .card { fill:#FFFFFF; stroke:#E5E7EB; stroke-width:1; rx:8px; }
+    .title { font-size: 22px; font-weight: 700; fill: #111827; }
+    .card-title { font-size: 16px; font-weight: 600; fill: #111827; }
+    .role-badge { fill: #EFF6FF; stroke: #BFDBFE; rx: 4px; }
+    .role-t { fill: #1E40AF; font-size: 11px; font-weight: 600; }
+    .check { fill: #15803D; font-size: 14px; font-weight: bold; text-anchor: middle; }
+    .cross { fill: #9CA3AF; font-size: 12px; text-anchor: middle; }
+  </style>
+
+  <!-- Header -->
+  <text x="32" y="44" class="title">Staff Accounts &amp; RBAC Governance</text>
+  <text x="32" y="66" font-size="13" fill="#6B7280">Manage merchant access boundaries, session security, and role permissions</text>
+
+  <rect x="1020" y="32" width="148" height="36" rx="6" fill="#0F172A" />
+  <text x="1038" y="55" font-size="13" fill="#FFFFFF" font-weight="600">+ Invite Staff Member</text>
+
+  <!-- SECTION 1: Active Staff Members Table -->
+  <rect x="32" y="90" width="1136" height="280" class="card" />
+  <text x="56" y="122" class="card-title">Active Organization Staff</text>
+  <line x1="32" y1="140" x2="1168" y2="140" stroke="#E5E7EB" />
+
+  <!-- Table Header -->
+  <rect x="32" y="141" width="1136" height="34" fill="#F9FAFB" />
+  <text x="56" y="162" font-size="11" font-weight="600" fill="#6B7280">STAFF MEMBER</text>
+  <text x="320" y="162" font-size="11" font-weight="600" fill="#6B7280">ROLE</text>
+  <text x="480" y="162" font-size="11" font-weight="600" fill="#6B7280">LOCATION ACCESS</text>
+  <text x="700" y="162" font-size="11" font-weight="600" fill="#6B7280">TWO-FACTOR (2FA)</text>
+  <text x="880" y="162" font-size="11" font-weight="600" fill="#6B7280">LAST ACTIVE</text>
+  <text x="1080" y="162" font-size="11" font-weight="600" fill="#6B7280">ACTIONS</text>
+
+  <!-- Staff Row 1: Owner -->
+  <line x1="32" y1="175" x2="1168" y2="175" stroke="#E5E7EB" />
+  <circle cx="70" cy="202" r="14" fill="#E5E7EB" />
+  <text x="63" y="206" font-size="11" font-weight="bold" fill="#374151">JD</text>
+  <text x="96" y="198" font-size="13" font-weight="600" fill="#111827">John Doe</text>
+  <text x="96" y="214" font-size="11" fill="#6B7280">john.doe@filixer.shop</text>
+  <rect x="320" y="190" width="60" height="22" rx="4" fill="#0F172A" />
+  <text x="332" y="205" fill="#FFFFFF" font-size="11" font-weight="600">Owner</text>
+  <text x="480" y="204" font-size="13" fill="#111827">All Locations (Global)</text>
+  <text x="700" y="204" font-size="13" fill="#15803D" font-weight="600">✓ Enabled</text>
+  <text x="880" y="204" font-size="13" fill="#374151">Now (Active)</text>
+  <text x="1080" y="204" font-size="13" fill="#6B7280">Edit</text>
+
+  <!-- Staff Row 2: Fulfillment -->
+  <line x1="32" y1="230" x2="1168" y2="230" stroke="#F3F4F6" />
+  <circle cx="70" cy="256" r="14" fill="#E5E7EB" />
+  <text x="63" y="260" font-size="11" font-weight="bold" fill="#374151">NV</text>
+  <text x="96" y="252" font-size="13" font-weight="600" fill="#111827">Nguyen Van Warehouse</text>
+  <text x="96" y="268" font-size="11" fill="#6B7280">van.nguyen@filixer.shop</text>
+  <rect x="320" y="244" width="82" height="22" rx="4" class="role-badge" />
+  <text x="328" y="259" class="role-t">Fulfillment</text>
+  <text x="480" y="258" font-size="13" fill="#111827">Warehouse District 1</text>
+  <text x="700" y="258" font-size="13" fill="#B45309">SMS Pending</text>
+  <text x="880" y="258" font-size="13" fill="#374151">Today, 11:30</text>
+  <text x="1080" y="258" font-size="13" fill="#2563EB">Edit</text>
+
+  <!-- Staff Row 3: Marketing -->
+  <line x1="32" y1="284" x2="1168" y2="284" stroke="#F3F4F6" />
+  <circle cx="70" cy="310" r="14" fill="#E5E7EB" />
+  <text x="63" y="314" font-size="11" font-weight="bold" fill="#374151">LH</text>
+  <text x="96" y="306" font-size="13" font-weight="600" fill="#111827">Le Thi Marketing</text>
+  <text x="96" y="322" font-size="11" fill="#6B7280">thi.le@filixer.shop</text>
+  <rect x="320" y="298" width="76" height="22" rx="4" fill="#FEF3C7" />
+  <text x="330" y="313" fill="#B45309" font-size="11" font-weight="600">Marketing</text>
+  <text x="480" y="312" font-size="13" fill="#111827">None (HQ Office)</text>
+  <text x="700" y="312" font-size="13" fill="#15803D" font-weight="600">✓ Enabled</text>
+  <text x="880" y="312" font-size="13" fill="#374151">Yesterday</text>
+  <text x="1080" y="312" font-size="13" fill="#2563EB">Edit</text>
+
+  <!-- SECTION 2: Granular Role Permission Matrix Visualizer -->
+  <rect x="32" y="390" width="1136" height="430" class="card" />
+  <text x="56" y="422" class="card-title">Role Permission Boundary Matrix (Strictly Enforced in oRPC Middleware)</text>
+  <line x1="32" y1="440" x2="1168" y2="440" stroke="#E5E7EB" />
+
+  <!-- Matrix Header -->
+  <rect x="32" y="441" width="1136" height="36" fill="#F9FAFB" />
+  <text x="56" y="464" font-size="11" font-weight="600" fill="#6B7280">FUNCTIONAL CAPABILITY DOMAIN</text>
+  <text x="480" y="464" font-size="11" font-weight="700" fill="#0F172A" text-anchor="middle">OWNER</text>
+  <text x="660" y="464" font-size="11" font-weight="700" fill="#2563EB" text-anchor="middle">STORE MANAGER</text>
+  <text x="840" y="464" font-size="11" font-weight="700" fill="#059669" text-anchor="middle">FULFILLMENT AGENT</text>
+  <text x="1020" y="464" font-size="11" font-weight="700" fill="#D97706" text-anchor="middle">MARKETING SPECIALIST</text>
+
+  <!-- Matrix Rows -->
+  <!-- 1. Catalog -->
+  <line x1="32" y1="477" x2="1168" y2="477" stroke="#E5E7EB" />
+  <text x="56" y="498" font-size="13" font-weight="500" fill="#111827">Product Catalog &amp; Variant Pricing Override</text>
+  <text x="480" y="498" class="check">✓</text>
+  <text x="660" y="498" class="check">✓</text>
+  <text x="840" y="498" class="cross">—</text>
+  <text x="1020" y="498" class="cross">Read Only</text>
+
+  <!-- 2. Inventory Adjustment -->
+  <line x1="32" y1="514" x2="1168" y2="514" stroke="#F3F4F6" />
+  <text x="56" y="535" font-size="13" font-weight="500" fill="#111827">Multi-Warehouse Inventory Stock Count Adjustments</text>
+  <text x="480" y="535" class="check">✓</text>
+  <text x="660" y="535" class="check">✓</text>
+  <text x="840" y="535" class="check">✓ (Assigned Location)</text>
+  <text x="1020" y="535" class="cross">—</text>
+
+  <!-- 3. Order Management & Packing -->
+  <line x1="32" y1="551" x2="1168" y2="551" stroke="#F3F4F6" />
+  <text x="56" y="572" font-size="13" font-weight="500" fill="#111827">Order Dispatch, Split-Shipment &amp; Tracking Assignment</text>
+  <text x="480" y="572" class="check">✓</text>
+  <text x="660" y="572" class="check">✓</text>
+  <text x="840" y="572" class="check">✓</text>
+  <text x="1020" y="572" class="cross">—</text>
+
+  <!-- 4. Refunds -->
+  <line x1="32" y1="588" x2="1168" y2="588" stroke="#F3F4F6" />
+  <text x="56" y="609" font-size="13" font-weight="500" fill="#111827">Financial Refunds &amp; Payment Reversals</text>
+  <text x="480" y="609" class="check">✓</text>
+  <text x="660" y="609" class="check">✓</text>
+  <text x="840" y="609" class="cross">—</text>
+  <text x="1020" y="609" class="cross">—</text>
+
+  <!-- 5. Discounts -->
+  <line x1="32" y1="625" x2="1168" y2="625" stroke="#F3F4F6" />
+  <text x="56" y="646" font-size="13" font-weight="500" fill="#111827">Discount Vouchers &amp; Campaign Banners Creation</text>
+  <text x="480" y="646" class="check">✓</text>
+  <text x="660" y="646" class="check">✓</text>
+  <text x="840" y="646" class="cross">—</text>
+  <text x="1020" y="646" class="check">✓</text>
+
+  <!-- 6. Store Settings & Gateways -->
+  <line x1="32" y1="662" x2="1168" y2="662" stroke="#F3F4F6" />
+  <text x="56" y="683" font-size="13" font-weight="500" fill="#111827">Store Configuration, VNPay Keys &amp; Tax Zones</text>
+  <text x="480" y="683" class="check">✓</text>
+  <text x="660" y="683" class="cross">—</text>
+  <text x="840" y="683" class="cross">—</text>
+  <text x="1020" y="683" class="cross">—</text>
+
+  <!-- 7. Staff Management -->
+  <line x1="32" y1="699" x2="1168" y2="699" stroke="#F3F4F6" />
+  <text x="56" y="720" font-size="13" font-weight="500" fill="#111827">Staff Account Invitation &amp; Role Revocation</text>
+  <text x="480" y="720" class="check">✓</text>
+  <text x="660" y="720" class="cross">—</text>
+  <text x="840" y="720" class="cross">—</text>
+  <text x="1020" y="720" class="cross">—</text>
+
+  <!-- 8. Audit Logs -->
+  <line x1="32" y1="736" x2="1168" y2="736" stroke="#F3F4F6" />
+  <text x="56" y="757" font-size="13" font-weight="500" fill="#111827">Immutable Audit Trail Ledger Inspection</text>
+  <text x="480" y="757" class="check">✓</text>
+  <text x="660" y="757" class="check">✓</text>
+  <text x="840" y="757" class="cross">—</text>
+  <text x="1020" y="757" class="cross">—</text>
+</svg>

@@ -1,0 +1,289 @@
+# Shop Admin (Shopify-like) Implementation Plan
+
+> **For agentic workers:** REQUIRED SUB-SKILL: Use `superpowers:subagent-driven-development` (recommended) or `superpowers:executing-plans` to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
+
+**Goal:** Build a production-ready, full-featured Shopify-like Shop Administration Web Application (catalog, inventory, orders, fulfillment, customers, discounts/vouchers, marketing campaigns, shipping, tax, payments, staff RBAC, store settings, and real-time dashboard analytics) grounded strictly in the repository's modern TypeScript tech stack.
+
+**Architecture:** Fullstack TypeScript architecture with TanStack Start SSR & file-based routing; typed data-fetching and RPC mutations via oRPC with Zod schema validation; relational data persistence with Drizzle ORM on PostgreSQL; session and role-based access control via better-auth; modular feature architecture in `src/features/<name>/` adhering strictly to the Anti-useState / Anti-useEffect and single-context patterns; styled using Tailwind CSS v4 and shadcn/ui (Base UI + Nova preset); unit-tested with Vitest and `@testing-library/react`.
+
+**Tech Stack:**
+
+- Runtime & Package Manager: Bun v1.4+
+- Framework & Routing: TanStack Start, TanStack Router (file-based), TanStack Query
+- UI & Design System: React 19, shadcn/ui (`base-nova` preset, `@base-ui/react`), Tailwind CSS v4, Lucide Icons, Geist font
+- State Management: URL search params (filters, pagination, modal state) + TanStack Query cache + Feature Context
+- Backend & API: oRPC (`@orpc/server`, `@orpc/client`, `@orpc/tanstack-query`, `@orpc/zod`), Zod v4
+- Database & ORM: PostgreSQL (`pg`), Drizzle ORM (`drizzle-orm`, `drizzle-kit`)
+- Authentication & AuthZ: better-auth (`better-auth/tanstack-start`) with RBAC plugin
+- Testing & Quality: Vitest v5, jsdom, `@testing-library/react`, ESLint v9, Prettier v3
+
+**Spec:** `.claude/specs/shop-admin-brd.md` (authored by BA)
+
+## Global Constraints
+
+- **Zero Hallucination & Live Verification**: Verify all libraries, APIs, and CLI commands against local documentation or live official sources. Cite exact URLs and dates for third-party behavior.
+- **Role Isolation**: No code modification in `src/**` by PM or BA. Implementation is reserved for Dev agents (Frontend, Backend, QC, Designer).
+- **Branch & Merge Policy**: All changes must be delivered on feature branches (`feature/<phase>-<task-id>`) and merged via reviewed PR into `main`. No direct commits to `main`.
+- **Repo Gate Standard**: Every task must pass `bun run verify` (`check && lint && build && test`) plus `bun run ui:gate` for UI components with actual command output pasted as evidence.
+- **Anti-useState / Anti-useEffect**: No redundant state or synchronization effects. URL parameters must drive table pagination, filters, sorting, search queries, and modal states (`action` + `current`).
+- **Feature Module Standard**: Follow `src/features/<feature_name>/` layout strictly: `index.tsx`, `context/index.tsx`, `components/`, and `__test__/` with context mocking under 30ms execution.
+- **Component Declaration Order**: Top-to-bottom layout: Imports -> Constants outside -> Component signature (arrow function) -> useState -> Custom hooks -> Derived/useMemo -> useQuery/useMutation -> Event handlers -> useEffect (if non-derivable) -> JSX return.
+- **ES6 Arrow Functions Only**: No `function` declarations for components, hooks, or handlers.
+- **Internationalization (i18n)**: All user-facing strings must have matching `en` and `vi` key pairs.
+
+---
+
+## 1. Executive Summary & Domain Scope
+
+The Shop Admin application empowers store operators, inventory clerks, fulfillment teams, and marketing staff to manage an online commerce business with end-to-end operational visibility.
+
+### 1.1 In-Scope Domains
+
+1. **Repository & Infrastructure Baseline (Phase 0)**: Git repository init, gate automation, environment parity, DB migration baseline, seed data.
+2. **Store Configuration & Staff RBAC (Phase 1)**: Store profile, multi-currency/locale configurations, staff accounts, roles (`Owner`, `Manager`, `Fulfillment`, `Marketing`), session management.
+3. **Product Catalog & Media (Phase 2)**: Products, multi-dimensional options (Color, Size, Material), variants with auto-SKU generation, barcode, tiered pricing, media gallery.
+4. **Collections & Smart Categorization (Phase 3)**: Manual collections and automated smart collections based on product tags, price ranges, and vendor rules.
+5. **Multi-Location Inventory Management (Phase 4)**: Warehouses/locations, multi-location stock tracking, stock adjustments (damaged, received, counted), transfer logs, low-stock thresholds.
+6. **Customers & Segment Management (Phase 5)**: Customer directory, addresses, purchase history, order volume metrics, customer tags.
+7. **Discounts & Promotions Engine (Phase 6)**: Voucher codes, automatic discounts, percentage/fixed/free-shipping rules, minimum order spend, total and per-user usage limits, scheduling windows.
+8. **Orders & Fulfillment Lifecycle (Phase 7)**: Order creation/drafts, order state machine (`Draft` -> `Pending` -> `Paid` -> `Partially Fulfilled` -> `Fulfilled` -> `Cancelled`), line item packing, tracking numbers, refunds and inventory restocking.
+9. **Shipping, Tax & Payment Gateways (Phase 8)**: Shipping zones, weight/price calculation rules, regional tax brackets, payment provider configuration (VNPay, COD, Bank Transfer/VietQR; Stripe out of MVP scope).
+10. **Marketing Campaigns & Banners (Phase 9)**: Campaign scheduler, promotional banner placement, marketing webhook hooks.
+11. **Dashboard Analytics & Audit Logging (Phase 10)**: Real-time sales, order volume, AOV, top products, low stock alerts, administrative action audit trail.
+12. **Production Readiness & Hardening (Phase 11)**: Performance benchmarking, a11y compliance, payload budgets, DB indexes, seed data verification.
+
+---
+
+## 2. Technical Architecture & Invariant Rules
+
+### 2.1 Database & Data Layer
+
+- **ORM**: Drizzle ORM with PostgreSQL client `pg`.
+- **Schema Location**: All entities defined in `src/db/schema.ts` (or modular schema directory if split in Phase 0).
+- **Naming Conventions**: `snake_case` for database table and column names; `camelCase` for TypeScript schema exports.
+- **Integrity**: Enforce foreign keys with `onDelete: 'cascade'` or `onDelete: 'restrict'` explicitly; index all foreign keys and search query columns (`status`, `created_at`, `sku`, `email`, `code`).
+
+### 2.2 API Layer (oRPC)
+
+- **Directory**: `src/orpc/router/` containing modular procedure files:
+  - `src/orpc/router/store.ts`
+  - `src/orpc/router/auth.ts`
+  - `src/orpc/router/products.ts`
+  - `src/orpc/router/collections.ts`
+  - `src/orpc/router/inventory.ts`
+  - `src/orpc/router/customers.ts`
+  - `src/orpc/router/discounts.ts`
+  - `src/orpc/router/orders.ts`
+  - `src/orpc/router/shipping-tax.ts`
+  - `src/orpc/router/campaigns.ts`
+  - `src/orpc/router/analytics.ts`
+- **Validation**: Strict Zod v4 schemas for all procedure inputs and outputs.
+- **Middleware**: Guarded procedures via `authed` and `admin` / role-based middleware (`src/orpc/router/base.ts`).
+- **Error Codes**: Throws standardized `ORPCError` with codes: `UNAUTHORIZED`, `FORBIDDEN`, `NOT_FOUND`, `CONFLICT`, `BAD_REQUEST`, `INTERNAL_SERVER_ERROR`.
+
+### 2.3 Routing & UI Layer
+
+- **Routes**: Thin TanStack Router files in `src/routes/`:
+  - `src/routes/_authed.tsx` (Root authenticated shell with sidebar, header, role context)
+  - `src/routes/_authed/index.tsx` (Dashboard)
+  - `src/routes/_authed/products/index.tsx`, `products/$id.tsx`, `products/new.tsx`
+  - `src/routes/_authed/collections/index.tsx`
+  - `src/routes/_authed/inventory/index.tsx`
+  - `src/routes/_authed/orders/index.tsx`, `orders/$id.tsx`
+  - `src/routes/_authed/customers/index.tsx`, `customers/$id.tsx`
+  - `src/routes/_authed/discounts/index.tsx`, `discounts/new.tsx`
+  - `src/routes/_authed/campaigns/index.tsx`
+  - `src/routes/_authed/settings/index.tsx`
+- **Data Hydration**: Route loaders prefetch data via `queryClient.ensureQueryData(orpc.<domain>.<method>.queryOptions(...))`.
+- **Feature Modules**: Business logic, forms, modals, tables, and unit tests live under `src/features/<domain>/`.
+
+---
+
+## 3. Phase Breakdown & Milestones
+
+### Phase 0: Engineering Foundation, Git Strategy & Baseline Verification Gate
+
+- **Objective**: Establish a clean repository baseline, git version control, verify scripts, install missing dependencies, configure environment contracts, setup Drizzle migration and seed runners.
+- **Prerequisites**: Existing template scaffold in `/home/spotless/Repositories/filixer-shop-admin`.
+- **Deliverables**:
+  - Initialized Git repository on `main` branch with clean git status.
+  - `package.json` scripts: `verify` (`bun run check && bun run lint && bun run build && bun run test`) and `ui:gate`.
+  - Resolved `node_modules` via `bun install` passing `bun run verify` with Exit 0.
+  - Complete `.env.example` (including all `DATABASE_*`, `BETTER_AUTH_*`, `S3_*`, and `VNPAY_*` variable keys) and validated `src/env.ts` (enforcing strict runtime separation: server vars from `process.env`, client vars from `import.meta.env` with `VITE_` prefix, and fail-fast validation on missing secrets).
+  - Baseline migration & seed script for store initialization.
+- **Gate Criteria**: `bun run verify` exits with code 0; `git status` clean.
+
+### Phase 1: Store Setup, RBAC & Admin Layout Shell
+
+- **Objective**: Configure store metadata, better-auth session integration, role-based access control, responsive layout shell (collapsible sidebar, command menu, breadcrumbs, user profile dropdown).
+- **Prerequisites**: Phase 0 completed.
+- **Deliverables**:
+  - Drizzle schema & migrations for `stores`, `staff_profiles`, `roles_permissions`.
+  - oRPC router for store settings and staff management.
+  - Layout components: `Sidebar`, `Header`, `Breadcrumbs`, `UserMenu`.
+  - Route guard `src/routes/_authed.tsx` enforcing authenticated session and role checks.
+- **Gate Criteria**: `bun run verify` exits with code 0; unit tests for layout and auth guards pass.
+
+### Phase 2: Catalog Management (Products, Options, Variants, SKUs, Media)
+
+- **Objective**: Implement comprehensive product catalog supporting multiple options (e.g. Size, Color), matrix variant generation, barcode/SKU tracking, pricing, and media asset associations.
+- **Prerequisites**: Phase 1 completed.
+- **Deliverables**:
+  - Drizzle tables: `products`, `product_options`, `product_option_values`, `product_variants`, `product_media`.
+  - oRPC procedures: `listProducts`, `getProduct`, `createProduct`, `updateProduct`, `deleteProduct`, `generateVariantsMatrix`.
+  - Feature UI: `src/features/products/` with TanStack Table list, URL-based filtering, multi-step create/edit product form, variant matrix generator.
+  - Unit tests in `src/features/products/__test__/`.
+- **Gate Criteria**: `bun run verify` exits with code 0; variant permutation logic passes all edge cases.
+
+### Phase 3: Collections & Categorization
+
+- **Objective**: Enable categorization via manual collections and automated/smart rules (e.g., product tag equals "Summer", price greater than 50).
+- **Prerequisites**: Phase 2 completed.
+- **Deliverables**:
+  - Drizzle tables: `collections`, `collection_products`, `collection_rules`.
+  - oRPC procedures: `listCollections`, `getCollection`, `createCollection`, `updateCollection`, `deleteCollection`.
+  - Feature UI: `src/features/collections/` supporting manual product pickers and dynamic rule builders.
+  - Unit tests in `src/features/collections/__test__/`.
+- **Gate Criteria**: `bun run verify` exits with code 0.
+
+### Phase 4: Multi-Location Inventory & Stock Adjustments
+
+- **Objective**: Support multi-warehouse/location stock tracking, inventory adjustments with audit reasons (received, damaged, inventory count), and low stock alert thresholds.
+- **Prerequisites**: Phase 2 completed.
+- **Deliverables**:
+  - Drizzle tables: `locations`, `inventory_levels`, `inventory_transfers`, `inventory_adjustment_logs`.
+  - oRPC procedures: `listInventory`, `updateStockLevel`, `transferStock`, `listLocations`.
+  - Feature UI: `src/features/inventory/` with bulk stock editor and adjustment dialogs.
+  - Unit tests in `src/features/inventory/__test__/`.
+- **Gate Criteria**: `bun run verify` exits with code 0; stock balances never become negative unless backordering is explicitly enabled.
+
+### Phase 5: Customers & Address Management
+
+- **Objective**: Manage customer directory, address books, purchase history aggregates, customer tags, and notes.
+- **Prerequisites**: Phase 1 completed.
+- **Deliverables**:
+  - Drizzle tables: `customers`, `customer_addresses`, `customer_notes`.
+  - oRPC procedures: `listCustomers`, `getCustomer`, `createCustomer`, `updateCustomer`.
+  - Feature UI: `src/features/customers/` with customer detail drawer, timeline of orders, and search filters.
+  - Unit tests in `src/features/customers/__test__/`.
+- **Gate Criteria**: `bun run verify` exits with code 0.
+
+### Phase 6: Discounts & Vouchers Engine
+
+- **Objective**: Implement promo codes and automatic discount engine supporting percentage, fixed amounts, free shipping, minimum order spend, usage caps, and scheduling.
+- **Prerequisites**: Phase 2, Phase 5 completed.
+- **Deliverables**:
+  - Drizzle tables: `discounts`, `discount_rules`, `discount_usage_records`.
+  - oRPC procedures: `listDiscounts`, `getDiscount`, `createDiscount`, `updateDiscount`, `validateDiscountCode`.
+  - Feature UI: `src/features/discounts/` with promo code generator and rule configuration card.
+  - Unit tests in `src/features/discounts/__test__/`.
+- **Gate Criteria**: `bun run verify` exits with code 0; test suite verifies boundary conditions (expiration, usage limit reached, minimum spend unmet).
+
+### Phase 7: Orders & Fulfillment Lifecycle
+
+- **Objective**: Core order management state machine: draft creation, payment capture, item fulfillment, partial shipments, cancellation, and restocking.
+- **Prerequisites**: Phase 2, Phase 4, Phase 5, Phase 6 completed.
+- **Deliverables**:
+  - Drizzle tables: `orders`, `order_items`, `order_fulfillments`, `order_fulfillment_items`, `order_activity_logs`.
+  - oRPC procedures: `listOrders`, `getOrder`, `createDraftOrder`, `updateOrderStatus`, `fulfillOrderItems`, `cancelOrder`.
+  - Feature UI: `src/features/orders/` with order list, timeline view, fulfillment wizard, packing slip preview.
+  - Unit tests in `src/features/orders/__test__/`.
+- **Gate Criteria**: `bun run verify` exits with code 0; state transitions adhere strictly to allowed state machine graph.
+
+### Phase 8: Shipping Zones, Regional Tax & Payment Gateways Configuration
+
+- **Objective**: Store settings for shipping zones (rates by weight/flat rate), tax calculation rules (inclusive/exclusive), and payment provider credentials.
+- **Prerequisites**: Phase 1, Phase 7 completed.
+- **Deliverables**:
+  - Drizzle tables: `shipping_zones`, `shipping_rates`, `tax_rates`, `payment_gateway_configs`.
+  - oRPC procedures: `getShippingConfig`, `updateShippingConfig`, `getTaxConfig`, `updateTaxConfig`, `getPaymentConfig`, `updatePaymentConfig`.
+  - Feature UI: `src/features/settings/` tabbed configuration forms.
+  - Unit tests in `src/features/settings/__test__/`.
+- **Gate Criteria**: `bun run verify` exits with code 0.
+
+### Phase 9: Marketing Campaigns & Promotional Banners
+
+- **Objective**: Marketing calendar, promotional banner creation with target links, scheduled activation dates, and webhook hooks for external marketing automation.
+- **Prerequisites**: Phase 3, Phase 6 completed.
+- **Deliverables**:
+  - Drizzle tables: `campaigns`, `campaign_banners`.
+  - oRPC procedures: `listCampaigns`, `createCampaign`, `updateCampaign`, `toggleBannerStatus`.
+  - Feature UI: `src/features/campaigns/` with campaign list and visual banner scheduler.
+  - Unit tests in `src/features/campaigns/__test__/`.
+- **Gate Criteria**: `bun run verify` exits with code 0.
+
+### Phase 10: Store Dashboard Analytics & Administrative Audit Trail
+
+- **Objective**: Executive overview dashboard (KPI cards: Gross Sales, Net Sales, Total Orders, Average Order Value, Conversion Rate; interactive charts) and detailed audit logs.
+- **Prerequisites**: Phase 7, Phase 4 completed.
+- **Deliverables**:
+  - Drizzle tables: `audit_logs` (tracking admin entity mutations).
+  - oRPC procedures: `getDashboardMetrics`, `listAuditLogs`.
+  - Feature UI: `src/features/dashboard/` with KPI metrics cards, date-range picker, sales charts, recent orders feed.
+  - Unit tests in `src/features/dashboard/__test__/`.
+- **Gate Criteria**: `bun run verify` exits with code 0; query execution p95 < 200ms on indexed aggregates.
+
+### Phase 11: Production Hardening, Performance Gate & Launch Readiness
+
+- **Objective**: Comprehensive a11y review, payload budget audit, DB indexing & query plan check, seed data verification, and documentation wrap-up.
+- **Prerequisites**: All previous phases completed.
+- **Deliverables**:
+  - Production build audit (`bun run build`).
+  - Bundle size and payload budget report.
+  - Database indexing verification script (`EXPLAIN ANALYZE` on critical queries).
+  - Complete README and deployment runbook.
+- **Gate Criteria**: Full `bun run verify` PASS, zero ESLint/TypeScript warnings, test coverage > 85% on feature business logic.
+
+---
+
+## 4. Critical Path & Dependency Graph
+
+```
+Phase 0: Engineering Foundation & Git Setup (BLOCKING ALL)
+   │
+   ▼
+Phase 1: Store Setup & Staff RBAC
+   │
+   ├───► Phase 2: Catalog & Media ───────► Phase 3: Collections
+   │        │                                    │
+   │        ├───► Phase 4: Inventory & Locations  │
+   │        │                                    ▼
+   │        ▼                              Phase 9: Campaigns
+   ├───► Phase 5: Customers
+   │        │
+   │        ▼
+   ├───► Phase 6: Discounts & Vouchers
+   │        │
+   │        ▼
+   └─────► Phase 7: Orders & Fulfillment
+            │
+            ├───► Phase 8: Shipping, Tax, Payments
+            │
+            ▼
+         Phase 10: Dashboard Analytics & Audit Trail
+            │
+            ▼
+         Phase 11: Production Hardening & Release Gate
+```
+
+---
+
+## 5. Risk Assessment & Mitigations
+
+| Risk                                                                                 | Impact | Likelihood | Mitigation Strategy                                                                                     |
+| ------------------------------------------------------------------------------------ | ------ | ---------- | ------------------------------------------------------------------------------------------------------- |
+| Variant explosion (e.g. 5 options x 10 values = 10,000 variants) crashing browser UI | High   | Medium     | Enforce maximum 3 option dimensions and 100 variants per product cap; paginate variant table in UI.     |
+| Inconsistent inventory counts during concurrent order fulfillments                   | High   | Medium     | Use PostgreSQL row-level locks (`SELECT FOR UPDATE`) or Drizzle transaction blocks for stock deduction. |
+| Missing `node_modules` and missing verification scripts in scaffold                  | High   | High       | Addressed in Phase 0 (Task 0.2) before any feature development starts.                                  |
+| Over-reliance on component state (`useState`) creating stale UI and cache desync     | Medium | High       | Enforce strict Anti-useState rule; state transitions must be event-driven or URL search param driven.   |
+| Slow full-text search on product catalog and order history                           | Medium | Medium     | Create PostgreSQL B-Tree and GIN indexes (`to_tsvector`) on title, sku, email, and order numbers.       |
+
+---
+
+## 6. Confirmed Architectural Decisions (Locked with User)
+
+1. **Tenancy Model (1a)**: Single-store merchant operations with multi-location physical inventory (`locations`). Multi-tenant SaaS isolation is deferred to enterprise releases.
+2. **Payment Gateways (2c)**: VNPay integration (VNPay QR & Domestic ATM/Card IPN checksum verification) plus manual Cash on Delivery (COD) and Bank Transfer (VietQR). Stripe is explicitly out of scope for MVP.
+3. **Media Storage (3c)**: AWS S3 Presigned URL direct client-side PUT (max 10MB per file, client-side image compression before upload) with Cloudflare R2 / MinIO S3 API compatibility.
+4. **Logistics & Carriers**: Manual entry of carrier name and shipment tracking number in MVP; automated 3PL carrier integrations (GHN, GHTK) scheduled for Phase 2+.
+5. **Catalog Protection**: Hard ceiling of **100 variants per product** (`CreateProductInputSchema.variants.max(100)`) and maximum 3 option dimensions to safeguard browser memory and query performance.

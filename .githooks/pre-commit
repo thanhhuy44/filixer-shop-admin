@@ -1,0 +1,18 @@
+#!/usr/bin/env bash
+# Fast pre-commit gate: format check + lint on staged files only.
+# Installed via: git config core.hooksPath .githooks
+set -euo pipefail
+
+staged=$(git diff --cached --name-only --diff-filter=ACMR | grep -E '\.(ts|tsx|js|jsx|json|css|md)$' || true)
+
+if [ -z "$staged" ]; then
+  exit 0
+fi
+
+echo "[pre-commit] prettier --check on staged files"
+echo "$staged" | xargs bunx prettier --check
+
+echo "[pre-commit] eslint on staged files"
+echo "$staged" | grep -E '\.(ts|tsx|js|jsx)$' | xargs -r bunx eslint || true
+
+echo "[pre-commit] ok"

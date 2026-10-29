@@ -1,0 +1,125 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 800" width="1200" height="800" style="background:#F9FAFB; font-family:'Geist', sans-serif;">
+  <style>
+    .card { fill:#FFFFFF; stroke:#E5E7EB; stroke-width:1; rx:8px; }
+    .title { font-size: 22px; font-weight: 700; fill: #111827; }
+    .label { font-size: 12px; font-weight: 500; fill: #374151; }
+    .tab { font-size: 13px; font-weight: 500; fill: #6B7280; }
+    .tab-active { font-size: 13px; font-weight: 600; fill: #111827; }
+    .mono { font-family: monospace; font-size: 12px; fill: #111827; }
+    .input-box { fill: #FFFFFF; stroke: #8E95A2; stroke-width: 1; rx: 4px; }
+    .drawer { fill: #FFFFFF; stroke: #D1D5DB; stroke-width: 1; filter: drop-shadow(-4px 0 12px rgba(0,0,0,0.15)); }
+  </style>
+
+  <!-- Title & Location Selector -->
+  <text x="32" y="44" class="title">Inventory Stock Orchestration</text>
+  <text x="32" y="66" font-size="13" fill="#6B7280">Track atomic stock levels across multiple physical warehouse locations</text>
+
+  <!-- Location Tabs -->
+  <rect x="32" y="86" width="760" height="42" class="card" />
+  <rect x="36" y="90" width="130" height="34" rx="6" fill="#0F172A" />
+  <text x="50" y="112" fill="#FFFFFF" font-size="12" font-weight="600">All Locations (3)</text>
+  <text x="186" y="112" font-size="12" font-weight="500" fill="#4B5563">Warehouse District 1 (Default)</text>
+  <text x="386" y="112" font-size="12" font-weight="500" fill="#4B5563">Warehouse North</text>
+  <text x="520" y="112" font-size="12" font-weight="500" fill="#4B5563">Central Logistics Hub</text>
+
+  <!-- Main Stock Table (Left 760px) -->
+  <rect x="32" y="140" width="760" height="630" class="card" />
+
+  <!-- Search in Table -->
+  <rect x="48" y="156" width="340" height="34" rx="6" fill="#F9FAFB" stroke="#E5E7EB" />
+  <text x="64" y="178" font-size="12" fill="#9CA3AF">Search product by SKU or name...</text>
+
+  <!-- Table Header -->
+  <rect x="32" y="202" width="760" height="34" fill="#F9FAFB" />
+  <line x1="32" y1="236" x2="792" y2="236" stroke="#E5E7EB" />
+  <text x="52" y="224" font-size="11" font-weight="600" fill="#6B7280">PRODUCT &amp; VARIANT</text>
+  <text x="260" y="224" font-size="11" font-weight="600" fill="#6B7280">SKU</text>
+  <text x="370" y="224" font-size="11" font-weight="600" fill="#6B7280">COMMITTED</text>
+  <text x="470" y="224" font-size="11" font-weight="600" fill="#6B7280">AVAILABLE</text>
+  <text x="580" y="224" font-size="11" font-weight="600" fill="#6B7280">QUICK ADJUST</text>
+  <text x="710" y="224" font-size="11" font-weight="600" fill="#6B7280">STATUS</text>
+
+  <!-- Row 1 (Active/Selected) -->
+  <rect x="32" y="236" width="760" height="56" fill="#EFF6FF" />
+  <text x="52" y="260" font-size="13" font-weight="600" fill="#111827">Oversized Hoodie - Black / M</text>
+  <text x="52" y="278" font-size="11" fill="#6B7280">Warehouse District 1</text>
+  <text x="260" y="268" class="mono">HD-BLK-M</text>
+  <text x="370" y="268" font-size="13" fill="#6B7280">2 units</text>
+  <text x="470" y="268" font-size="13" font-weight="700" fill="#111827">2 units</text>
+  <!-- Inline Delta input -->
+  <g transform="translate(580, 250)">
+    <rect x="0" y="0" width="24" height="28" rx="4" fill="#E5E7EB" />
+    <text x="8" y="19" font-size="14" font-weight="bold">-</text>
+    <rect x="28" y="0" width="40" height="28" class="input-box" />
+    <text x="42" y="19" font-size="13" font-weight="600">2</text>
+    <rect x="72" y="0" width="24" height="28" rx="4" fill="#E5E7EB" />
+    <text x="78" y="19" font-size="14" font-weight="bold">+</text>
+  </g>
+  <rect x="704" y="254" width="70" height="20" rx="4" fill="#FEE2E2" />
+  <text x="710" y="268" fill="#B91C1C" font-size="10" font-weight="600">Low Stock</text>
+
+  <!-- Row 2 -->
+  <line x1="32" y1="292" x2="792" y2="292" stroke="#F3F4F6" />
+  <text x="52" y="320" font-size="13" font-weight="600" fill="#111827">Oversized Hoodie - Black / L</text>
+  <text x="52" y="338" font-size="11" fill="#6B7280">Warehouse District 1</text>
+  <text x="260" y="328" class="mono">HD-BLK-L</text>
+  <text x="370" y="328" font-size="13" fill="#6B7280">0 units</text>
+  <text x="470" y="328" font-size="13" font-weight="700" fill="#15803D">45 units</text>
+  <g transform="translate(580, 310)">
+    <rect x="0" y="0" width="24" height="28" rx="4" fill="#E5E7EB" />
+    <text x="8" y="19" font-size="14" font-weight="bold">-</text>
+    <rect x="28" y="0" width="40" height="28" class="input-box" />
+    <text x="38" y="19" font-size="13" font-weight="600">45</text>
+    <rect x="72" y="0" width="24" height="28" rx="4" fill="#E5E7EB" />
+    <text x="78" y="19" font-size="14" font-weight="bold">+</text>
+  </g>
+  <rect x="704" y="314" width="60" height="20" rx="4" fill="#DCFCE7" />
+  <text x="715" y="328" fill="#15803D" font-size="10" font-weight="600">Healthy</text>
+
+  <!-- RECONCILIATION SLIDE-OVER DRAWER (Right 380px) -->
+  <rect x="816" y="86" width="352" height="684" class="drawer" rx="12" />
+  <!-- Drawer Header -->
+  <text x="840" y="124" font-size="16" font-weight="700" fill="#111827">Adjust Inventory Count</text>
+  <text x="840" y="146" font-size="12" fill="#6B7280">Records an immutable ledger entry in audit_logs</text>
+  <line x1="816" y1="162" x2="1168" y2="162" stroke="#E5E7EB" />
+
+  <!-- Item Details -->
+  <text x="840" y="190" class="label">Target SKU &amp; Item</text>
+  <rect x="840" y="200" width="304" height="50" rx="6" fill="#F9FAFB" stroke="#E5E7EB" />
+  <text x="852" y="222" font-size="13" font-weight="600" fill="#111827">Oversized Hoodie - Black / M</text>
+  <text x="852" y="238" class="mono">SKU: HD-BLK-M • Dist 1</text>
+
+  <!-- Adjustment Mode Tabs -->
+  <text x="840" y="278" class="label">Adjustment Mode</text>
+  <rect x="840" y="288" width="148" height="32" rx="4" fill="#0F172A" />
+  <text x="866" y="309" fill="#FFFFFF" font-size="12" font-weight="600">Add Stock (+)</text>
+  <rect x="996" y="288" width="148" height="32" rx="4" fill="#F3F4F6" />
+  <text x="1024" y="309" fill="#374151" font-size="12" font-weight="500">Set Exact (=)</text>
+
+  <!-- Quantity Delta -->
+  <text x="840" y="348" class="label">Quantity Adjustment Delta</text>
+  <rect x="840" y="358" width="304" height="38" class="input-box" />
+  <text x="856" y="382" font-size="15" font-weight="700" fill="#111827">+ 10</text>
+  <text x="840" y="416" font-size="12" fill="#15803D">New Available Balance: 2 + 10 = 12 units</text>
+
+  <!-- Mandatory Reason Code -->
+  <text x="840" y="450" class="label">Reason Code (Required for Audit) *</text>
+  <rect x="840" y="460" width="304" height="38" class="input-box" />
+  <text x="856" y="484" font-size="13" fill="#111827">Received from supplier ▾</text>
+
+  <!-- Internal Notes -->
+  <text x="840" y="520" class="label">Internal Operator Notes</text>
+  <rect x="840" y="530" width="304" height="60" class="input-box" />
+  <text x="856" y="554" font-size="12" fill="#6B7280">PO-2026-102 batch replenishment from Saigon mill...</text>
+
+  <!-- Operator Stamp -->
+  <rect x="840" y="610" width="304" height="40" rx="6" fill="#F9FAFB" />
+  <text x="852" y="634" font-size="11" fill="#6B7280">Operator: <tspan font-weight="600" fill="#111827">John Doe</tspan> (14:22 29/10/2026)</text>
+
+  <!-- Drawer Actions -->
+  <line x1="816" y1="670" x2="1168" y2="670" stroke="#E5E7EB" />
+  <rect x="840" y="690" width="140" height="38" rx="6" fill="#FFFFFF" stroke="#D1D5DB" />
+  <text x="890" y="714" font-size="13" fill="#374151">Cancel</text>
+  <rect x="996" y="690" width="148" height="38" rx="6" fill="#0F172A" />
+  <text x="1018" y="714" fill="#FFFFFF" font-size="13" font-weight="600">Commit Delta</text>
+</svg>

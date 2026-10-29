@@ -1,0 +1,588 @@
+# Shop Admin Business Requirements Document (BRD)
+
+## Executive Summary
+
+This Business Requirements Document (BRD) formalizes the end-to-end specifications for **Shop Admin**, a comprehensive, modern e-commerce administration web application modeled after Shopify. Built on the repository's stack—**TanStack Start/Router/Query, React 19, shadcn/ui (`base-nova`, Base UI), Tailwind CSS v4, oRPC with Zod, Drizzle ORM + PostgreSQL, and better-auth**—Shop Admin empowers merchants, warehouse supervisors, fulfillment specialists, and marketing personnel to manage multi-location inventory, complex product matrix variations, orders, fulfillment lifecycle, discount promotions, customer intelligence, marketing campaigns, and store settings with real-time operational metrics and comprehensive auditability.
+
+---
+
+## Business Objectives / Background
+
+1. **Unified Merchant Operations**: Replace fragmented spreadsheets and siloed tools with a single, highly performant administrative web portal for catalog, inventory, order processing, and promotions.
+2. **Operational Accuracy & Inventory Integrity**: Ensure multi-location stock consistency with atomic inventory reservations, preventing stockouts and over-selling.
+3. **Flexible Discount & Growth Engine**: Provide rule-based promotional capabilities (percentage, fixed amount, free shipping, minimum cart thresholds, per-customer limits) to accelerate conversion and customer retention.
+4. **Fulfillment Transparency**: Track orders across standard fulfillment milestones (`Draft` -> `Pending` -> `Paid` -> `Partially Fulfilled` -> `Fulfilled` -> `Cancelled`) with carrier tracking and partial split-shipments.
+5. **Security, Governance & Audit Trail**: Provide granular Role-Based Access Control (RBAC) across merchant personas and record immutable audit logs for sensitive modifications (pricing, stock adjustments, refunds, and permission changes).
+
+---
+
+## Scope
+
+### In Scope
+
+1. **Store Profile & Settings**: Base currency (e.g., VND, USD), primary locale (`vi`, `en`), timezone, weight/dimension units, store contact metadata.
+2. **Staff Accounts & RBAC**: Personas with granular permissions (`Owner`, `Manager`, `Fulfillment`, `Marketing`), session handling via `better-auth`.
+3. **Product Catalog & Variant Matrix**: Multi-option generation (e.g., Color x Size x Material), auto/manual SKU generation, barcode (EAN/UPC), tiered pricing, cost of goods sold (COGS), multi-asset media gallery with alt-text.
+4. **Collections & Smart Categorization**: Manual curated collections and automated smart collections (rule-based matching on product tags, vendor, price range).
+5. **Multi-Location Inventory**: Multiple warehouses/stores, stock levels (available, committed, reserved, damaged), stock adjustments with reason codes, transfer logs, low-stock threshold triggers.
+6. **Customer Directory & Segments**: Customer profiles, multiple shipping/billing addresses, lifetime spent, total orders, last order date, tag-based segmentation.
+7. **Discounts & Promotions Engine**: Coupon code vouchers and automatic promotions, percentage vs. fixed amount, free shipping, minimum order spend / quantity, usage caps (overall and per-customer), scheduling time windows.
+8. **Orders & Fulfillment Lifecycle**: Order creation/drafting, tax and shipping calculation, line item packing, multi-location fulfillment, tracking number association, cancellation, return & refund restocking flows.
+9. **Shipping, Tax & Payments Config**: Shipping zones with weight/rate brackets, regional tax rates, and payment methods (COD, Bank Transfer/VietQR, VNPay). Stripe is out of scope for the MVP.
+10. **Marketing Campaigns & Banners**: Promotional banner management, banner schedule, campaign performance tracking.
+11. **Dashboard Analytics & Audit Logs**: Real-time sales, order count, AOV, low stock alerts, top-selling items, administrative action audit trail.
+
+### Out of Scope (MVP)
+
+1. **Public Storefront / Customer-Facing App**: This project is exclusively the administration control plane (`/admin`). The customer storefront consumes catalog and order APIs separately.
+2. **Multi-Tenant SaaS Isolation**: The initial core release targets a single merchant organization with multi-store/multi-location capability rather than a public multi-tenant SaaS platform where external strangers register new shops autonomously.
+3. **Custom Liquid / Visual Theme Code Editor**: Shopify-like visual theme code modification is excluded; theme configurations are limited to promotional banner assets.
+4. **Native Mobile App (iOS/Android)**: Responsive web application only (desktop & mobile viewport down to 390px).
+5. **Third-Party App Store Ecosystem / Webhook Marketplace**: Custom 3rd-party developer app marketplace is deferred to future enterprise releases.
+
+---
+
+## Stakeholders & Personas
+
+| Stakeholder / Persona                  | Role & Responsibilities                  | Key Interests                                                                    | Influence |
+| -------------------------------------- | ---------------------------------------- | -------------------------------------------------------------------------------- | --------- |
+| **Shop Owner**                         | Business proprietor; executive authority | Profitability, revenue reports, store branding, payment gateways, staff access   | High      |
+| **Store Manager**                      | Day-to-day operations lead               | Product catalog, pricing overrides, customer support, disputes, sales promotions | High      |
+| **Inventory / Fulfillment Specialist** | Warehouse & logistics operator           | Stock intake, counts, physical transfers, packing orders, tracking numbers       | Medium    |
+| **Marketing Coordinator**              | Growth & merchandising specialist        | Voucher codes, flash sales, promotional campaigns, banner placements             | Medium    |
+| **System Administrator / DevOps**      | Technical infrastructure & security      | High availability, audit compliance, DB backups, payload budgets, zero data loss | High      |
+
+---
+
+## Domain Model & Entity Integrity Rules
+
+### 1. Catalog & Products
+
+- `products`: `id` (UUID), `title` (text, not null), `slug` (text, unique), `description` (text), `vendor` (text), `product_type` (text), `status` (`draft`, `active`, `archived`), `created_at`, `updated_at`.
+- `product_options`: `id` (UUID), `product_id` (FK -> products.id, CASCADE), `name` (text, e.g. "Size", "Color"), `position` (int).
+- `product_option_values`: `id` (UUID), `option_id` (FK -> product_options.id, CASCADE), `value` (text).
+- `product_variants`: `id` (UUID), `product_id` (FK -> products.id, CASCADE), `title` (text, e.g. "Red / XL"), `sku` (text, unique), `barcode` (text), `price` (numeric(12,2), not null), `compare_at_price` (numeric(12,2)), `cost_price` (numeric(12,2)), `weight` (numeric(8,2)), `created_at`.
+- `product_media`: `id` (UUID), `product_id` (FK -> products.id, CASCADE), `variant_id` (FK -> product_variants.id, SET NULL), `url` (text, not null), `alt_text` (text), `position` (int), `media_type` (`image`, `video`). Storage is backed by AWS S3 (or S3-compatible R2/MinIO) via client-side direct PUT using presigned URLs. Client-side compression is applied before upload; background worker image resizing is deferred to Phase 2+.
+- **Integrity Rule**: A product in `active` status MUST have at least one variant with a price >= 0. SKU must be strictly unique across all active variants. A single product is capped at a maximum of **100 variants** to maintain performance and avoid unbounded Cartesian explosions.
+
+### 2. Collections & Categorization
+
+- `collections`: `id` (UUID), `title` (text), `slug` (text, unique), `description` (text), `type` (`manual`, `smart`), `rules_match_policy` (`all`, `any`), `image_url` (text), `is_published` (boolean).
+- `collection_rules`: `id` (UUID), `collection_id` (FK -> collections.id, CASCADE), `column` (`tag`, `price`, `vendor`, `title`), `relation` (`equals`, `contains`, `greater_than`, `less_than`), `condition` (text).
+- `collection_products`: `collection_id` (FK -> collections.id, CASCADE), `product_id` (FK -> products.id, CASCADE), `position` (int). Primary key `(collection_id, product_id)`.
+
+### 3. Inventory & Locations
+
+- `locations`: `id` (UUID), `name` (text, not null), `address_line1` (text), `city` (text), `country` (text), `is_active` (boolean), `is_fulfillment_origin` (boolean).
+- `inventory_levels`: `id` (UUID), `variant_id` (FK -> product_variants.id, CASCADE), `location_id` (FK -> locations.id, RESTRICT), `available` (int, default 0), `committed` (int, default 0), `reserved` (int, default 0), `updated_at`. Unique constraint `(variant_id, location_id)`.
+- `inventory_adjustments`: `id` (UUID), `variant_id` (FK), `location_id` (FK), `staff_id` (FK -> staff_members.id), `quantity_delta` (int, not 0), `reason` (`received`, `damaged`, `inventory_count`, `fulfillment`, `return`), `notes` (text), `created_at`.
+- **Integrity Rule**: `available` quantity cannot be decremented below 0 unless the variant has `allow_overselling = true`.
+
+### 4. Customers & Addresses
+
+- `customers`: `id` (UUID), `first_name` (text), `last_name` (text), `email` (text, unique), `phone` (text), `tags` (text[]), `notes` (text), `total_spent` (numeric(12,2), default 0), `orders_count` (int, default 0), `created_at`.
+- `customer_addresses`: `id` (UUID), `customer_id` (FK -> customers.id, CASCADE), `address_line1` (text), `address_line2` (text), `city` (text), `postal_code` (text), `country` (text), `phone` (text), `is_default` (boolean).
+
+### 5. Discounts & Promotions
+
+- `discounts`: `id` (UUID), `code` (text, unique), `title` (text), `type` (`percentage`, `fixed_amount`, `free_shipping`), `value` (numeric(10,2)), `min_requirement_type` (`none`, `min_spend`, `min_quantity`), `min_requirement_value` (numeric(12,2)), `applies_to` (`all`, `specific_collections`, `specific_products`), `usage_limit_total` (int, nullable), `usage_limit_per_customer` (int, default 1), `used_count` (int, default 0), `starts_at` (timestamptz, not null), `ends_at` (timestamptz, nullable), `is_active` (boolean).
+- `discount_targets`: `discount_id` (FK -> discounts.id, CASCADE), `target_type` (`product`, `collection`), `target_id` (UUID).
+- `discount_redemptions`: `id` (UUID), `discount_id` (FK -> discounts.id), `order_id` (FK -> orders.id), `customer_id` (FK -> customers.id), `discount_amount` (numeric(12,2)), `created_at`.
+- **Integrity Rule**: Discount codes are uppercase alphanumeric. If `used_count >= usage_limit_total`, redemption attempts MUST be rejected with error `VOUCHER_EXHAUSTED`.
+
+### 6. Orders & Fulfillment Lifecycle
+
+- `orders`: `id` (UUID), `order_number` (text, unique, e.g., `#1001`), `customer_id` (FK -> customers.id, RESTRICT), `financial_status` (`pending`, `authorized`, `paid`, `refunded`, `partially_refunded`), `fulfillment_status` (`unfulfilled`, `partially_fulfilled`, `fulfilled`, `cancelled`), `currency` (varchar(3)), `subtotal_price` (numeric(12,2)), `total_discounts` (numeric(12,2)), `total_tax` (numeric(12,2)), `total_shipping` (numeric(12,2)), `total_price` (numeric(12,2)), `payment_method` (`cod`, `bank_transfer`, `vnpay`), `notes` (text), `created_at`, `updated_at`.
+- `order_items`: `id` (UUID), `order_id` (FK -> orders.id, CASCADE), `variant_id` (FK -> product_variants.id, RESTRICT), `title` (text), `variant_title` (text), `sku` (text), `quantity` (int, min 1), `fulfilled_quantity` (int, default 0), `unit_price` (numeric(12,2)), `total_discount` (numeric(12,2)).
+- `fulfillments`: `id` (UUID), `order_id` (FK -> orders.id, CASCADE), `location_id` (FK -> locations.id, RESTRICT), `tracking_company` (text), `tracking_number` (text), `status` (`success`, `cancelled`), `created_at`. In MVP, carrier name and tracking number are entered manually by fulfillment staff; direct carrier API webhooks (GHN, GHTK, ViettelPost) are deferred to subsequent releases.
+- `fulfillment_items`: `fulfillment_id` (FK -> fulfillments.id, CASCADE), `order_item_id` (FK -> order_items.id, RESTRICT), `quantity` (int, min 1).
+- `refunds`: `id` (UUID), `order_id` (FK -> orders.id, CASCADE), `staff_id` (FK -> staff_members.id), `amount` (numeric(12,2)), `reason` (text), `restock_inventory` (boolean), `created_at`.
+- **Integrity Rule**: `fulfilled_quantity` on an order item cannot exceed `quantity`. When `fulfilled_quantity == quantity` across all line items, `orders.fulfillment_status` transitions automatically to `fulfilled`.
+
+### 7. Shipping, Taxes & Store Settings
+
+- `shipping_zones`: `id` (UUID), `name` (text), `countries` (text[]).
+- `shipping_rates`: `id` (UUID), `zone_id` (FK -> shipping_zones.id, CASCADE), `name` (text), `type` (`price_based`, `weight_based`), `min_value` (numeric(10,2)), `max_value` (numeric(10,2), nullable), `price` (numeric(10,2)).
+- `tax_rates`: `id` (UUID), `name` (text), `rate` (numeric(5,4), e.g. 0.0800 for 8%), `country` (text), `province` (text, nullable), `is_compound` (boolean).
+- `store_settings`: `id` (UUID), `store_name` (text), `contact_email` (text), `currency` (varchar(3), default 'VND'), `locale` (varchar(5), default 'vi-VN'), `timezone` (text, default 'Asia/Ho_Chi_Minh'), `weight_unit` (`kg`, `g`, `lb`), `dimension_unit` (`cm`, `m`, `in`).
+
+### 8. Marketing Campaigns & Banners
+
+- `campaigns`: `id` (UUID), `title` (text), `status` (`scheduled`, `active`, `ended`), `starts_at` (timestamptz), `ends_at` (timestamptz), `utm_source` (text), `utm_campaign` (text), `budget` (numeric(12,2)).
+- `banners`: `id` (UUID), `campaign_id` (FK -> campaigns.id, SET NULL), `title` (text), `image_url` (text), `link_url` (text), `placement` (`home_hero`, `category_top`, `cart_drawer`), `is_active` (boolean), `starts_at` (timestamptz), `ends_at` (timestamptz).
+
+### 9. Governance & Audit Logging
+
+- `audit_logs`: `id` (UUID), `actor_id` (FK -> users.id), `actor_email` (text), `action` (text, e.g. `product.update_price`, `inventory.adjust`, `order.refund`), `entity_type` (text), `entity_id` (text), `old_values` (jsonb), `new_values` (jsonb), `ip_address` (text), `created_at` (timestamptz, default now()).
+
+---
+
+## Functional Requirements (MoSCoW)
+
+| ID             | Requirement                               | Priority | Owner              | Acceptance Criterion                                                                                                                                       | Traceability |
+| -------------- | ----------------------------------------- | -------- | ------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------ |
+| **REQ-CAT-01** | Multi-variant matrix generation           | Must     | Backend / Frontend | When options (e.g. Size: S, M; Color: Red, Blue) are defined, 4 variant rows are auto-generated with unique SKU proposals.                                 | OBJ-1        |
+| **REQ-CAT-02** | SKU uniqueness & barcode check            | Must     | Backend            | Given duplicate SKU during insert/update, system returns `CONFLICT` error code.                                                                            | OBJ-2        |
+| **REQ-CAT-03** | Product media gallery & reordering        | Should   | Frontend / Backend | User can upload multiple images, reorder via drag-and-drop, and assign specific image to a variant.                                                        | OBJ-1        |
+| **REQ-COL-01** | Smart collection automatic tagging        | Should   | Backend            | Given product tag matching smart collection rule (e.g., `tag equals summer`), product automatically appears in collection query without manual assignment. | OBJ-1        |
+| **REQ-INV-01** | Multi-location stock allocation           | Must     | Backend            | Stock is tracked per `(variant_id, location_id)`. Updating stock records an immutable record in `inventory_adjustments`.                                   | OBJ-2        |
+| **REQ-INV-02** | Low stock threshold alert                 | Should   | Frontend / Backend | When `available <= low_stock_threshold`, item is tagged with warning badge and surfaced in dashboard alerts.                                               | OBJ-2        |
+| **REQ-ORD-01** | Order creation & validation state machine | Must     | Backend            | Order moves through valid transitions only (`Pending` -> `Paid` -> `Fulfilled` / `Cancelled`). Invalid transition throws `INVALID_STATE_TRANSITION`.       | OBJ-4        |
+| **REQ-ORD-02** | Split & partial fulfillment               | Must     | Backend / Frontend | Order items can be fulfilled across different warehouses with individual tracking numbers.                                                                 | OBJ-4        |
+| **REQ-ORD-03** | Refund & restocking flow                  | Must     | Backend / Frontend | Issuing refund allows restocking items back to origin location or writing off as damaged.                                                                  | OBJ-2, OBJ-4 |
+| **REQ-DIS-01** | Voucher validation & redemption cap       | Must     | Backend            | Voucher code with `usage_limit_total = 100` rejects 101st redemption attempt with `VOUCHER_EXHAUSTED`.                                                     | OBJ-3        |
+| **REQ-DIS-02** | Minimum spend & cart qualification        | Must     | Backend            | Cart with subtotal < `min_requirement_value` rejects voucher with `MIN_SPEND_NOT_MET`.                                                                     | OBJ-3        |
+| **REQ-CUS-01** | Customer profile & order history          | Must     | Frontend / Backend | Detail card shows customer's lifetime value (LTV), order frequency, and default shipping address.                                                          | OBJ-1        |
+| **REQ-STG-01** | Staff RBAC & permission guards            | Must     | Backend            | User with `Fulfillment` role attempting to edit product prices or invite staff receives `FORBIDDEN` error.                                                 | OBJ-5        |
+| **REQ-AUD-01** | Immutable audit trail                     | Must     | Backend            | All price changes, inventory adjustments, and refunds automatically append an entry to `audit_logs`.                                                       | OBJ-5        |
+| **REQ-MKT-01** | Banner scheduling                         | Could    | Frontend / Backend | Banner becomes active only when `now() >= starts_at && now() <= ends_at`.                                                                                  | OBJ-3        |
+| **REQ-ANL-01** | Real-time metric aggregation              | Should   | Backend / Frontend | Dashboard calculates gross sales, total orders, and average order value (AOV) over selectable date ranges (Today, 7D, 30D, Custom).                        | OBJ-1        |
+
+---
+
+## Non-Functional Requirements (MoSCoW)
+
+| ID              | Requirement                      | Priority | Owner               | Acceptance Criterion                                                                                                                | Traceability |
+| --------------- | -------------------------------- | -------- | ------------------- | ----------------------------------------------------------------------------------------------------------------------------------- | ------------ |
+| **NFR-PERF-01** | Catalog query latency (p95)      | Must     | Backend             | List query for 10,000 products with pagination (20 items/page) executes with p95 < 150ms on PostgreSQL.                             | OBJ-1        |
+| **NFR-PERF-02** | Frontend bundle & payload budget | Must     | Frontend            | First-load JS bundle < 250KB compressed; subsequent route transitions fetch < 40KB JSON payload.                                    | OBJ-1        |
+| **NFR-A11Y-01** | Accessibility compliance         | Should   | Frontend / Designer | All form controls, interactive modals, and tables comply with WCAG 2.1 AA (contrast >= 4.5:1, keyboard navigable, aria attributes). | OBJ-1        |
+| **NFR-SEC-01**  | Authentication & CSRF safety     | Must     | Backend             | All mutations require valid `better-auth` session token via HTTP-only cookie with SameSite protection.                              | OBJ-5        |
+| **NFR-DATA-01** | Audit trail immutability         | Must     | Backend             | `audit_logs` table has no UPDATE or DELETE procedures exposed in the application layer.                                             | OBJ-5        |
+| **NFR-RES-01**  | Mobile responsive viewport       | Should   | Frontend / Designer | Layout and tables adapt gracefully to mobile screens down to 390px viewport without horizontal layout breakage.                     | OBJ-1        |
+
+---
+
+## User Stories & Measurable Acceptance Criteria
+
+### Domain 1: Product Catalog & Variants
+
+#### Story US-CAT-01: Create Product with Variant Matrix
+
+> **As a** Store Manager,  
+> **I want to** specify option dimensions (e.g. Size, Color) and auto-generate variant combinations with price and SKU,  
+> **So that** I can rapidly list multi-option merchandise without manual data-entry errors.
+
+- **Priority**: Must
+- **Owner**: Store Manager
+- **Traceability**: REQ-CAT-01, OBJ-1
+- **Acceptance Criteria**:
+  - **Given** a product title "Oversized Hoodie" with options `Color = [Black, White]` and `Size = [M, L]`,
+  - **When** the manager clicks "Generate Variants",
+  - **Then** exactly 4 variant rows appear in the grid: `Black / M`, `Black / L`, `White / M`, `White / L` with suggested SKUs `HOODIE-BLK-M`, `HOODIE-BLK-L`, etc.
+  - **And** submitting with an empty price on any variant halts submission with validation error `PRICE_REQUIRED`.
+
+#### Story US-CAT-02: Prevent Duplicate SKU Collisions
+
+> **As an** Inventory Specialist,  
+> **I want** the system to enforce unique SKUs across the store,  
+> **So that** barcodes and warehouse scanner integrations never point to conflicting items.
+
+- **Priority**: Must
+- **Owner**: Inventory Specialist
+- **Traceability**: REQ-CAT-02, OBJ-2
+- **Acceptance Criteria**:
+  - **Given** an existing variant with SKU `TSHIRT-RED-S`,
+  - **When** staff attempts to save another variant with SKU `TSHIRT-RED-S` (case-insensitive),
+  - **Then** the procedure fails with error code `CONFLICT` and message "SKU already exists".
+
+---
+
+### Domain 2: Inventory & Multi-Location Stock
+
+#### Story US-INV-01: Adjust Stock at Warehouse Location
+
+> **As an** Inventory Specialist,  
+> **I want to** record stock count adjustments with a specific reason code,  
+> **So that** stock discrepancies are reconciled and traceable to a specific operator.
+
+- **Priority**: Must
+- **Owner**: Inventory Specialist
+- **Traceability**: REQ-INV-01, OBJ-2
+- **Acceptance Criteria**:
+  - **Given** Variant `V-101` has 15 units `available` at location "Warehouse District 1",
+  - **When** staff submits adjustment with `quantity_delta = -3`, `reason = 'damaged'`, `notes = 'Water damage in aisle 4'`,
+  - **Then** `available` is updated to 12 in `inventory_levels`,
+  - **And** an entry is created in `inventory_adjustments` with staff ID, timestamp, and audit trail.
+
+---
+
+### Domain 3: Discounts & Vouchers
+
+#### Story US-DIS-01: Apply Voucher with Exhaustion Limit
+
+> **As a** Marketing Coordinator,  
+> **I want to** create a voucher code with an absolute redemption limit and minimum cart spend,  
+> **So that** promotional spend stays within budget.
+
+- **Priority**: Must
+- **Owner**: Marketing Coordinator
+- **Traceability**: REQ-DIS-01, REQ-DIS-02, OBJ-3
+- **Acceptance Criteria**:
+  - **Given** voucher `SALE50` (50,000 VND off, min spend 200,000 VND, max uses: 100, used: 100),
+  - **When** an order checkout applies `SALE50`,
+  - **Then** the validation procedure rejects it with error code `VOUCHER_EXHAUSTED`.
+  - **Given** voucher `SALE50` with used: 99 and cart subtotal 150,000 VND,
+  - **When** applied,
+  - **Then** the procedure rejects it with error code `MIN_SPEND_NOT_MET`.
+
+---
+
+### Domain 4: Orders & Multi-Location Fulfillment
+
+#### Story US-ORD-01: Split Shipment Fulfillment
+
+> **As a** Fulfillment Specialist,  
+> **I want to** fulfill part of an order from Warehouse A and the remaining items from Warehouse B,  
+> **So that** out-of-stock items in one location do not stall available shipments.
+
+- **Priority**: Must
+- **Owner**: Fulfillment Specialist
+- **Traceability**: REQ-ORD-02, OBJ-4
+- **Acceptance Criteria**:
+  - **Given** Order `#1005` containing 2x "Item A" and 2x "Item B",
+  - **When** staff fulfills 2x "Item A" from "Warehouse North" with tracking number `VN-POST-12345`,
+  - **Then** order `fulfillment_status` transitions to `partially_fulfilled`,
+  - **And** `fulfilled_quantity` for "Item A" becomes 2, while "Item B" remains 0.
+  - **When** subsequent fulfillment completes 2x "Item B" from "Warehouse South",
+  - **Then** order `fulfillment_status` transitions automatically to `fulfilled`.
+
+---
+
+### Domain 5: Security, RBAC & Store Settings
+
+#### Story US-SEC-01: Enforce Role-Based Action Boundaries
+
+> **As a** Shop Owner,  
+> **I want** non-admin staff roles to be restricted from sensitive store settings and financial reports,  
+> **So that** commercial confidentiality and operational integrity are preserved.
+
+- **Priority**: Must
+- **Owner**: Shop Owner
+- **Traceability**: REQ-STG-01, OBJ-5
+- **Acceptance Criteria**:
+  - **Given** an authenticated user with role `Fulfillment`,
+  - **When** sending a request to `updateStoreSettings` or `deleteStaffMember`,
+  - **Then** oRPC throws `FORBIDDEN` (HTTP 403 equivalent) and logs the unauthorized attempt.
+
+---
+
+## Technical Contracts: Procedures, Zod Schemas & Error Codes
+
+### 1. Error Code Standards
+
+All oRPC procedures throw standardized `ORPCError` instances using the following taxonomy:
+
+| Error Code                 | HTTP Equivalent | Trigger Conditions                                                                               |
+| -------------------------- | --------------- | ------------------------------------------------------------------------------------------------ |
+| `UNAUTHORIZED`             | 401             | Missing or invalid authentication session cookie.                                                |
+| `FORBIDDEN`                | 403             | Authenticated user lacks permission/role for the target entity or procedure.                     |
+| `NOT_FOUND`                | 404             | Target entity (product, order, customer, voucher) does not exist.                                |
+| `CONFLICT`                 | 409             | Duplicate unique constraint violation (SKU, discount code, customer email).                      |
+| `VALIDATION_FAILED`        | 422             | Input payload fails Zod schema validation (e.g. negative price, invalid format).                 |
+| `INVALID_STATE_TRANSITION` | 400             | Order or fulfillment status transition is logically forbidden (e.g. fulfilling cancelled order). |
+| `INSUFFICIENT_STOCK`       | 400             | Inventory balance insufficient to fulfill or reserve items without overselling.                  |
+| `VOUCHER_EXHAUSTED`        | 400             | Discount code reached total maximum redemption limit.                                            |
+| `MIN_SPEND_NOT_MET`        | 400             | Order subtotal does not reach voucher minimum spend condition.                                   |
+
+### 2. Core oRPC Procedure Contracts (Zod Schemas)
+
+#### Catalog: `createProduct`
+
+```typescript
+import { z } from "zod";
+
+export const CreateProductInputSchema = z.object({
+  title: z.string().min(1, "Title is required").max(255),
+  description: z.string().optional(),
+  vendor: z.string().optional(),
+  productType: z.string().optional(),
+  status: z.enum(["draft", "active", "archived"]).default("draft"),
+  options: z
+    .array(
+      z.object({
+        name: z.string().min(1),
+        position: z.number().int().min(0),
+        values: z.array(z.string().min(1)).min(1),
+      }),
+    )
+    .default([]),
+  variants: z
+    .array(
+      z.object({
+        title: z.string().min(1),
+        sku: z.string().min(1, "SKU is required").max(100),
+        barcode: z.string().max(100).optional(),
+        price: z.number().min(0, "Price must be >= 0"),
+        compareAtPrice: z.number().min(0).optional(),
+        costPrice: z.number().min(0).optional(),
+        weight: z.number().min(0).optional(),
+        optionValues: z.record(z.string(), z.string()), // e.g. { "Size": "M", "Color": "Black" }
+        initialStock: z
+          .array(
+            z.object({
+              locationId: z.string().uuid(),
+              available: z.number().int().min(0),
+            }),
+          )
+          .optional(),
+      }),
+    )
+    .min(1, "At least one variant is required")
+    .max(100, "Maximum 100 variants per product"),
+});
+
+export const ProductOutputSchema = z.object({
+  id: z.string().uuid(),
+  title: z.string(),
+  slug: z.string(),
+  status: z.enum(["draft", "active", "archived"]),
+  createdAt: z.date(),
+  updatedAt: z.date(),
+});
+```
+
+#### Inventory: `adjustInventory`
+
+```typescript
+export const AdjustInventoryInputSchema = z.object({
+  variantId: z.string().uuid(),
+  locationId: z.string().uuid(),
+  quantityDelta: z
+    .number()
+    .int()
+    .refine((val) => val !== 0, "Delta cannot be 0"),
+  reason: z.enum([
+    "received",
+    "damaged",
+    "inventory_count",
+    "fulfillment",
+    "return",
+  ]),
+  notes: z.string().max(500).optional(),
+});
+
+export const AdjustInventoryOutputSchema = z.object({
+  id: z.string().uuid(),
+  variantId: z.string().uuid(),
+  locationId: z.string().uuid(),
+  previousAvailable: z.number().int(),
+  newAvailable: z.number().int(),
+  updatedAt: z.date(),
+});
+```
+
+#### Discounts: `validateDiscount`
+
+```typescript
+export const ValidateDiscountInputSchema = z.object({
+  code: z.string().min(1).trim().toUpperCase(),
+  cartSubtotal: z.number().min(0),
+  customerId: z.string().uuid().optional(),
+  itemVariantIds: z.array(z.string().uuid()),
+});
+
+export const ValidateDiscountOutputSchema = z.object({
+  discountId: z.string().uuid(),
+  code: z.string(),
+  type: z.enum(["percentage", "fixed_amount", "free_shipping"]),
+  calculatedDiscountAmount: z.number().min(0),
+  isValid: z.literal(true),
+});
+```
+
+#### Orders: `createFulfillment`
+
+```typescript
+export const CreateFulfillmentInputSchema = z.object({
+  orderId: z.string().uuid(),
+  locationId: z.string().uuid(),
+  trackingCompany: z.string().min(1),
+  trackingNumber: z.string().min(1),
+  items: z
+    .array(
+      z.object({
+        orderItemId: z.string().uuid(),
+        quantity: z.number().int().min(1),
+      }),
+    )
+    .min(1, "At least one item must be fulfilled"),
+});
+
+export const FulfillmentOutputSchema = z.object({
+  fulfillmentId: z.string().uuid(),
+  orderId: z.string().uuid(),
+  status: z.enum(["success", "cancelled"]),
+  orderFulfillmentStatus: z.enum([
+    "unfulfilled",
+    "partially_fulfilled",
+    "fulfilled",
+  ]),
+});
+```
+
+#### Media & Storage: `generateMediaPresignedUrl` (S3 Upload)
+
+```typescript
+export const GeneratePresignedUrlInputSchema = z.object({
+  filename: z.string().min(1, "Filename is required").max(255),
+  contentType: z.enum(["image/jpeg", "image/png", "image/webp", "image/gif"]),
+  sizeBytes: z
+    .number()
+    .int()
+    .max(10 * 1024 * 1024, "Max image size is 10MB"),
+});
+
+export const GeneratePresignedUrlOutputSchema = z.object({
+  uploadUrl: z.string().url(),
+  fileUrl: z.string().url(),
+  key: z.string(),
+  expiresInSeconds: z.number().int().default(300),
+});
+```
+
+#### Payments: `verifyVnpayIpn` (VNPay Gateway Webhook / IPN)
+
+```typescript
+export const VnpayIpnInputSchema = z.object({
+  vnp_TxnRef: z.string().min(1),
+  vnp_Amount: z.string().min(1),
+  vnp_ResponseCode: z.string().min(2).max(2),
+  vnp_TransactionNo: z.string().optional(),
+  vnp_BankCode: z.string().optional(),
+  vnp_PayDate: z.string().optional(),
+  vnp_OrderInfo: z.string().optional(),
+  vnp_SecureHash: z.string().min(1),
+});
+
+export const VnpayIpnOutputSchema = z.object({
+  RspCode: z.enum(["00", "01", "02", "04", "97", "99"]), // '00': Success, '97': Checksum failed
+  Message: z.string(),
+});
+```
+
+### 3. Environment Variables Contract
+
+The implementation requires the following environment variables to be declared in `.env.example` and validated via `@t3-oss/env-core` in `src/env.ts`:
+
+| Variable               | Scope  | Purpose                                     | Example                                              |
+| ---------------------- | ------ | ------------------------------------------- | ---------------------------------------------------- |
+| `DATABASE_URL`         | Server | PostgreSQL connection string                | `postgresql://postgres:postgres@localhost:5432/mydb` |
+| `BETTER_AUTH_SECRET`   | Server | Secret for signing auth tokens & sessions   | `better-auth-secret-32-chars-long`                   |
+| `BETTER_AUTH_URL`      | Server | Canonical base URL for auth redirects       | `http://localhost:3000`                              |
+| `S3_BUCKET`            | Server | S3 bucket name for product images           | `filixer-shop-admin-media`                           |
+| `S3_REGION`            | Server | AWS region                                  | `ap-southeast-1`                                     |
+| `S3_ACCESS_KEY_ID`     | Server | S3 API Access Key ID                        | `AKIAIOSFODNN7EXAMPLE`                               |
+| `S3_SECRET_ACCESS_KEY` | Server | S3 API Secret Access Key                    | `wJalrXUtnFEMI/K7MDENG/bPxRfiCYEXAMPLEKEY`           |
+| `S3_ENDPOINT`          | Server | Optional endpoint for MinIO / Cloudflare R2 | `https://s3.ap-southeast-1.amazonaws.com`            |
+| `VNPAY_TMN_CODE`       | Server | VNPay Merchant Terminal Code                | `VNPAYMN1`                                           |
+| `VNPAY_HASH_SECRET`    | Server | VNPay SHA512 Hash Secret                    | `VNPAYHASHSECRETKEY`                                 |
+| `VNPAY_URL`            | Server | VNPay payment gateway redirect URL          | `https://sandbox.vnpayment.vn/paymentv2/vpcpay.html` |
+| `VITE_APP_TITLE`       | Client | UI Browser title                            | `Shop Admin`                                         |
+
+---
+
+## Internationalization (i18n) Key Matrix (`en` & `vi`)
+
+Every user-facing label, button, and validation message must be mapped symmetrically between `en` and `vi`.
+
+| Key                          | English (`en`)                    | Vietnamese (`vi`)                   |
+| ---------------------------- | --------------------------------- | ----------------------------------- |
+| `nav.dashboard`              | Dashboard                         | Bảng điều khiển                     |
+| `nav.products`               | Products                          | Sản phẩm                            |
+| `nav.collections`            | Collections                       | Danh mục                            |
+| `nav.inventory`              | Inventory                         | Tồn kho                             |
+| `nav.orders`                 | Orders                            | Đơn hàng                            |
+| `nav.customers`              | Customers                         | Khách hàng                          |
+| `nav.discounts`              | Discounts                         | Khuyến mãi                          |
+| `nav.campaigns`              | Campaigns                         | Chiến dịch                          |
+| `nav.settings`               | Settings                          | Cài đặt                             |
+| `action.save`                | Save changes                      | Lưu thay đổi                        |
+| `action.cancel`              | Cancel                            | Hủy                                 |
+| `action.delete`              | Delete                            | Xóa                                 |
+| `action.create_product`      | Add product                       | Thêm sản phẩm                       |
+| `action.fulfill`             | Fulfill items                     | Giao hàng                           |
+| `action.refund`              | Refund order                      | Hoàn tiền                           |
+| `status.active`              | Active                            | Đang hoạt động                      |
+| `status.draft`               | Draft                             | Bản nháp                            |
+| `status.archived`            | Archived                          | Đã lưu trữ                          |
+| `status.paid`                | Paid                              | Đã thanh toán                       |
+| `status.pending`             | Pending                           | Chờ xử lý                           |
+| `status.fulfilled`           | Fulfilled                         | Đã giao hàng                        |
+| `status.partially_fulfilled` | Partially Fulfilled               | Đã giao một phần                    |
+| `status.cancelled`           | Cancelled                         | Đã hủy                              |
+| `error.unauthorized`         | Authentication required           | Yêu cầu đăng nhập                   |
+| `error.forbidden`            | Access denied for this action     | Không có quyền thực hiện            |
+| `error.conflict_sku`         | SKU already exists in catalog     | Mã SKU đã tồn tại trong hệ thống    |
+| `error.voucher_exhausted`    | Voucher usage limit reached       | Mã giảm giá đã hết lượt sử dụng     |
+| `error.min_spend_not_met`    | Order does not meet minimum spend | Chưa đạt giá trị đơn hàng tối thiểu |
+| `error.insufficient_stock`   | Insufficient stock at location    | Không đủ tồn kho tại địa điểm này   |
+
+---
+
+## MVP Release Slices
+
+```
++-----------------------------------------------------------------------------------+
+| MVP Slice (Phase 0 - 7): Core Commerce Engine                                     |
+|  - Phase 0: Repo baseline, scripts, verify gate, seed scaffold                     |
+|  - Phase 1: Store profile, staff RBAC (better-auth), layout shell                 |
+|  - Phase 2: Product catalog, options & variants, unique SKU validation            |
+|  - Phase 3: Collections (manual & tag-based)                                      |
+|  - Phase 4: Multi-location inventory tracking & reason-based adjustments          |
+|  - Phase 5: Customer directory & address book                                     |
+|  - Phase 6: Discounts (coupons, percentage, fixed, usage caps, min spend)         |
+|  - Phase 7: Order lifecycle & multi-warehouse fulfillment splitting               |
++-----------------------------------------------------------------------------------+
+                                          |
+                                          v
++-----------------------------------------------------------------------------------+
+| Phase 2 Extension (Phase 8 - 11): Growth & Operational Polish                    |
+|  - Phase 8: Shipping zones & Payment methods (COD, Bank Transfer/VietQR, VNPay)    |
+|  - Phase 9: Marketing campaigns, promotional banners & schedules                  |
+|  - Phase 10: Store dashboard analytics (AOV, gross sales, audit log viewer)       |
+|  - Phase 11: Performance hardening, payload budget, a11y & launch gate           |
++-----------------------------------------------------------------------------------+
+```
+
+---
+
+## Technical Verification & Source Attribution
+
+All architectural conventions and constraints in this document have been verified against official documentation and the local workspace environment:
+
+1. **better-auth Organization & RBAC Plugin**:
+   - Source: [Better Auth Organization Plugin](https://better-auth.com/docs/plugins/organization) (Verified: October 2026).
+   - Confirms server `auth.api.createOrganization` and client `organizationClient()` hook integration for member roles and teams.
+2. **TanStack Start & Router Architecture**:
+   - Source: Local TanStack CLI `v0.72.0` (`tanstack --version`) and project `package.json`.
+   - Confirms file-based routing with `_authed.tsx` layout guards and `validateSearch` for URL-driven state.
+3. **Tailwind CSS v4 & shadcn/ui**:
+   - Source: Project `package.json` (`tailwindcss ^4.1.18`, `shadcn ^4.23.0`, `@base-ui/react ^1.9.0`) and `src/styles.css`.
+   - Confirms CSS `@theme inline` tokens, Base UI primitives, and `base-nova` preset.
+4. **oRPC Architecture**:
+   - Source: Project `package.json` (`@orpc/server ^1.13.6`, `@orpc/client ^1.13.6`) and `src/orpc/procedure.ts`.
+   - Confirms `ORPCError` standard codes and procedure middleware composition.
+5. **Drizzle ORM & PostgreSQL**:
+   - Source: `drizzle-orm ^0.45.1`, `drizzle-kit ^0.31.9`, and `drizzle.config.ts`.
+   - Confirms schema definitions in `src/db/schema.ts` and migrations via Drizzle Kit.
+
+---
+
+## Confirmed Architectural Decisions & Scope Finalization
+
+### Confirmed Architectural Decisions (Approved by User & Chief)
+
+1. **Tenancy Model (Decision 1a)**: Single-store merchant architecture with multi-location physical warehouse management (`locations`). No autonomous multi-tenant registration.
+2. **Payment Gateway Integration (Decision 2c)**: VNPay integration (VNPay QR & domestic ATM card IPN verification) alongside manual COD and Bank Transfer (VietQR).
+3. **Media Storage Backend (Decision 3c)**: AWS S3 Presigned URL direct PUT upload from client (S3 API compatible with Cloudflare R2 / MinIO).
+4. **Product Variant Limit**: Capped at a maximum of 100 variants per product to prevent Cartesian product explosions and ensure snappy UI rendering.
+5. **Shipping Logistics**: MVP supports manual entry of carrier name and tracking codes; automated 3PL carrier webhooks (GHN, GHTK, ViettelPost) are planned for Phase 2+.
+6. **Media Optimization**: Client-side image compression prior to S3 upload; asynchronous worker resizing pipeline deferred to Phase 2+.
+7. **Environment Configuration**: Explicit `S3_*` and `VNPAY_*` variable contracts documented and enforced via `src/env.ts`.
+
+### Open Follow-ups for Future Phases (Non-blocking for MVP Phase 0–7)
+
+1. **Automated 3PL Carrier APIs**: GHN/GHTK shipping rate lookup and automated label generation (Phase 2+).
+2. **Asynchronous Image Resizing Pipeline**: Background serverless/worker thumbnail generation (Phase 2+).
+3. **Multi-Store SaaS Switcher**: Multi-merchant tenancy dashboard if external shop onboarding is introduced in enterprise tier.

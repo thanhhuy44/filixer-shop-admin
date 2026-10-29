@@ -1,0 +1,150 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 950" width="1200" height="950" style="background:#F9FAFB; font-family:'Geist', sans-serif;">
+  <style>
+    .card { fill:#FFFFFF; stroke:#E5E7EB; stroke-width:1; rx:8px; }
+    .card-title { font-size: 15px; font-weight: 600; fill: #111827; }
+    .label { font-size: 12px; font-weight: 500; fill: #374151; }
+    .input-box { fill: #FFFFFF; stroke: #8E95A2; stroke-width: 1; rx: 6px; }
+    .tag { fill: #EFF6FF; stroke: #BFDBFE; rx: 4px; }
+    .tag-t { fill: #1E40AF; font-size: 12px; font-weight: 500; }
+    .mono { font-family: monospace; font-size: 12px; fill: #111827; }
+  </style>
+
+  <!-- Sticky Back Bar -->
+  <text x="32" y="38" font-size="13" fill="#2563EB">← Back to Products</text>
+  <text x="32" y="70" font-size="22" font-weight="700" fill="#111827">Oversized Heavyweight Hoodie</text>
+  <rect x="360" y="52" width="58" height="22" rx="4" fill="#DCFCE7" />
+  <text x="372" y="67" fill="#15803D" font-size="11" font-weight="600">Active</text>
+
+  <!-- Save Bar Controls -->
+  <rect x="990" y="48" width="76" height="34" rx="6" fill="#FFFFFF" stroke="#E5E7EB" />
+  <text x="1006" y="70" font-size="13" fill="#374151">Discard</text>
+  <rect x="1076" y="48" width="92" height="34" rx="6" fill="#0F172A" />
+  <text x="1092" y="70" font-size="13" fill="#FFFFFF" font-weight="600">Save</text>
+
+  <!-- 2-COLUMN LAYOUT -->
+  <!-- LEFT COLUMN (740px) -->
+  <!-- Card 1: Title & Description -->
+  <rect x="32" y="98" width="740" height="210" class="card" />
+  <text x="56" y="128" class="card-title">Title &amp; Product Details</text>
+  <text x="56" y="156" class="label">Title</text>
+  <rect x="56" y="166" width="692" height="36" class="input-box" />
+  <text x="68" y="189" font-size="13" fill="#111827">Oversized Heavyweight Hoodie</text>
+  <text x="56" y="224" class="label">Description (Markdown Supported)</text>
+  <rect x="56" y="234" width="692" height="54" class="input-box" />
+  <text x="68" y="258" font-size="13" fill="#6B7280">100% French Terry cotton, 450gsm, relaxed drop-shoulder cut...</text>
+
+  <!-- Card 2: AWS S3 Media Gallery -->
+  <rect x="32" y="324" width="740" height="200" class="card" />
+  <text x="56" y="354" class="card-title">Media Gallery (AWS S3 Presigned)</text>
+  <!-- Dropzone -->
+  <rect x="56" y="374" width="692" height="126" rx="6" fill="#F9FAFB" stroke="#8E95A2" stroke-dasharray="4 4" />
+  <!-- Media item 1 -->
+  <rect x="76" y="394" width="86" height="86" rx="6" fill="#E5E7EB" />
+  <text x="104" y="442" font-size="11" fill="#6B7280">FRONT</text>
+  <rect x="78" y="396" width="40" height="18" rx="3" fill="#0F172A" />
+  <text x="84" y="409" font-size="9" font-weight="bold" fill="#FFFFFF">COVER</text>
+  <!-- Media item 2 -->
+  <rect x="178" y="394" width="86" height="86" rx="6" fill="#E5E7EB" />
+  <text x="210" y="442" font-size="11" fill="#6B7280">BACK</text>
+  <!-- Media item 3 -->
+  <rect x="280" y="394" width="86" height="86" rx="6" fill="#E5E7EB" />
+  <text x="306" y="442" font-size="11" fill="#6B7280">DETAIL</text>
+  <!-- Upload Prompt -->
+  <text x="440" y="432" font-size="13" font-weight="600" fill="#2563EB">+ Upload New Image</text>
+  <text x="440" y="452" font-size="11" fill="#6B7280">Drag and drop PNG, WebP up to 10MB</text>
+
+  <!-- Card 3: Variants Matrix Generator -->
+  <rect x="32" y="540" width="740" height="370" class="card" />
+  <text x="56" y="570" class="card-title">Variant Matrix (Options &amp; Combinations)</text>
+  
+  <!-- Option 1: Color -->
+  <g transform="translate(56, 586)">
+    <text x="0" y="16" class="label">Option 1: Color</text>
+    <rect x="90" y="0" width="56" height="26" class="tag" />
+    <text x="102" y="17" class="tag-t">Black ✕</text>
+    <rect x="154" y="0" width="56" height="26" class="tag" />
+    <text x="166" y="17" class="tag-t">White ✕</text>
+  </g>
+
+  <!-- Option 2: Size -->
+  <g transform="translate(56, 622)">
+    <text x="0" y="16" class="label">Option 2: Size</text>
+    <rect x="90" y="0" width="40" height="26" class="tag" />
+    <text x="102" y="17" class="tag-t">S ✕</text>
+    <rect x="138" y="0" width="40" height="26" class="tag" />
+    <text x="150" y="17" class="tag-t">M ✕</text>
+    <rect x="186" y="0" width="40" height="26" class="tag" />
+    <text x="198" y="17" class="tag-t">L ✕</text>
+  </g>
+
+  <!-- Matrix Cartesian Table -->
+  <rect x="56" y="664" width="692" height="32" fill="#F9FAFB" />
+  <text x="68" y="684" font-size="11" font-weight="600" fill="#6B7280">VARIANT</text>
+  <text x="210" y="684" font-size="11" font-weight="600" fill="#6B7280">SKU (AUTO)</text>
+  <text x="350" y="684" font-size="11" font-weight="600" fill="#6B7280">PRICE (VND)</text>
+  <text x="470" y="684" font-size="11" font-weight="600" fill="#6B7280">COMPARE AT</text>
+  <text x="590" y="684" font-size="11" font-weight="600" fill="#6B7280">STOCK</text>
+
+  <!-- Variant Row 1 -->
+  <line x1="56" y1="696" x2="748" y2="696" stroke="#E5E7EB" />
+  <text x="68" y="724" font-size="13" font-weight="600" fill="#111827">Black / S</text>
+  <rect x="210" y="706" width="120" height="28" class="input-box" />
+  <text x="218" y="725" class="mono">HD-BLK-S</text>
+  <rect x="350" y="706" width="100" height="28" class="input-box" />
+  <text x="358" y="725" class="mono">490,000</text>
+  <rect x="470" y="706" width="100" height="28" class="input-box" />
+  <text x="478" y="725" class="mono">590,000</text>
+  <text x="590" y="725" font-size="13" font-weight="600" fill="#15803D">45 avail</text>
+
+  <!-- Variant Row 2 -->
+  <line x1="56" y1="744" x2="748" y2="744" stroke="#E5E7EB" />
+  <text x="68" y="772" font-size="13" font-weight="600" fill="#111827">Black / M</text>
+  <rect x="210" y="754" width="120" height="28" class="input-box" />
+  <text x="218" y="773" class="mono">HD-BLK-M</text>
+  <rect x="350" y="754" width="100" height="28" class="input-box" />
+  <text x="358" y="773" class="mono">490,000</text>
+  <rect x="470" y="754" width="100" height="28" class="input-box" />
+  <text x="478" y="773" class="mono">590,000</text>
+  <text x="590" y="773" font-size="13" font-weight="600" fill="#B45309">2 avail (Low)</text>
+
+  <!-- Variant Row 3 -->
+  <line x1="56" y1="792" x2="748" y2="792" stroke="#E5E7EB" />
+  <text x="68" y="820" font-size="13" font-weight="600" fill="#111827">Black / L</text>
+  <rect x="210" y="802" width="120" height="28" class="input-box" />
+  <text x="218" y="821" class="mono">HD-BLK-L</text>
+  <rect x="350" y="802" width="100" height="28" class="input-box" />
+  <text x="358" y="821" class="mono">490,000</text>
+  <rect x="470" y="802" width="100" height="28" class="input-box" />
+  <text x="478" y="821" class="mono">590,000</text>
+  <text x="590" y="821" font-size="13" font-weight="600" fill="#15803D">30 avail</text>
+
+  <!-- RIGHT COLUMN (370px) -->
+  <!-- Status Card -->
+  <rect x="796" y="98" width="372" height="150" class="card" />
+  <text x="820" y="128" class="card-title">Product Status</text>
+  <circle cx="828" cy="158" r="6" fill="#2563EB" />
+  <text x="844" y="162" font-size="13" font-weight="600" fill="#111827">Active (Visible in store)</text>
+  <circle cx="828" cy="188" r="6" stroke="#9CA3AF" fill="none" />
+  <text x="844" y="192" font-size="13" fill="#6B7280">Draft (Review mode)</text>
+  <circle cx="828" cy="218" r="6" stroke="#9CA3AF" fill="none" />
+  <text x="844" y="222" font-size="13" fill="#6B7280">Archived</text>
+
+  <!-- Organization Card -->
+  <rect x="796" y="264" width="372" height="260" class="card" />
+  <text x="820" y="294" class="card-title">Organization</text>
+  <text x="820" y="324" class="label">Product Category</text>
+  <rect x="820" y="334" width="324" height="36" class="input-box" />
+  <text x="832" y="357" font-size="13" fill="#111827">Apparel &gt; Tops &gt; Hoodies</text>
+  <text x="820" y="394" class="label">Vendor</text>
+  <rect x="820" y="404" width="324" height="36" class="input-box" />
+  <text x="832" y="427" font-size="13" fill="#111827">Studio Core</text>
+  <text x="820" y="464" class="label">Collections</text>
+  <rect x="820" y="474" width="324" height="36" class="input-box" />
+  <text x="832" y="497" font-size="13" fill="#111827">Winter 2026, Best Sellers</text>
+
+  <!-- URL Handle / SEO -->
+  <rect x="796" y="540" width="372" height="120" class="card" />
+  <text x="820" y="570" class="card-title">Search Engine Listing</text>
+  <text x="820" y="596" font-size="12" fill="#2563EB">https://filixer.shop/products/oversized-heavyweight-hoodie</text>
+  <text x="820" y="618" font-size="11" fill="#6B7280">URL Slug auto-generated from title. Click to edit.</text>
+</svg>

@@ -1,0 +1,122 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 880" width="1200" height="880" style="background:#F9FAFB; font-family:'Geist', sans-serif;">
+  <style>
+    .card { fill:#FFFFFF; stroke:#E5E7EB; stroke-width:1; rx:8px; }
+    .card-title { font-size: 15px; font-weight: 600; fill: #111827; }
+    .mono { font-family: monospace; font-size: 12px; }
+    .label { font-size: 12px; font-weight: 500; fill: #6B7280; }
+    .val { font-size: 13px; font-weight: 600; fill: #111827; }
+  </style>
+
+  <!-- Sticky Header -->
+  <text x="32" y="38" font-size="13" fill="#2563EB">← Back to Orders</text>
+  <text x="32" y="70" font-size="22" font-weight="700" fill="#111827">Order #1005</text>
+  <text x="180" y="68" font-size="13" fill="#6B7280">October 29, 2026 at 14:20</text>
+  
+  <rect x="360" y="52" width="56" height="22" rx="4" fill="#DCFCE7" />
+  <text x="374" y="67" fill="#15803D" font-size="11" font-weight="600">Paid</text>
+
+  <rect x="424" y="52" width="112" height="22" rx="4" fill="#EFF6FF" stroke="#BFDBFE" />
+  <text x="432" y="67" fill="#1E40AF" font-size="11" font-weight="600">Partially Fulfilled</text>
+
+  <!-- Top Actions -->
+  <rect x="940" y="48" width="100" height="34" rx="6" fill="#FFFFFF" stroke="#E5E7EB" />
+  <text x="956" y="70" font-size="13" fill="#B91C1C" font-weight="600">Refund</text>
+
+  <rect x="1050" y="48" width="118" height="34" rx="6" fill="#0F172A" />
+  <text x="1062" y="70" font-size="13" fill="#FFFFFF" font-weight="600">Fulfill Items (1)</text>
+
+  <!-- 2-COLUMN LAYOUT -->
+  <!-- LEFT COLUMN (740px) -->
+  <!-- Card 1: Package 1 (Fulfilled Split Shipment) -->
+  <rect x="32" y="98" width="740" height="190" class="card" />
+  <circle cx="56" cy="128" r="8" fill="#15803D" />
+  <text x="74" y="133" class="card-title">Fulfillment Package #F-01 (Fulfilled)</text>
+  <rect x="580" y="118" width="170" height="24" rx="4" fill="#F9FAFB" stroke="#E5E7EB" />
+  <text x="590" y="134" font-size="11" fill="#4B5563">Origin: <tspan font-weight="600">Warehouse District 1</tspan></text>
+  <line x1="32" y1="152" x2="772" y2="152" stroke="#E5E7EB" />
+
+  <!-- Package Items -->
+  <text x="56" y="180" font-size="13" font-weight="600" fill="#111827">2x Oversized Heavyweight Hoodie - Black / M</text>
+  <text x="56" y="198" class="mono" fill="#6B7280">SKU: HD-BLK-M • Unit: 490,000 ₫</text>
+  <text x="680" y="188" font-size="13" font-weight="600" fill="#111827">980,000 ₫</text>
+
+  <!-- Carrier Tracking -->
+  <rect x="56" y="216" width="692" height="52" rx="6" fill="#F9FAFB" stroke="#E5E7EB" />
+  <text x="72" y="238" font-size="12" fill="#6B7280">Carrier: <tspan font-weight="600" fill="#111827">VNPost Express</tspan></text>
+  <text x="240" y="238" font-size="12" fill="#6B7280">Tracking Number: <tspan font-weight="600" fill="#2563EB" class="mono">VN-184920492-VN</tspan></text>
+  <text x="560" y="238" font-size="12" fill="#15803D" font-weight="600">In Transit (Dispatched)</text>
+
+  <!-- Card 2: Unfulfilled Items Card -->
+  <rect x="32" y="308" width="740" height="150" class="card" stroke="#FBBF24" stroke-width="1.5" />
+  <circle cx="56" cy="338" r="8" fill="#F59E0B" />
+  <text x="74" y="343" class="card-title">Unfulfilled Items (1)</text>
+  <rect x="620" y="328" width="130" height="28" rx="4" fill="#0F172A" />
+  <text x="636" y="346" fill="#FFFFFF" font-size="12" font-weight="600">Fulfill Item -&gt;</text>
+  <line x1="32" y1="362" x2="772" y2="362" stroke="#E5E7EB" />
+
+  <text x="56" y="394" font-size="13" font-weight="600" fill="#111827">1x Canvas Daily Tote Bag - Cream</text>
+  <text x="56" y="412" class="mono" fill="#6B7280">SKU: TB-CRM-01 • Location: Warehouse North (4 available)</text>
+  <text x="680" y="402" font-size="13" font-weight="600" fill="#111827">180,000 ₫</text>
+
+  <!-- Card 3: Financial Payment Summary & VNPay Record -->
+  <rect x="32" y="478" width="740" height="230" class="card" />
+  <text x="56" y="508" class="card-title">Payment &amp; Financial Ledger</text>
+  <rect x="630" y="494" width="120" height="24" rx="4" fill="#DCFCE7" />
+  <text x="640" y="510" fill="#15803D" font-size="11" font-weight="600">VNPay Confirmed</text>
+  <line x1="32" y1="524" x2="772" y2="524" stroke="#E5E7EB" />
+
+  <g transform="translate(56, 544)">
+    <text x="0" y="0" font-size="13" fill="#6B7280">Subtotal (3 items)</text>
+    <text x="660" y="0" font-size="13" fill="#111827" text-anchor="end">1,160,000 ₫</text>
+
+    <text x="0" y="24" font-size="13" fill="#6B7280">Voucher Discount (<tspan class="mono">SALE50</tspan>)</text>
+    <text x="660" y="24" font-size="13" fill="#15803D" text-anchor="end">- 50,000 ₫</text>
+
+    <text x="0" y="48" font-size="13" fill="#6B7280">Standard Shipping (HCMC)</text>
+    <text x="660" y="48" font-size="13" fill="#111827" text-anchor="end">30,000 ₫</text>
+
+    <text x="0" y="72" font-size="13" fill="#6B7280">Tax (VAT 8%)</text>
+    <text x="660" y="72" font-size="13" fill="#111827" text-anchor="end">91,200 ₫</text>
+
+    <line x1="0" y1="88" x2="660" y2="88" stroke="#E5E7EB" />
+    <text x="0" y="112" font-size="15" font-weight="700" fill="#111827">Total Paid by Customer</text>
+    <text x="660" y="112" font-size="16" font-weight="700" fill="#111827" text-anchor="end">1,231,200 ₫</text>
+  </g>
+
+  <!-- VNPay Gateway Meta -->
+  <rect x="56" y="670" width="692" height="28" rx="4" fill="#F9FAFB" />
+  <text x="68" y="688" font-size="11" fill="#6B7280">Payment Method: <tspan font-weight="600" fill="#111827">VNPay QR / ATM</tspan> • Transaction Ref: <tspan class="mono">VNP20261029142099</tspan> • Bank: VCB</text>
+
+  <!-- RIGHT COLUMN (370px) -->
+  <!-- Customer Details -->
+  <rect x="796" y="98" width="372" height="210" class="card" />
+  <text x="820" y="128" class="card-title">Customer</text>
+  <text x="820" y="156" class="val">Nguyen Van A</text>
+  <text x="820" y="174" font-size="12" fill="#2563EB">nguyen.a@example.com</text>
+  <text x="820" y="192" font-size="12" fill="#6B7280">+84 908 123 456</text>
+  <rect x="820" y="206" width="130" height="20" rx="4" fill="#F3F4F6" />
+  <text x="828" y="220" font-size="11" fill="#4B5563">4 Orders • 4.2M ₫ LTV</text>
+
+  <!-- Shipping Address -->
+  <rect x="796" y="328" width="372" height="150" class="card" />
+  <text x="820" y="358" class="card-title">Delivery Address</text>
+  <text x="820" y="386" class="val">Nguyen Van A</text>
+  <text x="820" y="406" font-size="13" fill="#374151">123 Nguyen Hue Boulevard, Ben Nghe</text>
+  <text x="820" y="424" font-size="13" fill="#374151">District 1, Ho Chi Minh City 700000</text>
+  <text x="820" y="442" font-size="12" fill="#6B7280">Vietnam</text>
+
+  <!-- Order Timeline & Audit Notes -->
+  <rect x="796" y="498" width="372" height="210" class="card" />
+  <text x="820" y="528" class="card-title">Audit Trail &amp; Timeline</text>
+  <circle cx="832" cy="558" r="4" fill="#2563EB" />
+  <text x="846" y="562" font-size="12" font-weight="600" fill="#111827">Package #F-01 Shipped</text>
+  <text x="846" y="578" font-size="11" fill="#6B7280">14:25 by Staff John Doe</text>
+
+  <circle cx="832" cy="604" r="4" fill="#15803D" />
+  <text x="846" y="608" font-size="12" font-weight="600" fill="#111827">VNPay Payment Captured</text>
+  <text x="846" y="624" font-size="11" fill="#6B7280">1,231,200 ₫ via VNPay QR</text>
+
+  <circle cx="832" cy="650" r="4" fill="#9CA3AF" />
+  <text x="846" y="654" font-size="12" font-weight="600" fill="#111827">Order Placed by Customer</text>
+  <text x="846" y="670" font-size="11" fill="#6B7280">14:20 via Web Storefront</text>
+</svg>

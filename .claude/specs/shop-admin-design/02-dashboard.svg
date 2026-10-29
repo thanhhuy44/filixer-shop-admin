@@ -1,0 +1,137 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 850" width="1200" height="850" style="background:#F9FAFB; font-family:'Geist', sans-serif;">
+  <style>
+    .card { fill:#FFFFFF; stroke:#E5E7EB; stroke-width:1; rx:8px; }
+    .title { font-size: 20px; font-weight: 700; fill: #111827; }
+    .kpi-label { font-size: 13px; font-weight: 500; fill: #6B7280; }
+    .kpi-value { font-size: 24px; font-weight: 700; fill: #111827; }
+    .badge-green { fill: #DCFCE7; }
+    .badge-green-text { fill: #15803D; font-size: 11px; font-weight: 600; }
+    .badge-amber { fill: #FEF3C7; }
+    .badge-amber-text { fill: #B45309; font-size: 11px; font-weight: 600; }
+    .badge-red { fill: #FEE2E2; }
+    .badge-red-text { fill: #B91C1C; font-size: 11px; font-weight: 600; }
+    .text-sm { font-size: 13px; fill: #374151; }
+    .mono { font-family: monospace; font-size: 12px; }
+  </style>
+
+  <!-- Header & Date Controls -->
+  <text x="32" y="44" class="title">Operational Dashboard</text>
+  <text x="32" y="66" font-size="13" fill="#6B7280">Real-time metrics, low-stock hazards, and incoming sales fulfillment</text>
+
+  <!-- Date range pill -->
+  <rect x="940" y="32" width="228" height="36" rx="6" fill="#FFFFFF" stroke="#E5E7EB" />
+  <text x="956" y="55" font-size="13" fill="#374151">Period: <tspan font-weight="600">Last 7 Days (Oct 22 - 29)</tspan></text>
+
+  <!-- ROW 1: 4 KPI CARDS -->
+  <!-- Card 1 -->
+  <rect x="32" y="90" width="268" height="110" class="card" />
+  <text x="52" y="120" class="kpi-label">Gross Sales (VNPay &amp; COD)</text>
+  <text x="52" y="156" class="kpi-value">128,450,000 ₫</text>
+  <rect x="52" y="168" width="84" height="20" rx="4" class="badge-green" />
+  <text x="60" y="182" class="badge-green-text">+14.2% vs prev</text>
+
+  <!-- Card 2 -->
+  <rect x="320" y="90" width="268" height="110" class="card" />
+  <text x="340" y="120" class="kpi-label">Total Completed Orders</text>
+  <text x="340" y="156" class="kpi-value">342</text>
+  <rect x="340" y="168" width="76" height="20" rx="4" class="badge-green" />
+  <text x="348" y="182" class="badge-green-text">+8.1% orders</text>
+
+  <!-- Card 3 -->
+  <rect x="608" y="90" width="268" height="110" class="card" />
+  <text x="628" y="120" class="kpi-label">Average Order Value (AOV)</text>
+  <text x="628" y="156" class="kpi-value">375,500 ₫</text>
+  <rect x="628" y="168" width="80" height="20" rx="4" class="badge-green" />
+  <text x="636" y="182" class="badge-green-text">+2.4% value</text>
+
+  <!-- Card 4: Action Alert -->
+  <rect x="896" y="90" width="272" height="110" class="card" stroke="#F87171" stroke-width="1.5" />
+  <text x="916" y="120" class="kpi-label">Pending Warehouse Fulfillment</text>
+  <text x="916" y="156" class="kpi-value" fill="#B91C1C">18 Orders</text>
+  <rect x="916" y="168" width="105" height="20" rx="4" class="badge-amber" />
+  <text x="924" y="182" class="badge-amber-text">Action required</text>
+
+  <!-- ROW 2: Telemetry Split (Chart Left 750px, Low Stock Right 386px) -->
+  <!-- Left Chart Container -->
+  <rect x="32" y="224" width="744" height="290" class="card" />
+  <text x="56" y="256" font-size="16" font-weight="600" fill="#111827">Sales Revenue Velocity (Hourly/Daily)</text>
+  <text x="56" y="276" font-size="12" fill="#6B7280">Comparing current period against previous 7-day trailing average</text>
+  <!-- Mock Chart Bars/Lines -->
+  <line x1="56" y1="460" x2="740" y2="460" stroke="#E5E7EB" stroke-width="1" />
+  <line x1="56" y1="390" x2="740" y2="390" stroke="#F3F4F6" stroke-width="1" stroke-dasharray="3 3" />
+  <line x1="56" y1="320" x2="740" y2="320" stroke="#F3F4F6" stroke-width="1" stroke-dasharray="3 3" />
+  <path d="M 70 430 Q 180 340, 290 380 T 510 300 T 720 280" fill="none" stroke="#2563EB" stroke-width="3" />
+  <circle cx="720" cy="280" r="5" fill="#2563EB" />
+  <text x="700" y="265" font-size="12" font-weight="600" fill="#2563EB">Today: 24.5M ₫</text>
+
+  <!-- Right: Low Stock Alerts -->
+  <rect x="800" y="224" width="368" height="290" class="card" />
+  <text x="820" y="256" font-size="16" font-weight="600" fill="#111827">Low Stock Watchlist</text>
+  <text x="820" y="276" font-size="12" fill="#6B7280">Items requiring immediate purchase order</text>
+  
+  <g transform="translate(820, 296)">
+    <rect x="0" y="0" width="328" height="54" rx="6" fill="#F9FAFB" stroke="#E5E7EB" />
+    <text x="12" y="22" font-size="13" font-weight="600" fill="#111827">Oversized Hoodie - Black / M</text>
+    <text x="12" y="40" class="mono" fill="#6B7280">SKU: HD-BLK-M • Dist 1</text>
+    <rect x="250" y="16" width="66" height="22" rx="4" class="badge-red" />
+    <text x="258" y="31" class="badge-red-text">2 left (Min 10)</text>
+  </g>
+
+  <g transform="translate(820, 360)">
+    <rect x="0" y="0" width="328" height="54" rx="6" fill="#F9FAFB" stroke="#E5E7EB" />
+    <text x="12" y="22" font-size="13" font-weight="600" fill="#111827">Canvas Tote Bag - Cream</text>
+    <text x="12" y="40" class="mono" fill="#6B7280">SKU: TB-CRM-01 • North Wh</text>
+    <rect x="250" y="16" width="66" height="22" rx="4" class="badge-amber" />
+    <text x="258" y="31" class="badge-amber-text">4 left (Min 15)</text>
+  </g>
+
+  <g transform="translate(820, 424)">
+    <rect x="0" y="0" width="328" height="54" rx="6" fill="#F9FAFB" stroke="#E5E7EB" />
+    <text x="12" y="22" font-size="13" font-weight="600" fill="#111827">Slim Denim Jeans - 32</text>
+    <text x="12" y="40" class="mono" fill="#6B7280">SKU: JN-SLM-32 • Central</text>
+    <rect x="250" y="16" width="66" height="22" rx="4" class="badge-red" />
+    <text x="258" y="31" class="badge-red-text">0 left (Stockout)</text>
+  </g>
+
+  <!-- ROW 3: RECENT ORDERS QUEUE -->
+  <rect x="32" y="534" width="1136" height="280" class="card" />
+  <text x="56" y="566" font-size="16" font-weight="600" fill="#111827">Incoming Orders Queue</text>
+  <line x1="32" y1="586" x2="1168" y2="586" stroke="#E5E7EB" />
+
+  <!-- Table Header -->
+  <text x="56" y="610" font-size="12" font-weight="600" fill="#6B7280">ORDER #</text>
+  <text x="160" y="610" font-size="12" font-weight="600" fill="#6B7280">DATE</text>
+  <text x="280" y="610" font-size="12" font-weight="600" fill="#6B7280">CUSTOMER</text>
+  <text x="460" y="610" font-size="12" font-weight="600" fill="#6B7280">FINANCIAL STATUS</text>
+  <text x="640" y="610" font-size="12" font-weight="600" fill="#6B7280">FULFILLMENT</text>
+  <text x="820" y="610" font-size="12" font-weight="600" fill="#6B7280">ITEMS</text>
+  <text x="960" y="610" font-size="12" font-weight="600" fill="#6B7280">TOTAL (VND)</text>
+  <text x="1080" y="610" font-size="12" font-weight="600" fill="#6B7280">ACTION</text>
+
+  <!-- Row 1 -->
+  <line x1="56" y1="624" x2="1144" y2="624" stroke="#F3F4F6" />
+  <text x="56" y="648" class="mono" font-weight="600" fill="#2563EB">#1005</text>
+  <text x="160" y="648" class="text-sm">Today, 14:20</text>
+  <text x="280" y="648" class="text-sm" font-weight="600">Nguyen Van A</text>
+  <rect x="460" y="632" width="56" height="22" rx="4" class="badge-green" />
+  <text x="474" y="647" class="badge-green-text">Paid</text>
+  <rect x="640" y="632" width="112" height="22" rx="4" class="badge-amber" />
+  <text x="648" y="647" class="badge-amber-text">Partially Fulfilled</text>
+  <text x="820" y="648" class="text-sm">3 items</text>
+  <text x="960" y="648" class="text-sm" font-weight="600">890,000 ₫</text>
+  <rect x="1076" y="632" width="60" height="24" rx="4" fill="#0F172A" />
+  <text x="1086" y="648" fill="#FFFFFF" font-size="11" font-weight="600">Pack -&gt;</text>
+
+  <!-- Row 2 -->
+  <line x1="56" y1="668" x2="1144" y2="668" stroke="#F3F4F6" />
+  <text x="56" y="692" class="mono" font-weight="600" fill="#2563EB">#1004</text>
+  <text x="160" y="692" class="text-sm">Today, 13:45</text>
+  <text x="280" y="692" class="text-sm" font-weight="600">Tran Thi B</text>
+  <rect x="460" y="676" width="56" height="22" rx="4" class="badge-green" />
+  <text x="474" y="691" class="badge-green-text">Paid</text>
+  <rect x="640" y="676" width="72" height="22" rx="4" class="badge-green" />
+  <text x="652" y="691" class="badge-green-text">Fulfilled</text>
+  <text x="820" y="692" class="text-sm">1 item</text>
+  <text x="960" y="692" class="text-sm" font-weight="600">320,000 ₫</text>
+  <text x="1086" y="692" class="text-sm" fill="#6B7280">View</text>
+</svg>

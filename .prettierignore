@@ -1,0 +1,8 @@
+package-lock.json
+pnpm-lock.yaml
+yarn.lock
+bun.lock
+.tmp
+coverage
+routeTree.gen.ts
+drizzle/**

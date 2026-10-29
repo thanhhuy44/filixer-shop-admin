@@ -1,0 +1,677 @@
+# Shop Admin Task Breakdown & Delivery Control
+
+> **Execution Directive**: Every task follows the Task Contract: **One task = One deliverable + One gate**. Never mark a task as completed without running the gate and reporting the verifiable output. All code changes must be developed on a feature branch `feature/<phase>-<task-id>` and merged into `main` via PR.
+> **Traceability & Contracts**: Requirements, Acceptance Criteria, Zod input/output schemas, and Error Codes (`UNAUTHORIZED`, `FORBIDDEN`, `NOT_FOUND`, `CONFLICT`, `VALIDATION_FAILED`, `INVALID_STATE_TRANSITION`, `INSUFFICIENT_STOCK`, `VOUCHER_EXHAUSTED`, `MIN_SPEND_NOT_MET`) are cross-referenced directly from the Business Requirements Document at `.claude/specs/shop-admin-brd.md`.
+
+## Summary Overview
+
+| Phase        | Description                                               | Tasks Count | Owners Involved                 | Status        |
+| ------------ | --------------------------------------------------------- | ----------- | ------------------------------- | ------------- |
+| **Phase 0**  | Engineering Foundation, Git Strategy & Baseline Gate      | 5           | Backend, DevOps                 | `[ ] pending` |
+| **Phase 1**  | Store Setup, Staff RBAC & Layout Shell                    | 4           | Backend, Frontend, Designer     | `[ ] pending` |
+| **Phase 2**  | Catalog Management (Products, Options, Variants, Media)   | 5           | Backend, Frontend, Designer, QC | `[ ] pending` |
+| **Phase 3**  | Collections & Smart Categorization                        | 3           | Backend, Frontend               | `[ ] pending` |
+| **Phase 4**  | Multi-Location Inventory & Stock Adjustments              | 4           | Backend, Frontend, QC           | `[ ] pending` |
+| **Phase 5**  | Customers & Address Book Management                       | 3           | Backend, Frontend               | `[ ] pending` |
+| **Phase 6**  | Discounts & Vouchers Engine                               | 4           | Backend, Frontend, QC           | `[ ] pending` |
+| **Phase 7**  | Orders & Fulfillment State Machine                        | 5           | Backend, Frontend, QC           | `[ ] pending` |
+| **Phase 8**  | Shipping Zones, Regional Tax & Payment Gateways           | 3           | Backend, Frontend               | `[ ] pending` |
+| **Phase 9**  | Marketing Campaigns & Promotional Banners                 | 3           | Backend, Frontend, Designer     | `[ ] pending` |
+| **Phase 10** | Store Dashboard Analytics & Administrative Audit Trail    | 3           | Backend, Frontend               | `[ ] pending` |
+| **Phase 11** | Production Hardening, Performance Gate & Launch Readiness | 3           | QC, Frontend, Backend           | `[ ] pending` |
+
+---
+
+## Phase 0: Engineering Foundation, Git Strategy & Baseline Gate
+
+### [ ] TASK-0.1: Git Initialization, Branch Policy & Repository Hygiene
+
+- **Owner**: DevOps / Backend
+- **Size**: S
+- **Dependencies**: None
+- **Files**:
+  - Modify: `.gitignore`
+  - Create: `.github/PULL_REQUEST_TEMPLATE.md`
+- **Description**: Initialize git repository, configure `main` branch, ensure `.gitignore` excludes `node_modules`, `.env.local`, `.output`, `dist/`, and create PR template enforcing verification evidence before merging.
+- **Acceptance Criteria**:
+  - Given the repository root, running `git status` shows branch `main` with clean working tree.
+  - No secrets, build artifacts, or local config files are tracked.
+- **Gate**: `git status && git branch --show-current` (Outputs: `main`, clean tree).
+
+### [ ] TASK-0.2: Package Manifest Scripts & Baseline Dependencies Resolution
+
+- **Owner**: Backend
+- **Size**: S
+- **Dependencies**: TASK-0.1
+- **Files**:
+  - Modify: `package.json`
+- **Description**: Add unified `verify` script (`"verify": "bun run check && bun run lint && bun run build && bun run test"`) and `ui:gate` (`"ui:gate": "bun run test src/features/"`). Run `bun install` to generate valid `node_modules` and deterministic lockfile.
+- **Acceptance Criteria**:
+  - Given a fresh clone or workspace, running `bun run verify` executes prettier check, eslint, vite build, and vitest run.
+  - The script exits with exit code 0 on the baseline codebase.
+- **Gate**: `bun run verify` (Exit code: 0).
+
+### [ ] TASK-0.3: Environment Schema Parity, Runtime Separation & Fail-Fast Validation
+
+- **Owner**: Backend
+- **Size**: S
+- **Dependencies**: TASK-0.2
+- **Files**:
+  - Modify: `.env.example`, `src/env.ts`
+  - Test: `src/test/smoke.test.ts`
+- **Description**: Reconcile `.env.example` with `src/env.ts`. Refactor `src/env.ts` to strictly separate server runtime from client runtime:
+  - Server variables read strictly from `process.env` (prevents secret leakage into client bundle).
+  - Client variables require `VITE_` prefix and read from `import.meta.env`.
+  - Validate core database & auth keys: `DATABASE_URL`, `BETTER_AUTH_SECRET`, `BETTER_AUTH_URL`, `PORT`.
+  - Validate S3 storage keys: `S3_BUCKET`, `S3_REGION`, `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY`, `S3_ENDPOINT`.
+  - Validate VNPay gateway keys: `VNPAY_TMN_CODE`, `VNPAY_HASH_SECRET`, `VNPAY_URL`.
+- **Acceptance Criteria**:
+  - `src/env.ts` enforces fail-fast behavior: booting without required server secrets throws descriptive Zod validation error immediately.
+  - No server secrets (`S3_SECRET_ACCESS_KEY`, `VNPAY_HASH_SECRET`, `BETTER_AUTH_SECRET`) are accessible under client `import.meta.env` or bundled in client builds.
+  - `.env.example` contains documented placeholders for all 8 S3 and VNPay variables alongside DB and Auth.
+- **Gate**: `bun run test src/test/smoke.test.ts && bun run check` (Exit code: 0).
+
+### [ ] TASK-0.4: Database Baseline Schema, Migration Runner & Seed Scaffold
+
+- **Owner**: Backend
+- **Size**: M
+- **Dependencies**: TASK-0.3
+- **Files**:
+  - Modify: `package.json`, `drizzle.config.ts`
+  - Create: `src/db/seed.ts`
+- **Description**: Configure `bun run db:seed` script in `package.json`. Implement idempotent database seeder in `src/db/seed.ts` initializing default store metadata, super-admin account, and base permission set.
+- **Acceptance Criteria**:
+  - Running `bun run db:generate` produces migration files.
+  - Running `bun run db:seed` populates database with initial seed record without throwing errors when re-run.
+- **Gate**: `bun run check && bun run lint` (Exit code: 0).
+
+### [ ] TASK-0.5: Local Pre-Commit / Pre-Push Verification Harness
+
+- **Owner**: DevOps / QC
+- **Size**: S
+- **Dependencies**: TASK-0.2
+- **Files**:
+  - Create: `scripts/verify.sh`
+- **Description**: Create a standalone verification script `scripts/verify.sh` that wraps `bun run verify`, checks for unstaged secret leaks, and verifies TypeScript strict conformance.
+- **Acceptance Criteria**:
+  - Executing `bash scripts/verify.sh` runs all gate stages sequentially and exits 0 only when all succeed.
+- **Gate**: `bash scripts/verify.sh` (Exit code: 0).
+
+---
+
+## Phase 1: Store Setup, Staff RBAC & Layout Shell
+
+### [ ] TASK-1.1: Store Profile & Staff RBAC Database Schemas
+
+- **Owner**: Backend
+- **Size**: M
+- **Dependencies**: Phase 0
+- **Files**:
+  - Modify: `src/db/schema.ts`
+  - Create: `drizzle/0001_store_rbac.sql`
+- **Description**: Define tables: `stores` (id, name, currency, locale, timezone, weight_unit, created_at), `staff_members` (id, user_id, store_id, role, status), and `audit_logs` (id, actor_id, action, entity, entity_id, diff, created_at).
+- **Acceptance Criteria**:
+  - Roles enum: `owner`, `manager`, `fulfillment`, `marketing`.
+  - Migration generates and applies cleanly to PostgreSQL.
+- **Gate**: `bun run db:generate && bun run verify` (Exit code: 0).
+
+### [ ] TASK-1.2: Store Settings & Staff Management oRPC Procedures
+
+- **Owner**: Backend
+- **Size**: M
+- **Dependencies**: TASK-1.1
+- **Files**:
+  - Create: `src/orpc/router/store.ts`, `src/orpc/router/staff.ts`
+  - Modify: `src/orpc/router/index.ts`, `src/orpc/procedure.ts`
+- **Description**: Implement procedures: `getStoreSettings`, `updateStoreSettings`, `listStaff`, `inviteStaffMember`, `updateStaffRole`, `removeStaffMember`. Implement RBAC procedure middleware verifying caller permissions.
+- **Acceptance Criteria**:
+  - Non-owner users cannot update store currency or invite manager roles (returns `FORBIDDEN`).
+  - Inputs validated strictly via Zod.
+- **Gate**: `bun run verify` (Exit code: 0).
+
+### [ ] TASK-1.3: Admin Layout Navigation Shell (Sidebar, Header, Breadcrumbs)
+
+- **Owner**: Frontend
+- **Size**: M
+- **Dependencies**: TASK-1.2
+- **Files**:
+  - Create: `src/components/layout/sidebar.tsx`, `src/components/layout/header.tsx`, `src/components/layout/breadcrumbs.tsx`
+  - Modify: `src/routes/_authed.tsx`
+- **Description**: Build responsive admin shell with collapsible sidebar (Catalog, Orders, Customers, Inventory, Discounts, Campaigns, Settings), global search trigger (Cmd+K), store switcher, and staff profile avatar with logout.
+- **Acceptance Criteria**:
+  - Mobile view collapses sidebar into sheet drawer.
+  - Active route highlighted correctly using TanStack Router `matchRoute`.
+- **Gate**: `bun run ui:gate && bun run verify` (Exit code: 0).
+
+### [ ] TASK-1.4: Staff & Settings Feature UI with Unit Tests
+
+- **Owner**: Frontend
+- **Size**: M
+- **Dependencies**: TASK-1.3
+- **Files**:
+  - Create: `src/features/settings/index.tsx`, `src/features/settings/context/index.tsx`, `src/features/settings/components/store-form.tsx`, `src/features/settings/components/staff-table.tsx`, `src/features/settings/__test__/settings.test.tsx`
+  - Create: `src/routes/_authed/settings.tsx`
+- **Description**: Implement Store Settings page and Staff management table following the feature module pattern with context mocking tests.
+- **Acceptance Criteria**:
+  - Form validation with `react-hook-form` + `@hookform/resolvers/zod`.
+  - Unit tests verify render states and role update interactions.
+- **Gate**: `bun run test src/features/settings/` (Exit code: 0, execution < 30ms).
+
+---
+
+## Phase 2: Catalog Management (Products, Options, Variants, Media)
+
+### [ ] TASK-2.1: Catalog Database Schema (Products, Options, Variants, Media)
+
+- **Owner**: Backend
+- **Size**: L
+- **Dependencies**: Phase 1
+- **Files**:
+  - Modify: `src/db/schema.ts`
+  - Create: `drizzle/0002_catalog_schema.sql`
+- **Description**: Define tables: `products`, `product_options`, `product_option_values`, `product_variants`, `product_media`. Foreign keys with cascade deletes; indices on `status`, `sku`, `barcode`.
+- **Acceptance Criteria**:
+  - Enforce unique constraint on `(product_id, sku)`.
+  - Enforce status enum: `draft`, `active`, `archived`.
+- **Gate**: `bun run db:generate && bun run verify` (Exit code: 0).
+
+### [ ] TASK-2.2: Product & Variant Matrix oRPC Procedures & S3 Presigned URL
+
+- **Owner**: Backend
+- **Size**: L
+- **Dependencies**: TASK-2.1
+- **Files**:
+  - Create: `src/orpc/router/products.ts`, `src/orpc/schema/product.ts`, `src/orpc/router/media.ts`
+  - Modify: `src/orpc/router/index.ts`
+- **Description**: Implement `listProducts`, `getProduct`, `createProduct`, `updateProduct`, `deleteProduct`, `generateVariantCombinations`, and `generateMediaPresignedUrl`. Contract matches BRD `CreateProductInputSchema` and `PresignedUrlInputSchema`.
+- **Acceptance Criteria**:
+  - Enforces hard ceiling: max 100 variants per product (`variants.max(100)`). Rejects excess combinations with `VALIDATION_FAILED`.
+  - Given duplicate SKU during insert/update, procedure fails with error `CONFLICT`.
+  - Missing title or negative price fails with `VALIDATION_FAILED`.
+  - `generateMediaPresignedUrl` generates valid AWS S3 / Cloudflare R2 presigned PUT URL for files <= 10MB and whitelisted mime types (`image/jpeg`, `image/png`, `image/webp`).
+  - Given options `[Size: S, M]` and `[Color: Red, Blue]`, `generateVariantCombinations` calculates Cartesian product: 4 variants with default SKUs.
+  - Pagination, search by title/sku, and status filter in `listProducts`.
+- **Gate**: `bun run test src/orpc/` (Exit code: 0).
+
+### [ ] TASK-2.3: Product Catalog List & Filter View (TanStack Table)
+
+- **Owner**: Frontend
+- **Size**: M
+- **Dependencies**: TASK-2.2
+- **Files**:
+  - Create: `src/features/products/index.tsx`, `src/features/products/context/index.tsx`, `src/features/products/components/list.tsx`, `src/features/products/components/filter-bar.tsx`
+  - Create: `src/routes/_authed/products/index.tsx`
+- **Description**: Products data table with server-side sorting, pagination, search bar, and status tabs. URL search params drive query state.
+- **Acceptance Criteria**:
+  - Page changes and filters update URL query params without full page reload.
+  - Empty, loading, and error states rendered gracefully.
+- **Gate**: `bun run ui:gate && bun run verify` (Exit code: 0).
+
+### [ ] TASK-2.4: Multi-Step Product & Variant Editor Form & S3 Upload UI
+
+- **Owner**: Frontend / Designer
+- **Size**: L
+- **Dependencies**: TASK-2.3
+- **Files**:
+  - Create: `src/features/products/components/form/general-section.tsx`, `src/features/products/components/form/options-section.tsx`, `src/features/products/components/form/variant-matrix.tsx`, `src/features/products/components/form/media-uploader.tsx`
+  - Create: `src/routes/_authed/products/new.tsx`, `src/routes/_authed/products/$id.tsx`
+- **Description**: Product creation and editing interface: basic info, rich description, option tags, dynamic variant price/SKU matrix, and image reordering. Client-side image compression before S3 presigned direct PUT.
+- **Acceptance Criteria**:
+  - Media uploader compresses images client-side before uploading directly to S3/R2 presigned URL.
+  - Adding an option dynamically generates variant rows preserving existing entered prices, capping at 100 variants maximum.
+  - Client-side validation prevents empty variant SKUs.
+- **Gate**: `bun run ui:gate && bun run verify` (Exit code: 0).
+
+### [ ] TASK-2.5: Product Feature Unit Tests Suite
+
+- **Owner**: QC / Frontend
+- **Size**: M
+- **Dependencies**: TASK-2.4
+- **Files**:
+  - Create: `src/features/products/__test__/list.test.tsx`, `src/features/products/__test__/form.test.tsx`, `src/features/products/__test__/matrix.test.tsx`
+- **Description**: Unit tests covering product table filtering, variant generation algorithm, form validation errors, and mutation resets.
+- **Acceptance Criteria**:
+  - All test files mock `useProductsContext()` directly.
+  - Test suites execute in under 30ms per file.
+- **Gate**: `bun run test src/features/products/` (Exit code: 0).
+
+---
+
+## Phase 3: Collections & Smart Categorization
+
+### [ ] TASK-3.1: Collections Database Schema & Rule Engine
+
+- **Owner**: Backend
+- **Size**: M
+- **Dependencies**: Phase 2
+- **Files**:
+  - Modify: `src/db/schema.ts`
+  - Create: `src/orpc/router/collections.ts`
+- **Description**: Define tables `collections`, `collection_products`, `collection_rules`. Implement oRPC procedures for manual collections and automated rule evaluation (conditions: `title_contains`, `price_greater_than`, `tag_equals`).
+- **Acceptance Criteria**:
+  - Automatic collection dynamically queries matching active products when rules are evaluated.
+- **Gate**: `bun run verify` (Exit code: 0).
+
+### [ ] TASK-3.2: Collections Management UI
+
+- **Owner**: Frontend
+- **Size**: M
+- **Dependencies**: TASK-3.1
+- **Files**:
+  - Create: `src/features/collections/index.tsx`, `src/features/collections/context/index.tsx`, `src/features/collections/components/list.tsx`, `src/features/collections/components/rule-builder.tsx`, `src/features/collections/components/product-picker-modal.tsx`
+  - Create: `src/routes/_authed/collections/index.tsx`
+- **Description**: Collections list and detail editor with interactive rule builder and modal product picker.
+- **Acceptance Criteria**:
+  - Switching collection type between manual and automated toggles appropriate UI sections.
+- **Gate**: `bun run ui:gate && bun run verify` (Exit code: 0).
+
+### [ ] TASK-3.3: Collections Unit Testing Suite
+
+- **Owner**: QC
+- **Size**: S
+- **Dependencies**: TASK-3.2
+- **Files**:
+  - Create: `src/features/collections/__test__/collections.test.tsx`
+- **Description**: Unit tests for collection rule builder, product picker selection, and context state handling.
+- **Acceptance Criteria**:
+  - Coverage for empty state, loading state, rule row add/remove.
+- **Gate**: `bun run test src/features/collections/` (Exit code: 0).
+
+---
+
+## Phase 4: Multi-Location Inventory & Stock Adjustments
+
+### [ ] TASK-4.1: Inventory Schema & Transactional Adjustments
+
+- **Owner**: Backend
+- **Size**: M
+- **Dependencies**: Phase 2
+- **Files**:
+  - Modify: `src/db/schema.ts`
+  - Create: `src/orpc/router/inventory.ts`
+- **Description**: Define tables: `locations`, `inventory_levels`, `inventory_logs`. Implement procedures: `listInventoryLevels`, `adjustInventoryQuantity`, `transferInventory`. Contract matches BRD `AdjustInventoryInputSchema`.
+- **Acceptance Criteria**:
+  - Inventory adjustment uses database transaction and logs `reason` (`received`, `damaged`, `inventory_count`, `fulfillment`).
+  - Cannot adjust below 0 if `allow_backorder` is false; rejects with error code `INSUFFICIENT_STOCK`.
+- **Gate**: `bun run verify` (Exit code: 0).
+
+### [ ] TASK-4.2: Bulk Inventory Management UI
+
+- **Owner**: Frontend
+- **Size**: M
+- **Dependencies**: TASK-4.1
+- **Files**:
+  - Create: `src/features/inventory/index.tsx`, `src/features/inventory/context/index.tsx`, `src/features/inventory/components/table.tsx`, `src/features/inventory/components/adjustment-modal.tsx`
+  - Create: `src/routes/_authed/inventory/index.tsx`
+- **Description**: Grid table showing available, committed, on-hand stock per variant and location. Inline or modal quick-adjust stock action.
+- **Acceptance Criteria**:
+  - Visual badge for low-stock items (< threshold).
+  - Multi-location dropdown filter.
+- **Gate**: `bun run ui:gate && bun run verify` (Exit code: 0).
+
+### [ ] TASK-4.3: Stock Transfer Between Locations Procedure & UI
+
+- **Owner**: Backend & Frontend
+- **Size**: M
+- **Dependencies**: TASK-4.2
+- **Files**:
+  - Modify: `src/orpc/router/inventory.ts`
+  - Create: `src/features/inventory/components/transfer-modal.tsx`
+- **Description**: Implement stock transfer workflow: select source location, destination location, items, and quantities.
+- **Acceptance Criteria**:
+  - Origin quantity decreases and destination quantity increases atomically within a single SQL transaction.
+- **Gate**: `bun run verify` (Exit code: 0).
+
+### [ ] TASK-4.4: Inventory Unit Tests & Concurrency Verification
+
+- **Owner**: QC
+- **Size**: S
+- **Dependencies**: TASK-4.3
+- **Files**:
+  - Create: `src/features/inventory/__test__/inventory.test.tsx`
+- **Description**: Test suite validating negative stock prevention, adjustment modal triggers, and transfer calculations.
+- **Acceptance Criteria**:
+  - Tests verify zero regression in stock calculations.
+- **Gate**: `bun run test src/features/inventory/` (Exit code: 0).
+
+---
+
+## Phase 5: Customers & Address Book Management
+
+### [ ] TASK-5.1: Customer Directory Database Schema & oRPC Procedures
+
+- **Owner**: Backend
+- **Size**: M
+- **Dependencies**: Phase 1
+- **Files**:
+  - Modify: `src/db/schema.ts`
+  - Create: `src/orpc/router/customers.ts`
+- **Description**: Define tables: `customers`, `customer_addresses`. Implement procedures: `listCustomers`, `getCustomerDetail`, `createCustomer`, `updateCustomer`, `addCustomerAddress`.
+- **Acceptance Criteria**:
+  - Email uniqueness constraint on customers table.
+  - Aggregates `total_orders` and `total_spent` computed in detail query.
+- **Gate**: `bun run verify` (Exit code: 0).
+
+### [ ] TASK-5.2: Customer Directory & Detail Timeline UI
+
+- **Owner**: Frontend
+- **Size**: M
+- **Dependencies**: TASK-5.1
+- **Files**:
+  - Create: `src/features/customers/index.tsx`, `src/features/customers/context/index.tsx`, `src/features/customers/components/list.tsx`, `src/features/customers/components/detail-drawer.tsx`, `src/features/customers/components/address-book.tsx`
+  - Create: `src/routes/_authed/customers/index.tsx`
+- **Description**: Customer table with order count, total spent, tags, and drawer showing contact info, addresses, and recent order history.
+- **Acceptance Criteria**:
+  - Drawer opens when clicking customer row, updating URL query param `?customer=<id>`.
+- **Gate**: `bun run ui:gate && bun run verify` (Exit code: 0).
+
+### [ ] TASK-5.3: Customer Module Unit Testing
+
+- **Owner**: QC
+- **Size**: S
+- **Dependencies**: TASK-5.2
+- **Files**:
+  - Create: `src/features/customers/__test__/customers.test.tsx`
+- **Description**: Tests covering customer search filtering, address validation form, and drawer interaction states.
+- **Acceptance Criteria**:
+  - Test coverage for empty customer list and address edit interactions.
+- **Gate**: `bun run test src/features/customers/` (Exit code: 0).
+
+---
+
+## Phase 6: Discounts & Vouchers Engine
+
+### [ ] TASK-6.1: Discount Database Schema & Validation Rules
+
+- **Owner**: Backend
+- **Size**: M
+- **Dependencies**: Phase 2, Phase 5
+- **Files**:
+  - Modify: `src/db/schema.ts`
+  - Create: `src/orpc/router/discounts.ts`
+- **Description**: Define tables: `discounts` (id, code, type: `percentage|fixed_amount|free_shipping`, value, min_order_amount, usage_limit, once_per_customer, start_date, end_date, times_used, status). Implement procedures `listDiscounts`, `createDiscount`, `validateCouponCode`. Contract matches BRD `ValidateDiscountInputSchema`.
+- **Acceptance Criteria**:
+  - `validateCouponCode` checks active date range, max usage threshold, and minimum order spend.
+  - If `used_count >= usage_limit_total`, rejects with exact error code `VOUCHER_EXHAUSTED`.
+  - If order subtotal < `min_requirement_value`, rejects with exact error code `MIN_SPEND_NOT_MET`.
+- **Gate**: `bun run verify` (Exit code: 0).
+
+### [ ] TASK-6.2: Discount Management & Voucher Generator UI
+
+- **Owner**: Frontend
+- **Size**: M
+- **Dependencies**: TASK-6.1
+- **Files**:
+  - Create: `src/features/discounts/index.tsx`, `src/features/discounts/context/index.tsx`, `src/features/discounts/components/list.tsx`, `src/features/discounts/components/form.tsx`
+  - Create: `src/routes/_authed/discounts/index.tsx`, `src/routes/_authed/discounts/new.tsx`
+- **Description**: Voucher listing table and configuration form with random code generator button, discount type picker, and scheduling calendar.
+- **Acceptance Criteria**:
+  - Random code generator creates standard alphanumeric coupon code (e.g. `SUMMER-2026`).
+  - Date picker enforces end date must be after start date.
+- **Gate**: `bun run ui:gate && bun run verify` (Exit code: 0).
+
+### [ ] TASK-6.3: Automatic Discount Engine
+
+- **Owner**: Backend
+- **Size**: M
+- **Dependencies**: TASK-6.1
+- **Files**:
+  - Modify: `src/orpc/router/discounts.ts`
+- **Description**: Implement automatic discount evaluation procedure that checks eligible active automatic discounts for a cart payload without needing a code.
+- **Acceptance Criteria**:
+  - Applies best discount automatically when multiple apply, without stacking violations.
+- **Gate**: `bun run verify` (Exit code: 0).
+
+### [ ] TASK-6.4: Discount Engine Unit Tests & Edge Case Coverage
+
+- **Owner**: QC
+- **Size**: S
+- **Dependencies**: TASK-6.2, TASK-6.3
+- **Files**:
+  - Create: `src/features/discounts/__test__/discounts.test.tsx`
+- **Description**: Unit tests covering percentage discount calculation, cap limits, expired coupons, and usage limit assertions.
+- **Acceptance Criteria**:
+  - All discount calculations verified with precision test assertions.
+- **Gate**: `bun run test src/features/discounts/` (Exit code: 0).
+
+---
+
+## Phase 7: Orders & Fulfillment State Machine
+
+### [ ] TASK-7.1: Order Management Database Schema & State Transitions
+
+- **Owner**: Backend
+- **Size**: L
+- **Dependencies**: Phase 2, Phase 4, Phase 5, Phase 6
+- **Files**:
+  - Modify: `src/db/schema.ts`
+  - Create: `drizzle/0003_orders_schema.sql`
+- **Description**: Define tables: `orders`, `order_items`, `order_fulfillments`, `order_fulfillment_items`. Enum states: `financial_status` (`pending`, `paid`, `refunded`), `fulfillment_status` (`unfulfilled`, `partially_fulfilled`, `fulfilled`), `status` (`open`, `archived`, `cancelled`).
+- **Acceptance Criteria**:
+  - Foreign keys to customers, variants, and locations.
+  - State transitions strictly enforced via procedure validator.
+- **Gate**: `bun run db:generate && bun run verify` (Exit code: 0).
+
+### [ ] TASK-7.2: Order Creation & State Machine Procedures
+
+- **Owner**: Backend
+- **Size**: L
+- **Dependencies**: TASK-7.1
+- **Files**:
+  - Create: `src/orpc/router/orders.ts`
+  - Modify: `src/orpc/router/index.ts`
+- **Description**: Implement procedures: `listOrders`, `getOrder`, `createDraftOrder`, `markOrderPaid`, `cancelOrder`, `refundOrder`.
+- **Acceptance Criteria**:
+  - Invalid state transition (e.g. attempting to pay or fulfill a cancelled order) rejects with error code `INVALID_STATE_TRANSITION`.
+  - Cancelling an order automatically restores committed/reserved inventory levels in a transaction.
+- **Gate**: `bun run verify` (Exit code: 0).
+
+### [ ] TASK-7.3: Order Fulfillment & Shipment Tracking Procedures (Manual Carrier MVP)
+
+- **Owner**: Backend
+- **Size**: M
+- **Dependencies**: TASK-7.2
+- **Files**:
+  - Modify: `src/orpc/router/orders.ts`
+- **Description**: Implement `fulfillLineItems`: select location, line items, quantities, manual tracking number, and carrier name (e.g., GHN, GHTK, ViettelPost, GrabExpress). Contract matches BRD `CreateFulfillmentInputSchema`.
+- **Acceptance Criteria**:
+  - Deducts on-hand inventory from the fulfillment location atomically.
+  - If target location lacks sufficient inventory, rejects with error code `INSUFFICIENT_STOCK`.
+  - Manual carrier name and tracking code stored with fulfillment record.
+  - Automatically transitions order to `partially_fulfilled` or `fulfilled` once all item quantities match.
+- **Gate**: `bun run verify` (Exit code: 0).
+
+### [ ] TASK-7.4: Order Management UI (List, Detail & Fulfillment Wizard)
+
+- **Owner**: Frontend
+- **Size**: L
+- **Dependencies**: TASK-7.3
+- **Files**:
+  - Create: `src/features/orders/index.tsx`, `src/features/orders/context/index.tsx`, `src/features/orders/components/list.tsx`, `src/features/orders/components/detail-card.tsx`, `src/features/orders/components/fulfill-dialog.tsx`
+  - Create: `src/routes/_authed/orders/index.tsx`, `src/routes/_authed/orders/$id.tsx`
+- **Description**: Orders table with status pill filters, detailed order view showing item cards, customer card, payment summary, and fulfillment dialog.
+- **Acceptance Criteria**:
+  - Visual timeline tracks order events (placed, paid, fulfillment created).
+- **Gate**: `bun run ui:gate && bun run verify` (Exit code: 0).
+
+### [ ] TASK-7.5: Order Lifecycle Unit & Integration Tests
+
+- **Owner**: QC
+- **Size**: M
+- **Dependencies**: TASK-7.4
+- **Files**:
+  - Create: `src/features/orders/__test__/orders.test.tsx`
+- **Description**: Unit tests mocking order context, testing fulfillment dialog submissions, status changes, and refund workflows.
+- **Acceptance Criteria**:
+  - Full state transition path tested (`unfulfilled` -> `partially_fulfilled` -> `fulfilled`).
+- **Gate**: `bun run test src/features/orders/` (Exit code: 0).
+
+---
+
+## Phase 8: Shipping Zones, Regional Tax & Payment Gateways Configuration
+
+### [ ] TASK-8.1: Shipping & Regional Tax Database Schema & Procedures
+
+- **Owner**: Backend
+- **Size**: M
+- **Dependencies**: Phase 1, Phase 7
+- **Files**:
+  - Modify: `src/db/schema.ts`
+  - Create: `src/orpc/router/shipping-tax.ts`
+- **Description**: Define tables: `shipping_zones`, `shipping_rates` (flat rate, price-tiered, weight-tiered), `tax_rates` (country, region, percentage, inclusive). Implement oRPC CRUD procedures.
+- **Acceptance Criteria**:
+  - Validates rates cannot be negative.
+- **Gate**: `bun run verify` (Exit code: 0).
+
+### [ ] TASK-8.2: Payment Gateway Configurations & VNPay IPN Verification
+
+- **Owner**: Backend
+- **Size**: M
+- **Dependencies**: Phase 1
+- **Files**:
+  - Modify: `src/db/schema.ts`
+  - Create: `src/orpc/router/payments.ts`
+- **Description**: Define table `payment_methods` (provider enum: `cod`, `bank_transfer`, `vnpay`, is_enabled, settings_json). Stripe is excluded. Implement procedures `getPaymentConfig`, `updatePaymentConfig`, and `verifyVnpayIpn`.
+- **Acceptance Criteria**:
+  - `verifyVnpayIpn` strictly verifies HMAC-SHA512 checksum using `VNPAY_HASH_SECRET` matching `vnp_SecureHash`.
+  - Secrets (`VNPAY_HASH_SECRET`) are never returned in plain text to frontend queries.
+  - Setting payment status transitions orders accurately via transaction.
+- **Gate**: `bun run verify` (Exit code: 0).
+
+### [ ] TASK-8.3: Shipping, Tax & Payment Settings UI
+
+- **Owner**: Frontend
+- **Size**: M
+- **Dependencies**: TASK-8.1, TASK-8.2
+- **Files**:
+  - Create: `src/features/settings/components/shipping-zones.tsx`, `src/features/settings/components/tax-rules.tsx`, `src/features/settings/components/payment-providers.tsx`
+- **Description**: Tabbed interface under Settings allowing configuration of shipping rules, regional taxes, and toggling payment methods.
+- **Acceptance Criteria**:
+  - Inline editing of shipping rates and tax rates with validation.
+- **Gate**: `bun run ui:gate && bun run verify` (Exit code: 0).
+
+---
+
+## Phase 9: Marketing Campaigns & Promotional Banners
+
+### [ ] TASK-9.1: Campaign & Banner Database Schema & Procedures
+
+- **Owner**: Backend
+- **Size**: M
+- **Dependencies**: Phase 3, Phase 6
+- **Files**:
+  - Modify: `src/db/schema.ts`
+  - Create: `src/orpc/router/campaigns.ts`
+- **Description**: Define tables: `campaigns`, `campaign_banners` (id, campaign_id, title, image_url, target_url, position, is_active). Implement procedures `listCampaigns`, `createCampaign`, `toggleBanner`.
+- **Acceptance Criteria**:
+  - Automatically filters active campaigns based on current timestamp window.
+- **Gate**: `bun run verify` (Exit code: 0).
+
+### [ ] TASK-9.2: Campaigns & Banner Scheduler UI
+
+- **Owner**: Frontend / Designer
+- **Size**: M
+- **Dependencies**: TASK-9.1
+- **Files**:
+  - Create: `src/features/campaigns/index.tsx`, `src/features/campaigns/context/index.tsx`, `src/features/campaigns/components/list.tsx`, `src/features/campaigns/components/banner-form.tsx`
+  - Create: `src/routes/_authed/campaigns/index.tsx`
+- **Description**: Visual calendar/timeline for campaigns and promotional banner editor with live preview card.
+- **Acceptance Criteria**:
+  - Drag-and-drop or sequence input for banner order.
+- **Gate**: `bun run ui:gate && bun run verify` (Exit code: 0).
+
+### [ ] TASK-9.3: Campaign Unit Tests
+
+- **Owner**: QC
+- **Size**: S
+- **Dependencies**: TASK-9.2
+- **Files**:
+  - Create: `src/features/campaigns/__test__/campaigns.test.tsx`
+- **Description**: Tests covering banner form validation, date overlap warnings, and context state resets.
+- **Acceptance Criteria**:
+  - Test suite passes in < 30ms.
+- **Gate**: `bun run test src/features/campaigns/` (Exit code: 0).
+
+---
+
+## Phase 10: Store Dashboard Analytics & Administrative Audit Trail
+
+### [ ] TASK-10.1: Analytics Aggregations & Audit Log Procedures
+
+- **Owner**: Backend
+- **Size**: M
+- **Dependencies**: Phase 4, Phase 7
+- **Files**:
+  - Create: `src/orpc/router/analytics.ts`, `src/orpc/router/audit.ts`
+  - Modify: `src/orpc/router/index.ts`
+- **Description**: Implement `getDashboardMetrics`: gross sales, net sales, total orders, average order value, top 5 selling products, and low stock count. Implement `listAuditLogs` with actor and entity filters.
+- **Acceptance Criteria**:
+  - Optimized SQL queries using aggregations (`SUM`, `COUNT`, `DATE_TRUNC`) with appropriate date range parameters.
+- **Gate**: `bun run verify` (Exit code: 0).
+
+### [ ] TASK-10.2: Dashboard Overview & Chart Widgets UI
+
+- **Owner**: Frontend
+- **Size**: M
+- **Dependencies**: TASK-10.1
+- **Files**:
+  - Create: `src/features/dashboard/index.tsx`, `src/features/dashboard/context/index.tsx`, `src/features/dashboard/components/kpi-card.tsx`, `src/features/dashboard/components/sales-chart.tsx`, `src/features/dashboard/components/recent-orders.tsx`
+  - Modify: `src/routes/_authed/index.tsx`
+- **Description**: Metric stat cards, interactive sales revenue chart, recent orders widget, and quick inventory alerts list.
+- **Acceptance Criteria**:
+  - Date preset switcher (Today, Last 7 Days, Last 30 Days) updates data via URL query params.
+- **Gate**: `bun run ui:gate && bun run verify` (Exit code: 0).
+
+### [ ] TASK-10.3: Administrative Audit Trail UI & Tests
+
+- **Owner**: Frontend & QC
+- **Size**: S
+- **Dependencies**: TASK-10.1
+- **Files**:
+  - Create: `src/features/audit/index.tsx`, `src/features/dashboard/__test__/dashboard.test.tsx`
+  - Create: `src/routes/_authed/audit/index.tsx`
+- **Description**: Audit trail table displaying timestamp, staff actor, action type, and JSON diff modal.
+- **Acceptance Criteria**:
+  - Unit tests verify dashboard KPI rendering and date range filter updates.
+- **Gate**: `bun run test src/features/dashboard/` (Exit code: 0).
+
+---
+
+## Phase 11: Production Hardening, Performance Gate & Launch Readiness
+
+### [ ] TASK-11.1: Database Indexing, Query Plan Audit & Seed Parity
+
+- **Owner**: Backend
+- **Size**: M
+- **Dependencies**: Phase 1 through 10
+- **Files**:
+  - Modify: `src/db/schema.ts`, `src/db/seed.ts`
+- **Description**: Audit all foreign keys, composite indexes on orders, products, and inventory. Populate seed script with realistic demo catalog (50 products, 10 collections, 100 orders, 3 warehouses).
+- **Acceptance Criteria**:
+  - `EXPLAIN ANALYZE` confirms index scans on primary filtering columns.
+- **Gate**: `bun run verify` (Exit code: 0).
+
+### [ ] TASK-11.2: End-to-End Build, Accessibility & Payload Audit
+
+- **Owner**: QC & Frontend
+- **Size**: M
+- **Dependencies**: TASK-11.1
+- **Files**:
+  - Modify: `README.md`
+- **Description**: Verify production bundle size (`bun run build`), check a11y color contrast on Nova preset tokens, and verify zero hydration errors in SSR mode.
+- **Acceptance Criteria**:
+  - Production build completes with zero warnings.
+  - Zero hydration mismatch errors in console.
+- **Gate**: `bun run verify` (Exit code: 0).
+
+### [ ] TASK-11.3: Final Project Verification Gate Sign-Off
+
+- **Owner**: PM & QC
+- **Size**: S
+- **Dependencies**: TASK-11.2
+- **Files**:
+  - Modify: `PLAN.md`, `TASK.md`
+- **Description**: Re-run the full repository gate on clean tree. Verify all ACs are satisfied, confirm matching `en`/`vi` keys, and declare release readiness.
+- **Acceptance Criteria**:
+  - Full output of `bun run verify` pasted into delivery report.
+- **Gate**: `bun run verify` (Exit code: 0).

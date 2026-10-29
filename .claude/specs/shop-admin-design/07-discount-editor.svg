@@ -1,0 +1,90 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 850" width="1200" height="850" style="background:#F9FAFB; font-family:'Geist', sans-serif;">
+  <style>
+    .card { fill:#FFFFFF; stroke:#E5E7EB; stroke-width:1; rx:8px; }
+    .card-title { font-size: 15px; font-weight: 600; fill: #111827; }
+    .label { font-size: 12px; font-weight: 500; fill: #374151; }
+    .input-box { fill: #FFFFFF; stroke: #8E95A2; stroke-width: 1; rx: 6px; }
+    .mono { font-family: monospace; font-size: 13px; font-weight: 600; }
+  </style>
+
+  <!-- Header -->
+  <text x="32" y="38" font-size="13" fill="#2563EB">← Back to Discounts</text>
+  <text x="32" y="70" font-size="22" font-weight="700" fill="#111827">Create Promotional Voucher</text>
+  
+  <rect x="1060" y="48" width="108" height="34" rx="6" fill="#0F172A" />
+  <text x="1080" y="70" font-size="13" fill="#FFFFFF" font-weight="600">Save Voucher</text>
+
+  <!-- 2-COLUMN LAYOUT -->
+  <!-- LEFT COLUMN (740px) -->
+  <!-- Card 1: Code & Method -->
+  <rect x="32" y="98" width="740" height="150" class="card" />
+  <text x="56" y="128" class="card-title">Voucher Code &amp; Title</text>
+  <text x="56" y="156" class="label">Discount Code (Customer enters at checkout) *</text>
+  <rect x="56" y="166" width="510" height="36" class="input-box" />
+  <text x="70" y="189" class="mono" fill="#111827">SALE50K</text>
+  <rect x="580" y="166" width="168" height="36" rx="6" fill="#F3F4F6" stroke="#D1D5DB" />
+  <text x="594" y="189" font-size="12" fill="#374151">Generate Random ↺</text>
+  <text x="56" y="224" font-size="12" fill="#6B7280">Customers will see this code on their cart and order receipt.</text>
+
+  <!-- Card 2: Value & Calculation -->
+  <rect x="32" y="264" width="740" height="180" class="card" />
+  <text x="56" y="294" class="card-title">Discount Value &amp; Type</text>
+  
+  <!-- Type Segmented Control -->
+  <rect x="56" y="314" width="692" height="36" rx="6" fill="#F3F4F6" />
+  <rect x="58" y="316" width="228" height="32" rx="5" fill="#FFFFFF" stroke="#E5E7EB" />
+  <text x="110" y="337" font-size="13" font-weight="600" fill="#111827">Fixed Amount (₫)</text>
+  <text x="350" y="337" font-size="13" font-weight="500" fill="#6B7280">Percentage (%)</text>
+  <text x="580" y="337" font-size="13" font-weight="500" fill="#6B7280">Free Shipping</text>
+
+  <text x="56" y="378" class="label">Discount Amount (VND)</text>
+  <rect x="56" y="388" width="692" height="36" class="input-box" />
+  <text x="70" y="411" class="mono" fill="#111827">50,000 ₫</text>
+
+  <!-- Card 3: Requirements & Eligibility -->
+  <rect x="32" y="460" width="740" height="200" class="card" />
+  <text x="56" y="490" class="card-title">Minimum Purchase Requirements</text>
+  
+  <circle cx="64" cy="518" r="6" stroke="#9CA3AF" fill="none" />
+  <text x="80" y="522" font-size="13" fill="#374151">No minimum requirement</text>
+
+  <circle cx="64" cy="552" r="6" fill="#2563EB" />
+  <text x="80" y="556" font-size="13" font-weight="600" fill="#111827">Minimum purchase spend (VND)</text>
+  <rect x="80" y="568" width="300" height="34" class="input-box" />
+  <text x="94" y="590" class="mono" fill="#111827">200,000 ₫</text>
+
+  <circle cx="64" cy="626" r="6" stroke="#9CA3AF" fill="none" />
+  <text x="80" y="630" font-size="13" fill="#374151">Minimum quantity of items (e.g. Buy 2 or more)</text>
+
+  <!-- Card 4: Usage Limits -->
+  <rect x="32" y="676" width="740" height="150" class="card" />
+  <text x="56" y="706" class="card-title">Usage Caps &amp; Redemptions</text>
+  <rect x="56" y="724" width="16" height="16" rx="3" fill="#2563EB" />
+  <text x="80" y="737" font-size="13" font-weight="600" fill="#111827">Limit total number of redemptions for this coupon</text>
+  <rect x="80" y="748" width="200" height="32" class="input-box" />
+  <text x="94" y="769" class="mono" fill="#111827">100 total uses</text>
+
+  <rect x="56" y="796" width="16" height="16" rx="3" fill="#2563EB" />
+  <text x="80" y="809" font-size="13" font-weight="600" fill="#111827">Limit to one redemption per customer (prevents reuse)</text>
+
+  <!-- RIGHT COLUMN: PROSE SUMMARY CARD (370px) -->
+  <rect x="796" y="98" width="372" height="260" class="card" />
+  <text x="820" y="128" class="card-title">Summary &amp; Behavior Preview</text>
+  <rect x="820" y="146" width="324" height="42" rx="6" fill="#F9FAFB" stroke="#E5E7EB" />
+  <text x="836" y="172" class="mono" font-size="15" fill="#2563EB">SALE50K</text>
+  
+  <text x="820" y="210" font-size="13" font-weight="600" fill="#111827">Promotion Specifications:</text>
+  <text x="820" y="232" font-size="12" fill="#4B5563">• <tspan font-weight="600">50,000 ₫ off</tspan> entire order</text>
+  <text x="820" y="252" font-size="12" fill="#4B5563">• Minimum cart subtotal of <tspan font-weight="600">200,000 ₫</tspan></text>
+  <text x="820" y="272" font-size="12" fill="#4B5563">• Capped at <tspan font-weight="600">100 total uses</tspan> (1 per buyer)</text>
+  <text x="820" y="292" font-size="12" fill="#4B5563">• Active immediately upon saving</text>
+
+  <!-- Active Dates -->
+  <rect x="796" y="374" width="372" height="160" class="card" />
+  <text x="820" y="404" class="card-title">Active Time Window</text>
+  <text x="820" y="430" class="label">Start Date</text>
+  <rect x="820" y="440" width="324" height="34" class="input-box" />
+  <text x="832" y="462" font-size="12" fill="#111827">29/10/2026, 00:00 (Today)</text>
+  <rect x="820" y="488" width="14" height="14" rx="3" stroke="#9CA3AF" fill="none" />
+  <text x="842" y="500" font-size="12" fill="#374151">Set end date (Scheduled promotion)</text>
+</svg>

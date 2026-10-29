@@ -1,0 +1,7 @@
+#!/usr/bin/env bash
+# Full pre-push gate: the same command CI and reviewers run.
+# Installed via: git config core.hooksPath .githooks
+set -euo pipefail
+
+echo "[pre-push] bun run verify"
+bun run verify

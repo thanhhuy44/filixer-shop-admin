@@ -1,0 +1,497 @@
+# Shop Admin UI/UX Specification: Precision Commerce Control Plane
+
+> **Specification Authority**: Designer (UI/UX)  
+> **Status**: Ready for Engineering Review / Implementation  
+> **Date**: October 2026  
+> **Target Stack**: TanStack Start / Router / Query, React 19, Tailwind CSS v4, shadcn/ui (`base-nova`, Base UI), Geist Variable Font, Lucide Icons  
+> **Repository Target**: `/home/spotless/Repositories/filixer-shop-admin`  
+> **Domain Alignment**: Business Requirements Document (`.claude/specs/shop-admin-brd.md`), `PLAN.md`, `TASK.md`
+
+---
+
+## 1. Direction & Core Philosophy
+
+### 1.1 Aesthetic Positioning: "Precision Commerce Control Plane"
+
+Shop Admin is an operational workbench engineered for high-velocity store management, inventory orchestration, and fulfillment execution. It avoids generic SaaS "AI slop" (overused purple gradient headers, floaty decorative blob illustrations, excessive 16px border radiuses, and low-density spacing). Instead, it adopts the **Precision Commerce** aesthetic inspired by Shopify Polaris and Linear: high-density typographic scanning, razor-sharp tabular hierarchy, tactile tactile focus rings, and deterministic data density.
+
+### 1.2 The Three Design Principles for High-Density Commerce
+
+1. **Scannability Over Decoration (F-Pattern Optimized)**
+   - Operators process hundreds of SKU combinations, inventory deltas, and fulfillment line items daily. Important indicators (status badges, SKU codes, monetary sums, stock health) are strictly front-loaded on the horizontal axis.
+   - Secondary metadata sits in monospace typography (`font-mono`) with muted tonal values to eliminate eye strain during multi-hour data entry.
+
+2. **Deterministic Speed & Zero Layout Shift (CLS < 0.05)**
+   - Data tables, image cells, and variant option grids reserve fixed bounding boxes before data hydration.
+   - Skeleton states match the exact structural geometry of loaded tables and cards (no generic indeterminate spinners).
+   - Interaction latency targets <100ms for all hover/press states using pure CSS transitions instead of JS-heavy animation threads.
+
+3. **Defensive Mutation & Contextual Safety (Fitts's Law & Friction By Design)**
+   - Destructive operations (inventory write-offs, product archiving, order cancellations, refund disbursements, staff permission revocations) require explicit 2-step confirmations with distinct red accents and contextual impact summaries.
+   - High-frequency bulk operations (batch status updates, multi-location inventory adjustments) feature floating contextual action bars pinned to the viewport bottom within immediate thumb/mouse reach.
+
+---
+
+## 2. Design Tokens & Styling Architecture (Tailwind v4)
+
+The application utilizes Tailwind CSS v4's native `@theme inline` mapping with semantic CSS variables defined in `:root` and `.dark`.
+
+### 2.1 Color Palette & WCAG 2.1 AA Contrast Ratios
+
+All color combinations have been rigorously tested and mathematically verified against WCAG 2.1 AA standards:
+
+- **Normal Body Text**: Contrast $\ge$ 4.5:1
+- **Large Text ($\ge$ 18pt or 14pt bold)**: Contrast $\ge$ 3.0:1
+- **Non-Text UI Elements & Interactive Borders**: Contrast $\ge$ 3.0:1
+
+| Token Name                          | Light Mode (Hex)      | Dark Mode (Hex)        | Contrast Ratio (Light)       | Contrast Ratio (Dark)  | WCAG AA Status              |
+| ----------------------------------- | --------------------- | ---------------------- | ---------------------------- | ---------------------- | --------------------------- |
+| `--background`                      | `#F9FAFB` (slate-50)  | `#090D14` (deep-slate) | N/A (Canvas)                 | N/A (Canvas)           | Base Canvas                 |
+| `--surface` (`--card`)              | `#FFFFFF`             | `#111827` (gray-900)   | N/A (Surface)                | N/A (Surface)          | Card/Table Surface          |
+| `--surface-raised`                  | `#F3F4F6` (gray-100)  | `#1F2937` (gray-800)   | N/A (Raised)                 | N/A (Raised)           | Popover/Dropdown/Modal      |
+| `--foreground` (Text Primary)       | `#111827` (gray-900)  | `#F9FAFB` (gray-50)    | **17.74:1** on surface       | **16.98:1** on surface | **PASS** (AAA)              |
+| `--text-secondary`                  | `#4B5563` (gray-600)  | `#D1D5DB` (gray-300)   | **7.56:1** on surface        | **12.04:1** on surface | **PASS** (AAA)              |
+| `--muted-foreground`                | `#6B7280` (gray-500)  | `#9CA3AF` (gray-400)   | **4.83:1** on surface        | **6.99:1** on surface  | **PASS** (AA)               |
+| `--primary` (Actions/CTA)           | `#0F172A` (slate-900) | `#F3F4F6` (gray-100)   | Base Fill                    | Base Fill              | Component Base              |
+| `--primary-foreground`              | `#FFFFFF`             | `#111827`              | **17.85:1** on primary       | **16.12:1** on primary | **PASS** (AAA)              |
+| `--accent` (Interactive/Active)     | `#2563EB` (blue-600)  | `#60A5FA` (blue-400)   | **5.17:1** on surface        | **6.98:1** on surface  | **PASS** (AA)               |
+| `--accent-soft`                     | `#EFF6FF` (blue-50)   | `#1E3A8A` (blue-900)   | Table row hover / Active nav | Active nav background  | Semantic Background         |
+| `--border` (Dividers)               | `#E5E7EB` (gray-200)  | `#374151` (gray-700)   | Structural line              | Structural line        | Subtle dividers             |
+| `--border-strong` (Inputs/Controls) | `#8E95A2` (slate-400) | `#6B7280` (gray-500)   | **3.01:1** on surface        | **3.67:1** on surface  | **PASS** (UI Component 3:1) |
+| `--ring` (Focus indicator)          | `#2563EB` (blue-600)  | `#60A5FA` (blue-400)   | **5.17:1** on surface        | **6.98:1** on surface  | **PASS** (UI Component 3:1) |
+| `--success` (Paid/Fulfilled/Stock)  | `#15803D` (green-700) | `#4ADE80` (green-400)  | **4.57:1** on soft bg        | **5.58:1** on soft bg  | **PASS** (AA)               |
+| `--success-soft`                    | `#DCFCE7` (green-100) | `#064E3B` (green-900)  | Badge background             | Badge background       | Semantic Pill Fill          |
+| `--warning` (Pending/Low Stock)     | `#B45309` (amber-700) | `#FBBF24` (amber-400)  | **4.51:1** on soft bg        | **5.43:1** on soft bg  | **PASS** (AA)               |
+| `--warning-soft`                    | `#FEF3C7` (amber-100) | `#78350F` (amber-900)  | Badge background             | Badge background       | Semantic Pill Fill          |
+| `--destructive` (Error/Cancelled)   | `#B91C1C` (red-700)   | `#F87171` (red-400)    | **5.30:1** on soft bg        | **4.85:1** on soft bg  | **PASS** (AA)               |
+| `--destructive-soft`                | `#FEE2E2` (red-100)   | `#450A0A` (red-950)    | Badge background             | Badge background       | Semantic Pill Fill          |
+
+### 2.2 Typography Scale & Rhythm
+
+Base Font: **Geist Variable** (`@fontsource-variable/geist`)  
+Monospace Font (SKUs, Currencies, Dates, IDs): **Geist Mono / UI Monospace**
+
+| Step        | Size                   | Line Height | Tracking   | Weight                         | Semantic Role                                               |
+| ----------- | ---------------------- | ----------- | ---------- | ------------------------------ | ----------------------------------------------------------- |
+| `text-2xs`  | 11px (0.6875rem)       | 14px (1.27) | `+0.02em`  | Medium (500)                   | Micro table headers, badge counts, uppercase section labels |
+| `text-xs`   | 12px (0.75rem)         | 16px (1.33) | `+0.01em`  | Regular (400) / Medium (500)   | Secondary table metadata, helper text, breadcrumbs          |
+| `text-sm`   | 13px / 14px (0.875rem) | 20px (1.43) | `0`        | Regular (400) / SemiBold (600) | Default body, data table rows, input field values, buttons  |
+| `text-base` | 16px (1rem)            | 24px (1.50) | `-0.01em`  | Regular (400) / Medium (500)   | Modal headings, primary card titles, summary highlights     |
+| `text-lg`   | 18px (1.125rem)        | 26px (1.44) | `-0.015em` | SemiBold (600)                 | Section group headers, drawer titles                        |
+| `text-xl`   | 20px (1.25rem)         | 28px (1.40) | `-0.02em`  | SemiBold (600)                 | Metric values, sub-page titles                              |
+| `text-2xl`  | 24px (1.5rem)          | 32px (1.33) | `-0.025em` | Bold (700)                     | Primary page titles (H1), Dashboard KPI totals              |
+
+### 2.3 Spacing, Density & Border Radiuses
+
+- **Spacing Scale (Dashboard High Density)**:
+  - Micro: `2px`, `4px`, `6px`, `8px`
+  - Control Padding: `8px 12px` (standard input/button `h-9` / 36px)
+  - Compact Table Row: `h-10` (40px) or `h-11` (44px touch targets)
+  - Card Internal Padding: `p-4` (16px) or `p-5` (20px)
+  - Page Layout Gutter: `gap-4` (16px) mobile $\rightarrow$ `gap-6` (24px) desktop
+- **Radius Scale (Crisp Geometry)**:
+  - Input, Button, Badge: `rounded-md` (`6px`)
+  - Table Containers & Cards: `rounded-lg` (`8px`)
+  - Modals & Floating Drawers: `rounded-xl` (`12px`)
+  - Badges/Pills: `rounded-full` (for status pills)
+- **Shadow Tokens**:
+  - `shadow-xs`: `0 1px 2px 0 rgb(0 0 0 / 0.05)` (Cards, input fields)
+  - `shadow-sm`: `0 1px 3px 0 rgb(0 0 0 / 0.1), 0 1px 2px -1px rgb(0 0 0 / 0.1)` (Dropdowns, popovers)
+  - `shadow-md`: `0 4px 6px -1px rgb(0 0 0 / 0.1), 0 2px 4px -2px rgb(0 0 0 / 0.1)` (Modals, command palette)
+
+### 2.4 Motion & Transition Specifications
+
+- **Durations**:
+  - Micro-interactions (hover, focus ring, checkbox tick): `120ms`
+  - Expansion / Accordion / Dropdown enter: `180ms`
+  - Dialog / Drawer / Mobile Sidebar enter: `220ms`
+  - Modal / Drawer exit: `150ms` (exits must always be 20-30% faster than enters)
+- **Easing**: `cubic-bezier(0.16, 1, 0.3, 1)` (snappy ease-out, no bounce)
+- **A11y Constraint**: `@media (prefers-reduced-motion: reduce) { * { transition-duration: 0.01ms !important; animation-duration: 0.01ms !important; } }`
+
+---
+
+## 3. Global Layout Shell & Information Architecture
+
+### 3.1 Sidebar IA (11 Core Modules)
+
+The sidebar operates on a 240px fixed width desktop shell (`lg:w-60`), collapsible to 64px icon-rail, and converts to a sheet drawer (`<Sheet>`) on tablet/mobile (<1024px).
+
+```
++-----------------------------------------------------------+
+| [Store Logo] Shop Admin                  [Store: Flagship]|
++-----------------------------------------------------------+
+| OVERVIEW                                                  |
+|   [*] Dashboard               /admin/                     |
+|                                                           |
+| COMMERCE & CATALOG                                        |
+|   [*] Orders                  /admin/orders               |
+|       - All Orders                                        |
+|       - Drafts                                            |
+|   [*] Products                /admin/products             |
+|       - All Products                                      |
+|       - Collections           /admin/collections          |
+|       - Inventory             /admin/inventory            |
+|   [*] Customers               /admin/customers            |
+|                                                           |
+| MARKETING & GROWTH                                        |
+|   [*] Discounts & Vouchers    /admin/discounts            |
+|   [*] Campaigns & Banners     /admin/campaigns            |
+|                                                           |
+| SYSTEM & GOVERNANCE                                       |
+|   [*] Settings                /admin/settings             |
+|       - General (Store Info)                              |
+|       - Locations & Warehouses                            |
+|       - Shipping & Delivery                               |
+|       - Payments & Taxes                                  |
+|       - Staff & Permissions (RBAC)                        |
+|   [*] Audit Logs              /admin/audit-logs           |
++-----------------------------------------------------------+
+| [Avatar] John Doe (Store Owner)               [Log Out ->]|
++-----------------------------------------------------------+
+```
+
+### 3.2 Topbar Pattern & Command Palette
+
+- **Left**: Mobile menu toggle (`lg:hidden`), dynamic Breadcrumb trail (`Products > Oversized Hoodie > Variants`).
+- **Center**: Quick-Search Bar (`Ctrl+K` / `Cmd+K` global command dialog) searching orders, products, and customers with instant keyboard navigation.
+- **Right**:
+  - Global Store Switcher (pre-configured for Single Store + Multiple Warehouses).
+  - Notifications Bell (Stockout alerts, pending order counter).
+  - Quick Action Button: `+ Add product` or `+ Create order`.
+  - Staff Avatar with dropdown (Profile, Dark Mode Toggle, Sign Out).
+
+---
+
+## 4. Screen Specifications (8 Priority Surfaces)
+
+### 4.1 Screen 1: Executive Operations Dashboard (`/admin`)
+
+- **Purpose**: Real-time sales telemetry, fulfillment bottlenecks, and inventory hazard alerts.
+- **Layout**:
+  - **Row 1 (Date Range Picker & Live Bar)**: Presets (`Today`, `Last 7 Days`, `Last 30 Days`, `Custom Range`).
+  - **Row 2 (KPI Metric Cards - 4 Columns)**:
+    1. _Gross Sales_: Value (`128,450,000 ₫`), delta badge (`+14.2% vs last period`, green).
+    2. _Total Orders_: Count (`342`), delta badge (`+8.1%`).
+    3. _Average Order Value (AOV)_: (`375,500 ₫`).
+    4. _Unfulfilled Orders_: Count (`18` orders requiring warehouse action, amber alert).
+  - **Row 3 (Telemetry Split 2:1)**:
+    - _Left (2/3)_: Sales trend bar/line chart with dual comparison series.
+    - _Right (1/3)_: Low-Stock Critical Attention List (Items $\le$ low-stock threshold with direct 1-click "Adjust" trigger).
+  - **Row 4 (Recent Activity & Audit Highlights)**:
+    - Recent orders table with immediate packing status.
+
+### 4.2 Screen 2: Product Catalog List (`/admin/products`)
+
+- **Purpose**: Filterable, sortable merchandise table supporting high-volume catalog auditing.
+- **Top Bar**: Search input (`title`, `SKU`, `barcode`), Status tabs (`All`, `Active`, `Draft`, `Archived`), Filter Popover (`Vendor`, `Product Type`, `Collection`), "Export CSV", "Import", "+ Add Product" primary button.
+- **Table Structure**:
+  - Col 1: Selection Checkbox (`aria-label="Select all products"`).
+  - Col 2: Media Thumbnail (40x40px rounded with fallback image placeholder).
+  - Col 3: Title & Vendor (Title semibold, vendor in `text-xs text-muted-foreground`).
+  - Col 4: Status Badge (`Active`: Green, `Draft`: Slate, `Archived`: Amber).
+  - Col 5: Total Inventory (e.g. `142 in stock across 3 locations`).
+  - Col 6: Variant Matrix Count (`4 variants`).
+  - Col 7: Price Range (`250,000 ₫ - 350,000 ₫`).
+  - Col 8: Row Actions (`...` dropdown: Duplicate, Edit, View in Store, Archive).
+- **Bulk Action Floating Dock**:
+  - Triggered when $\ge 1$ item checked. Pops up at bottom center of viewport:
+  - `[Selected 12 products] | [Change Status] | [Add to Collection] | [Delete] | [Cancel]`.
+
+### 4.3 Screen 3: Product & Variant Matrix Editor (`/admin/products/new`, `/admin/products/:id`)
+
+- **Layout Grid**: 2-Column Responsive Layout (Main Editor 2/3, Sidebar Meta 1/3).
+- **Left Column (Primary Content)**:
+  1. _Title & Description Card_: Form input, Markdown / Rich description editor.
+  2. _Media Gallery Card_:
+     - Drag-and-drop file upload target (AWS S3 Presigned direct upload).
+     - Grid of uploaded thumbnails with drag re-order handle (`grip-vertical`), badge `Cover`, alt-text modal, and delete button.
+  3. _Options & Variant Matrix Card_:
+     - Interactive Option Generator: Tags for `Color` (`[Black]`, `[White]`), `Size` (`[S]`, `[M]`, `[L]`).
+     - "Generate Combinations" button calculating Cartesian product ($2 \times 3 = 6$ variants).
+     - Variant Table: Thumbnail selector, Title (`Black / S`), SKU (auto-generated e.g. `HOODIE-BLK-S`), Barcode, Price (`290,000 ₫`), Cost Price (COGS), Initial Stock per warehouse location, and Edit modal trigger.
+- **Right Column (Metadata & Organization)**:
+  1. _Status Card_: Radio group (`Draft`, `Active`, `Archived`).
+  2. _Organization Card_: Vendor select, Product Type autocomplete, Collections multi-select, Tags input.
+  3. _SEO & URL Handle Preview_: Editable slug (`/products/oversized-hoodie`).
+
+### 4.4 Screen 4: Multi-Location Inventory Adjustment (`/admin/inventory`)
+
+- **Purpose**: Stock count adjustments, location transfers, and audit reconciliation.
+- **Warehouse Selector**: Tabs or dropdown: `[All Locations]`, `[Warehouse District 1]`, `[Warehouse North]`.
+- **Table Columns**:
+  - Product & Variant Title (`Oversized Hoodie - Black / M`).
+  - SKU (`HOODIE-BLK-M`, monospace).
+  - Committed / Reserved Count (`2 units committed to pending orders`).
+  - Available Stock Level: Quick adjustment input (`[ - ] [ 14 ] [ + ]`).
+  - Status Indicator: Normal (`> 10`), Low Stock Alert (`<= 5`, amber badge), Out of Stock (`0`, red badge).
+- **Quick Adjustment Drawer / Modal**:
+  - Selecting an item opens the adjustment drawer:
+  - Shows current available per location.
+  - Adjustment mode: `Add stock (+)` or `Set exact (=)`.
+  - Reason Code Select (**Mandatory**): `Received from supplier`, `Damaged goods`, `Inventory count audit`, `Customer return`, `Promotion reservation`.
+  - Internal Notes (optional textarea).
+  - Audit stamp: Displays "Adjustment by Staff: John Doe at 14:22 29/10/2026".
+
+### 4.5 Screen 5: Order Detail & Split-Location Fulfillment (`/admin/orders/:id`)
+
+- **Header**: Order number `#1005`, Status pills (`Paid` - Green, `Partially Fulfilled` - Blue), Customer name, Date stamp.
+- **Fulfillment Management Card**:
+  - Displays Line Items grouped by Fulfillment Package:
+  - _Package 1 (Fulfilled from Warehouse District 1)_: 2x Hoodie Black / M, Carrier: `VNPost`, Tracking: `VN184920492`, Status: `In Transit`.
+  - _Unfulfilled Items_: 1x Hoodie White / L. Action: `[ Fulfill Items ]` button.
+- **Fulfillment Modal (Split-Shipment Flow)**:
+  - Select origin warehouse (`Warehouse North` - shows available: 4).
+  - Checkbox line items with quantity selector (`Fulfilled: [ 1 ] of 1`).
+  - Shipping Carrier: Dropdown (`VNPost`, `GHTK`, `GHN`, `Viettel Post`, `Custom`).
+  - Tracking Number input.
+  - Notify customer via email checkbox (default checked).
+  - Action: `Create Fulfillment`.
+- **Financial & Payment Card**:
+  - Subtotal, Discounts applied (`SALE50` - 50,000 ₫), Shipping fee, Tax (8% VAT), Total (`420,000 ₫`).
+  - Payment method badge (`VNPay QR`, Transaction ID: `VNP-20261029-99214`).
+  - Action: `[ Refund / Return ]` dialog with restock toggle.
+- **Customer Card (Sidebar)**:
+  - Name, Email, Phone, Shipping Address, Billing Address, Customer Lifetime Value ($3,450,000 ₫ - 8 orders).
+
+### 4.6 Screen 6: Discount & Voucher Editor (`/admin/discounts/new`, `/:id`)
+
+- **Top Card**: Voucher Code input with `[Generate Random Code]` button (e.g. `BLACKFRIDAY2026`), Title.
+- **Discount Type Selector**:
+  - Segmented control: `[ Percentage (%) ]` | `[ Fixed Amount (₫) ]` | `[ Free Shipping ]`.
+  - Discount Value input (e.g. `15%` or `50,000 ₫`).
+- **Applies To**:
+  - Radio options: `All Products`, `Specific Collections`, `Specific Products` (with search and pick modal).
+- **Minimum Requirements**:
+  - Radio options: `None`, `Minimum purchase amount (₫)`, `Minimum quantity of items`.
+- **Usage Limits**:
+  - Checkbox 1: `Limit number of times this discount can be used in total` (e.g. `100 uses`).
+  - Checkbox 2: `Limit to one use per customer` (enforces customer email check).
+- **Active Dates**:
+  - Start date & time (required).
+  - End date & time (optional checkbox).
+- **Real-time Summary Card (Right Column)**:
+  - Live preview widget showing exactly how the promotion behaves in prose: _"15% off all products • Minimum spend of 200,000 ₫ • 1 use per customer • Active from Oct 29, 2026"_.
+
+### 4.7 Screen 7: Marketing Campaign & Promotional Banners (`/admin/campaigns`)
+
+- **Tabs**: `Campaigns` | `Banners`.
+- **Campaign Table**: Title, Status (`Scheduled`, `Active`, `Ended`), Date Range, Budget, Attributed Orders, Revenue Generated.
+- **Banner Placement Manager**:
+  - Visual layout picker: `Homepage Hero Carousel`, `Category Top Banner`, `Cart Drawer Announcement`.
+  - Media Upload: High-res desktop asset (1920x600) + mobile asset (750x600).
+  - Target URL link with automatic UTM parameters (`?utm_source=shop_admin&utm_campaign=flash_sale`).
+  - Active time window scheduler.
+
+### 4.8 Screen 8: Store Settings & Staff RBAC (`/admin/settings`)
+
+- **Sub-navigation Tabs**: `General` | `Locations` | `Shipping & Delivery` | `Payments` | `Staff & Permissions`.
+- **Staff & Permissions (RBAC)**:
+  - Table of active staff members: Name, Email, Assigned Role (`Owner`, `Manager`, `Fulfillment`, `Marketing`), 2FA Status, Last active.
+  - Action: `+ Invite Staff Member` dialog (Email + Role select).
+  - Role Permission Matrix Visualizer:
+    - _Owner_: Full system control, financial statements, billing, audit deletion (denied).
+    - _Manager_: Catalog edit, order cancellations, manual discount creation.
+    - _Fulfillment_: View orders, create shipments, adjust inventory stock, no price edits.
+    - _Marketing_: Create discounts, edit banners, view customer segments, no stock adjustments.
+- **Locations Tab**:
+  - Multi-location warehouse registry.
+  - Add Location dialog (Name, Physical Address, Fulfillment Origin toggle, Default Location flag).
+
+---
+
+## 5. Interaction Patterns & Reusable UI Specs
+
+### 5.1 Data Table Standard (URL Search Params Driven)
+
+In strict accordance with the project's **Anti-useState** rule, data tables must not hold filter/page state in component local memory. All parameters are synchronized with TanStack Router search params:
+
+- `page`: Integer (default `1`)
+- `pageSize`: Integer (default `20`, options: `20`, `50`, `100`)
+- `sort`: Field and direction (`sort=price.desc`, `sort=created_at.desc`)
+- `q`: Search query string (`q=hoodie`)
+- `status`: Multi-select filters (`status=active,draft`)
+- `locationId`: Location filter UUID
+
+```typescript
+// TanStack Router search validation pattern
+export const productSearchSchema = z.object({
+  page: z.number().int().positive().catch(1),
+  pageSize: z.number().int().positive().catch(20),
+  sort: z.string().optional(),
+  q: z.string().optional(),
+  status: z.enum(["all", "active", "draft", "archived"]).catch("all"),
+  locationId: z.string().uuid().optional(),
+});
+```
+
+### 5.2 Form & Validation Pattern
+
+- **Architecture**: `react-hook-form` + `@hookform/resolvers/zod`.
+- **Error Placement**: Validation errors display directly below the offending input field with red error text (`text-destructive text-xs mt-1.5`) and `aria-invalid="true"`.
+- **Dirty State Guard**: When navigating away from a dirty form with unsaved changes, prompt a browser navigation confirmation modal.
+- **Sticky Form Footer**: On long editor pages (Product Editor, Settings), the form action bar sticks to the bottom of the viewport with subtle blur background:
+  `[Unsaved changes] ---------------------------- [ Discard ] [ Save Changes ]`.
+
+### 5.3 States: Empty, Loading, Skeleton & Error
+
+1. **Skeleton Loading**:
+   - Matches exact row counts and column layouts.
+   - Animated shimmer effect with CSS `@keyframes shimmer` (1.5s loop).
+2. **Empty State**:
+   - Clean illustration / Lucide icon in subtle slate ring (`size-12 p-2.5 rounded-full bg-muted/60`).
+   - Clear headline (`No products found`), 1-line guidance text, and a primary CTA (`Add your first product` or `Clear all filters`).
+3. **Error State**:
+   - In-context alert box with `AlertCircle` icon, human-readable error explanation, and a "Try Again" retry button hooked to query invalidation.
+
+### 5.4 Destruction & Critical Confirmation Dialog
+
+- Every destructive mutation (archiving product, deleting variant, voiding order, revoking staff) uses shadcn `<AlertDialog>` with:
+  - Destructive red header/icon.
+  - Concrete consequence statement: _"This will permanently remove SKU `HOODIE-BLK-S` and unlink all 12 historic inventory logs. This action cannot be undone."_
+  - Explicit confirmation button labeled with the concrete action (`Delete Variant`, not just `Confirm`).
+
+---
+
+## 6. Accessibility (WCAG 2.1 AA) & Responsive Strategy
+
+### 6.1 Accessibility Standards
+
+- **Keyboard Navigation**:
+  - Full Tab order across table rows, forms, and dialogs.
+  - Table rows respond to `Enter` or `Space` to navigate or check rows.
+  - Modals and drawers trap focus via Base UI / Radix primitives and dismiss on `Escape`.
+- **Focus Indicators**:
+  - All interactive elements render a distinct 2px focus ring with 2px offset: `focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2`.
+- **Touch Target Floor**:
+  - All buttons, icon triggers, and checkbox hitboxes maintain a minimum bounding box of **$44 \times 44\text{px}$** on mobile viewports.
+
+### 6.2 Responsive Viewport Strategy (390px to 1440px)
+
+| Breakpoint                         | Layout Shell                                                        | Data Table Behavior                                                                         | Editor Forms                                                       |
+| ---------------------------------- | ------------------------------------------------------------------- | ------------------------------------------------------------------------------------------- | ------------------------------------------------------------------ |
+| **Mobile (<640px / 390px)**        | Sidebar hidden; accessed via bottom sheet drawer. Topbar condensed. | Table transforms into **Stacked Card List**; horizontal scroll avoided.                     | 1-Column full width. Sticky action bar pinned to bottom safe area. |
+| **Tablet (640px - 1023px)**        | Sidebar collapses to 64px icon rail or sheet drawer.                | Table renders with horizontal overflow scroll (`overflow-x-auto`) with sticky title column. | 1-Column stacked with sidebar cards moving below main cards.       |
+| **Desktop ($\ge$1024px / 1440px)** | Full 240px persistent sidebar. Quick search prominent.              | Full dense tabular view with all columns and hover action menus.                            | 2-Column asymmetric layout (Main 2/3, Sidebar Meta 1/3).           |
+
+---
+
+## 7. Component Inventory & Mapping
+
+Mapped strictly against existing repository dependencies (`package.json`, `@base-ui/react`, `lucide-react`, Tailwind v4):
+
+| UI Pattern / Requirement    | shadcn / Base UI Primitive                    | Existing in Repo? | CLI Command / Source Path                     |
+| --------------------------- | --------------------------------------------- | ----------------- | --------------------------------------------- |
+| Admin Navigation Sidebar    | `<Sidebar>`, `<SidebarMenu>`, `<SidebarItem>` | To Install        | `bunx shadcn@latest add sidebar`              |
+| Primary / Secondary Buttons | `<Button>`                                    | To Install        | `bunx shadcn@latest add button`               |
+| Form Controls & Text Inputs | `<Input>`, `<Textarea>`, `<Label>`            | To Install        | `bunx shadcn@latest add input textarea label` |
+| Select / Dropdown Menus     | `<Select>`, `<DropdownMenu>`                  | To Install        | `bunx shadcn@latest add select dropdown-menu` |
+| Checkboxes & Switches       | `<Checkbox>`, `<Switch>`                      | To Install        | `bunx shadcn@latest add checkbox switch`      |
+| Data Tables & Headers       | `<Table>`, `<TableHeader>`, `<TableRow>`      | To Install        | `bunx shadcn@latest add table`                |
+| Status Pills & Tags         | `<Badge>`                                     | To Install        | `bunx shadcn@latest add badge`                |
+| Modals & Confirmation       | `<Dialog>`, `<AlertDialog>`                   | To Install        | `bunx shadcn@latest add dialog alert-dialog`  |
+| Mobile Navigation / Drawers | `<Sheet>`                                     | To Install        | `bunx shadcn@latest add sheet`                |
+| Command Palette (`Ctrl+K`)  | `<Command>`, `<Popover>`                      | To Install        | `bunx shadcn@latest add command popover`      |
+| Toast Notifications         | `<Sonner>` / `<Toast>`                        | To Install        | `bunx shadcn@latest add sonner`               |
+| Tab Navigation              | `<Tabs>`, `<TabsList>`, `<TabsTrigger>`       | To Install        | `bunx shadcn@latest add tabs`                 |
+| Metric & Content Containers | `<Card>`, `<CardContent>`, `<CardHeader>`     | To Install        | `bunx shadcn@latest add card`                 |
+| Loading Skeletons           | `<Skeleton>`                                  | To Install        | `bunx shadcn@latest add skeleton`             |
+
+---
+
+## 8. Internationalization (i18n) Key Matrix (English & Vietnamese)
+
+Every user-facing label is symmetrically mapped between `en` and `vi`:
+
+```json
+{
+  "nav": {
+    "dashboard": { "en": "Dashboard", "vi": "Bảng điều khiển" },
+    "orders": { "en": "Orders", "vi": "Đơn hàng" },
+    "products": { "en": "Products", "vi": "Sản phẩm" },
+    "collections": { "en": "Collections", "vi": "Danh mục" },
+    "inventory": { "en": "Inventory", "vi": "Tồn kho" },
+    "customers": { "en": "Customers", "vi": "Khách hàng" },
+    "discounts": { "en": "Discounts", "vi": "Khuyến mãi" },
+    "campaigns": { "en": "Campaigns", "vi": "Chiến dịch" },
+    "settings": { "en": "Settings", "vi": "Cài đặt" },
+    "audit_logs": { "en": "Audit Logs", "vi": "Nhật ký hệ thống" }
+  },
+  "actions": {
+    "save": { "en": "Save changes", "vi": "Lưu thay đổi" },
+    "cancel": { "en": "Cancel", "vi": "Hủy" },
+    "delete": { "en": "Delete", "vi": "Xóa" },
+    "edit": { "en": "Edit", "vi": "Chỉnh sửa" },
+    "create_product": { "en": "Add product", "vi": "Thêm sản phẩm" },
+    "create_order": { "en": "Create order", "vi": "Tạo đơn hàng" },
+    "fulfill_items": { "en": "Fulfill items", "vi": "Giao hàng" },
+    "adjust_inventory": { "en": "Adjust stock", "vi": "Điều chỉnh tồn kho" },
+    "export": { "en": "Export", "vi": "Xuất dữ liệu" },
+    "import": { "en": "Import", "vi": "Nhập dữ liệu" }
+  },
+  "status": {
+    "active": { "en": "Active", "vi": "Đang hoạt động" },
+    "draft": { "en": "Draft", "vi": "Bản nháp" },
+    "archived": { "en": "Archived", "vi": "Đã lưu trữ" },
+    "paid": { "en": "Paid", "vi": "Đã thanh toán" },
+    "pending": { "en": "Pending", "vi": "Chờ thanh toán" },
+    "fulfilled": { "en": "Fulfilled", "vi": "Đã giao hàng" },
+    "partially_fulfilled": {
+      "en": "Partially Fulfilled",
+      "vi": "Đã giao một phần"
+    },
+    "unfulfilled": { "en": "Unfulfilled", "vi": "Chưa giao hàng" },
+    "cancelled": { "en": "Cancelled", "vi": "Đã hủy" }
+  },
+  "inventory_reasons": {
+    "received": {
+      "en": "Received from supplier",
+      "vi": "Nhập kho từ nhà cung cấp"
+    },
+    "damaged": {
+      "en": "Damaged goods write-off",
+      "vi": "Hàng hư hỏng / tiêu hủy"
+    },
+    "inventory_count": {
+      "en": "Inventory count audit",
+      "vi": "Kiểm kê định kỳ"
+    },
+    "fulfillment": { "en": "Order fulfillment", "vi": "Xuất kho giao hàng" },
+    "return": {
+      "en": "Customer return restock",
+      "vi": "Khách trả hàng / nhập lại"
+    }
+  }
+}
+```
+
+---
+
+## 9. References & Benchmarks
+
+1. **Shopify Polaris Design System**:  
+   _URL_: https://polaris.shopify.com/ (Accessed October 2026)  
+   _Insights applied_: Multi-location inventory adjustment drawers, variant matrix generation tables, order split-fulfillment workflows.
+2. **Nielsen Norman Group - Complex Data Tables & Left-Side Attention**:  
+   _URL_: https://www.nngroup.com/articles/horizontal-attention-leans-left/ (2024 update)  
+   _Insights applied_: Fixed left column for product thumbnail + title, primary status badges left-aligned, right-aligned monetary numbers.
+3. **WCAG 2.2 / 2.1 Guidelines on Touch Target Size (SC 2.5.8 & SC 2.5.5)**:  
+   _URL_: https://www.w3.org/WAI/WCAG21/Understanding/target-size.html  
+   _Insights applied_: Strict minimum 44x44px bounding hitboxes for mobile touch devices.
+4. **Tailwind CSS v4 `@theme` Specification**:  
+   _URL_: https://tailwindcss.com/docs/theme (Official Tailwind CSS Documentation)  
+   _Insights applied_: CSS variable mappings via `@theme inline` without circular lookups.
+
+---
+
+## 10. Design Decisions & Constraints (Confirmed for MVP)
+
+1. **Carrier Tracking (Manual Entry for MVP)**:
+   - _Q_: Vietnamese Carrier API (GHN, GHTK, Viettel Post) vs. manual?
+   - _Decision_: Carrier API integrations deferred to future phase. Staff will enter carrier name and tracking number manually in the fulfillment drawer (`06-order-detail-fulfillment.svg`).
+2. **Variant Matrix Upper Bound (Cap = 100)**:
+   - _Q_: Variant matrix limit?
+   - _Decision_: Hard cap of **100 variants per product** (Shopify benchmark) to protect browser render performance and prevent massive Cartesian payloads.
+3. **Image Compression (Client-Side Pre-Upload)**:
+   - _Q_: Image optimization worker vs. client-side canvas compression?
+   - _Decision_: Frontend compresses images client-side (WebP format, max 2000px dimension, quality 85%) before direct PUT upload to S3 presigned URL. Serverless image worker deferred.
