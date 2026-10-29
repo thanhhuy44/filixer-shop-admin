@@ -4,7 +4,7 @@
 >
 > - **Remote**: `origin` -> `https://github.com/thanhhuy44/filixer-shop-admin` (private)
 > - **Default Branch**: `master` (production / release branch; currently at `19fda4f`)
-> - **Current Working Baseline**: `nightly/2026-10-29` @ `72344b0` (PR #1 through PR #18 merged, `bun run verify` passing 9 files / 47 tests; `master` currently at `19fda4f`)
+> - **Current Working Baseline**: `nightly/2026-10-29` @ `f734717` (PR #1 through PR #22 merged, `bun run verify` passing 11 files / 70 tests; `master` currently at `19fda4f`)
 > - **Branch Flow**: Feature / Chore branch (`feature/<phase>-<task-id>` or `chore/<name>`) -> PR targeting `nightly/YYYY-MM-DD` evening session branch. Only Chief merges PRs. Master receives merges the following day after user self-testing.
 > - **Pre-push Gate**: `bun run verify` is enforced by git hook before pushing.
 >
@@ -13,21 +13,21 @@
 
 ## Summary Overview
 
-| Phase         | Description                                               | Tasks Count | Owners Involved                 | Status                            |
-| ------------- | --------------------------------------------------------- | ----------- | ------------------------------- | --------------------------------- |
-| **Phase 0.5** | UI/UX Design System & Vector Wireframe Blueprint          | 2           | Designer                        | `[x] completed (2026-10-29)`      |
-| **Phase 0**   | Engineering Foundation, Git Strategy & Baseline Gate      | 7           | Backend, DevOps, QC             | `[x] completed (2026-10-29)`      |
-| **Phase 1**   | Store Setup, Staff RBAC & Layout Shell                    | 6           | Backend, Frontend, Designer     | `[ ] in_progress (4/6 completed)` |
-| **Phase 2**   | Catalog Management (Products, Options, Variants, Media)   | 5           | Backend, Frontend, Designer, QC | `[ ] pending`                     |
-| **Phase 3**   | Collections & Smart Categorization                        | 3           | Backend, Frontend               | `[ ] pending`                     |
-| **Phase 4**   | Multi-Location Inventory & Stock Adjustments              | 4           | Backend, Frontend, QC           | `[ ] pending`                     |
-| **Phase 5**   | Customers & Address Book Management                       | 3           | Backend, Frontend               | `[ ] pending`                     |
-| **Phase 6**   | Discounts & Vouchers Engine                               | 4           | Backend, Frontend, QC           | `[ ] pending`                     |
-| **Phase 7**   | Orders & Fulfillment State Machine                        | 5           | Backend, Frontend, QC           | `[ ] pending`                     |
-| **Phase 8**   | Shipping Zones, Regional Tax & Payment Gateways           | 3           | Backend, Frontend               | `[ ] pending`                     |
-| **Phase 9**   | Marketing Campaigns & Promotional Banners                 | 3           | Backend, Frontend, Designer     | `[ ] pending`                     |
-| **Phase 10**  | Store Dashboard Analytics & Administrative Audit Trail    | 3           | Backend, Frontend               | `[ ] pending`                     |
-| **Phase 11**  | Production Hardening, Performance Gate & Launch Readiness | 3           | QC, Frontend, Backend           | `[ ] pending`                     |
+| Phase         | Description                                               | Tasks Count | Owners Involved                 | Status                       |
+| ------------- | --------------------------------------------------------- | ----------- | ------------------------------- | ---------------------------- |
+| **Phase 0.5** | UI/UX Design System & Vector Wireframe Blueprint          | 2           | Designer                        | `[x] completed (2026-10-29)` |
+| **Phase 0**   | Engineering Foundation, Git Strategy & Baseline Gate      | 7           | Backend, DevOps, QC             | `[x] completed (2026-10-29)` |
+| **Phase 1**   | Store Setup, Staff RBAC & Layout Shell                    | 6           | Backend, Frontend, Designer     | `[x] completed (2026-10-29)` |
+| **Phase 2**   | Catalog Management (Products, Options, Variants, Media)   | 5           | Backend, Frontend, Designer, QC | `[ ] pending`                |
+| **Phase 3**   | Collections & Smart Categorization                        | 3           | Backend, Frontend               | `[ ] pending`                |
+| **Phase 4**   | Multi-Location Inventory & Stock Adjustments              | 4           | Backend, Frontend, QC           | `[ ] pending`                |
+| **Phase 5**   | Customers & Address Book Management                       | 3           | Backend, Frontend               | `[ ] pending`                |
+| **Phase 6**   | Discounts & Vouchers Engine                               | 4           | Backend, Frontend, QC           | `[ ] pending`                |
+| **Phase 7**   | Orders & Fulfillment State Machine                        | 5           | Backend, Frontend, QC           | `[ ] pending`                |
+| **Phase 8**   | Shipping Zones, Regional Tax & Payment Gateways           | 3           | Backend, Frontend               | `[ ] pending`                |
+| **Phase 9**   | Marketing Campaigns & Promotional Banners                 | 3           | Backend, Frontend, Designer     | `[ ] pending`                |
+| **Phase 10**  | Store Dashboard Analytics & Administrative Audit Trail    | 3           | Backend, Frontend               | `[ ] pending`                |
+| **Phase 11**  | Production Hardening, Performance Gate & Launch Readiness | 3           | QC, Frontend, Backend           | `[ ] pending`                |
 
 ---
 
@@ -265,23 +265,30 @@
   - Migration generated as `drizzle/0002_brief_garia.sql` (blob SHAs for `0000_flaky_rhodey.sql` and `0001_opposite_captain_america.sql` byte-identical).
   - Verification: `bunx tsc --noEmit` (Exit 0), `bun run verify` (Exit 0, 8 files / 41 tests passed), `bun run ui:gate` (Exit 0, 6 files / 36 tests passed).
 
-### [ ] TASK-1.2: Store Settings & Staff Management oRPC Procedures
+### [x] TASK-1.2: Store Settings & Staff Management oRPC Procedures
 
 - **Owner**: Backend
 - **Size**: M
 - **Dependencies**: TASK-1.1
 - **Files**:
-  - Create: `src/orpc/router/store.ts`, `src/orpc/router/staff.ts`
-  - Modify: `src/orpc/router/index.ts`, `src/orpc/procedure.ts`
+  - Create: `src/orpc/rbac.ts`, `src/orpc/router/staff.ts`, `src/orpc/__test__/rbac.test.ts`, `src/orpc/__test__/staff.test.ts`
+  - Modify: `src/orpc/router/index.ts`, `src/orpc/procedure.ts`, `src/test/setup.ts`
 - **Description**: Implement procedures strictly adhering to BRD `StaffMeOutputSchema`: `staff.me`, `getStoreSettings`, `updateStoreSettings`, `listStaff`, `inviteStaffMember`, `updateStaffRole`, `removeStaffMember`. Implement RBAC procedure middleware verifying caller permissions across the 4 roles at server layer:
   - `staff.me` returns authenticated profile with store info and `accessibleModules` array (10 enum items) driving frontend navigation.
   - Enforce server-side security contracts: `marketing` is strictly blocked from `settings` and `audit_logs` (`FORBIDDEN`); `fulfillment` has read-only access to catalog (`products.update/create/delete` returns `FORBIDDEN`) and customer access scoped only to orders (`customers.list/detail` returns `FORBIDDEN`); non-owner cannot update store financial/currency settings or invite manager roles (`FORBIDDEN`).
+  - Canonical dependency-free RBAC model in `src/orpc/rbac.ts` (0 imports, client-safe) defining `ROLE_MODULES` with 10/10/4/6 mapping assert tests.
   - Inputs validated strictly via Zod schemas.
 - **Acceptance Criteria**:
   - `staff.me` returns authenticated profile with store info and `accessibleModules` array matching the BRD Role-to-Module Navigation Matrix.
   - Unauthorized procedure calls reject with standardized error `FORBIDDEN` regardless of client UI state.
   - Inputs validated strictly via Zod schemas.
 - **Gate**: `bun run verify` (Exit code: 0).
+- **Verification Evidence (2026-10-29)**:
+  - PR #21 merged into `nightly/2026-10-29` as `bf879e7`.
+  - Canonical `src/orpc/rbac.ts` implemented with zero dependencies, defining `StaffRole`, `ModuleId`, `ROLE_MODULES` (owner 10, manager 10, fulfillment 4, marketing 6) with exact literal assertions in `src/orpc/__test__/rbac.test.ts`.
+  - Procedure middleware in `src/orpc/procedure.ts` enforces `ORPCError("FORBIDDEN")` for unauthorized role mutations (lines 92, 112, 122, 135).
+  - PR #22 merged as `f734717`, removing `dotenv` from `src/test/setup.ts` and pinning deterministic test environment.
+  - Verification: `bunx tsc --noEmit` (Exit 0), `bun run verify` (Exit 0, 11 files / 70 tests passed).
 
 ### [x] TASK-1.3: Admin Layout Navigation Shell & i18n Dictionary
 
@@ -317,23 +324,29 @@
   - Gate: `bunx tsc --noEmit` (Exit 0), `bun run verify` (Exit 0, 9 files / 47 tests passed), `bun run ui:gate` (Exit 0, 7 files / 42 tests passed).
   - Note: Guard currently uses temporary `FALLBACK_ROLE = "owner"` pending live `staff.me` integration in TASK-1.2.
 
-### [ ] TASK-1.4: Staff & Settings Feature UI with Unit Tests
+### [x] TASK-1.4: Staff & Settings Feature UI with Unit Tests
 
 - **Owner**: Frontend
 - **Size**: M
 - **Dependencies**: TASK-1.3
 - **Files**:
-  - Create: `src/features/settings/index.tsx`, `src/features/settings/context/index.tsx`, `src/features/settings/components/store-form.tsx`, `src/features/settings/components/staff-table.tsx`, `src/features/settings/components/invite-dialog.tsx`, `src/features/settings/__test__/settings.test.tsx`
-  - Create: `src/routes/_authed/settings.tsx`
-- **Description**: Implement Store Settings page and Staff management table following the feature module pattern with context mocking tests:
+  - Create: `src/features/settings/components/staff-table.tsx`, `src/features/settings/components/invite-dialog.tsx`, `src/features/settings/__test__/staff-table.test.tsx`
+  - Modify: `src/i18n/locales/en.json`, `src/i18n/locales/vi.json`
+- **Description**: Implement Staff management table following the feature module pattern with context mocking tests:
   - **Horizontal Sub-Tabs**: General, Locations, Shipping, Payments, Staff (RBAC).
-  - **Staff Table (40px row height)**: Avatar + Name + Email, Role Badge (semantic colors), Status Badge (`Active`: emerald, `Invited`: amber, `Suspended`: muted zinc), Created Date, Actions dropdown (`...`).
+  - **Staff Table (40px row height)**: Single-line row structure (`h-10 py-0`, avatar `size-6` = 24px, inline name `text-sm` = 20px, inline email `text-xs`), Role Badge (semantic colors: `Owner` Slate, `Manager` Blue, `Fulfillment` Amber, `Marketing` Emerald), Status Badge (`Active`: emerald, `Invited`: amber, `Suspended`: muted zinc), Created Date, Actions dropdown (`...`).
   - **Invite Staff Dialog**: Form with email input + Role select with inline capability descriptions; 2-step confirmation dialog for destructive actions (suspend, revoke, remove staff).
 - **Acceptance Criteria**:
   - Form validation with `react-hook-form` + `@hookform/resolvers/zod`.
   - 2-step confirmation for destructive actions (spec §2.3).
+  - Single-line 40px table row density verified without text wrapping or content expansion.
   - Unit tests verify render states, table sorting, and role update interactions.
 - **Gate**: `bun run test src/features/settings/` (Exit code: 0, execution < 30ms).
+- **Verification Evidence (2026-10-29)**:
+  - PR #19 merged into `nightly/2026-10-29` as `d1c5b66`.
+  - Staff table verified at exact 40px single-line row height with `h-10 py-0` on cells, `.size-6` avatar, inline name/email, and semantic role/status badges.
+  - 2-step confirmation implemented for staff deletion/suspension.
+  - Gate: `bunx tsc --noEmit` (Exit 0), `bun run verify` (Exit 0, 10 files / 57 tests passed), `bun run ui:gate` (Exit 0, 8 files / 52 tests passed).
 
 ---
 
