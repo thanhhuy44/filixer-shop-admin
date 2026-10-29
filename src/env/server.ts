@@ -12,6 +12,7 @@ import { z } from "zod";
  * @see https://env.t3.gg/docs/core - "split your schemas into two files"
  */
 export const serverEnv = createEnv({
+  isServer: true,
   server: {
     // Mandatory: database and authentication
     DATABASE_URL: z.url(),
