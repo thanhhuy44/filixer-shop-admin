@@ -4,7 +4,7 @@
 >
 > - **Remote**: `origin` -> `https://github.com/thanhhuy44/filixer-shop-admin` (private)
 > - **Default Branch**: `master` (user strictly requires `master`, never use `main`)
-> - **Current Baseline**: `master` @ `243068c` (PR #1 through PR #10 merged, `bun run verify` passing 8 files / 41 tests)
+> - **Current Baseline**: `master` @ `3c70048` (PR #1 through PR #13 merged, `bun run verify` passing 8 files / 41 tests)
 > - **Branch Flow**: Feature / Chore branch (`feature/<phase>-<task-id>` or `chore/<name>`) -> PR targeting `master` (never commit directly to `master`)
 > - **Pre-push Gate**: `bun run verify` is enforced by git hook before pushing.
 >
@@ -13,21 +13,21 @@
 
 ## Summary Overview
 
-| Phase         | Description                                               | Tasks Count | Owners Involved                 | Status                       |
-| ------------- | --------------------------------------------------------- | ----------- | ------------------------------- | ---------------------------- |
-| **Phase 0.5** | UI/UX Design System & Vector Wireframe Blueprint          | 2           | Designer                        | `[x] completed (2026-10-29)` |
-| **Phase 0**   | Engineering Foundation, Git Strategy & Baseline Gate      | 7           | Backend, DevOps, QC             | `[x] completed (2026-10-29)` |
-| **Phase 1**   | Store Setup, Staff RBAC & Layout Shell                    | 6           | Backend, Frontend, Designer     | `[ ] pending`                |
-| **Phase 2**   | Catalog Management (Products, Options, Variants, Media)   | 5           | Backend, Frontend, Designer, QC | `[ ] pending`                |
-| **Phase 3**   | Collections & Smart Categorization                        | 3           | Backend, Frontend               | `[ ] pending`                |
-| **Phase 4**   | Multi-Location Inventory & Stock Adjustments              | 4           | Backend, Frontend, QC           | `[ ] pending`                |
-| **Phase 5**   | Customers & Address Book Management                       | 3           | Backend, Frontend               | `[ ] pending`                |
-| **Phase 6**   | Discounts & Vouchers Engine                               | 4           | Backend, Frontend, QC           | `[ ] pending`                |
-| **Phase 7**   | Orders & Fulfillment State Machine                        | 5           | Backend, Frontend, QC           | `[ ] pending`                |
-| **Phase 8**   | Shipping Zones, Regional Tax & Payment Gateways           | 3           | Backend, Frontend               | `[ ] pending`                |
-| **Phase 9**   | Marketing Campaigns & Promotional Banners                 | 3           | Backend, Frontend, Designer     | `[ ] pending`                |
-| **Phase 10**  | Store Dashboard Analytics & Administrative Audit Trail    | 3           | Backend, Frontend               | `[ ] pending`                |
-| **Phase 11**  | Production Hardening, Performance Gate & Launch Readiness | 3           | QC, Frontend, Backend           | `[ ] pending`                |
+| Phase         | Description                                               | Tasks Count | Owners Involved                 | Status                            |
+| ------------- | --------------------------------------------------------- | ----------- | ------------------------------- | --------------------------------- |
+| **Phase 0.5** | UI/UX Design System & Vector Wireframe Blueprint          | 2           | Designer                        | `[x] completed (2026-10-29)`      |
+| **Phase 0**   | Engineering Foundation, Git Strategy & Baseline Gate      | 7           | Backend, DevOps, QC             | `[x] completed (2026-10-29)`      |
+| **Phase 1**   | Store Setup, Staff RBAC & Layout Shell                    | 6           | Backend, Frontend, Designer     | `[ ] in_progress (2/6 completed)` |
+| **Phase 2**   | Catalog Management (Products, Options, Variants, Media)   | 5           | Backend, Frontend, Designer, QC | `[ ] pending`                     |
+| **Phase 3**   | Collections & Smart Categorization                        | 3           | Backend, Frontend               | `[ ] pending`                     |
+| **Phase 4**   | Multi-Location Inventory & Stock Adjustments              | 4           | Backend, Frontend, QC           | `[ ] pending`                     |
+| **Phase 5**   | Customers & Address Book Management                       | 3           | Backend, Frontend               | `[ ] pending`                     |
+| **Phase 6**   | Discounts & Vouchers Engine                               | 4           | Backend, Frontend, QC           | `[ ] pending`                     |
+| **Phase 7**   | Orders & Fulfillment State Machine                        | 5           | Backend, Frontend, QC           | `[ ] pending`                     |
+| **Phase 8**   | Shipping Zones, Regional Tax & Payment Gateways           | 3           | Backend, Frontend               | `[ ] pending`                     |
+| **Phase 9**   | Marketing Campaigns & Promotional Banners                 | 3           | Backend, Frontend, Designer     | `[ ] pending`                     |
+| **Phase 10**  | Store Dashboard Analytics & Administrative Audit Trail    | 3           | Backend, Frontend               | `[ ] pending`                     |
+| **Phase 11**  | Production Hardening, Performance Gate & Launch Readiness | 3           | QC, Frontend, Backend           | `[ ] pending`                     |
 
 ---
 
@@ -204,42 +204,53 @@
 
 ## Phase 1: Store Setup, Staff RBAC & Layout Shell
 
-### [ ] TASK-1.0A: Schema Identifier Normalization to UUID
+### [x] TASK-1.0A: Schema Identifier Normalization to UUID
 
 - **Owner**: Backend
 - **Size**: S
 - **Dependencies**: Phase 0
 - **Files**:
-  - Modify: `src/db/schema.ts`
+  - Modify: `src/db/schema.ts`, `drizzle/0000_flaky_rhodey.sql`
 - **Description**: Enforce architectural rule: all table IDs must strictly be UUIDs (`uuid().primaryKey().defaultRandom()`). Refactor existing template table (`todos.id`) from `serial()` to `uuid`, and generate updated migration.
 - **Acceptance Criteria**:
   - Zero occurrences of `serial()` in `src/db/schema.ts`.
   - All PK and FK fields strictly typed as `uuid`.
   - `bun run db:generate` produces valid migration.
 - **Gate**: `bun run db:generate && bun run verify && bunx tsc --noEmit` (Exit code: 0).
+- **Verification Evidence (2026-10-29)**:
+  - Branch `feat/schema-uuid-ids` merged into `master` via PR #12 as `60037a1`.
+  - `todos.id` converted to `uuid("id").default(sql\`gen_random_uuid()\`).primaryKey()`.
+  - Baseline migration regenerated as `drizzle/0000_flaky_rhodey.sql`.
+  - Verification: `bunx tsc --noEmit` (Exit 0), `bun run verify` (Exit 0, 8 files / 41 tests passed).
 
-### [ ] TASK-1.0B: Better-Auth Drizzle Adapter & Core Schema Wiring
+### [x] TASK-1.0B: Better-Auth Drizzle Adapter & Core Schema Wiring
 
 - **Owner**: Backend
 - **Size**: S
 - **Dependencies**: TASK-1.0A
 - **Files**:
   - Modify: `src/lib/auth.ts`, `src/db/schema.ts`
+  - Create: `drizzle/0001_opposite_captain_america.sql`
 - **Description**: Wire better-auth to Drizzle ORM using `drizzleAdapter(db, { provider: "pg" })` in `src/lib/auth.ts`, sourcing `DATABASE_URL`, `BETTER_AUTH_SECRET`, and `BETTER_AUTH_URL` from `serverEnv` (fail-fast validation). Generate core better-auth tables (`user`, `session`, `account`, `verification`) via `bunx @better-auth/cli generate --config src/lib/auth.ts` into `src/db/schema.ts`.
 - **Acceptance Criteria**:
   - `src/lib/auth.ts` imports `db` from `@/db/index.ts` and configures `drizzleAdapter`.
-  - Auth tables (`user`, `session`, `account`, `verification`) generated with UUID primary keys.
+  - Auth tables (`user`, `session`, `account`, `verification`) generated with UUID primary keys and `defaultNow()` on `updatedAt`.
   - `bunx tsc --noEmit` clean with zero errors.
 - **Gate**: `bun run verify && bunx tsc --noEmit` (Exit code: 0).
+- **Verification Evidence (2026-10-29)**:
+  - Branch `feat/better-auth-drizzle` merged into `master` via PR #13 as `3c70048`.
+  - Auth schema generated in `src/db/schema.ts`: `user`, `session`, `account`, `verification` with 100% UUID PK/FK and `defaultNow()` across all 4 `updated_at` columns.
+  - Migration generated as `drizzle/0001_opposite_captain_america.sql` (0000 remained 100% byte-identical).
+  - Verification: `bunx tsc --noEmit` (Exit 0), `bun run verify` (Exit 0, 8 files / 41 tests passed).
 
 ### [ ] TASK-1.1: Store Settings & Staff RBAC Database Schemas
 
 - **Owner**: Backend
 - **Size**: M
-- **Dependencies**: Phase 0
+- **Dependencies**: TASK-1.0B
 - **Files**:
   - Modify: `src/db/schema.ts`
-  - Create: `drizzle/0001_store_rbac.sql`
+  - Create: `drizzle/0002_store_rbac.sql`
 - **Description**: Define tables exactly matching BRD §Domain Model:
   - `store_settings`: `(id UUID PK, store_name text, contact_email text, currency varchar(3), locale varchar(5), timezone text, weight_unit varchar(10), dimension_unit varchar(10), created_at, updated_at)`.
   - `staff_members`: `(id UUID PK, user_id text FK -> better-auth user.id, store_id UUID FK -> store_settings.id, role varchar enum, status varchar enum 'active'|'invited'|'suspended', created_at, updated_at)`.
@@ -247,7 +258,7 @@
 - **Acceptance Criteria**:
   - Roles enum: `owner`, `manager`, `fulfillment`, `marketing`. Status enum: `active`, `invited`, `suspended`.
   - `user_id` links directly to better-auth `user.id`.
-  - Generates `drizzle/0001_*.sql` without modifying or overwriting `drizzle/0000_fancy_lord_tyger.sql`.
+  - Generates `drizzle/0002_*.sql` without modifying or overwriting existing migrations.
 - **Gate**: `bun run db:generate && bun run verify` (Exit code: 0).
 
 ### [ ] TASK-1.2: Store Settings & Staff Management oRPC Procedures
