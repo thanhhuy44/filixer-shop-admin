@@ -17,7 +17,7 @@
 | ------------- | --------------------------------------------------------- | ----------- | ------------------------------- | ---------------------------- |
 | **Phase 0.5** | UI/UX Design System & Vector Wireframe Blueprint          | 2           | Designer                        | `[x] completed (2026-10-29)` |
 | **Phase 0**   | Engineering Foundation, Git Strategy & Baseline Gate      | 7           | Backend, DevOps, QC             | `[x] completed (2026-10-29)` |
-| **Phase 1**   | Store Setup, Staff RBAC & Layout Shell                    | 4           | Backend, Frontend, Designer     | `[ ] pending`                |
+| **Phase 1**   | Store Setup, Staff RBAC & Layout Shell                    | 6           | Backend, Frontend, Designer     | `[ ] pending`                |
 | **Phase 2**   | Catalog Management (Products, Options, Variants, Media)   | 5           | Backend, Frontend, Designer, QC | `[ ] pending`                |
 | **Phase 3**   | Collections & Smart Categorization                        | 3           | Backend, Frontend               | `[ ] pending`                |
 | **Phase 4**   | Multi-Location Inventory & Stock Adjustments              | 4           | Backend, Frontend, QC           | `[ ] pending`                |
@@ -203,6 +203,34 @@
 ---
 
 ## Phase 1: Store Setup, Staff RBAC & Layout Shell
+
+### [ ] TASK-1.0A: Schema Identifier Normalization to UUID
+
+- **Owner**: Backend
+- **Size**: S
+- **Dependencies**: Phase 0
+- **Files**:
+  - Modify: `src/db/schema.ts`
+- **Description**: Enforce architectural rule: all table IDs must strictly be UUIDs (`uuid().primaryKey().defaultRandom()`). Refactor existing template table (`todos.id`) from `serial()` to `uuid`, and generate updated migration.
+- **Acceptance Criteria**:
+  - Zero occurrences of `serial()` in `src/db/schema.ts`.
+  - All PK and FK fields strictly typed as `uuid`.
+  - `bun run db:generate` produces valid migration.
+- **Gate**: `bun run db:generate && bun run verify && bunx tsc --noEmit` (Exit code: 0).
+
+### [ ] TASK-1.0B: Better-Auth Drizzle Adapter & Core Schema Wiring
+
+- **Owner**: Backend
+- **Size**: S
+- **Dependencies**: TASK-1.0A
+- **Files**:
+  - Modify: `src/lib/auth.ts`, `src/db/schema.ts`
+- **Description**: Wire better-auth to Drizzle ORM using `drizzleAdapter(db, { provider: "pg" })` in `src/lib/auth.ts`, sourcing `DATABASE_URL`, `BETTER_AUTH_SECRET`, and `BETTER_AUTH_URL` from `serverEnv` (fail-fast validation). Generate core better-auth tables (`user`, `session`, `account`, `verification`) via `bunx @better-auth/cli generate --config src/lib/auth.ts` into `src/db/schema.ts`.
+- **Acceptance Criteria**:
+  - `src/lib/auth.ts` imports `db` from `@/db/index.ts` and configures `drizzleAdapter`.
+  - Auth tables (`user`, `session`, `account`, `verification`) generated with UUID primary keys.
+  - `bunx tsc --noEmit` clean with zero errors.
+- **Gate**: `bun run verify && bunx tsc --noEmit` (Exit code: 0).
 
 ### [ ] TASK-1.1: Store Settings & Staff RBAC Database Schemas
 

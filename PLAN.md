@@ -59,6 +59,8 @@ The Shop Admin application empowers store operators, inventory clerks, fulfillme
 ### 2.1 Database & Data Layer
 
 - **ORM**: Drizzle ORM with PostgreSQL client `pg`.
+- **Identifier Convention (Strict)**: All primary keys (PK) and foreign keys (FK) must strictly be UUIDs (`uuid("id").primaryKey().defaultRandom()`). Auto-incrementing `serial()` integer IDs are strictly forbidden across all domain, utility, and auth tables.
+- **Auth & Database Adapter**: `src/lib/auth.ts` connects to Drizzle via `drizzleAdapter(db, { provider: "pg" })`, wired to `serverEnv.DATABASE_URL`, `BETTER_AUTH_SECRET`, and `BETTER_AUTH_URL`. Better-auth core tables (`user`, `session`, `account`, `verification`) are generated directly into `src/db/schema.ts` via `bunx @better-auth/cli generate --config src/lib/auth.ts`.
 - **Schema Location**: All entities defined in `src/db/schema.ts` (or modular schema directory if split in Phase 0).
 - **Naming Conventions**: `snake_case` for database table and column names; `camelCase` for TypeScript schema exports.
 - **Integrity**: Enforce foreign keys with `onDelete: 'cascade'` or `onDelete: 'restrict'` explicitly; index all foreign keys and search query columns (`status`, `created_at`, `sku`, `email`, `code`).
