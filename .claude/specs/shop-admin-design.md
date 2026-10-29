@@ -44,27 +44,27 @@ All color combinations have been rigorously tested and mathematically verified a
 - **Large Text ($\ge$ 18pt or 14pt bold)**: Contrast $\ge$ 3.0:1
 - **Non-Text UI Elements & Interactive Borders**: Contrast $\ge$ 3.0:1
 
-| Token Name                          | Light Mode (Hex)      | Dark Mode (Hex)        | Contrast Ratio (Light)       | Contrast Ratio (Dark)  | WCAG AA Status              |
-| ----------------------------------- | --------------------- | ---------------------- | ---------------------------- | ---------------------- | --------------------------- |
-| `--background`                      | `#F9FAFB` (slate-50)  | `#090D14` (deep-slate) | N/A (Canvas)                 | N/A (Canvas)           | Base Canvas                 |
-| `--surface` (`--card`)              | `#FFFFFF`             | `#111827` (gray-900)   | N/A (Surface)                | N/A (Surface)          | Card/Table Surface          |
-| `--surface-raised`                  | `#F3F4F6` (gray-100)  | `#1F2937` (gray-800)   | N/A (Raised)                 | N/A (Raised)           | Popover/Dropdown/Modal      |
-| `--foreground` (Text Primary)       | `#111827` (gray-900)  | `#F9FAFB` (gray-50)    | **17.74:1** on surface       | **16.98:1** on surface | **PASS** (AAA)              |
-| `--text-secondary`                  | `#4B5563` (gray-600)  | `#D1D5DB` (gray-300)   | **7.56:1** on surface        | **12.04:1** on surface | **PASS** (AAA)              |
-| `--muted-foreground`                | `#6B7280` (gray-500)  | `#9CA3AF` (gray-400)   | **4.83:1** on surface        | **6.99:1** on surface  | **PASS** (AA)               |
-| `--primary` (Actions/CTA)           | `#0F172A` (slate-900) | `#F3F4F6` (gray-100)   | Base Fill                    | Base Fill              | Component Base              |
-| `--primary-foreground`              | `#FFFFFF`             | `#111827`              | **17.85:1** on primary       | **16.12:1** on primary | **PASS** (AAA)              |
-| `--accent` (Interactive/Active)     | `#2563EB` (blue-600)  | `#60A5FA` (blue-400)   | **5.17:1** on surface        | **6.98:1** on surface  | **PASS** (AA)               |
-| `--accent-soft`                     | `#EFF6FF` (blue-50)   | `#1E3A8A` (blue-900)   | Table row hover / Active nav | Active nav background  | Semantic Background         |
-| `--border` (Dividers)               | `#E5E7EB` (gray-200)  | `#374151` (gray-700)   | Structural line              | Structural line        | Subtle dividers             |
-| `--border-strong` (Inputs/Controls) | `#8E95A2` (slate-400) | `#6B7280` (gray-500)   | **3.01:1** on surface        | **3.67:1** on surface  | **PASS** (UI Component 3:1) |
-| `--ring` (Focus indicator)          | `#2563EB` (blue-600)  | `#60A5FA` (blue-400)   | **5.17:1** on surface        | **6.98:1** on surface  | **PASS** (UI Component 3:1) |
-| `--success` (Paid/Fulfilled/Stock)  | `#15803D` (green-700) | `#4ADE80` (green-400)  | **4.57:1** on soft bg        | **5.58:1** on soft bg  | **PASS** (AA)               |
-| `--success-soft`                    | `#DCFCE7` (green-100) | `#064E3B` (green-900)  | Badge background             | Badge background       | Semantic Pill Fill          |
-| `--warning` (Pending/Low Stock)     | `#B45309` (amber-700) | `#FBBF24` (amber-400)  | **4.51:1** on soft bg        | **5.43:1** on soft bg  | **PASS** (AA)               |
-| `--warning-soft`                    | `#FEF3C7` (amber-100) | `#78350F` (amber-900)  | Badge background             | Badge background       | Semantic Pill Fill          |
-| `--destructive` (Error/Cancelled)   | `#B91C1C` (red-700)   | `#F87171` (red-400)    | **5.30:1** on soft bg        | **4.85:1** on soft bg  | **PASS** (AA)               |
-| `--destructive-soft`                | `#FEE2E2` (red-100)   | `#450A0A` (red-950)    | Badge background             | Badge background       | Semantic Pill Fill          |
+| Token Name                          | Light Mode (Hex)        | Dark Mode (Hex)        | Contrast Ratio (Light)       | Contrast Ratio (Dark)  | WCAG AA Status              |
+| ----------------------------------- | ----------------------- | ---------------------- | ---------------------------- | ---------------------- | --------------------------- |
+| `--background`                      | `#F9FAFB` (gray-50)     | `#090D14` (deep-slate) | N/A (Canvas)                 | N/A (Canvas)           | Base Canvas                 |
+| `--surface` (`--card`)              | `#FFFFFF`               | `#111827` (gray-900)   | N/A (Surface)                | N/A (Surface)          | Card/Table Surface          |
+| `--surface-raised`                  | `#F3F4F6` (gray-100)    | `#1F2937` (gray-800)   | N/A (Raised)                 | N/A (Raised)           | Popover/Dropdown/Modal      |
+| `--foreground` (Text Primary)       | `#111827` (gray-900)    | `#F9FAFB` (gray-50)    | **17.74:1** on surface       | **16.98:1** on surface | **PASS** (AAA)              |
+| `--text-secondary`                  | `#4B5563` (gray-600)    | `#D1D5DB` (gray-300)   | **7.56:1** on surface        | **12.04:1** on surface | **PASS** (AAA)              |
+| `--muted-foreground`                | `#6B7280` (gray-500)    | `#9CA3AF` (gray-400)   | **4.83:1** on surface        | **6.99:1** on surface  | **PASS** (AA)               |
+| `--primary` (Actions/CTA)           | `#0F172A` (slate-900)   | `#F3F4F6` (gray-100)   | Base Fill                    | Base Fill              | Component Base              |
+| `--primary-foreground`              | `#FFFFFF`               | `#111827`              | **17.85:1** on primary       | **16.12:1** on primary | **PASS** (AAA)              |
+| `--accent` (Interactive/Active)     | `#2563EB` (blue-600)    | `#60A5FA` (blue-400)   | **5.17:1** on surface        | **6.98:1** on surface  | **PASS** (AA)               |
+| `--accent-soft`                     | `#EFF6FF` (blue-50)     | `#1E3A8A` (blue-900)   | Table row hover / Active nav | Active nav background  | Semantic Background         |
+| `--border` (Dividers)               | `#E5E7EB` (gray-200)    | `#374151` (gray-700)   | Structural line              | Structural line        | Subtle dividers             |
+| `--border-strong` (Inputs/Controls) | `#8E95A2` (neutral-400) | `#6B7280` (gray-500)   | **3.01:1** on surface        | **3.67:1** on surface  | **PASS** (UI Component 3:1) |
+| `--ring` (Focus indicator)          | `#2563EB` (blue-600)    | `#60A5FA` (blue-400)   | **5.17:1** on surface        | **6.98:1** on surface  | **PASS** (UI Component 3:1) |
+| `--success` (Paid/Fulfilled/Stock)  | `#15803D` (green-700)   | `#4ADE80` (green-400)  | **4.57:1** on soft bg        | **5.58:1** on soft bg  | **PASS** (AA)               |
+| `--success-soft`                    | `#DCFCE7` (green-100)   | `#064E3B` (green-900)  | Badge background             | Badge background       | Semantic Pill Fill          |
+| `--warning` (Pending/Low Stock)     | `#B45309` (amber-700)   | `#FBBF24` (amber-400)  | **4.51:1** on soft bg        | **5.43:1** on soft bg  | **PASS** (AA)               |
+| `--warning-soft`                    | `#FEF3C7` (amber-100)   | `#78350F` (amber-900)  | Badge background             | Badge background       | Semantic Pill Fill          |
+| `--destructive` (Error/Cancelled)   | `#B91C1C` (red-700)     | `#F87171` (red-400)    | **5.30:1** on soft bg        | **4.85:1** on soft bg  | **PASS** (AA)               |
+| `--destructive-soft`                | `#FEE2E2` (red-100)     | `#450A0A` (red-950)    | Badge background             | Badge background       | Semantic Pill Fill          |
 
 ### 2.2 Typography Scale & Rhythm
 
