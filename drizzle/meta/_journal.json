@@ -22,6 +22,13 @@
       "when": 1793275423205,
       "tag": "0002_brief_garia",
       "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "7",
+      "when": 1793277593371,
+      "tag": "0003_uneven_blazing_skull",
+      "breakpoints": true
     }
   ]
 }

@@ -2,6 +2,8 @@ import { relations, sql } from "drizzle-orm";
 import {
   boolean,
   index,
+  integer,
+  numeric,
   pgEnum,
   pgTable,
   text,
@@ -22,6 +24,23 @@ export const staffStatusEnum = pgEnum("staff_status", [
   "invited",
   "suspended",
 ]);
+
+export const productStatusEnum = pgEnum("product_status", [
+  "draft",
+  "active",
+  "archived",
+]);
+
+export const productMediaTypeEnum = pgEnum("product_media_type", [
+  "image",
+  "video",
+]);
+
+/**
+ * Hard ceiling on the number of variants a single product may own.
+ * Enforced by procedure validation (TASK-2.2) to prevent Cartesian explosion.
+ */
+export const MAX_VARIANTS_PER_PRODUCT = 100;
 
 export const todos = pgTable("todos", {
   id: uuid().primaryKey().defaultRandom(),
@@ -193,3 +212,185 @@ export const accountRelations = relations(account, ({ one }) => ({
     references: [user.id],
   }),
 }));
+
+export const products = pgTable(
+  "products",
+  {
+    id: uuid("id")
+      .default(sql`pg_catalog.gen_random_uuid()`)
+      .primaryKey(),
+    title: text("title").notNull(),
+    slug: text("slug").notNull().unique(),
+    description: text("description"),
+    vendor: text("vendor"),
+    productType: text("product_type"),
+    status: productStatusEnum("status").default("draft").notNull(),
+    createdAt: timestamp("created_at").defaultNow().notNull(),
+    updatedAt: timestamp("updated_at")
+      .defaultNow()
+      .$onUpdate(() => new Date())
+      .notNull(),
+  },
+  (table) => [index("products_status_idx").on(table.status)],
+);
+
+export const productOptions = pgTable(
+  "product_options",
+  {
+    id: uuid("id")
+      .default(sql`pg_catalog.gen_random_uuid()`)
+      .primaryKey(),
+    productId: uuid("product_id")
+      .notNull()
+      .references(() => products.id, { onDelete: "cascade" }),
+    name: text("name").notNull(),
+    position: integer("position").default(0).notNull(),
+    createdAt: timestamp("created_at").defaultNow().notNull(),
+    updatedAt: timestamp("updated_at")
+      .defaultNow()
+      .$onUpdate(() => new Date())
+      .notNull(),
+  },
+  (table) => [index("product_options_product_id_idx").on(table.productId)],
+);
+
+export const productOptionValues = pgTable(
+  "product_option_values",
+  {
+    id: uuid("id")
+      .default(sql`pg_catalog.gen_random_uuid()`)
+      .primaryKey(),
+    optionId: uuid("option_id")
+      .notNull()
+      .references(() => productOptions.id, { onDelete: "cascade" }),
+    value: text("value").notNull(),
+    position: integer("position").default(0).notNull(),
+    createdAt: timestamp("created_at").defaultNow().notNull(),
+    updatedAt: timestamp("updated_at")
+      .defaultNow()
+      .$onUpdate(() => new Date())
+      .notNull(),
+  },
+  (table) => [index("product_option_values_option_id_idx").on(table.optionId)],
+);
+
+export const productVariants = pgTable(
+  "product_variants",
+  {
+    id: uuid("id")
+      .default(sql`pg_catalog.gen_random_uuid()`)
+      .primaryKey(),
+    productId: uuid("product_id")
+      .notNull()
+      .references(() => products.id, { onDelete: "cascade" }),
+    title: text("title").notNull(),
+    sku: text("sku").notNull(),
+    barcode: text("barcode"),
+    price: numeric("price", { precision: 12, scale: 2 }).notNull(),
+    compareAtPrice: numeric("compare_at_price", { precision: 12, scale: 2 }),
+    costPrice: numeric("cost_price", { precision: 12, scale: 2 }),
+    weight: numeric("weight", { precision: 8, scale: 2 }),
+    createdAt: timestamp("created_at").defaultNow().notNull(),
+    updatedAt: timestamp("updated_at")
+      .defaultNow()
+      .$onUpdate(() => new Date())
+      .notNull(),
+  },
+  (table) => [
+    unique("product_variants_product_id_sku_unique").on(
+      table.productId,
+      table.sku,
+    ),
+    index("product_variants_product_id_idx").on(table.productId),
+    index("product_variants_sku_idx").on(table.sku),
+    index("product_variants_barcode_idx").on(table.barcode),
+  ],
+);
+
+export const productMedia = pgTable(
+  "product_media",
+  {
+    id: uuid("id")
+      .default(sql`pg_catalog.gen_random_uuid()`)
+      .primaryKey(),
+    productId: uuid("product_id")
+      .notNull()
+      .references(() => products.id, { onDelete: "cascade" }),
+    variantId: uuid("variant_id").references(() => productVariants.id, {
+      onDelete: "set null",
+    }),
+    url: text("url").notNull(),
+    altText: text("alt_text"),
+    position: integer("position").default(0).notNull(),
+    mediaType: productMediaTypeEnum("media_type").default("image").notNull(),
+    createdAt: timestamp("created_at").defaultNow().notNull(),
+    updatedAt: timestamp("updated_at")
+      .defaultNow()
+      .$onUpdate(() => new Date())
+      .notNull(),
+  },
+  (table) => [
+    index("product_media_product_id_idx").on(table.productId),
+    index("product_media_variant_id_idx").on(table.variantId),
+  ],
+);
+
+export const productsRelations = relations(products, ({ many }) => ({
+  options: many(productOptions),
+  variants: many(productVariants),
+  media: many(productMedia),
+}));
+
+export const productOptionsRelations = relations(
+  productOptions,
+  ({ one, many }) => ({
+    product: one(products, {
+      fields: [productOptions.productId],
+      references: [products.id],
+    }),
+    values: many(productOptionValues),
+  }),
+);
+
+export const productOptionValuesRelations = relations(
+  productOptionValues,
+  ({ one }) => ({
+    option: one(productOptions, {
+      fields: [productOptionValues.optionId],
+      references: [productOptions.id],
+    }),
+  }),
+);
+
+export const productVariantsRelations = relations(
+  productVariants,
+  ({ one, many }) => ({
+    product: one(products, {
+      fields: [productVariants.productId],
+      references: [products.id],
+    }),
+    media: many(productMedia),
+  }),
+);
+
+export const productMediaRelations = relations(productMedia, ({ one }) => ({
+  product: one(products, {
+    fields: [productMedia.productId],
+    references: [products.id],
+  }),
+  variant: one(productVariants, {
+    fields: [productMedia.variantId],
+    references: [productVariants.id],
+  }),
+}));
+
+export type Product = typeof products.$inferSelect;
+export type NewProduct = typeof products.$inferInsert;
+export type ProductOption = typeof productOptions.$inferSelect;
+export type NewProductOption = typeof productOptions.$inferInsert;
+export type ProductOptionValue = typeof productOptionValues.$inferSelect;
+export type NewProductOptionValue = typeof productOptionValues.$inferInsert;
+export type ProductVariant = typeof productVariants.$inferSelect;
+export type NewProductVariant = typeof productVariants.$inferInsert;
+export type ProductMedia = typeof productMedia.$inferSelect;
+export type NewProductMedia = typeof productMedia.$inferInsert;
