@@ -4,7 +4,7 @@
 >
 > - **Remote**: `origin` -> `https://github.com/thanhhuy44/filixer-shop-admin` (private)
 > - **Default Branch**: `master` (user strictly requires `master`, never use `main`)
-> - **Current Baseline**: `master` @ `82a914e` (PR #1, PR #2, PR #4, PR #5 & PR #6 merged, `bun run verify` passing 8 files / 41 tests)
+> - **Current Baseline**: `master` @ `bafc50d` (PR #1 through PR #7 merged, `bun run verify` passing 8 files / 41 tests)
 > - **Branch Flow**: Feature / Chore branch (`feature/<phase>-<task-id>` or `chore/<name>`) -> PR targeting `master` (never commit directly to `master`)
 > - **Pre-push Gate**: `bun run verify` is enforced by git hook before pushing.
 >
@@ -77,7 +77,7 @@
 > **Phase 0 Caveat Notes**:
 >
 > 1. Offline dependency cache mismatch: Due to outbound proxy 403 on registry.npmjs.org, two packages were restored from local offline cache with different versions: `shadcn` 4.20.1 (lock pin 4.23.0) and `cn` 0.2.6 (package.json ^0.5.0). `bun.lock` remains unmodified; run `bun install --frozen-lockfile` once online registry access is granted.
-> 2. Database migration & seeder: `bun run db:migrate` and `bun run db:seed` scripts are verified, awaiting a live PostgreSQL container via `docker-compose.yml`.
+> 2. Database migration & seeder: Database is PostgreSQL managed on Coolify (database `shop_admin` in `postgresql-database` instance); migrations execute via `bun run db:migrate` and seed via `bun run db:seed`.
 
 ### [x] TASK-0.1: Git Initialization, Branch Policy & Repository Hygiene
 
@@ -174,7 +174,7 @@
 - **Files**:
   - Modify: `src/db/index.ts`, `src/routes/__root.tsx`, `CLAUDE.md`
   - Create: `drizzle/0000_fancy_lord_tyger.sql`
-- **Description**: Wire `serverEnv.DATABASE_URL` in `src/db/index.ts` and `clientEnv.VITE_APP_TITLE` in `src/routes/__root.tsx` to eliminate dead code and establish live fail-fast contracts. Update `CLAUDE.md` env paths (`src/env/{server,client}.ts`) and add `verify`/`ui:gate` to Commands. Generate baseline SQL migration in `drizzle/` to satisfy Dockerfile `COPY drizzle` source.
+- **Description**: Wire `serverEnv.DATABASE_URL` in `src/db/index.ts` and `clientEnv.VITE_APP_TITLE` in `src/routes/__root.tsx` to eliminate dead code and establish live fail-fast contracts. Update `CLAUDE.md` env paths (`src/env/{server,client}.ts`) and add `verify`/`ui:gate` to Commands. Generate baseline SQL migration in `drizzle/` for deployment migration via `bun run db:migrate`.
 - **Acceptance Criteria**:
   - `grep -rn "@/env" src` yields real consumers in `src/db/index.ts` and `src/routes/__root.tsx`.
   - `drizzle/` directory exists with initial SQL migration and journal.
