@@ -37,3 +37,5 @@ export const StaffMeOutputSchema = z.object({
   accessibleModules: z.array(StaffModuleSchema),
 });
 export type StaffMeOutput = z.infer<typeof StaffMeOutputSchema>;
+
+export * from "./schema/product.ts";
