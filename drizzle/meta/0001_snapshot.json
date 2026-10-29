@@ -1,5 +1,5 @@
 {
-  "id": "4eb92b50-10b9-440f-aca0-620fc1b71678",
+  "id": "97130383-ad20-461d-a830-4221710ff5fd",
   "prevId": "988625c3-d64f-4bdf-bf5b-197a88d2d8aa",
   "version": "7",
   "dialect": "postgresql",
@@ -86,7 +86,8 @@
           "name": "updated_at",
           "type": "timestamp",
           "primaryKey": false,
-          "notNull": true
+          "notNull": true,
+          "default": "now()"
         }
       },
       "indexes": {
@@ -161,7 +162,8 @@
           "name": "updated_at",
           "type": "timestamp",
           "primaryKey": false,
-          "notNull": true
+          "notNull": true,
+          "default": "now()"
         },
         "ip_address": {
           "name": "ip_address",
