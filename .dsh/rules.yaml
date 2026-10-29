@@ -1,0 +1,43 @@
+# yaml-language-server: $schema=https://raw.githubusercontent.com/PerryLink/dsh-permission-rules/main/docs/rules-format.schema.json
+# Project-scope permission rules for the Shop Admin repo (session cwd = this repo).
+# Loaded by dsh-permission-rules from the session cwd; hot reload, no restart.
+# Every rule needs a non-empty `reason` — without it the whole file is rejected.
+rules:
+  - match: { tools: [read, glob, grep] }
+    action: allow
+    reason: "Reads are unconfined; declared here as an explicit contract."
+    description: Read anything inside the project workspace.
+
+  - match: { tools: [write, edit] }
+    action: allow
+    reason: "Writes stay bounded by the session workspace (workspace-write)."
+    description: Write inside the project workspace.
+
+  - match:
+      tools: [web_search, web_fetch]
+      network: { domains: ["*"] }
+    action: allow
+    reason: "Web search and web fetch are needed for research and docs checks in this project."
+    description: Web tools may reach any domain.
+
+  - match:
+      tools: [bash, pwsh]
+      network:
+        domains:
+          - github.com
+          - api.github.com
+          - codeload.github.com
+          - raw.githubusercontent.com
+          - objects.githubusercontent.com
+          - gist.github.com
+          - registry.npmjs.org
+          - "*.npmjs.org"
+          - registry.yarnpkg.com
+          - "*.jsdelivr.net"
+          - "*.unpkg.com"
+          - "*.tanstack.com"
+          - "*.shadcn.com"
+          - "*.filixer.uk"
+    action: allow
+    reason: "Git remotes and package registries are required for pushes and dependency installs."
+    description: Shell may reach git remotes, registries and docs hosts.
