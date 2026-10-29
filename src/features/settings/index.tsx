@@ -15,6 +15,7 @@ import { DestructiveConfirm } from "./components/destructive-confirm";
 import { InviteDialog } from "./components/invite-dialog";
 import type { InviteValues } from "./components/invite-dialog";
 import { StaffTable } from "./components/staff-table";
+import { StoreForm } from "./components/store-form";
 import { useSettings } from "./context";
 import type { StaffMember } from "./model";
 
@@ -43,6 +44,8 @@ export const SettingsPage = (): ReactNode => {
     invite,
     changeRole,
     remove,
+    store,
+    saveStore,
   } = useSettings();
 
   const [inviteOpen, setInviteOpen] = useState(false);
@@ -66,20 +69,24 @@ export const SettingsPage = (): ReactNode => {
           ))}
         </TabsList>
 
-        {SETTINGS_TABS.filter(([value]) => value !== "staff").map(
-          ([value, labelKey]) => (
-            <TabsContent key={value} value={value}>
-              <Empty>
-                <EmptyHeader>
-                  <EmptyTitle>{t(labelKey)}</EmptyTitle>
-                  <EmptyDescription>
-                    {t(`settings.tab_pending.${value}`)}
-                  </EmptyDescription>
-                </EmptyHeader>
-              </Empty>
-            </TabsContent>
-          ),
-        )}
+        <TabsContent value="general">
+          <StoreForm initialValues={store} t={t} onSubmit={saveStore} />
+        </TabsContent>
+
+        {SETTINGS_TABS.filter(
+          ([value]) => value !== "staff" && value !== "general",
+        ).map(([value, labelKey]) => (
+          <TabsContent key={value} value={value}>
+            <Empty>
+              <EmptyHeader>
+                <EmptyTitle>{t(labelKey)}</EmptyTitle>
+                <EmptyDescription>
+                  {t(`settings.tab_pending.${value}`)}
+                </EmptyDescription>
+              </EmptyHeader>
+            </Empty>
+          </TabsContent>
+        ))}
 
         <TabsContent value="staff" className="flex flex-col gap-3">
           <div className="flex items-center justify-between">

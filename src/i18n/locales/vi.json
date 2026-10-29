@@ -106,6 +106,17 @@
       "manager": "Mọi phân mục; cài đặt một phần, nhật ký chỉ đọc.",
       "fulfillment": "Đơn hàng, sản phẩm (chỉ đọc) và tồn kho.",
       "marketing": "Sản phẩm, bộ sưu tập, khách hàng, khuyến mãi và chiến dịch."
-    }
+    },
+    "store_name": "Tên cửa hàng",
+    "store_name_invalid": "Nhập ít nhất 2 ký tự.",
+    "store_email": "Email liên hệ",
+    "store_email_hint": "Dùng cho thông báo đơn hàng và thanh toán.",
+    "store_email_invalid": "Nhập địa chỉ email hợp lệ.",
+    "store_currency": "Tiền tệ",
+    "store_locale": "Ngôn ngữ cửa hàng",
+    "store_timezone": "Múi giờ",
+    "store_weight_unit": "Đơn vị khối lượng",
+    "store_dimension_unit": "Đơn vị kích thước",
+    "store_save": "Lưu thay đổi"
   }
 }

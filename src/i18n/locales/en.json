@@ -106,6 +106,17 @@
       "manager": "Every module; settings partially, audit read-only.",
       "fulfillment": "Orders, products (read only) and inventory.",
       "marketing": "Products, collections, customers, discounts and campaigns."
-    }
+    },
+    "store_name": "Store name",
+    "store_name_invalid": "Enter at least 2 characters.",
+    "store_email": "Contact email",
+    "store_email_hint": "Used for order and payment notifications.",
+    "store_email_invalid": "Enter a valid email address.",
+    "store_currency": "Currency",
+    "store_locale": "Store language",
+    "store_timezone": "Timezone",
+    "store_weight_unit": "Weight unit",
+    "store_dimension_unit": "Dimension unit",
+    "store_save": "Save changes"
   }
 }

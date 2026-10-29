@@ -4,8 +4,14 @@ import type { ReactNode } from "react";
 import type { StaffRole } from "@/features/shell/nav";
 
 import type { InviteValues } from "../components/invite-dialog";
-import type { SortDirection, StaffMember, StaffSortKey } from "../model";
-import { nextDirection } from "../model";
+import type { StoreFormValues } from "../components/store-form";
+import type {
+  SortDirection,
+  StaffMember,
+  StaffSortKey,
+  StoreSettings,
+} from "../model";
+import { nextDirection, STORE_DEFAULTS } from "../model";
 
 /**
  * Settings feature state. The staff list is **local state** on purpose: the
@@ -22,6 +28,8 @@ export interface SettingsContextValue {
   readonly invite: (values: InviteValues) => void;
   readonly changeRole: (email: string, role: StaffRole) => void;
   readonly remove: (member: StaffMember) => void;
+  readonly store: StoreSettings;
+  readonly saveStore: (values: StoreFormValues) => void;
 }
 
 const SettingsContext = createContext<SettingsContextValue | null>(null);
@@ -39,6 +47,7 @@ export const SettingsProvider = ({
 }: SettingsProviderProps): ReactNode => {
   const [members, setMembers] =
     useState<readonly StaffMember[]>(initialMembers);
+  const [store, setStore] = useState<StoreSettings>(STORE_DEFAULTS);
   const [sortKey, setSortKey] = useState<StaffSortKey>("name");
   const [sortDirection, setSortDirection] = useState<SortDirection>("asc");
 
@@ -69,6 +78,10 @@ export const SettingsProvider = ({
     );
   };
 
+  const saveStore = (values: StoreFormValues): void => {
+    setStore(values);
+  };
+
   const remove = (member: StaffMember): void => {
     setMembers((current) =>
       current.filter((candidate) => candidate.id !== member.id),
@@ -85,6 +98,8 @@ export const SettingsProvider = ({
         invite,
         changeRole,
         remove,
+        store,
+        saveStore,
       }}
     >
       {children}

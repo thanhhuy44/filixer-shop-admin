@@ -9,6 +9,7 @@ import { DEFAULT_LOCALE } from "@/i18n/locale";
 import { DestructiveConfirm } from "../components/destructive-confirm";
 import { InviteDialog } from "../components/invite-dialog";
 import { StaffTable } from "../components/staff-table";
+import { StoreForm } from "../components/store-form";
 import { SettingsProvider } from "../context";
 import { SettingsPage } from "../index";
 import type { StaffMember } from "../model";
@@ -215,5 +216,66 @@ describe("SettingsPage", () => {
     );
 
     expect(await screen.findByText("new@example.com")).toBeInTheDocument();
+  });
+});
+
+describe("StoreForm", () => {
+  it("blocks submission while the store name is too short", async () => {
+    const onSubmit = vi.fn();
+    render(<StoreForm t={t} onSubmit={onSubmit} />);
+
+    await userEvent.click(
+      screen.getByRole("button", { name: "settings.store_save" }),
+    );
+
+    expect(onSubmit).not.toHaveBeenCalled();
+    expect(
+      await screen.findByText("settings.store_name_invalid"),
+    ).toBeInTheDocument();
+  });
+
+  it("rejects a malformed contact email", async () => {
+    const onSubmit = vi.fn();
+    render(<StoreForm t={t} onSubmit={onSubmit} />);
+
+    await userEvent.type(
+      screen.getByLabelText("settings.store_name"),
+      "Filixer",
+    );
+    await userEvent.type(
+      screen.getByLabelText("settings.store_email"),
+      "not-an-email",
+    );
+    await userEvent.click(
+      screen.getByRole("button", { name: "settings.store_save" }),
+    );
+
+    expect(onSubmit).not.toHaveBeenCalled();
+    expect(
+      await screen.findByText("settings.store_email_invalid"),
+    ).toBeInTheDocument();
+  });
+
+  it("submits the schema-shaped payload and keeps the defaults", async () => {
+    const onSubmit = vi.fn();
+    render(<StoreForm t={t} onSubmit={onSubmit} />);
+
+    await userEvent.type(
+      screen.getByLabelText("settings.store_name"),
+      "Filixer",
+    );
+    await userEvent.click(
+      screen.getByRole("button", { name: "settings.store_save" }),
+    );
+
+    expect(onSubmit).toHaveBeenCalledWith({
+      name: "Filixer",
+      contactEmail: "",
+      currency: "VND",
+      locale: "vi-VN",
+      timezone: "Asia/Ho_Chi_Minh",
+      weightUnit: "kg",
+      dimensionUnit: "cm",
+    });
   });
 });

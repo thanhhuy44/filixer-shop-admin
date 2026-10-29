@@ -44,6 +44,40 @@ export const ROLE_CAPABILITY_KEY: Record<StaffRole, string> = {
   marketing: "settings.role_capability.marketing",
 };
 
+/**
+ * Store settings form values — mirrors the `stores` table from TASK-1.1
+ * (`src/db/schema.ts`) field for field, so nothing here is invented.
+ */
+export interface StoreSettings {
+  readonly name: string;
+  readonly contactEmail: string;
+  readonly currency: "VND" | "USD";
+  readonly locale: "vi-VN" | "en-US";
+  readonly timezone: "Asia/Ho_Chi_Minh" | "Asia/Bangkok" | "UTC";
+  readonly weightUnit: "kg" | "g";
+  readonly dimensionUnit: "cm" | "mm";
+}
+
+export const STORE_DEFAULTS: StoreSettings = {
+  name: "",
+  contactEmail: "",
+  currency: "VND",
+  locale: "vi-VN",
+  timezone: "Asia/Ho_Chi_Minh",
+  weightUnit: "kg",
+  dimensionUnit: "cm",
+};
+
+export const CURRENCY_OPTIONS = ["VND", "USD"] as const;
+export const LOCALE_OPTIONS = ["vi-VN", "en-US"] as const;
+export const TIMEZONE_OPTIONS = [
+  "Asia/Ho_Chi_Minh",
+  "Asia/Bangkok",
+  "UTC",
+] as const;
+export const WEIGHT_UNIT_OPTIONS = ["kg", "g"] as const;
+export const DIMENSION_UNIT_OPTIONS = ["cm", "mm"] as const;
+
 export const ASSIGNABLE_ROLES: readonly StaffRole[] = [
   "manager",
   "fulfillment",
