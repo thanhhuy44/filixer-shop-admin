@@ -13,6 +13,6 @@ echo "[pre-commit] prettier --check on staged files"
 echo "$staged" | xargs bunx prettier --check
 
 echo "[pre-commit] eslint on staged files"
-echo "$staged" | grep -E '\.(ts|tsx|js|jsx)$' | xargs -r bunx eslint || true
+echo "$staged" | grep -E '\.(ts|tsx|js|jsx)$' | xargs -r bunx eslint --no-warn-ignored || true
 
 echo "[pre-commit] ok"
