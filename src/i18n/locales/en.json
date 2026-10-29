@@ -24,6 +24,7 @@
     "marketing": "Marketing"
   },
   "shell": {
+    "main_navigation": "Main navigation",
     "open_navigation": "Open navigation",
     "close_navigation": "Close navigation",
     "collapse_sidebar": "Collapse sidebar",

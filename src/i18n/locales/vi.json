@@ -24,6 +24,7 @@
     "marketing": "Tiếp thị"
   },
   "shell": {
+    "main_navigation": "Điều hướng chính",
     "open_navigation": "Mở điều hướng",
     "close_navigation": "Đóng điều hướng",
     "collapse_sidebar": "Thu gọn thanh bên",
