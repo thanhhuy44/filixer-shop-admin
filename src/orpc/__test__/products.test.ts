@@ -4,7 +4,10 @@ import { describe, expect, it, vi } from "vitest";
 import { db } from "@/db/index.ts";
 import type { AuthenticatedUser } from "@/orpc/procedure.ts";
 import type { StaffRole } from "@/orpc/rbac.ts";
-import { generateMediaPresignedUrl } from "@/orpc/router/media.ts";
+import {
+  buildUploadPolicy,
+  generateMediaPresignedUrl,
+} from "@/orpc/router/media.ts";
 import {
   archiveProduct,
   createProduct,
@@ -600,7 +603,7 @@ describe("Database Operation & Conflict Mapping via Mocks", () => {
     updateSpy.mockRestore();
   });
 
-  it("deleteProduct deletes product from database", async () => {
+  it("deleteProduct permits deleting draft products (must succeed)", async () => {
     const client = createProcedureClient(deleteProduct, {
       context: () => ({
         user: mockUser,
@@ -611,12 +614,19 @@ describe("Database Operation & Conflict Mapping via Mocks", () => {
 
     const mockDeleted = {
       id: crypto.randomUUID(),
-      title: "Deleted Product",
-      slug: "deleted-product",
+      title: "Draft Product",
+      slug: "draft-product",
       status: "draft" as const,
       createdAt: new Date("2026-10-29T10:00:00Z"),
       updatedAt: new Date("2026-10-29T11:00:00Z"),
     };
+
+    const findFirstSpy = vi
+      .spyOn(db.query.products, "findFirst")
+      .mockResolvedValueOnce({
+        id: mockDeleted.id,
+        status: "draft",
+      } as any);
 
     const deleteSpy = vi.spyOn(db, "delete").mockReturnValueOnce({
       where: () => ({
@@ -626,7 +636,62 @@ describe("Database Operation & Conflict Mapping via Mocks", () => {
 
     const res = await client({ id: mockDeleted.id });
     expect(res.id).toBe(mockDeleted.id);
+    expect(res.status).toBe("draft");
+
+    findFirstSpy.mockRestore();
     deleteSpy.mockRestore();
+  });
+
+  it("deleteProduct forbids deleting active products (must fail with FORBIDDEN)", async () => {
+    const client = createProcedureClient(deleteProduct, {
+      context: () => ({
+        user: mockUser,
+        staff: createMockStaff("owner"),
+        store: mockStore,
+      }),
+    });
+
+    const activeProductId = crypto.randomUUID();
+
+    const findFirstSpy = vi
+      .spyOn(db.query.products, "findFirst")
+      .mockResolvedValueOnce({
+        id: activeProductId,
+        status: "active",
+      } as any);
+
+    await expect(client({ id: activeProductId })).rejects.toMatchObject({
+      code: "FORBIDDEN",
+      message: "Only draft products can be deleted; archive instead",
+    });
+
+    findFirstSpy.mockRestore();
+  });
+
+  it("deleteProduct forbids deleting archived products (must fail with FORBIDDEN)", async () => {
+    const client = createProcedureClient(deleteProduct, {
+      context: () => ({
+        user: mockUser,
+        staff: createMockStaff("owner"),
+        store: mockStore,
+      }),
+    });
+
+    const archivedProductId = crypto.randomUUID();
+
+    const findFirstSpy = vi
+      .spyOn(db.query.products, "findFirst")
+      .mockResolvedValueOnce({
+        id: archivedProductId,
+        status: "archived",
+      } as any);
+
+    await expect(client({ id: archivedProductId })).rejects.toMatchObject({
+      code: "FORBIDDEN",
+      message: "Only draft products can be deleted; archive instead",
+    });
+
+    findFirstSpy.mockRestore();
   });
 
   it("listProducts parses ListProductsInputSchema and returns items with total", async () => {
@@ -757,6 +822,44 @@ describe("Database Operation & Conflict Mapping via Mocks", () => {
     });
 
     findFirstSpy.mockRestore();
+  });
+});
+
+describe("Media Presigned POST Policy (buildUploadPolicy)", () => {
+  it("generates correct conditions with content-length-range 1..10485760 and eq Content-Type", () => {
+    const policy = buildUploadPolicy({
+      filename: "sample photo.png",
+      contentType: "image/png",
+      productId: "prod-123",
+    });
+
+    expect(policy.Key).toMatch(
+      /^products\/prod-123\/[0-9a-f-]+-sample_photo\.png$/,
+    );
+    expect(policy.Conditions).toContainEqual([
+      "content-length-range",
+      1,
+      10485760,
+    ]);
+    expect(policy.Conditions).toContainEqual([
+      "eq",
+      "$Content-Type",
+      "image/png",
+    ]);
+    expect(policy.Fields["Content-Type"]).toBe("image/png");
+  });
+
+  it("sanitizes dangerous characters in filename", () => {
+    const policy = buildUploadPolicy({
+      filename: "../../malicious;cmd.jpg",
+      contentType: "image/jpeg",
+    });
+
+    expect(policy.Key).not.toContain("..");
+    expect(policy.Key).not.toContain(";");
+    expect(policy.Key).toMatch(
+      /^products\/general\/[0-9a-f-]+-____malicious_cmd\.jpg$/,
+    );
   });
 });
 

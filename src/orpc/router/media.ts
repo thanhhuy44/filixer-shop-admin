@@ -1,5 +1,5 @@
-import { PutObjectCommand, S3Client } from "@aws-sdk/client-s3";
-import { getSignedUrl } from "@aws-sdk/s3-request-presigner";
+import { S3Client } from "@aws-sdk/client-s3";
+import { createPresignedPost } from "@aws-sdk/s3-presigned-post";
 import { ORPCError } from "@orpc/server";
 
 import { assertStorageEnv, serverEnv } from "@/env/server.ts";
@@ -8,6 +8,40 @@ import {
   GeneratePresignedUrlInputSchema,
   GeneratePresignedUrlOutputSchema,
 } from "@/orpc/schema/product.ts";
+
+export interface BuildUploadPolicyOptions {
+  filename: string;
+  contentType: string;
+  productId?: string;
+  maxSizeBytes?: number;
+}
+
+export const buildUploadPolicy = ({
+  filename,
+  contentType,
+  productId = "general",
+  maxSizeBytes = 10485760, // 10MB
+}: BuildUploadPolicyOptions) => {
+  const sanitizedFilename = filename
+    .replace(/\.\.+/g, "_")
+    .replace(/[^a-zA-Z0-9._-]/g, "_");
+  const key = `products/${productId}/${crypto.randomUUID()}-${sanitizedFilename}`;
+
+  return {
+    Key: key,
+    Conditions: [
+      ["content-length-range", 1, maxSizeBytes] as [
+        "content-length-range",
+        number,
+        number,
+      ],
+      ["eq", "$Content-Type", contentType] as ["eq", string, string],
+    ],
+    Fields: {
+      "Content-Type": contentType,
+    },
+  };
+};
 
 export const generateMediaPresignedUrl = requireCatalogWrite
   .input(GeneratePresignedUrlInputSchema)
@@ -26,8 +60,10 @@ export const generateMediaPresignedUrl = requireCatalogWrite
     }
 
     try {
-      const sanitizedFilename = input.filename.replace(/[^a-zA-Z0-9._-]/g, "_");
-      const key = `catalog/products/${crypto.randomUUID()}-${sanitizedFilename}`;
+      const policy = buildUploadPolicy({
+        filename: input.filename,
+        contentType: input.contentType,
+      });
       const expiresInSeconds = 300;
 
       const s3Client = new S3Client({
@@ -40,26 +76,22 @@ export const generateMediaPresignedUrl = requireCatalogWrite
         forcePathStyle: true,
       });
 
-      const command = new PutObjectCommand({
-        Bucket: serverEnv.S3_BUCKET,
-        Key: key,
-        ContentType: input.contentType,
+      const presignedPost = await createPresignedPost(s3Client, {
+        Bucket: serverEnv.S3_BUCKET ?? "",
+        Key: policy.Key,
+        Conditions: policy.Conditions,
+        Fields: policy.Fields,
+        Expires: expiresInSeconds,
       });
 
-      const uploadUrl = await getSignedUrl(s3Client, command, {
-        expiresIn: expiresInSeconds,
-      });
-
-      const endpoint = serverEnv.S3_ENDPOINT
-        ? serverEnv.S3_ENDPOINT.replace(/\/$/, "")
-        : `https://${serverEnv.S3_BUCKET}.s3.${serverEnv.S3_REGION ?? "us-east-1"}.amazonaws.com`;
-
-      const fileUrl = `${endpoint}/${serverEnv.S3_BUCKET}/${key}`;
+      const fileUrl = `${presignedPost.url.replace(/\/$/, "")}/${policy.Key}`;
 
       return {
-        uploadUrl,
+        uploadUrl: presignedPost.url,
+        fields: presignedPost.fields,
+        key: policy.Key,
         fileUrl,
-        key,
+        contentType: input.contentType,
         expiresInSeconds,
       };
     } catch (error) {
@@ -69,7 +101,7 @@ export const generateMediaPresignedUrl = requireCatalogWrite
       const message =
         error instanceof Error
           ? error.message
-          : "Failed to generate presigned upload URL";
+          : "Failed to generate presigned upload POST policy";
       throw new ORPCError("INTERNAL_SERVER_ERROR", {
         message,
       });

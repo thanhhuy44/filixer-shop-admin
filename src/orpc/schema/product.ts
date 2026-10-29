@@ -257,8 +257,10 @@ export type GeneratePresignedUrlInput = z.infer<
 
 export const GeneratePresignedUrlOutputSchema = z.object({
   uploadUrl: z.string().url(),
-  fileUrl: z.string().url(),
+  fields: z.record(z.string(), z.string()),
   key: z.string(),
+  fileUrl: z.string().url(),
+  contentType: z.enum(["image/jpeg", "image/png", "image/webp"]),
   expiresInSeconds: z.number().int().default(300),
 });
 export type GeneratePresignedUrlOutput = z.infer<

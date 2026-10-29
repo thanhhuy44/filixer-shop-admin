@@ -559,6 +559,22 @@ export const deleteProduct = requireCatalogWrite
   .input(DeleteProductInputSchema)
   .output(ProductMutationOutputSchema)
   .handler(async ({ input }) => {
+    const existing = await db.query.products.findFirst({
+      where: eq(products.id, input.id),
+    });
+
+    if (!existing) {
+      throw new ORPCError("NOT_FOUND", {
+        message: "Product not found",
+      });
+    }
+
+    if (existing.status !== "draft") {
+      throw new ORPCError("FORBIDDEN", {
+        message: "Only draft products can be deleted; archive instead",
+      });
+    }
+
     const deletedList = await db
       .delete(products)
       .where(eq(products.id, input.id))
