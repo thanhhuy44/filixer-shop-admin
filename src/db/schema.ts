@@ -9,6 +9,7 @@ import {
   text,
   timestamp,
   unique,
+  uniqueIndex,
   uuid,
 } from "drizzle-orm/pg-core";
 
@@ -301,6 +302,7 @@ export const productVariants = pgTable(
       table.productId,
       table.sku,
     ),
+    uniqueIndex("product_variants_sku_lower_unique").on(sql`lower("sku")`),
     index("product_variants_product_id_idx").on(table.productId),
     index("product_variants_sku_idx").on(table.sku),
     index("product_variants_barcode_idx").on(table.barcode),

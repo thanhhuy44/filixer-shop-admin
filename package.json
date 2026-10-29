@@ -27,6 +27,8 @@
     "ui:gate": "bun run test src/features/"
   },
   "dependencies": {
+    "@aws-sdk/client-s3": "^3.1159.0",
+    "@aws-sdk/s3-request-presigner": "^3.1159.0",
     "@base-ui/react": "^1.9.0",
     "@faker-js/faker": "^10.3.0",
     "@fontsource-variable/geist": "^5.3.0",

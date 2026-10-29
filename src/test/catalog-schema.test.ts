@@ -113,6 +113,12 @@ describe("Catalog Database Schema (TASK-2.1)", () => {
     );
     expect(barcodeIndex).toBeDefined();
 
+    const lowerSkuUniqueIndex = config.indexes.find(
+      (idx) => idx.config.name === "product_variants_sku_lower_unique",
+    );
+    expect(lowerSkuUniqueIndex).toBeDefined();
+    expect(lowerSkuUniqueIndex?.config.unique).toBe(true);
+
     const fk = config.foreignKeys.find((k) =>
       k.reference().columns.some((c) => c.name === "product_id"),
     );
@@ -159,5 +165,17 @@ describe("Catalog Database Schema (TASK-2.1)", () => {
     expect(sql).toContain(`CREATE INDEX "products_status_idx"`);
     expect(sql).toContain(`CREATE INDEX "product_variants_sku_idx"`);
     expect(sql).toContain(`CREATE INDEX "product_variants_barcode_idx"`);
+  });
+
+  it("generates migration 0004 containing unique index on lower(sku)", () => {
+    const migrationPath = resolve(
+      process.cwd(),
+      "drizzle/0004_safe_titania.sql",
+    );
+    const sql = readFileSync(migrationPath, "utf-8");
+
+    expect(sql).toContain(
+      `CREATE UNIQUE INDEX "product_variants_sku_lower_unique" ON "product_variants" USING btree (lower("sku"));`,
+    );
   });
 });
