@@ -1,17 +1,15 @@
 import "@testing-library/jest-dom/vitest";
 import { cleanup } from "@testing-library/react";
-import { config } from "dotenv";
 import { afterEach } from "vitest";
 
-// Load local env files for unit tests
-config({ path: [".env.local", ".env"], quiet: true });
-
-// Supply deterministic unit test defaults if env is unset
-process.env.DATABASE_URL ||=
-  "postgresql://postgres:postgres@localhost:5432/test";
-process.env.BETTER_AUTH_SECRET ||=
+// Deterministic test environment: assigned unconditionally, never read from a
+// developer's `.env.local`. Otherwise the suite would depend on whatever env a
+// machine happens to have, and the fail-fast contract in `src/env/server.ts`
+// could never be exercised by a test.
+process.env.DATABASE_URL = "postgresql://postgres:postgres@localhost:5432/test";
+process.env.BETTER_AUTH_SECRET =
   "unit-test-better-auth-secret-key-min-32-characters";
-process.env.BETTER_AUTH_URL ||= "http://localhost:3000";
+process.env.BETTER_AUTH_URL = "http://localhost:3000";
 
 // Automatically clean up after each test
 afterEach(() => {
