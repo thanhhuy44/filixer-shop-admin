@@ -99,12 +99,13 @@ This Business Requirements Document (BRD) formalizes the end-to-end specificatio
 - `refunds`: `id` (UUID), `order_id` (FK -> orders.id, CASCADE), `staff_id` (FK -> staff_members.id), `amount` (numeric(12,2)), `reason` (text), `restock_inventory` (boolean), `created_at`.
 - **Integrity Rule**: `fulfilled_quantity` on an order item cannot exceed `quantity`. When `fulfilled_quantity == quantity` across all line items, `orders.fulfillment_status` transitions automatically to `fulfilled`.
 
-### 7. Shipping, Taxes & Store Settings
+### 7. Shipping, Taxes, Stores & Staff RBAC
 
+- `stores`: `id` (UUID), `name` (text, not null), `contact_email` (text), `currency` (varchar(3), default 'VND'), `locale` (varchar(5), default 'vi-VN'), `timezone` (text, default 'Asia/Ho_Chi_Minh'), `weight_unit` (`kg`, `g`, `lb`, default 'kg'), `dimension_unit` (`cm`, `m`, `in`, default 'cm'), `created_at` (timestamptz, default now()), `updated_at` (timestamptz, default now()).
+- `staff_members`: `id` (UUID), `user_id` (text, not null, FK -> better-auth `user.id`, CASCADE), `store_id` (UUID, not null, FK -> stores.id, CASCADE), `role` (`owner`, `manager`, `fulfillment`, `marketing`), `status` (`active`, `invited`, `suspended`, default 'active'), `created_at` (timestamptz, default now()), `updated_at` (timestamptz, default now()). Unique constraint `(user_id, store_id)`.
 - `shipping_zones`: `id` (UUID), `name` (text), `countries` (text[]).
 - `shipping_rates`: `id` (UUID), `zone_id` (FK -> shipping_zones.id, CASCADE), `name` (text), `type` (`price_based`, `weight_based`), `min_value` (numeric(10,2)), `max_value` (numeric(10,2), nullable), `price` (numeric(10,2)).
 - `tax_rates`: `id` (UUID), `name` (text), `rate` (numeric(5,4), e.g. 0.0800 for 8%), `country` (text), `province` (text, nullable), `is_compound` (boolean).
-- `store_settings`: `id` (UUID), `store_name` (text), `contact_email` (text), `currency` (varchar(3), default 'VND'), `locale` (varchar(5), default 'vi-VN'), `timezone` (text, default 'Asia/Ho_Chi_Minh'), `weight_unit` (`kg`, `g`, `lb`), `dimension_unit` (`cm`, `m`, `in`).
 
 ### 8. Marketing Campaigns & Banners
 
@@ -461,7 +462,86 @@ export const VnpayIpnOutputSchema = z.object({
 });
 ```
 
-### 3. Environment Variables Contract
+#### Staff & Session: `staff.me` (Current Staff Profile, Store & Accessible Modules)
+
+```typescript
+export const StaffRoleSchema = z.enum([
+  "owner",
+  "manager",
+  "fulfillment",
+  "marketing",
+]);
+export type StaffRole = z.infer<typeof StaffRoleSchema>;
+
+export const StaffModuleSchema = z.enum([
+  "dashboard",
+  "orders",
+  "products",
+  "collections",
+  "inventory",
+  "customers",
+  "discounts",
+  "campaigns",
+  "settings",
+  "audit_logs",
+]);
+export type StaffModule = z.infer<typeof StaffModuleSchema>;
+
+export const StaffMeOutputSchema = z.object({
+  user: z.object({
+    id: z.string(),
+    email: z.string().email(),
+    name: z.string(),
+    image: z.string().nullable().optional(),
+  }),
+  staff: z.object({
+    id: z.string().uuid(),
+    storeId: z.string().uuid(),
+    role: StaffRoleSchema,
+    status: z.enum(["active", "invited", "suspended"]),
+  }),
+  store: z.object({
+    id: z.string().uuid(),
+    name: z.string(),
+    currency: z.string().length(3), // 'VND' | 'USD'
+    locale: z.string(), // 'vi-VN' | 'en-US'
+    timezone: z.string(), // 'Asia/Ho_Chi_Minh'
+  }),
+  permissions: z.array(z.string()),
+  accessibleModules: z.array(StaffModuleSchema),
+});
+```
+
+### Role-to-Module Navigation & Permission Matrix
+
+The sidebar layout shell dynamically renders navigation links and enforces route guards based on `staff.me.accessibleModules` and `staff.me.role`:
+
+| Module ID     | Route Path           |  Owner   |   Manager   |         Fulfillment         |  Marketing  | Primary Capabilities                                               |
+| ------------- | -------------------- | :------: | :---------: | :-------------------------: | :---------: | ------------------------------------------------------------------ |
+| `dashboard`   | `/admin`             | **Yes**  |   **Yes**   |           **Yes**           |   **Yes**   | Sales analytics, operations metrics, or marketing telemetry        |
+| `orders`      | `/admin/orders`      | **Yes**  |   **Yes**   |           **Yes**           |  _Hidden_   | Fulfillment team can view line items and perform split-shipments   |
+| `products`    | `/admin/products`    | **Yes**  |   **Yes**   |         _Read Only_         | _Read Only_ | Owner/Manager edit catalog; Fulfillment & Marketing have view-only |
+| `collections` | `/admin/collections` | **Yes**  |   **Yes**   |          _Hidden_           | _Read Only_ | Product categorization and smart collection tag rules              |
+| `inventory`   | `/admin/inventory`   | **Yes**  |   **Yes**   |           **Yes**           |  _Hidden_   | Stock counts, adjustments by location with mandatory reason code   |
+| `customers`   | `/admin/customers`   | **Yes**  |   **Yes**   | _Hidden (order scope only)_ |   **Yes**   | Owner/Manager/Marketing access profiles & segments                 |
+| `discounts`   | `/admin/discounts`   | **Yes**  |   **Yes**   |          _Hidden_           |   **Yes**   | Voucher codes, percentage/fixed amounts, usage limits              |
+| `campaigns`   | `/admin/campaigns`   | **Yes**  |   **Yes**   |          _Hidden_           |   **Yes**   | Promotional banners, active time window scheduling                 |
+| `settings`    | `/admin/settings`    | **Full** | **Partial** |          _Hidden_           |  _Hidden_   | Owner accesses all tabs; Manager accesses General/Locations        |
+| `audit_logs`  | `/admin/audit-logs`  | **Yes**  | _Read Only_ |          _Hidden_           |  _Hidden_   | Immutable administrative audit log inspection                      |
+
+> **Enforcement Contract**: Navigation visibility (rendering sidebar links) is driven client-side by `staff.me.accessibleModules`. Granular capability limits in the table above (e.g. `Read Only` for catalog or `Hidden (order scope only)` for customer records) are security contracts enforced server-side via `staff.me` session validation and oRPC procedure middlewares, preventing unauthorized API mutations regardless of UI state.
+
+#### Granular Settings Sub-Tab Permissions:
+
+- `General`: Owner (RW), Manager (RW).
+- `Locations`: Owner (RW), Manager (RW), Fulfillment (R).
+- `Shipping & Delivery`: Owner (RW), Manager (R).
+- `Payments & Taxes`: Owner (RW), Manager (R).
+- `Staff & Permissions (RBAC)`: Owner (RW - invite, update role, suspend), Manager (R - list only).
+
+---
+
+### Environment Variables Contract
 
 The implementation requires the following environment variables to be declared in `.env.example` and validated via `@t3-oss/env-core` in `src/env.ts`:
 
@@ -484,25 +564,49 @@ The implementation requires the following environment variables to be declared i
 
 ## Internationalization (i18n) Key Matrix (`en` & `vi`)
 
-Every user-facing label, button, and validation message must be mapped symmetrically between `en` and `vi`.
+All user-facing text strings are managed through a structured dot-notation dictionary schema (`src/i18n/locales/en.json` and `src/i18n/locales/vi.json`). Every key in `en` must have an exact 1:1 match in `vi`, enforced by automated test assertion `src/test/i18n.test.ts`.
+
+### 1. Key Taxonomy Rules
+
+- `nav.<module>`: Main sidebar module names.
+- `nav.sub_<section>`: Sub-navigation tabs (e.g. inside `/settings`).
+- `role.<role_name>`: Staff roles displayed in UI and badges.
+- `action.<verb>`: Buttons, trigger labels, and interactive actions.
+- `status.<state>`: Lifecycle statuses for products, orders, inventory, and staff.
+- `error.<code_lowercase>`: Standard user-facing error messages corresponding to oRPC error codes.
+- `table.<column>`: Data table column headers.
+
+### 2. Core Dictionary Matrix
 
 | Key                          | English (`en`)                    | Vietnamese (`vi`)                   |
 | ---------------------------- | --------------------------------- | ----------------------------------- |
 | `nav.dashboard`              | Dashboard                         | Bảng điều khiển                     |
+| `nav.orders`                 | Orders                            | Đơn hàng                            |
 | `nav.products`               | Products                          | Sản phẩm                            |
 | `nav.collections`            | Collections                       | Danh mục                            |
 | `nav.inventory`              | Inventory                         | Tồn kho                             |
-| `nav.orders`                 | Orders                            | Đơn hàng                            |
 | `nav.customers`              | Customers                         | Khách hàng                          |
 | `nav.discounts`              | Discounts                         | Khuyến mãi                          |
 | `nav.campaigns`              | Campaigns                         | Chiến dịch                          |
 | `nav.settings`               | Settings                          | Cài đặt                             |
+| `nav.audit_logs`             | Audit Logs                        | Nhật ký hệ thống                    |
+| `nav.sub_general`            | General                           | Cài đặt chung                       |
+| `nav.sub_locations`          | Locations & Warehouses            | Kho hàng & Chi nhánh                |
+| `nav.sub_shipping`           | Shipping & Delivery               | Vận chuyển & Giao nhận              |
+| `nav.sub_payments`           | Payments & Taxes                  | Thanh toán & Thuế                   |
+| `nav.sub_staff`              | Staff & Permissions (RBAC)        | Nhân sự & Phân quyền                |
+| `role.owner`                 | Store Owner                       | Chủ cửa hàng                        |
+| `role.manager`               | Store Manager                     | Quản lý cửa hàng                    |
+| `role.fulfillment`           | Fulfillment Specialist            | Nhân viên kho vận                   |
+| `role.marketing`             | Marketing Specialist              | Chuyên viên tiếp thị                |
 | `action.save`                | Save changes                      | Lưu thay đổi                        |
 | `action.cancel`              | Cancel                            | Hủy                                 |
 | `action.delete`              | Delete                            | Xóa                                 |
 | `action.create_product`      | Add product                       | Thêm sản phẩm                       |
 | `action.fulfill`             | Fulfill items                     | Giao hàng                           |
 | `action.refund`              | Refund order                      | Hoàn tiền                           |
+| `action.adjust_stock`        | Adjust inventory                  | Điều chỉnh tồn kho                  |
+| `action.invite_staff`        | Invite staff member               | Mời nhân sự                         |
 | `status.active`              | Active                            | Đang hoạt động                      |
 | `status.draft`               | Draft                             | Bản nháp                            |
 | `status.archived`            | Archived                          | Đã lưu trữ                          |
@@ -511,12 +615,21 @@ Every user-facing label, button, and validation message must be mapped symmetric
 | `status.fulfilled`           | Fulfilled                         | Đã giao hàng                        |
 | `status.partially_fulfilled` | Partially Fulfilled               | Đã giao một phần                    |
 | `status.cancelled`           | Cancelled                         | Đã hủy                              |
+| `status.suspended`           | Suspended                         | Đang tạm khóa                       |
+| `table.sku`                  | SKU                               | Mã SKU                              |
+| `table.price`                | Price                             | Giá bán                             |
+| `table.available`            | Available Stock                   | Tồn kho khả dụng                    |
+| `table.total`                | Total                             | Tổng tiền                           |
+| `table.created_at`           | Created Date                      | Ngày tạo                            |
+| `table.actions`              | Actions                           | Thao tác                            |
 | `error.unauthorized`         | Authentication required           | Yêu cầu đăng nhập                   |
 | `error.forbidden`            | Access denied for this action     | Không có quyền thực hiện            |
 | `error.conflict_sku`         | SKU already exists in catalog     | Mã SKU đã tồn tại trong hệ thống    |
 | `error.voucher_exhausted`    | Voucher usage limit reached       | Mã giảm giá đã hết lượt sử dụng     |
 | `error.min_spend_not_met`    | Order does not meet minimum spend | Chưa đạt giá trị đơn hàng tối thiểu |
 | `error.insufficient_stock`   | Insufficient stock at location    | Không đủ tồn kho tại địa điểm này   |
+| `error.invalid_state`        | Invalid status transition         | Chuyển trạng thái không hợp lệ      |
+| `error.validation_failed`    | Invalid form data                 | Dữ liệu nhập không hợp lệ           |
 
 ---
 

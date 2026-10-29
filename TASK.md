@@ -1,6 +1,14 @@
 # Shop Admin Task Breakdown & Delivery Control
 
-> **Execution Directive**: Every task follows the Task Contract: **One task = One deliverable + One gate**. Never mark a task as completed without running the gate and reporting the verifiable output. All code changes must be developed on a feature branch `feature/<phase>-<task-id>` and merged into `main` via PR.
+> **Repository & Branch Strategy**:
+>
+> - **Remote**: `origin` -> `https://github.com/thanhhuy44/filixer-shop-admin` (private)
+> - **Default Branch**: `master` (user strictly requires `master`, never use `main`)
+> - **Current Baseline**: `master` @ `82a914e` (PR #1, PR #2, PR #4, PR #5 & PR #6 merged, `bun run verify` passing 8 files / 41 tests)
+> - **Branch Flow**: Feature / Chore branch (`feature/<phase>-<task-id>` or `chore/<name>`) -> PR targeting `master` (never commit directly to `master`)
+> - **Pre-push Gate**: `bun run verify` is enforced by git hook before pushing.
+>
+> **Execution Directive**: Every task follows the Task Contract: **One task = One deliverable + One gate**. Never mark a task as completed without running the gate and reporting the verifiable output. All code changes must be developed on a branch and merged into `master` via PR.
 > **Traceability & Contracts**: Requirements, Acceptance Criteria, Zod input/output schemas, and Error Codes (`UNAUTHORIZED`, `FORBIDDEN`, `NOT_FOUND`, `CONFLICT`, `VALIDATION_FAILED`, `INVALID_STATE_TRANSITION`, `INSUFFICIENT_STOCK`, `VOUCHER_EXHAUSTED`, `MIN_SPEND_NOT_MET`) are cross-referenced directly from the Business Requirements Document at `.claude/specs/shop-admin-brd.md`.
 
 ## Summary Overview
@@ -8,7 +16,7 @@
 | Phase         | Description                                               | Tasks Count | Owners Involved                 | Status                       |
 | ------------- | --------------------------------------------------------- | ----------- | ------------------------------- | ---------------------------- |
 | **Phase 0.5** | UI/UX Design System & Vector Wireframe Blueprint          | 2           | Designer                        | `[x] completed (2026-10-29)` |
-| **Phase 0**   | Engineering Foundation, Git Strategy & Baseline Gate      | 6           | Backend, DevOps                 | `[x] completed (2026-10-29)` |
+| **Phase 0**   | Engineering Foundation, Git Strategy & Baseline Gate      | 7           | Backend, DevOps, QC             | `[x] completed (2026-10-29)` |
 | **Phase 1**   | Store Setup, Staff RBAC & Layout Shell                    | 4           | Backend, Frontend, Designer     | `[ ] pending`                |
 | **Phase 2**   | Catalog Management (Products, Options, Variants, Media)   | 5           | Backend, Frontend, Designer, QC | `[ ] pending`                |
 | **Phase 3**   | Collections & Smart Categorization                        | 3           | Backend, Frontend               | `[ ] pending`                |
@@ -79,13 +87,13 @@
 - **Files**:
   - Modify: `.gitignore`
   - Create: `.github/PULL_REQUEST_TEMPLATE.md`
-- **Description**: Initialize git repository, configure `main` branch, ensure `.gitignore` excludes `node_modules`, `.env.local`, `.output`, `dist/`, and create PR template enforcing verification evidence before merging.
+- **Description**: Initialize git repository, configure default `master` branch (renamed from `main` to adhere to repository policy), ensure `.gitignore` excludes `node_modules`, `.env.local`, `.output`, `dist/`, and create PR template enforcing verification evidence before merging.
 - **Acceptance Criteria**:
-  - Given the repository root, running `git status` shows branch `main` with clean working tree.
+  - Given the repository root, running `git status` shows branch `master` with clean working tree.
   - No secrets, build artifacts, or local config files are tracked.
-- **Gate**: `git status && git branch --show-current` (Outputs: `main`, clean tree).
+- **Gate**: `git status && git branch --show-current` (Outputs: `master`, clean tree).
 - **Verification Evidence (2026-10-29)**:
-  - Branch: `main`, clean working tree.
+  - Branch: `master` @ `98fac1a` pushed to `origin/master`, clean working tree.
   - Commits: `3d266bd` (chore(phase-0): silence ignored-file warnings in pre-commit hook), `db09711` (chore(phase-0): baseline gate, env split and git bootstrap).
 
 ### [x] TASK-0.2: Package Manifest Scripts & Baseline Dependencies Resolution
@@ -173,13 +181,30 @@
   - `CLAUDE.md` references match reality.
 - **Gate**: `bun run verify` (Exit code: 0).
 - **Verification Evidence (2026-10-29)**:
-  - Commit `7ed9262` merged into `main` via `fd11bf1`. Verified `bun run verify` exits 0 (7 tests passed).
+  - Commit `7ed9262` merged into `master` via `fd11bf1`. Verified `bun run verify` exits 0 (7 tests passed).
+
+### [x] TASK-0.7: Housekeeping — Ignore Worktrees & Build Artifacts
+
+- **Owner**: QC
+- **Size**: S
+- **Dependencies**: None
+- **Files**:
+  - Modify: `.gitignore`, `.prettierignore`
+- **Description**: Add `.wt/` and `dist/` to `.gitignore` and `.prettierignore` so parallel git worktrees and build outputs do not break `bun run check`. Commit to `chore/ignore-worktrees` and merge into `master` via PR.
+- **Acceptance Criteria**:
+  - `.wt/` and `dist/` excluded in `.prettierignore`.
+  - `.wt/` excluded in `.gitignore`.
+  - Clean `bun run check` with active worktrees.
+- **Gate**: `bun run verify` (Exit code: 0).
+- **Verification Evidence (2026-10-29)**:
+  - Branch `chore/ignore-worktrees` (+6/-1 across `.gitignore` and `.prettierignore`) merged into `master` via PR #1 as squash commit `98fac1a`.
+  - Verification gate `bun run verify` on clean `master` @ `98fac1a`: Exit 0 (Prettier check clean, ESLint clean, Vite client+ssr build clean, Vitest 4 files / 7 tests passed). `bun run ui:gate`: Exit 0 (3 files / 6 tests passed).
 
 ---
 
 ## Phase 1: Store Setup, Staff RBAC & Layout Shell
 
-### [ ] TASK-1.1: Store Profile & Staff RBAC Database Schemas
+### [ ] TASK-1.1: Store Settings & Staff RBAC Database Schemas
 
 - **Owner**: Backend
 - **Size**: M
@@ -187,10 +212,14 @@
 - **Files**:
   - Modify: `src/db/schema.ts`
   - Create: `drizzle/0001_store_rbac.sql`
-- **Description**: Define tables: `stores` (id, name, currency, locale, timezone, weight_unit, created_at), `staff_members` (id, user_id, store_id, role, status), and `audit_logs` (id, actor_id, action, entity, entity_id, diff, created_at).
+- **Description**: Define tables exactly matching BRD §Domain Model:
+  - `store_settings`: `(id UUID PK, store_name text, contact_email text, currency varchar(3), locale varchar(5), timezone text, weight_unit varchar(10), dimension_unit varchar(10), created_at, updated_at)`.
+  - `staff_members`: `(id UUID PK, user_id text FK -> better-auth user.id, store_id UUID FK -> store_settings.id, role varchar enum, status varchar enum 'active'|'invited'|'suspended', created_at, updated_at)`.
+  - `audit_logs`: `(id UUID PK, actor_id text, actor_email text, action text, entity_type text, entity_id text, old_values jsonb, new_values jsonb, ip_address text, created_at timestamptz)`.
 - **Acceptance Criteria**:
-  - Roles enum: `owner`, `manager`, `fulfillment`, `marketing`.
-  - Migration generates and applies cleanly to PostgreSQL.
+  - Roles enum: `owner`, `manager`, `fulfillment`, `marketing`. Status enum: `active`, `invited`, `suspended`.
+  - `user_id` links directly to better-auth `user.id`.
+  - Generates `drizzle/0001_*.sql` without modifying or overwriting `drizzle/0000_fancy_lord_tyger.sql`.
 - **Gate**: `bun run db:generate && bun run verify` (Exit code: 0).
 
 ### [ ] TASK-1.2: Store Settings & Staff Management oRPC Procedures
@@ -201,25 +230,34 @@
 - **Files**:
   - Create: `src/orpc/router/store.ts`, `src/orpc/router/staff.ts`
   - Modify: `src/orpc/router/index.ts`, `src/orpc/procedure.ts`
-- **Description**: Implement procedures: `getStoreSettings`, `updateStoreSettings`, `listStaff`, `inviteStaffMember`, `updateStaffRole`, `removeStaffMember`. Implement RBAC procedure middleware verifying caller permissions.
+- **Description**: Implement procedures matching BRD `StaffMeOutputSchema`: `staff.me`, `getStoreSettings`, `updateStoreSettings`, `listStaff`, `inviteStaffMember`, `updateStaffRole`, `removeStaffMember`. Implement RBAC procedure middleware verifying caller permissions across the 4 roles.
 - **Acceptance Criteria**:
-  - Non-owner users cannot update store currency or invite manager roles (returns `FORBIDDEN`).
-  - Inputs validated strictly via Zod.
+  - `staff.me` returns authenticated profile with store info and `accessibleModules` array for navigation visibility.
+  - Non-owner users cannot update store settings or invite manager roles (returns `FORBIDDEN`).
+  - Inputs validated strictly via Zod schemas.
 - **Gate**: `bun run verify` (Exit code: 0).
 
-### [ ] TASK-1.3: Admin Layout Navigation Shell (Sidebar, Header, Breadcrumbs)
+### [ ] TASK-1.3: Admin Layout Navigation Shell & i18n Dictionary
 
 - **Owner**: Frontend
 - **Size**: M
 - **Dependencies**: TASK-1.2
 - **Files**:
-  - Create: `src/components/layout/sidebar.tsx`, `src/components/layout/header.tsx`, `src/components/layout/breadcrumbs.tsx`
+  - Create: `src/features/shell/nav.ts`, `src/components/layout/sidebar.tsx`, `src/components/layout/header.tsx`, `src/components/layout/breadcrumbs.tsx`, `src/i18n/locales/en.json`, `src/i18n/locales/vi.json`
   - Modify: `src/routes/_authed.tsx`
-- **Description**: Build responsive admin shell with collapsible sidebar (Catalog, Orders, Customers, Inventory, Discounts, Campaigns, Settings), global search trigger (Cmd+K), store switcher, and staff profile avatar with logout.
+  - Test: `src/features/shell/__test__/nav.test.ts`, `src/test/i18n.test.ts`
+- **Description**: Build responsive admin shell with `/admin/*` routing prefix across all 10 core modules (`dashboard`, `orders`, `products`, `collections`, `inventory`, `customers`, `discounts`, `campaigns`, `settings`, `audit_logs`). Role visibility driven strictly by `staff.me.accessibleModules` or `visibleSectionsFor(role)`. Symmetric dot-notation i18n dictionaries (`en.json` & `vi.json`) with automated parity test.
 - **Acceptance Criteria**:
+  - 10 modules adhere to BRD Role-to-Module Navigation Matrix (e.g. `fulfillment` sees only dashboard, orders, inventory; hides discounts, campaigns, settings, audit logs).
+  - Navigation links render correctly for desktop and mobile viewport with active route highlighting.
+  - Symmetrical `en`/`vi` key match verified via test.
+- **Gate**: `bun run test src/features/shell && bun run ui:gate && bun run verify` (Exit code: 0).
   - Mobile view collapses sidebar into sheet drawer.
   - Active route highlighted correctly using TanStack Router `matchRoute`.
 - **Gate**: `bun run ui:gate && bun run verify` (Exit code: 0).
+- **Progress Note (2026-10-29)**:
+  - Part 1 (nav model, sidebar, breadcrumb trail, i18n bundle) merged into `master` via PR #2 (`a6e96f7`).
+  - Part 2 (header.tsx, `_authed.tsx` layout guard, mobile sheet drawer, `<Link>` + `matchRoute` active highlighting, `/admin/*` routes) scheduled for completion at 19:00 slot.
 
 ### [ ] TASK-1.4: Staff & Settings Feature UI with Unit Tests
 
