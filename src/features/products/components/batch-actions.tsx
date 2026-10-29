@@ -34,13 +34,28 @@ export const BatchActions = ({
       <span className="text-sm font-medium">
         {t("products.selected_count").replace("{count}", String(count))}
       </span>
-      <Button size="sm" variant="secondary" onClick={onArchive}>
+      <Button
+        size="sm"
+        variant="secondary"
+        onClick={onArchive}
+        data-testid="batch-archive"
+      >
         {t("products.bulk_archive")}
       </Button>
-      <Button size="sm" variant="destructive" onClick={onDelete}>
+      <Button
+        size="sm"
+        variant="destructive"
+        onClick={onDelete}
+        data-testid="batch-delete"
+      >
         {t("products.bulk_delete")}
       </Button>
-      <Button size="sm" variant="ghost" onClick={onClear}>
+      <Button
+        size="sm"
+        variant="ghost"
+        onClick={onClear}
+        data-testid="batch-clear"
+      >
         {t("products.clear_selection")}
       </Button>
     </div>

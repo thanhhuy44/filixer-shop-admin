@@ -93,7 +93,11 @@ export const Header = ({
 
   return (
     <header className="sticky top-0 z-10 flex h-14 items-center gap-2 border-b border-border bg-surface px-3">
-      <SidebarTrigger className="md:hidden" aria-label={t("shell.open_menu")} />
+      <SidebarTrigger
+        className="md:hidden"
+        aria-label={t("shell.open_menu")}
+        data-testid="header-menu-trigger"
+      />
       <Separator
         orientation="vertical"
         className="hidden h-6 md:block"
@@ -110,6 +114,7 @@ export const Header = ({
         className="hidden gap-2 md:flex"
         onClick={() => setPaletteOpen(true)}
         aria-keyshortcuts="Meta+K Control+K"
+        data-testid="header-search-trigger"
       >
         <SearchIcon aria-hidden="true" />
         <span className="text-xs text-fg-secondary">

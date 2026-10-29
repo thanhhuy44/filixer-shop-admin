@@ -34,6 +34,8 @@ const ProductsContext = createContext<ProductsContextValue | null>(null);
 export interface ProductsProviderProps {
   readonly children: ReactNode;
   readonly initialProducts?: readonly Product[];
+  /** Rows from `listProducts`; when given they are the source of truth. */
+  readonly products?: readonly Product[];
   readonly status?: StatusFilter;
   readonly query?: string;
 }
@@ -41,13 +43,15 @@ export interface ProductsProviderProps {
 export const ProductsProvider = ({
   children,
   initialProducts = [],
+  products: serverProducts,
   status = "all",
   query = "",
 }: ProductsProviderProps): ReactNode => {
   const [products, setProducts] = useState<readonly Product[]>(initialProducts);
   const [selection, setSelection] = useState<readonly string[]>([]);
 
-  const visible = filterProducts(products, status, query);
+  const source = serverProducts ?? products;
+  const visible = filterProducts(source, status, query);
 
   const toggle = (id: string): void => {
     setSelection((current) => toggleSelection(current, id));
@@ -92,7 +96,7 @@ export const ProductsProvider = ({
   return (
     <ProductsContext
       value={{
-        products,
+        products: source,
         visible,
         selection,
         status,

@@ -61,6 +61,7 @@ export const Sidebar = ({ sections, t }: SidebarProps): ReactNode => {
                             <Link
                               to={item.path}
                               aria-current={isActive ? "page" : undefined}
+                              data-testid={`nav-item-${item.id}`}
                             />
                           }
                         >

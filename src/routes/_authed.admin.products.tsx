@@ -1,16 +1,19 @@
 import type { ReactNode } from "react";
 
+import { useQuery } from "@tanstack/react-query";
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 
 import { ProductsPage } from "@/features/products";
+import { toProductRows } from "@/features/products/adapters";
 import { ProductsProvider } from "@/features/products/context";
 import type { StatusFilter } from "@/features/products/model";
 import { PRODUCT_STATUSES } from "@/features/products/model";
+import { orpc } from "@/orpc/client";
 
 /**
- * `/admin/products` — list view. Filters are URL state (`?q=`, `?status=`) so the
- * view is shareable and survives reloads; rows come from the provider until
- * TASK-2.2 ships `listProducts`.
+ * `/admin/products` — list view backed by `listProducts` (TASK-2.2). Filters are
+ * URL state (`?q=`, `?status=`) so the view stays shareable; the query input is
+ * derived from them, which keeps the cache key aligned with the URL.
  */
 
 const isStatusFilter = (value: unknown): value is StatusFilter =>
@@ -21,6 +24,12 @@ const isStatusFilter = (value: unknown): value is StatusFilter =>
 const Page = (): ReactNode => {
   const search = Route.useSearch();
   const navigate = useNavigate();
+
+  const list = useQuery(
+    orpc.products.listProducts.queryOptions({
+      input: { page: 1, limit: 50, status: search.status, q: search.q },
+    }),
+  );
 
   const setQuery = (query: string): void => {
     void navigate({
@@ -39,12 +48,18 @@ const Page = (): ReactNode => {
   };
 
   return (
-    <ProductsProvider status={search.status} query={search.q}>
+    <ProductsProvider
+      products={toProductRows(list.data?.items ?? [])}
+      status={search.status}
+      query={search.q}
+    >
       <ProductsPage
         query={search.q}
         status={search.status}
+        loading={list.isPending}
         onQueryChange={setQuery}
         onStatusChange={setStatus}
+        onCreate={() => void navigate({ to: "/admin/products/new" })}
       />
     </ProductsProvider>
   );

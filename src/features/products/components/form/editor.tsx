@@ -266,12 +266,18 @@ export const ProductEditor = ({
         <span className="mr-auto text-xs text-fg-secondary">
           {isDirty ? t("products.editor_dirty") : t("products.editor_clean")}
         </span>
-        <Button variant="ghost" onClick={discard} disabled={!isDirty}>
+        <Button
+          variant="ghost"
+          onClick={discard}
+          disabled={!isDirty}
+          data-testid="editor-discard"
+        >
           {t("products.editor_discard")}
         </Button>
         <Button
           onClick={save}
           disabled={!isDirty || Object.keys(errors).length > 0}
+          data-testid="editor-save"
         >
           {t("products.editor_save")}
         </Button>
