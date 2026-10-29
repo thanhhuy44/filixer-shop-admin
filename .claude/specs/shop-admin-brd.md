@@ -583,11 +583,11 @@ All user-facing text strings are managed through a structured dot-notation dicti
 | `nav.dashboard`              | Dashboard                         | Bảng điều khiển                     |
 | `nav.orders`                 | Orders                            | Đơn hàng                            |
 | `nav.products`               | Products                          | Sản phẩm                            |
-| `nav.collections`            | Collections                       | Danh mục                            |
+| `nav.collections`            | Collections                       | Danh mục sản phẩm                   |
 | `nav.inventory`              | Inventory                         | Tồn kho                             |
 | `nav.customers`              | Customers                         | Khách hàng                          |
-| `nav.discounts`              | Discounts                         | Khuyến mãi                          |
-| `nav.campaigns`              | Campaigns                         | Chiến dịch                          |
+| `nav.discounts`              | Discounts                         | Khuyến mãi & voucher                |
+| `nav.campaigns`              | Campaigns                         | Chiến dịch & banner                 |
 | `nav.settings`               | Settings                          | Cài đặt                             |
 | `nav.audit_logs`             | Audit Logs                        | Nhật ký hệ thống                    |
 | `nav.sub_general`            | General                           | Cài đặt chung                       |

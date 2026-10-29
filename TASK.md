@@ -3,9 +3,9 @@
 > **Repository & Branch Strategy**:
 >
 > - **Remote**: `origin` -> `https://github.com/thanhhuy44/filixer-shop-admin` (private)
-> - **Default Branch**: `master` (user strictly requires `master`, never use `main`)
-> - **Current Baseline**: `master` @ `3c70048` (PR #1 through PR #13 merged, `bun run verify` passing 8 files / 41 tests)
-> - **Branch Flow**: Feature / Chore branch (`feature/<phase>-<task-id>` or `chore/<name>`) -> PR targeting `master` (never commit directly to `master`)
+> - **Default Branch**: `master` (production / release branch; currently at `19fda4f`)
+> - **Current Working Baseline**: `nightly/2026-10-29` @ `6970d4b` (PR #1 through PR #16 merged, `bun run verify` passing 8 files / 41 tests)
+> - **Branch Flow**: Feature / Chore branch (`feature/<phase>-<task-id>` or `chore/<name>`) -> PR targeting `nightly/YYYY-MM-DD` evening session branch. Only Chief merges PRs. Master receives merges the following day after user self-testing.
 > - **Pre-push Gate**: `bun run verify` is enforced by git hook before pushing.
 >
 > **Execution Directive**: Every task follows the Task Contract: **One task = One deliverable + One gate**. Never mark a task as completed without running the gate and reporting the verifiable output. All code changes must be developed on a branch and merged into `master` via PR.
@@ -17,7 +17,7 @@
 | ------------- | --------------------------------------------------------- | ----------- | ------------------------------- | --------------------------------- |
 | **Phase 0.5** | UI/UX Design System & Vector Wireframe Blueprint          | 2           | Designer                        | `[x] completed (2026-10-29)`      |
 | **Phase 0**   | Engineering Foundation, Git Strategy & Baseline Gate      | 7           | Backend, DevOps, QC             | `[x] completed (2026-10-29)`      |
-| **Phase 1**   | Store Setup, Staff RBAC & Layout Shell                    | 6           | Backend, Frontend, Designer     | `[ ] in_progress (2/6 completed)` |
+| **Phase 1**   | Store Setup, Staff RBAC & Layout Shell                    | 6           | Backend, Frontend, Designer     | `[ ] in_progress (3/6 completed)` |
 | **Phase 2**   | Catalog Management (Products, Options, Variants, Media)   | 5           | Backend, Frontend, Designer, QC | `[ ] pending`                     |
 | **Phase 3**   | Collections & Smart Categorization                        | 3           | Backend, Frontend               | `[ ] pending`                     |
 | **Phase 4**   | Multi-Location Inventory & Stock Adjustments              | 4           | Backend, Frontend, QC           | `[ ] pending`                     |
@@ -173,7 +173,7 @@
 - **Dependencies**: TASK-0.3
 - **Files**:
   - Modify: `src/db/index.ts`, `src/routes/__root.tsx`, `CLAUDE.md`
-  - Create: `drizzle/0000_fancy_lord_tyger.sql`
+  - Create: `drizzle/0000_flaky_rhodey.sql` (baseline migration, regenerated in TASK-1.0A)
 - **Description**: Wire `serverEnv.DATABASE_URL` in `src/db/index.ts` and `clientEnv.VITE_APP_TITLE` in `src/routes/__root.tsx` to eliminate dead code and establish live fail-fast contracts. Update `CLAUDE.md` env paths (`src/env/{server,client}.ts`) and add `verify`/`ui:gate` to Commands. Generate baseline SQL migration in `drizzle/` for deployment migration via `bun run db:migrate`.
 - **Acceptance Criteria**:
   - `grep -rn "@/env" src` yields real consumers in `src/db/index.ts` and `src/routes/__root.tsx`.
@@ -243,23 +243,27 @@
   - Migration generated as `drizzle/0001_opposite_captain_america.sql` (0000 remained 100% byte-identical).
   - Verification: `bunx tsc --noEmit` (Exit 0), `bun run verify` (Exit 0, 8 files / 41 tests passed).
 
-### [ ] TASK-1.1: Store Settings & Staff RBAC Database Schemas
+### [x] TASK-1.1: Store Settings & Staff RBAC Database Schemas
 
 - **Owner**: Backend
 - **Size**: M
 - **Dependencies**: TASK-1.0B
 - **Files**:
   - Modify: `src/db/schema.ts`
-  - Create: `drizzle/0002_store_rbac.sql`
+  - Create: `drizzle/0002_brief_garia.sql`
 - **Description**: Define tables exactly matching BRD §Domain Model:
-  - `store_settings`: `(id UUID PK, store_name text, contact_email text, currency varchar(3), locale varchar(5), timezone text, weight_unit varchar(10), dimension_unit varchar(10), created_at, updated_at)`.
-  - `staff_members`: `(id UUID PK, user_id text FK -> better-auth user.id, store_id UUID FK -> store_settings.id, role varchar enum, status varchar enum 'active'|'invited'|'suspended', created_at, updated_at)`.
-  - `audit_logs`: `(id UUID PK, actor_id text, actor_email text, action text, entity_type text, entity_id text, old_values jsonb, new_values jsonb, ip_address text, created_at timestamptz)`.
+  - `stores`: `(id UUID PK defaultRandom(), name text, contact_email text, currency varchar(3) default 'VND', locale varchar(5) default 'vi-VN', timezone text default 'Asia/Ho_Chi_Minh', weight_unit varchar(10) default 'kg', dimension_unit varchar(10) default 'cm', created_at defaultNow(), updated_at defaultNow())`.
+  - `staff_members`: `(id UUID PK defaultRandom(), user_id UUID FK -> user.id onDelete cascade, store_id UUID FK -> stores.id onDelete cascade, role staffRoleEnum, status staffStatusEnum default 'active', created_at defaultNow(), updated_at defaultNow())`. Unique constraint on `(user_id, store_id)` and btree indexes.
+  - Relations for `stores`, `staff_members`, and `user`.
 - **Acceptance Criteria**:
   - Roles enum: `owner`, `manager`, `fulfillment`, `marketing`. Status enum: `active`, `invited`, `suspended`.
   - `user_id` links directly to better-auth `user.id`.
-  - Generates `drizzle/0002_*.sql` without modifying or overwriting existing migrations.
-- **Gate**: `bun run db:generate && bun run verify` (Exit code: 0).
+  - Generates `drizzle/0002_*.sql` without modifying or overwriting existing migrations (`0000` and `0001` byte-identical).
+- **Gate**: `bun run db:generate && bun run verify && bunx tsc --noEmit` (Exit code: 0).
+- **Verification Evidence (2026-10-29)**:
+  - PR #16 merged into `nightly/2026-10-29` as `6970d4b`.
+  - Migration generated as `drizzle/0002_brief_garia.sql` (blob SHAs for `0000_flaky_rhodey.sql` and `0001_opposite_captain_america.sql` byte-identical).
+  - Verification: `bunx tsc --noEmit` (Exit 0), `bun run verify` (Exit 0, 8 files / 41 tests passed), `bun run ui:gate` (Exit 0, 6 files / 36 tests passed).
 
 ### [ ] TASK-1.2: Store Settings & Staff Management oRPC Procedures
 
@@ -339,7 +343,7 @@
 - **Dependencies**: Phase 1
 - **Files**:
   - Modify: `src/db/schema.ts`
-  - Create: `drizzle/0002_catalog_schema.sql`
+  - Create: `drizzle/0003_*.sql` (catalog schema)
 - **Description**: Define tables: `products`, `product_options`, `product_option_values`, `product_variants`, `product_media`. Foreign keys with cascade deletes; indices on `status`, `sku`, `barcode`.
 - **Acceptance Criteria**:
   - Enforce unique constraint on `(product_id, sku)`.
@@ -629,7 +633,7 @@
 - **Dependencies**: Phase 2, Phase 4, Phase 5, Phase 6
 - **Files**:
   - Modify: `src/db/schema.ts`
-  - Create: `drizzle/0003_orders_schema.sql`
+  - Create: `drizzle/0004_*.sql` (orders schema)
 - **Description**: Define tables: `orders`, `order_items`, `order_fulfillments`, `order_fulfillment_items`. Enum states: `financial_status` (`pending`, `paid`, `refunded`), `fulfillment_status` (`unfulfilled`, `partially_fulfilled`, `fulfilled`), `status` (`open`, `archived`, `cancelled`).
 - **Acceptance Criteria**:
   - Foreign keys to customers, variants, and locations.
