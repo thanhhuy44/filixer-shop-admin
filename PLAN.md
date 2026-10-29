@@ -30,6 +30,7 @@
 - **Component Declaration Order**: Top-to-bottom layout: Imports -> Constants outside -> Component signature (arrow function) -> useState -> Custom hooks -> Derived/useMemo -> useQuery/useMutation -> Event handlers -> useEffect (if non-derivable) -> JSX return.
 - **ES6 Arrow Functions Only**: No `function` declarations for components, hooks, or handlers.
 - **Internationalization (i18n)**: All user-facing strings must have matching `en` and `vi` key pairs.
+- **SKU Permanence & Uniqueness**: SKUs are permanent, immutable identifiers across the entire catalog (including archived products). SKU recycling is strictly forbidden to preserve historical audit integrity for orders, shipments, and inventory logs. Enforced database-wide via global case-insensitive unique index `lower("sku")` on `product_variants`.
 
 ---
 
@@ -62,6 +63,7 @@ The Shop Admin application empowers store operators, inventory clerks, fulfillme
 - **Identifier Convention (Strict)**: All primary keys (PK) and foreign keys (FK) must strictly be UUIDs (`uuid("id").primaryKey().defaultRandom()`). Auto-incrementing `serial()` integer IDs are strictly forbidden across all domain, utility, and auth tables.
 - **Auth & Database Adapter**: `src/lib/auth.ts` connects to Drizzle via `drizzleAdapter(db, { provider: "pg" })`, wired to `serverEnv.DATABASE_URL`, `BETTER_AUTH_SECRET`, and `BETTER_AUTH_URL`. Better-auth core tables (`user`, `session`, `account`, `verification`) are generated directly into `src/db/schema.ts` via `bunx @better-auth/cli generate --config src/lib/auth.ts`.
 - **Schema Location**: All entities defined in `src/db/schema.ts` (or modular schema directory if split in Phase 0).
+- **SKU Uniqueness Invariant**: `product_variants` enforces global case-insensitive uniqueness across the entire store via `uniqueIndex("product_variants_sku_lower_unique").on(sql\`lower("sku")\`)`. Archived products retain their SKUs permanently; recycling is rejected with `CONFLICT`.
 - **Naming Conventions**: `snake_case` for database table and column names; `camelCase` for TypeScript schema exports.
 - **Integrity**: Enforce foreign keys with `onDelete: 'cascade'` or `onDelete: 'restrict'` explicitly; index all foreign keys and search query columns (`status`, `created_at`, `sku`, `email`, `code`).
 
