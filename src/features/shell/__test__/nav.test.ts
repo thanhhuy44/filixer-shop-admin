@@ -1,8 +1,11 @@
 import { describe, expect, it } from "vitest";
 
 import {
+  canOpenPath,
   canSeeItem,
   findNavItem,
+  isActivePath,
+  moduleForPath,
   NAV_SECTIONS,
   navModuleCount,
   STAFF_ROLES,
@@ -146,5 +149,49 @@ describe("sidebar navigation model", () => {
         expect(visibleIds.has(item.id)).toBe(canSeeItem(item, role));
       }
     }
+  });
+});
+
+describe("active path matching", () => {
+  it("treats a module path and its descendants as active", () => {
+    expect(isActivePath("/admin/orders", "/admin/orders")).toBe(true);
+    expect(isActivePath("/admin/orders", "/admin/orders/42")).toBe(true);
+    expect(isActivePath("/admin/orders", "/admin/orders-archive")).toBe(false);
+  });
+
+  it("keeps the dashboard exact-only so it does not light up everywhere", () => {
+    expect(isActivePath("/admin", "/admin")).toBe(true);
+    expect(isActivePath("/admin", "/admin/orders")).toBe(false);
+  });
+
+  it("resolves the deepest module for a nested path", () => {
+    expect(moduleForPath("/admin/products/42/variants")?.id).toBe("products");
+    expect(moduleForPath("/admin/audit-logs")?.id).toBe("audit_logs");
+  });
+
+  it("lets a role open a module only when it is in its visible set", () => {
+    expect(canOpenPath("owner", "/admin/settings")).toBe(true);
+    expect(canOpenPath("marketing", "/admin/settings")).toBe(false);
+    expect(canOpenPath("fulfillment", "/admin/customers")).toBe(false);
+    expect(canOpenPath("fulfillment", "/admin/products")).toBe(true);
+  });
+
+  it("publishes the BRD module counts 10/10/4/6", () => {
+    expect(idsFor("owner")).toHaveLength(10);
+    expect(idsFor("manager")).toHaveLength(10);
+    expect(idsFor("fulfillment")).toEqual([
+      "dashboard",
+      "orders",
+      "products",
+      "inventory",
+    ]);
+    expect(idsFor("marketing")).toEqual([
+      "dashboard",
+      "products",
+      "collections",
+      "customers",
+      "discounts",
+      "campaigns",
+    ]);
   });
 });
