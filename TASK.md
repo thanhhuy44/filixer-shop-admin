@@ -4,7 +4,7 @@
 >
 > - **Remote**: `origin` -> `https://github.com/thanhhuy44/filixer-shop-admin` (private)
 > - **Default Branch**: `master` (production / release branch; currently at `19fda4f`)
-> - **Current Working Baseline**: `nightly/2026-10-29` @ `f734717` (PR #1 through PR #22 merged, `bun run verify` passing 11 files / 70 tests; `master` currently at `19fda4f`)
+> - **Current Working Baseline**: `nightly/2026-10-29` @ `7b624d3` (PR #1 through PR #25 merged, `bun run verify` passing 12 files / 85 tests; `master` currently at `19fda4f`)
 > - **Branch Flow**: Feature / Chore branch (`feature/<phase>-<task-id>` or `chore/<name>`) -> PR targeting `nightly/YYYY-MM-DD` evening session branch. Only Chief merges PRs. Master receives merges the following day after user self-testing.
 > - **Pre-push Gate**: `bun run verify` is enforced by git hook before pushing.
 >
@@ -13,21 +13,21 @@
 
 ## Summary Overview
 
-| Phase         | Description                                               | Tasks Count | Owners Involved                 | Status                       |
-| ------------- | --------------------------------------------------------- | ----------- | ------------------------------- | ---------------------------- |
-| **Phase 0.5** | UI/UX Design System & Vector Wireframe Blueprint          | 2           | Designer                        | `[x] completed (2026-10-29)` |
-| **Phase 0**   | Engineering Foundation, Git Strategy & Baseline Gate      | 7           | Backend, DevOps, QC             | `[x] completed (2026-10-29)` |
-| **Phase 1**   | Store Setup, Staff RBAC & Layout Shell                    | 6           | Backend, Frontend, Designer     | `[x] completed (2026-10-29)` |
-| **Phase 2**   | Catalog Management (Products, Options, Variants, Media)   | 5           | Backend, Frontend, Designer, QC | `[ ] pending`                |
-| **Phase 3**   | Collections & Smart Categorization                        | 3           | Backend, Frontend               | `[ ] pending`                |
-| **Phase 4**   | Multi-Location Inventory & Stock Adjustments              | 4           | Backend, Frontend, QC           | `[ ] pending`                |
-| **Phase 5**   | Customers & Address Book Management                       | 3           | Backend, Frontend               | `[ ] pending`                |
-| **Phase 6**   | Discounts & Vouchers Engine                               | 4           | Backend, Frontend, QC           | `[ ] pending`                |
-| **Phase 7**   | Orders & Fulfillment State Machine                        | 5           | Backend, Frontend, QC           | `[ ] pending`                |
-| **Phase 8**   | Shipping Zones, Regional Tax & Payment Gateways           | 3           | Backend, Frontend               | `[ ] pending`                |
-| **Phase 9**   | Marketing Campaigns & Promotional Banners                 | 3           | Backend, Frontend, Designer     | `[ ] pending`                |
-| **Phase 10**  | Store Dashboard Analytics & Administrative Audit Trail    | 3           | Backend, Frontend               | `[ ] pending`                |
-| **Phase 11**  | Production Hardening, Performance Gate & Launch Readiness | 3           | QC, Frontend, Backend           | `[ ] pending`                |
+| Phase         | Description                                               | Tasks Count | Owners Involved                 | Status                            |
+| ------------- | --------------------------------------------------------- | ----------- | ------------------------------- | --------------------------------- |
+| **Phase 0.5** | UI/UX Design System & Vector Wireframe Blueprint          | 2           | Designer                        | `[x] completed (2026-10-29)`      |
+| **Phase 0**   | Engineering Foundation, Git Strategy & Baseline Gate      | 7           | Backend, DevOps, QC             | `[x] completed (2026-10-29)`      |
+| **Phase 1**   | Store Setup, Staff RBAC & Layout Shell                    | 6           | Backend, Frontend, Designer     | `[x] completed (2026-10-29)`      |
+| **Phase 2**   | Catalog Management (Products, Options, Variants, Media)   | 5           | Backend, Frontend, Designer, QC | `[ ] in_progress (1/5 completed)` |
+| **Phase 3**   | Collections & Smart Categorization                        | 3           | Backend, Frontend               | `[ ] pending`                     |
+| **Phase 4**   | Multi-Location Inventory & Stock Adjustments              | 4           | Backend, Frontend, QC           | `[ ] pending`                     |
+| **Phase 5**   | Customers & Address Book Management                       | 3           | Backend, Frontend               | `[ ] pending`                     |
+| **Phase 6**   | Discounts & Vouchers Engine                               | 4           | Backend, Frontend, QC           | `[ ] pending`                     |
+| **Phase 7**   | Orders & Fulfillment State Machine                        | 5           | Backend, Frontend, QC           | `[ ] pending`                     |
+| **Phase 8**   | Shipping Zones, Regional Tax & Payment Gateways           | 3           | Backend, Frontend               | `[ ] pending`                     |
+| **Phase 9**   | Marketing Campaigns & Promotional Banners                 | 3           | Backend, Frontend, Designer     | `[ ] pending`                     |
+| **Phase 10**  | Store Dashboard Analytics & Administrative Audit Trail    | 3           | Backend, Frontend               | `[ ] pending`                     |
+| **Phase 11**  | Production Hardening, Performance Gate & Launch Readiness | 3           | QC, Frontend, Backend           | `[ ] pending`                     |
 
 ---
 
@@ -384,25 +384,34 @@
   - Pagination, search by title/sku, and status filter in `listProducts`.
 - **Gate**: `bun run test src/orpc/` (Exit code: 0).
 
-### [ ] TASK-2.3: Product Catalog List & Filter View (TanStack Table)
+### [x] TASK-2.3: Product Catalog List & Filter View (TanStack Table)
 
 - **Owner**: Frontend
 - **Size**: M
-- **Dependencies**: TASK-2.2
+- **Dependencies**: TASK-1.3
 - **Files**:
-  - Create: `src/features/products/index.tsx`, `src/features/products/context/index.tsx`, `src/features/products/components/list.tsx`, `src/features/products/components/filter-bar.tsx`, `src/features/products/components/batch-actions.tsx`
-  - Create: `src/routes/_authed/products/index.tsx`
+  - Create: `src/features/products/index.tsx`, `src/features/products/context/index.tsx`, `src/features/products/components/list.tsx`, `src/features/products/components/filter-bar.tsx`, `src/features/products/components/batch-actions.tsx`, `src/components/ui/checkbox.tsx`, `src/features/products/__test__/products-table.test.tsx`
+  - Modify: `src/routes/_authed.tsx`, `src/features/shell/nav.ts`, `src/i18n/locales/en.json`, `src/i18n/locales/vi.json`
 - **Description**: Products data table following wireframe `03-product-list.svg`:
-  - **Table Layout & Density**: High-density 40px row height, Geist Mono for numeric SKUs and prices.
+  - **Table Layout & Density**: High-density 40px row height (`h-10 py-0`), Geist Mono for numeric SKUs and prices.
   - **Columns**: Checkbox selection, Thumbnail (36x36 rounded object-cover), Title & SKU with hover preview, Status badge (`Active`: emerald border/bg, `Draft`: neutral zinc, `Archived`: muted slate), Inventory balance (sum across variants, amber warning if <= low-stock threshold), Price range (`150,000 ₫ - 350,000 ₫`, right-aligned), Category/Vendor tags, Actions dropdown (Edit, Duplicate, Archive, Delete with 2-step confirm).
   - **Top Filter Bar**: Search input (debounced 200ms, URL param `?q=`), Status filter tabs (`All`, `Active`, `Draft`, `Archived` - binds `?status=`), Category dropdown, "Add product" primary button.
   - **Batch Actions Bar**: Floating pill when >= 1 row selected (Change status, Bulk assign category, Delete with 2-step confirm).
   - **States**: Skeleton shimmer table (5 rows, 40px height, CLS < 0.05); Empty state with box icon, explanatory copy, and "Create first product" CTA.
+  - **Phase 1 Technical Debts Closed**:
+    - `src/features/shell/nav.ts`: Removed all local role constants (`STAFF_ROLES`, `GROWTH`, `STOCK`, `ADMIN_ONLY`), imported canonical `ROLE_MODULES` from `src/orpc/rbac.ts` one-way with 0 imports in `rbac.ts`.
+    - `src/routes/_authed.tsx`: Removed `FALLBACK_ROLE = "owner"`, connected to live `staff.me` session guard (pending -> shell skeleton, unauthorized/missing session -> `ForbiddenCard`).
 - **Acceptance Criteria**:
   - Page changes, sorting, and filters update URL query params without full page reload.
   - Empty, loading, and error states rendered gracefully adhering to design tokens.
   - 40px row density and semantic status badge tokens verified.
+  - Client bundle verified clean of server environment secrets (`DATABASE_URL`, `BETTER_AUTH_SECRET`, `serverEnv`).
 - **Gate**: `bun run ui:gate && bun run verify` (Exit code: 0).
+- **Verification Evidence (2026-10-29)**:
+  - PR #25 merged into `nightly/2026-10-29` as `7b624d3`.
+  - Added shadcn `checkbox` registry component, products list UI, filter bar with search debounce (200ms) and status tabs, batch action floating pill with 2-step confirmation.
+  - Wired `nav.ts` to `src/orpc/rbac.ts` and `_authed.tsx` to live `staff.me`.
+  - Gate verification: `bunx tsc --noEmit` (Exit 0), `bun run verify` (Exit 0, 12 files / 85 tests passed), `bun run ui:gate` (Exit 0, 9 files / 67 tests passed).
 
 ### [ ] TASK-2.4: Multi-Step Product & Dynamic Variant Matrix Editor (Form UI)
 
