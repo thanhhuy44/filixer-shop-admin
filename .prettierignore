@@ -6,3 +6,5 @@ bun.lock
 coverage
 routeTree.gen.ts
 drizzle/**
+.wt
+dist
