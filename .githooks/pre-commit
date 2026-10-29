@@ -1,7 +1,17 @@
 #!/usr/bin/env bash
-# Fast pre-commit gate: format check + lint on staged files only.
+# Pre-commit gate: block work on main, then format+lint staged files.
 # Installed via: git config core.hooksPath .githooks
+# One-shot override for bootstrap/merge only: ALLOW_MAIN_COMMIT=1 git commit ...
 set -euo pipefail
+
+branch=$(git rev-parse --abbrev-ref HEAD)
+
+if [ "$branch" = "main" ] && [ "${ALLOW_MAIN_COMMIT:-0}" != "1" ]; then
+  echo "[pre-commit] BLOCKED: refusing to commit on main."
+  echo "[pre-commit] create a feature branch first: git switch -c feat/<phase>-<task>"
+  echo "[pre-commit] override once with ALLOW_MAIN_COMMIT=1 only for merges/bootstrap."
+  exit 1
+fi
 
 staged=$(git diff --cached --name-only --diff-filter=ACMR | grep -E '\.(ts|tsx|js|jsx|json|css|md)$' || true)
 
@@ -12,7 +22,11 @@ fi
 echo "[pre-commit] prettier --check on staged files"
 echo "$staged" | xargs bunx prettier --check
 
-echo "[pre-commit] eslint on staged files"
-echo "$staged" | grep -E '\.(ts|tsx|js|jsx)$' | xargs -r bunx eslint --no-warn-ignored || true
+code_files=$(echo "$staged" | grep -E '\.(ts|tsx|js|jsx)$' || true)
+
+if [ -n "$code_files" ]; then
+  echo "[pre-commit] eslint on staged code files"
+  echo "$code_files" | xargs bunx eslint --no-warn-ignored
+fi
 
 echo "[pre-commit] ok"
