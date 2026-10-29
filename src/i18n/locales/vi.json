@@ -193,6 +193,14 @@
     "editor_discard": "Bỏ thay đổi",
     "editor_save": "Lưu sản phẩm",
     "error_sku_required": "Bắt buộc có SKU",
-    "error_price_negative": "Giá không được âm"
+    "error_price_negative": "Giá không được âm",
+    "media_uploading": "Đang tải lên…",
+    "media_upload_pending": "Chưa nối được tải lên (chờ procedure presigned URL) — ảnh mới chỉ hiển thị tạm.",
+    "media_move_left": "Chuyển sang trái",
+    "media_move_right": "Chuyển sang phải",
+    "leave_title": "Rời trang mà không lưu?",
+    "leave_body": "Sản phẩm này có thay đổi chưa lưu. Rời đi bây giờ sẽ mất các thay đổi đó.",
+    "leave_confirm": "Rời đi",
+    "leave_stay": "Ở lại"
   }
 }

@@ -1,11 +1,22 @@
 import { useState } from "react";
 import type { ReactNode } from "react";
 
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
 import { useLocale } from "@/i18n/context";
 
 import { buildVariantMatrix, validateVariants } from "../../editor-model";
 import type { OptionDraft, VariantDraft } from "../../editor-model";
+import { useUnsavedChanges } from "../../hooks/use-unsaved-changes";
 import type { ProductStatus } from "../../model";
 import { GeneralSection } from "./general-section";
 import type { MediaItem } from "./media-uploader";
@@ -26,6 +37,7 @@ export interface ProductEditorProps {
   readonly categories?: readonly string[];
   readonly onSave?: (draft: EditorDraft) => void;
   readonly onDiscard?: () => void;
+  readonly onUpload?: (file: File) => Promise<string>;
 }
 
 export interface EditorDraft {
@@ -65,6 +77,7 @@ export const ProductEditor = ({
   categories = [],
   onSave,
   onDiscard,
+  onUpload,
 }: ProductEditorProps): ReactNode => {
   const { t } = useLocale();
 
@@ -77,6 +90,7 @@ export const ProductEditor = ({
   );
 
   const isDirty = JSON.stringify(draft) !== savedSnapshot;
+  const blocker = useUnsavedChanges(isDirty);
   const errors = validateVariants(draft.variants);
   const matrix = buildVariantMatrix(
     draft.baseSku,
@@ -107,6 +121,19 @@ export const ProductEditor = ({
         variant.key === key ? { ...variant, ...values } : variant,
       ),
     });
+  };
+
+  const moveImage = (fromId: string, toId: string): void => {
+    const from = draft.images.findIndex((item) => item.id === fromId);
+    const to = draft.images.findIndex((item) => item.id === toId);
+
+    if (from < 0 || to < 0) return;
+
+    const next = [...draft.images];
+    const [moved] = next.splice(from, 1);
+    next.splice(to, 0, moved);
+
+    patch({ images: next });
   };
 
   const discard = (): void => {
@@ -150,6 +177,8 @@ export const ProductEditor = ({
           <MediaUploader
             items={draft.images}
             t={t}
+            onUpload={onUpload}
+            onMove={moveImage}
             onFiles={(files) => {
               const added: MediaItem[] = files.map((file, index) => ({
                 id: `${file.name}-${index}`,
@@ -202,6 +231,33 @@ export const ProductEditor = ({
           onTagsChange={(tags) => patch({ tags })}
         />
       </div>
+
+      <AlertDialog
+        open={blocker.status === "blocked"}
+        onOpenChange={(open) => {
+          if (!open) blocker.reset();
+        }}
+      >
+        <AlertDialogContent data-testid="dirty-exit-dialog">
+          <AlertDialogHeader>
+            <AlertDialogTitle>{t("products.leave_title")}</AlertDialogTitle>
+            <AlertDialogDescription>
+              {t("products.leave_body")}
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel onClick={() => blocker.reset()}>
+              {t("products.leave_stay")}
+            </AlertDialogCancel>
+            <AlertDialogAction
+              onClick={() => blocker.proceed()}
+              className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+            >
+              {t("products.leave_confirm")}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
 
       <div
         data-testid="product-editor-actions"
