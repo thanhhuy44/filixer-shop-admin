@@ -23,7 +23,7 @@
 
 - **Zero Hallucination & Live Verification**: Verify all libraries, APIs, and CLI commands against local documentation or live official sources. Cite exact URLs and dates for third-party behavior.
 - **Role Isolation**: No code modification in `src/**` by PM or BA. Implementation is reserved for Dev agents (Frontend, Backend, QC, Designer).
-- **Branch & Merge Policy**: All changes must be delivered on feature branches (`feature/<phase>-<task-id>`) and merged via reviewed PR into `main`. No direct commits to `main`.
+- **Branch & Merge Policy**: All changes must be delivered on feature branches (`feature/<phase>-<task-id>`) and merged via reviewed PR into `master`. No direct commits to `master` (default branch is `master`, `main` is strictly not used). Remote repository is `origin` (`https://github.com/thanhhuy44/filixer-shop-admin`).
 - **Repo Gate Standard**: Every task must pass `bun run verify` (`check && lint && build && test`) plus `bun run ui:gate` for UI components with actual command output pasted as evidence.
 - **Anti-useState / Anti-useEffect**: No redundant state or synchronization effects. URL parameters must drive table pagination, filters, sorting, search queries, and modal states (`action` + `current`).
 - **Feature Module Standard**: Follow `src/features/<feature_name>/` layout strictly: `index.tsx`, `context/index.tsx`, `components/`, and `__test__/` with context mocking under 30ms execution.
