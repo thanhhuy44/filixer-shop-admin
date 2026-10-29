@@ -6,7 +6,7 @@ import { LocaleProvider } from "@/i18n/context";
 import { translate } from "@/i18n/dictionaries";
 import { DEFAULT_LOCALE } from "@/i18n/locale";
 
-import { DestructiveConfirm } from "../components/destructive-confirm";
+import { DestructiveConfirm } from "@/components/destructive-confirm";
 import { InviteDialog } from "../components/invite-dialog";
 import { StaffTable } from "../components/staff-table";
 import { SettingsProvider } from "../context";

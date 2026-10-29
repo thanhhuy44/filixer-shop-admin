@@ -11,7 +11,7 @@ import {
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useLocale } from "@/i18n/context";
 
-import { DestructiveConfirm } from "./components/destructive-confirm";
+import { DestructiveConfirm } from "@/components/destructive-confirm";
 import { InviteDialog } from "./components/invite-dialog";
 import type { InviteValues } from "./components/invite-dialog";
 import { StaffTable } from "./components/staff-table";
