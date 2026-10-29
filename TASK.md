@@ -4,7 +4,7 @@
 >
 > - **Remote**: `origin` -> `https://github.com/thanhhuy44/filixer-shop-admin` (private)
 > - **Default Branch**: `master` (user strictly requires `master`, never use `main`)
-> - **Current Baseline**: `master` @ `bafc50d` (PR #1 through PR #7 merged, `bun run verify` passing 8 files / 41 tests)
+> - **Current Baseline**: `master` @ `243068c` (PR #1 through PR #10 merged, `bun run verify` passing 8 files / 41 tests)
 > - **Branch Flow**: Feature / Chore branch (`feature/<phase>-<task-id>` or `chore/<name>`) -> PR targeting `master` (never commit directly to `master`)
 > - **Pre-push Gate**: `bun run verify` is enforced by git hook before pushing.
 >
@@ -17,7 +17,7 @@
 | ------------- | --------------------------------------------------------- | ----------- | ------------------------------- | ---------------------------- |
 | **Phase 0.5** | UI/UX Design System & Vector Wireframe Blueprint          | 2           | Designer                        | `[x] completed (2026-10-29)` |
 | **Phase 0**   | Engineering Foundation, Git Strategy & Baseline Gate      | 7           | Backend, DevOps, QC             | `[x] completed (2026-10-29)` |
-| **Phase 1**   | Store Setup, Staff RBAC & Layout Shell                    | 4           | Backend, Frontend, Designer     | `[ ] pending`                |
+| **Phase 1**   | Store Setup, Staff RBAC & Layout Shell                    | 6           | Backend, Frontend, Designer     | `[ ] pending`                |
 | **Phase 2**   | Catalog Management (Products, Options, Variants, Media)   | 5           | Backend, Frontend, Designer, QC | `[ ] pending`                |
 | **Phase 3**   | Collections & Smart Categorization                        | 3           | Backend, Frontend               | `[ ] pending`                |
 | **Phase 4**   | Multi-Location Inventory & Stock Adjustments              | 4           | Backend, Frontend, QC           | `[ ] pending`                |
@@ -204,6 +204,34 @@
 
 ## Phase 1: Store Setup, Staff RBAC & Layout Shell
 
+### [ ] TASK-1.0A: Schema Identifier Normalization to UUID
+
+- **Owner**: Backend
+- **Size**: S
+- **Dependencies**: Phase 0
+- **Files**:
+  - Modify: `src/db/schema.ts`
+- **Description**: Enforce architectural rule: all table IDs must strictly be UUIDs (`uuid().primaryKey().defaultRandom()`). Refactor existing template table (`todos.id`) from `serial()` to `uuid`, and generate updated migration.
+- **Acceptance Criteria**:
+  - Zero occurrences of `serial()` in `src/db/schema.ts`.
+  - All PK and FK fields strictly typed as `uuid`.
+  - `bun run db:generate` produces valid migration.
+- **Gate**: `bun run db:generate && bun run verify && bunx tsc --noEmit` (Exit code: 0).
+
+### [ ] TASK-1.0B: Better-Auth Drizzle Adapter & Core Schema Wiring
+
+- **Owner**: Backend
+- **Size**: S
+- **Dependencies**: TASK-1.0A
+- **Files**:
+  - Modify: `src/lib/auth.ts`, `src/db/schema.ts`
+- **Description**: Wire better-auth to Drizzle ORM using `drizzleAdapter(db, { provider: "pg" })` in `src/lib/auth.ts`, sourcing `DATABASE_URL`, `BETTER_AUTH_SECRET`, and `BETTER_AUTH_URL` from `serverEnv` (fail-fast validation). Generate core better-auth tables (`user`, `session`, `account`, `verification`) via `bunx @better-auth/cli generate --config src/lib/auth.ts` into `src/db/schema.ts`.
+- **Acceptance Criteria**:
+  - `src/lib/auth.ts` imports `db` from `@/db/index.ts` and configures `drizzleAdapter`.
+  - Auth tables (`user`, `session`, `account`, `verification`) generated with UUID primary keys.
+  - `bunx tsc --noEmit` clean with zero errors.
+- **Gate**: `bun run verify && bunx tsc --noEmit` (Exit code: 0).
+
 ### [ ] TASK-1.1: Store Settings & Staff RBAC Database Schemas
 
 - **Owner**: Backend
@@ -230,10 +258,13 @@
 - **Files**:
   - Create: `src/orpc/router/store.ts`, `src/orpc/router/staff.ts`
   - Modify: `src/orpc/router/index.ts`, `src/orpc/procedure.ts`
-- **Description**: Implement procedures matching BRD `StaffMeOutputSchema`: `staff.me`, `getStoreSettings`, `updateStoreSettings`, `listStaff`, `inviteStaffMember`, `updateStaffRole`, `removeStaffMember`. Implement RBAC procedure middleware verifying caller permissions across the 4 roles.
+- **Description**: Implement procedures strictly adhering to BRD `StaffMeOutputSchema`: `staff.me`, `getStoreSettings`, `updateStoreSettings`, `listStaff`, `inviteStaffMember`, `updateStaffRole`, `removeStaffMember`. Implement RBAC procedure middleware verifying caller permissions across the 4 roles at server layer:
+  - `staff.me` returns authenticated profile with store info and `accessibleModules` array (10 enum items) driving frontend navigation.
+  - Enforce server-side security contracts: `marketing` is strictly blocked from `settings` and `audit_logs` (`FORBIDDEN`); `fulfillment` has read-only access to catalog (`products.update/create/delete` returns `FORBIDDEN`) and customer access scoped only to orders (`customers.list/detail` returns `FORBIDDEN`); non-owner cannot update store financial/currency settings or invite manager roles (`FORBIDDEN`).
+  - Inputs validated strictly via Zod schemas.
 - **Acceptance Criteria**:
-  - `staff.me` returns authenticated profile with store info and `accessibleModules` array for navigation visibility.
-  - Non-owner users cannot update store settings or invite manager roles (returns `FORBIDDEN`).
+  - `staff.me` returns authenticated profile with store info and `accessibleModules` array matching the BRD Role-to-Module Navigation Matrix.
+  - Unauthorized procedure calls reject with standardized error `FORBIDDEN` regardless of client UI state.
   - Inputs validated strictly via Zod schemas.
 - **Gate**: `bun run verify` (Exit code: 0).
 
@@ -243,21 +274,30 @@
 - **Size**: M
 - **Dependencies**: TASK-1.2
 - **Files**:
-  - Create: `src/features/shell/nav.ts`, `src/components/layout/sidebar.tsx`, `src/components/layout/header.tsx`, `src/components/layout/breadcrumbs.tsx`, `src/i18n/locales/en.json`, `src/i18n/locales/vi.json`
-  - Modify: `src/routes/_authed.tsx`
-  - Test: `src/features/shell/__test__/nav.test.ts`, `src/test/i18n.test.ts`
-- **Description**: Build responsive admin shell with `/admin/*` routing prefix across all 10 core modules (`dashboard`, `orders`, `products`, `collections`, `inventory`, `customers`, `discounts`, `campaigns`, `settings`, `audit_logs`). Role visibility driven strictly by `staff.me.accessibleModules` or `visibleSectionsFor(role)`. Symmetric dot-notation i18n dictionaries (`en.json` & `vi.json`) with automated parity test.
+  - Create: `src/features/shell/nav.ts`, `src/components/layout/sidebar.tsx`, `src/components/layout/header.tsx`, `src/components/layout/breadcrumbs.tsx`, `src/features/shell/components/forbidden-card.tsx`, `src/i18n/locales/en.json`, `src/i18n/locales/vi.json`
+  - Create: 10 route stubs in `src/routes/_authed/` (`index.tsx`, `orders.tsx`, `products.tsx`, `collections.tsx`, `inventory.tsx`, `customers.tsx`, `discounts.tsx`, `campaigns.tsx`, `settings.tsx`, `audit-logs.tsx`)
+  - Modify: `src/routes/_authed.tsx`, `src/components/ui/sidebar.tsx`
+  - Test: `src/features/shell/__test__/nav.test.ts`, `src/features/shell/__test__/header.test.tsx`, `src/test/i18n.test.ts`
+- **Description**: Complete responsive admin shell with `/admin/*` routing prefix across all 10 core modules:
+  - **Sidebar Rail & Registry Polish**: Add 1 Lucide icon per module to ensure collapsed 64px icon rail renders properly without clipped text pills. Add targeted `/* eslint-disable no-shadow -- vendor */` comment in `src/components/ui/sidebar.tsx:95` to clean upstream warnings.
+  - **Header (`header.tsx`)**:
+    - Left: Mobile hamburger menu button (`<768px`, triggers Sheet drawer) + dynamic Breadcrumbs trail.
+    - Center/Right: Quick Search / `Cmd+K` trigger ("Tìm nhanh sản phẩm, đơn hàng..."), language toggle pill (`VI` / `EN`), Theme toggle (light/dark), Staff avatar dropdown.
+    - Staff Dropdown: Name, email, semantic role badge (`Owner`: Slate/Violet, `Manager`: Blue, `Fulfillment`: Amber, `Marketing`: Emerald), and "Đăng xuất" action with muted destructive styling.
+  - **Route Guard (`_authed.tsx`) & 403 Forbidden View**:
+    - `beforeLoad` inspects `staff.me.accessibleModules`. If user role lacks access to target route (e.g. `fulfillment` navigating to `/admin/settings`), redirect or render centered `ForbiddenCard` (Shield/Lock icon, "Không có quyền truy cập", explanation of restricted role, and CTA button "Quay về Bảng điều khiển" linking to `/admin`).
+  - **10 Route Stubs**: Thin route stubs with standard header title, breadcrumbs trail, and empty state placeholder ("Module đang hoàn thiện - Phase X") to prevent 404s or broken navigation.
+  - **Active State Highlighting**: Use TanStack Router `<Link>` and `matchRoute` for active nav state styling.
 - **Acceptance Criteria**:
-  - 10 modules adhere to BRD Role-to-Module Navigation Matrix (e.g. `fulfillment` sees only dashboard, orders, inventory; hides discounts, campaigns, settings, audit logs).
-  - Navigation links render correctly for desktop and mobile viewport with active route highlighting.
+  - 10 modules adhere to BRD Role-to-Module Navigation Matrix.
+  - Header renders responsive hamburger, breadcrumbs, search trigger, language pill, and staff dropdown.
+  - Accessing forbidden route displays 403 Forbidden card without console errors or crash.
+  - 10 thin route stubs render cleanly with zero 404s.
   - Symmetrical `en`/`vi` key match verified via test.
 - **Gate**: `bun run test src/features/shell && bun run ui:gate && bun run verify` (Exit code: 0).
-  - Mobile view collapses sidebar into sheet drawer.
-  - Active route highlighted correctly using TanStack Router `matchRoute`.
-- **Gate**: `bun run ui:gate && bun run verify` (Exit code: 0).
 - **Progress Note (2026-10-29)**:
-  - Part 1 (nav model, sidebar, breadcrumb trail, i18n bundle) merged into `master` via PR #2 (`a6e96f7`).
-  - Part 2 (header.tsx, `_authed.tsx` layout guard, mobile sheet drawer, `<Link>` + `matchRoute` active highlighting, `/admin/*` routes) scheduled for completion at 19:00 slot.
+  - Part 1 (nav model, shadcn sidebar & breadcrumb registry components, i18n bundle) merged into `master` via PR #2 (`a6e96f7`) and PR #5 (`004b5a4`).
+  - Part 2 (Lucide module icons, `header.tsx`, `_authed.tsx` layout guard, `ForbiddenCard`, 10 `/admin/*` route stubs, `<Link>` + `matchRoute`) scheduled for completion at 19:00 slot.
 
 ### [ ] TASK-1.4: Staff & Settings Feature UI with Unit Tests
 
@@ -265,12 +305,16 @@
 - **Size**: M
 - **Dependencies**: TASK-1.3
 - **Files**:
-  - Create: `src/features/settings/index.tsx`, `src/features/settings/context/index.tsx`, `src/features/settings/components/store-form.tsx`, `src/features/settings/components/staff-table.tsx`, `src/features/settings/__test__/settings.test.tsx`
+  - Create: `src/features/settings/index.tsx`, `src/features/settings/context/index.tsx`, `src/features/settings/components/store-form.tsx`, `src/features/settings/components/staff-table.tsx`, `src/features/settings/components/invite-dialog.tsx`, `src/features/settings/__test__/settings.test.tsx`
   - Create: `src/routes/_authed/settings.tsx`
-- **Description**: Implement Store Settings page and Staff management table following the feature module pattern with context mocking tests.
+- **Description**: Implement Store Settings page and Staff management table following the feature module pattern with context mocking tests:
+  - **Horizontal Sub-Tabs**: General, Locations, Shipping, Payments, Staff (RBAC).
+  - **Staff Table (40px row height)**: Avatar + Name + Email, Role Badge (semantic colors), Status Badge (`Active`: emerald, `Invited`: amber, `Suspended`: muted zinc), Created Date, Actions dropdown (`...`).
+  - **Invite Staff Dialog**: Form with email input + Role select with inline capability descriptions; 2-step confirmation dialog for destructive actions (suspend, revoke, remove staff).
 - **Acceptance Criteria**:
   - Form validation with `react-hook-form` + `@hookform/resolvers/zod`.
-  - Unit tests verify render states and role update interactions.
+  - 2-step confirmation for destructive actions (spec §2.3).
+  - Unit tests verify render states, table sorting, and role update interactions.
 - **Gate**: `bun run test src/features/settings/` (Exit code: 0, execution < 30ms).
 
 ---
@@ -315,27 +359,40 @@
 - **Size**: M
 - **Dependencies**: TASK-2.2
 - **Files**:
-  - Create: `src/features/products/index.tsx`, `src/features/products/context/index.tsx`, `src/features/products/components/list.tsx`, `src/features/products/components/filter-bar.tsx`
+  - Create: `src/features/products/index.tsx`, `src/features/products/context/index.tsx`, `src/features/products/components/list.tsx`, `src/features/products/components/filter-bar.tsx`, `src/features/products/components/batch-actions.tsx`
   - Create: `src/routes/_authed/products/index.tsx`
-- **Description**: Products data table with server-side sorting, pagination, search bar, and status tabs. URL search params drive query state.
+- **Description**: Products data table following wireframe `03-product-list.svg`:
+  - **Table Layout & Density**: High-density 40px row height, Geist Mono for numeric SKUs and prices.
+  - **Columns**: Checkbox selection, Thumbnail (36x36 rounded object-cover), Title & SKU with hover preview, Status badge (`Active`: emerald border/bg, `Draft`: neutral zinc, `Archived`: muted slate), Inventory balance (sum across variants, amber warning if <= low-stock threshold), Price range (`150,000 ₫ - 350,000 ₫`, right-aligned), Category/Vendor tags, Actions dropdown (Edit, Duplicate, Archive, Delete with 2-step confirm).
+  - **Top Filter Bar**: Search input (debounced 200ms, URL param `?q=`), Status filter tabs (`All`, `Active`, `Draft`, `Archived` - binds `?status=`), Category dropdown, "Add product" primary button.
+  - **Batch Actions Bar**: Floating pill when >= 1 row selected (Change status, Bulk assign category, Delete with 2-step confirm).
+  - **States**: Skeleton shimmer table (5 rows, 40px height, CLS < 0.05); Empty state with box icon, explanatory copy, and "Create first product" CTA.
 - **Acceptance Criteria**:
-  - Page changes and filters update URL query params without full page reload.
-  - Empty, loading, and error states rendered gracefully.
+  - Page changes, sorting, and filters update URL query params without full page reload.
+  - Empty, loading, and error states rendered gracefully adhering to design tokens.
+  - 40px row density and semantic status badge tokens verified.
 - **Gate**: `bun run ui:gate && bun run verify` (Exit code: 0).
 
-### [ ] TASK-2.4: Multi-Step Product & Variant Editor Form & S3 Upload UI
+### [ ] TASK-2.4: Multi-Step Product & Dynamic Variant Matrix Editor (Form UI)
 
 - **Owner**: Frontend / Designer
 - **Size**: L
 - **Dependencies**: TASK-2.3
 - **Files**:
-  - Create: `src/features/products/components/form/general-section.tsx`, `src/features/products/components/form/options-section.tsx`, `src/features/products/components/form/variant-matrix.tsx`, `src/features/products/components/form/media-uploader.tsx`
+  - Create: `src/features/products/components/form/general-section.tsx`, `src/features/products/components/form/options-section.tsx`, `src/features/products/components/form/variant-matrix.tsx`, `src/features/products/components/form/media-uploader.tsx`, `src/features/products/components/form/sidebar-cards.tsx`
   - Create: `src/routes/_authed/products/new.tsx`, `src/routes/_authed/products/$id.tsx`
-- **Description**: Product creation and editing interface: basic info, rich description, option tags, dynamic variant price/SKU matrix, and image reordering. Client-side image compression before S3 presigned direct PUT.
+- **Description**: Product creation and editing interface matching wireframe `04-product-editor.svg`:
+  - **2-Column Responsive Layout**: Main content (65%) and Sidebar cards (35%), stacking on mobile.
+  - **Main Content**:
+    1. Title input (auto-generates slug handle), Rich Text description editor with standard formatting controls.
+    2. Media Gallery Uploader: Drag & drop zone supporting JPEG, PNG, WebP (max 10MB); client-side compression before S3/R2 direct presigned PUT; thumbnail grid with reordering, primary image star badge, and delete trigger.
+    3. Option & Variant Builder: Dynamic option tags (e.g. Size: S, M, L; Color: Red, Blue). Auto-calculates Cartesian product matrix capped at 100 variants maximum. Variant table with 40px rows and inline inputs for Title, auto-generated SKU (`[BASE_SKU]-[VAL1]-[VAL2]`), Price, Compare-at Price, Cost per item, Barcode, Initial inventory.
+  - **Sidebar Cards**: Status select (`Draft` vs `Active`), Category/Collection picker, Product type, Vendor/Brand, Tags input.
+  - **Sticky Action Bar**: Bottom bar on scroll with "Discard changes" and "Save product" buttons; dirty state prompt prevents accidental exit.
 - **Acceptance Criteria**:
   - Media uploader compresses images client-side before uploading directly to S3/R2 presigned URL.
   - Adding an option dynamically generates variant rows preserving existing entered prices, capping at 100 variants maximum.
-  - Client-side validation prevents empty variant SKUs.
+  - Client-side validation prevents empty variant SKUs or negative prices.
 - **Gate**: `bun run ui:gate && bun run verify` (Exit code: 0).
 
 ### [ ] TASK-2.5: Product Feature Unit Tests Suite
