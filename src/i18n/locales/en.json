@@ -31,6 +31,34 @@
     "expand_sidebar": "Expand sidebar",
     "sign_out": "Sign out",
     "store_switcher": "Switch store",
-    "breadcrumb_label": "Breadcrumb"
+    "breadcrumb_label": "Breadcrumb",
+    "forbidden_title": "No access to this module",
+    "forbidden_body": "Your role does not include",
+    "forbidden_back": "Back to dashboard",
+    "open_menu": "Open menu",
+    "search_placeholder": "Search or jump to…",
+    "search_empty": "No module found.",
+    "search_group_modules": "Modules",
+    "language": "Language",
+    "toggle_theme": "Toggle theme",
+    "account": "Account",
+    "account_settings": "Store settings",
+    "role": {
+      "owner": "Owner",
+      "manager": "Manager",
+      "fulfillment": "Fulfilment",
+      "marketing": "Marketing"
+    },
+    "module_pending": {
+      "dashboard": "Revenue, orders and stock alerts will appear here.",
+      "orders": "Order list, fulfilment and tracking will appear here.",
+      "products": "Product list, editor and variant matrix will appear here.",
+      "collections": "Collections and merchandising will appear here.",
+      "inventory": "Stock levels across locations will appear here.",
+      "customers": "Customer directory and order history will appear here.",
+      "discounts": "Vouchers and automatic discounts will appear here.",
+      "campaigns": "Email and banner campaigns will appear here.",
+      "audit_logs": "Staff actions and security events will appear here."
+    }
   }
 }

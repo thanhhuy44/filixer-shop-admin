@@ -15,9 +15,22 @@
 
 export type StaffRole = "owner" | "manager" | "fulfillment" | "marketing";
 
+/** Every module URL the sidebar can point at; keeps `<Link to>` type-safe. */
+export type NavPath =
+  | "/admin"
+  | "/admin/orders"
+  | "/admin/products"
+  | "/admin/collections"
+  | "/admin/inventory"
+  | "/admin/customers"
+  | "/admin/discounts"
+  | "/admin/campaigns"
+  | "/admin/settings"
+  | "/admin/audit-logs";
+
 export interface NavItem {
   readonly id: string;
-  readonly path: string;
+  readonly path: NavPath;
   /** i18n key, resolved by the shell; never a literal label here. */
   readonly labelKey: string;
   readonly roles: readonly StaffRole[];
@@ -151,3 +164,31 @@ export const findNavItem = (path: string): NavItem | undefined =>
   ALL_ITEMS.find((item) => item.path === path);
 
 export const navModuleCount = (): number => ALL_ITEMS.length;
+
+/**
+ * A module is active when the current path is its own path or a descendant.
+ * `/admin` (dashboard) is exact-only, otherwise it would light up everywhere.
+ */
+export const isActivePath = (
+  itemPath: NavPath,
+  currentPath: string,
+): boolean =>
+  itemPath === "/admin"
+    ? currentPath === itemPath
+    : currentPath === itemPath || currentPath.startsWith(`${itemPath}/`);
+
+/** Deepest nav item matching a path (`/admin/products/42` -> `/admin/products`). */
+export const moduleForPath = (pathname: string): NavItem | undefined =>
+  [...ALL_ITEMS]
+    .sort((left, right) => right.path.length - left.path.length)
+    .find((item) => isActivePath(item.path, pathname));
+
+/**
+ * Whether a role may open a path. Paths outside the admin tree are not owned by
+ * the shell, so they are allowed here (their own route guards decide).
+ */
+export const canOpenPath = (role: StaffRole, pathname: string): boolean => {
+  const item = moduleForPath(pathname);
+
+  return item ? canSeeItem(item, role) : true;
+};

@@ -25,6 +25,7 @@
 
     /* Linting */
     "skipLibCheck": true,
+    "resolveJsonModule": true,
     "strict": true,
     "noUnusedLocals": true,
     "noUnusedParameters": true,

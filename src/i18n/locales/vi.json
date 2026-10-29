@@ -31,6 +31,34 @@
     "expand_sidebar": "Mở rộng thanh bên",
     "sign_out": "Đăng xuất",
     "store_switcher": "Chuyển cửa hàng",
-    "breadcrumb_label": "Đường dẫn"
+    "breadcrumb_label": "Đường dẫn",
+    "forbidden_title": "Bạn không có quyền vào mục này",
+    "forbidden_body": "Vai trò của bạn không bao gồm",
+    "forbidden_back": "Về bảng điều khiển",
+    "open_menu": "Mở menu",
+    "search_placeholder": "Tìm hoặc chuyển nhanh…",
+    "search_empty": "Không tìm thấy mục nào.",
+    "search_group_modules": "Phân mục",
+    "language": "Ngôn ngữ",
+    "toggle_theme": "Đổi giao diện sáng/tối",
+    "account": "Tài khoản",
+    "account_settings": "Cài đặt cửa hàng",
+    "role": {
+      "owner": "Chủ cửa hàng",
+      "manager": "Quản lý",
+      "fulfillment": "Vận hành",
+      "marketing": "Marketing"
+    },
+    "module_pending": {
+      "dashboard": "Doanh thu, đơn hàng và cảnh báo tồn kho sẽ hiển thị ở đây.",
+      "orders": "Danh sách đơn, xử lý và mã vận đơn sẽ hiển thị ở đây.",
+      "products": "Danh sách sản phẩm, trình soạn và ma trận biến thể sẽ ở đây.",
+      "collections": "Bộ sưu tập và trưng bày sản phẩm sẽ ở đây.",
+      "inventory": "Tồn kho theo từng địa điểm sẽ hiển thị ở đây.",
+      "customers": "Danh bạ khách hàng và lịch sử đơn sẽ ở đây.",
+      "discounts": "Voucher và giảm giá tự động sẽ ở đây.",
+      "campaigns": "Chiến dịch email và banner sẽ ở đây.",
+      "audit_logs": "Hành động của nhân viên và sự kiện bảo mật sẽ ở đây."
+    }
   }
 }

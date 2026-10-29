@@ -92,6 +92,10 @@ function SidebarProvider({
 
   // Helper to toggle the sidebar.
   const toggleSidebar = React.useCallback(() => {
+    // Vendor: upstream shadcn names the updater argument `open`, shadowing the
+    // value above. Keep the file close to upstream so `shadcn add` upgrades stay
+    // reviewable; the disable is scoped to this one line on purpose.
+    // eslint-disable-next-line no-shadow
     return isMobile ? setOpenMobile((open) => !open) : setOpen((open) => !open);
   }, [isMobile, setOpen, setOpenMobile]);
 
