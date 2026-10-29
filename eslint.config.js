@@ -20,6 +20,8 @@ export default [
       ".tmp/**",
       "coverage/**",
       "drizzle/**",
+      ".wt/**",
+      "dist/**",
     ],
   },
 ];

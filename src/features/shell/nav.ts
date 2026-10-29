@@ -37,7 +37,6 @@ export const STAFF_ROLES: readonly StaffRole[] = [
 ];
 
 const ADMIN_ONLY: readonly StaffRole[] = ["owner", "manager"];
-const CATALOG: readonly StaffRole[] = ["owner", "manager"];
 const STOCK: readonly StaffRole[] = ["owner", "manager", "fulfillment"];
 const GROWTH: readonly StaffRole[] = ["owner", "manager", "marketing"];
 

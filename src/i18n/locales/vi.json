@@ -30,6 +30,7 @@
     "collapse_sidebar": "Thu gọn thanh bên",
     "expand_sidebar": "Mở rộng thanh bên",
     "sign_out": "Đăng xuất",
-    "store_switcher": "Chuyển cửa hàng"
+    "store_switcher": "Chuyển cửa hàng",
+    "breadcrumb_label": "Đường dẫn"
   }
 }

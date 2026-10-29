@@ -30,6 +30,7 @@
     "collapse_sidebar": "Collapse sidebar",
     "expand_sidebar": "Expand sidebar",
     "sign_out": "Sign out",
-    "store_switcher": "Switch store"
+    "store_switcher": "Switch store",
+    "breadcrumb_label": "Breadcrumb"
   }
 }
