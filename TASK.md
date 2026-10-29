@@ -4,7 +4,7 @@
 >
 > - **Remote**: `origin` -> `https://github.com/thanhhuy44/filixer-shop-admin` (private)
 > - **Default Branch**: `master` (production / release branch; currently at `19fda4f`)
-> - **Current Working Baseline**: `nightly/2026-10-29` @ `17b42f8` (PR #1 through PR #29 merged, `bun run verify` passing 14 files / 109 tests; `master` currently at `19fda4f`)
+> - **Current Working Baseline**: `nightly/2026-10-29` @ `658bd4b` (PR #1 through PR #31 merged, `bun run verify` passing 14 files / 113 tests; `master` currently at `19fda4f`)
 > - **Branch Flow**: Feature / Chore branch (`feature/<phase>-<task-id>` or `chore/<name>`) -> PR targeting `nightly/YYYY-MM-DD` evening session branch. Only Chief merges PRs. Master receives merges the following day after user self-testing.
 > - **Pre-push Gate**: `bun run verify` is enforced by git hook before pushing.
 >
@@ -13,21 +13,21 @@
 
 ## Summary Overview
 
-| Phase         | Description                                               | Tasks Count | Owners Involved                 | Status                            |
-| ------------- | --------------------------------------------------------- | ----------- | ------------------------------- | --------------------------------- |
-| **Phase 0.5** | UI/UX Design System & Vector Wireframe Blueprint          | 2           | Designer                        | `[x] completed (2026-10-29)`      |
-| **Phase 0**   | Engineering Foundation, Git Strategy & Baseline Gate      | 7           | Backend, DevOps, QC             | `[x] completed (2026-10-29)`      |
-| **Phase 1**   | Store Setup, Staff RBAC & Layout Shell                    | 6           | Backend, Frontend, Designer     | `[x] completed (2026-10-29)`      |
-| **Phase 2**   | Catalog Management (Products, Options, Variants, Media)   | 5           | Backend, Frontend, Designer, QC | `[ ] in_progress (2/5 completed)` |
-| **Phase 3**   | Collections & Smart Categorization                        | 3           | Backend, Frontend               | `[ ] pending`                     |
-| **Phase 4**   | Multi-Location Inventory & Stock Adjustments              | 4           | Backend, Frontend, QC           | `[ ] pending`                     |
-| **Phase 5**   | Customers & Address Book Management                       | 3           | Backend, Frontend               | `[ ] pending`                     |
-| **Phase 6**   | Discounts & Vouchers Engine                               | 4           | Backend, Frontend, QC           | `[ ] pending`                     |
-| **Phase 7**   | Orders & Fulfillment State Machine                        | 5           | Backend, Frontend, QC           | `[ ] pending`                     |
-| **Phase 8**   | Shipping Zones, Regional Tax & Payment Gateways           | 3           | Backend, Frontend               | `[ ] pending`                     |
-| **Phase 9**   | Marketing Campaigns & Promotional Banners                 | 3           | Backend, Frontend, Designer     | `[ ] pending`                     |
-| **Phase 10**  | Store Dashboard Analytics & Administrative Audit Trail    | 3           | Backend, Frontend               | `[ ] pending`                     |
-| **Phase 11**  | Production Hardening, Performance Gate & Launch Readiness | 3           | QC, Frontend, Backend           | `[ ] pending`                     |
+| Phase         | Description                                               | Tasks Count | Owners Involved                 | Status                                       |
+| ------------- | --------------------------------------------------------- | ----------- | ------------------------------- | -------------------------------------------- |
+| **Phase 0.5** | UI/UX Design System & Vector Wireframe Blueprint          | 2           | Designer                        | `[x] completed (2026-10-29)`                 |
+| **Phase 0**   | Engineering Foundation, Git Strategy & Baseline Gate      | 7           | Backend, DevOps, QC             | `[x] completed (2026-10-29)`                 |
+| **Phase 1**   | Store Setup, Staff RBAC & Layout Shell                    | 6           | Backend, Frontend, Designer     | `[x] completed (2026-10-29)`                 |
+| **Phase 2**   | Catalog Management (Products, Options, Variants, Media)   | 5           | Backend, Frontend, Designer, QC | `[ ] in_progress (2/5 completed, 1 partial)` |
+| **Phase 3**   | Collections & Smart Categorization                        | 3           | Backend, Frontend               | `[ ] pending`                                |
+| **Phase 4**   | Multi-Location Inventory & Stock Adjustments              | 4           | Backend, Frontend, QC           | `[ ] pending`                                |
+| **Phase 5**   | Customers & Address Book Management                       | 3           | Backend, Frontend               | `[ ] pending`                                |
+| **Phase 6**   | Discounts & Vouchers Engine                               | 4           | Backend, Frontend, QC           | `[ ] pending`                                |
+| **Phase 7**   | Orders & Fulfillment State Machine                        | 5           | Backend, Frontend, QC           | `[ ] pending`                                |
+| **Phase 8**   | Shipping Zones, Regional Tax & Payment Gateways           | 3           | Backend, Frontend               | `[ ] pending`                                |
+| **Phase 9**   | Marketing Campaigns & Promotional Banners                 | 3           | Backend, Frontend, Designer     | `[ ] pending`                                |
+| **Phase 10**  | Store Dashboard Analytics & Administrative Audit Trail    | 3           | Backend, Frontend               | `[ ] pending`                                |
+| **Phase 11**  | Production Hardening, Performance Gate & Launch Readiness | 3           | QC, Frontend, Backend           | `[ ] pending`                                |
 
 ---
 
@@ -383,7 +383,7 @@
   - Modify: `src/orpc/router/index.ts`
 - **Description**: Implement `listProducts`, `getProduct`, `createProduct`, `updateProduct`, `archiveProduct`, and `generateMediaPresignedUrl`. Contract matches BRD `CreateProductInputSchema` and `PresignedUrlInputSchema`:
   - **Forward-Only Migration `0004_*`**: Generate case-insensitive global unique index `CREATE UNIQUE INDEX "product_variants_sku_lower_unique" ON "product_variants" USING btree (lower("sku"));` via `uniqueIndex("product_variants_sku_lower_unique").on(sql\`lower("sku")\`)`in`schema.ts`.
-  - **SKU Invariant**: Enforce permanent store-wide uniqueness across active and archived products alike; recycling is strictly forbidden.
+  - **SKU Uniqueness & Mutability**: Enforce uniqueness across all coexisting variants (including archived products). Editing a variant's SKU to a free value is permitted and must succeed (correcting typos releases the old value for subsequent reuse).
   - **Conflict Error Mapping**: Map PostgreSQL 23505 duplicate key errors (for both `product_variants_product_id_sku_unique` and `product_variants_sku_lower_unique`) to typed `ORPCError("CONFLICT")` with `field: "sku"` and concise message without leaking PostgreSQL internals.
   - **Server-Side Cap Enforcement**: Hard ceiling of 100 variants per product enforced via Zod schema refine and transaction variant count check before insert. Rejects excess with `VALIDATION_FAILED`.
   - **RBAC**: Guarded via `canMutateCatalog` in `src/orpc/rbac.ts` (`FORBIDDEN` for fulfillment and marketing mutations).
@@ -391,6 +391,7 @@
 - **Acceptance Criteria**:
   - Global case-insensitive unique index on `lower(sku)` prevents cross-product collisions.
   - Duplicate SKU throws `CONFLICT` identifying `sku` field.
+  - Updating a SKU to an unused string succeeds and releases the previous value.
   - Missing title or negative price fails with `VALIDATION_FAILED`.
   - Exceeding 100 variants fails with `VALIDATION_FAILED`.
   - Presigned PUT URL generated for images <= 10MB (jpeg/png/webp) with <= 300s TTL.
@@ -448,17 +449,18 @@
   - Client-side validation prevents empty variant SKUs or negative prices.
 - **Gate**: `bun run ui:gate && bun run verify` (Exit code: 0).
 - **Progress Note (2026-10-29)**:
-  - **Part 1 Delivered (PR #28 @ `f052768`)**:
+  - **Part 1 Delivered (PR #28 @ `f052768` & PR #31 @ `658bd4b`)**:
     - Pure model `editor-model.ts` (slugify, SKU builder `BASE-V1-V2`, cartesian combinations, `MAX_VARIANTS = 100` cap with value preservation, empty SKU / negative price validation, 2000px WebP 0.85 canvas compression plan via `compress.ts`).
     - 65/35 two-column layout, variant matrix table with 40px single-line rows (`h-10 py-0`), inline inputs, row `aria-invalid`, sticky bar with dirty indicator.
-    - Wired at route `/admin/products_/new`.
+    - Route `/admin/products_/new`.
+    - Dirty navigation guard: app navigation blocked via `useBlocker` with discard/stay confirmation dialog; tab/window close blocked via custom `beforeunload` event listener.
+    - Accessible drag-and-drop media reordering and keyboard arrow buttons (←/→).
+    - Preserved `"use client"` directive fidelity on `src/components/ui/separator.tsx`.
     - Added 45 `products.*` i18n keys in `en` and `vi` (exact parity 170/170).
-    - Gate: `bunx tsc --noEmit` (Exit 0), `bun run verify` (Exit 0, 14 files / 109 tests passed), `bun run ui:gate` (Exit 0, 10 files / 82 tests passed). Client bundle free of secrets.
-  - **Remaining ACs for Part 2 (Pending backend TASK-2.2 procedures)**:
-    1. Upload integration: connect presigned S3 PUT URL procedure (currently preview via `createObjectURL`).
-    2. Drag-and-drop media reordering (currently primary star badge + delete).
-    3. Dirty state exit navigation blocker (`beforeunload` / router blocker).
-    4. Rich text description editor (currently Textarea).
+    - Gate: `bunx tsc --noEmit` (Exit 0), `bun run verify` (Exit 0, 14 files / 113 tests passed), `bun run ui:gate` (Exit 0, 10 files / 86 tests passed). Client bundle free of secrets.
+  - **Remaining for Part 2 (Pending backend TASK-2.2 procedures)**:
+    1. Network upload to live S3 presigned PUT URL procedure (currently upload seam ready).
+    2. Form submission and mutation via `createProduct` procedure.
 
 ### [ ] TASK-2.5: Product Feature Unit Tests Suite
 
