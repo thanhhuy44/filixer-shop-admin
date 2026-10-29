@@ -107,5 +107,46 @@
       "fulfillment": "Orders, products (read only) and inventory.",
       "marketing": "Products, collections, customers, discounts and campaigns."
     }
+  },
+  "products": {
+    "search_label": "Search products",
+    "search_placeholder": "Search title or SKU…",
+    "category": "Category",
+    "category_all": "All categories",
+    "add": "Add product",
+    "status_filter": {
+      "all": "All",
+      "active": "Active",
+      "draft": "Draft",
+      "archived": "Archived"
+    },
+    "status": {
+      "active": "Active",
+      "draft": "Draft",
+      "archived": "Archived"
+    },
+    "column_product": "Product",
+    "column_status": "Status",
+    "column_inventory": "Inventory",
+    "column_price": "Price",
+    "column_category": "Category",
+    "column_actions": "Row actions",
+    "select_all": "Select all products",
+    "select_row": "Select product",
+    "low_stock": "low",
+    "actions_for": "Product actions",
+    "action_edit": "Edit",
+    "action_duplicate": "Duplicate",
+    "action_archive": "Archive",
+    "action_delete": "Delete",
+    "selected_count": "{count} selected",
+    "bulk_archive": "Archive",
+    "bulk_delete": "Delete",
+    "clear_selection": "Clear",
+    "empty_title": "No products yet",
+    "empty_body": "Products you add will show up here with stock and price.",
+    "empty_cta": "Create first product",
+    "delete_title": "Delete selected products?",
+    "delete_body": "Deleted products disappear from the storefront and cannot be restored."
   }
 }

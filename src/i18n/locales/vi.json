@@ -107,5 +107,46 @@
       "fulfillment": "Đơn hàng, sản phẩm (chỉ đọc) và tồn kho.",
       "marketing": "Sản phẩm, bộ sưu tập, khách hàng, khuyến mãi và chiến dịch."
     }
+  },
+  "products": {
+    "search_label": "Tìm sản phẩm",
+    "search_placeholder": "Tìm theo tên hoặc SKU…",
+    "category": "Danh mục",
+    "category_all": "Tất cả danh mục",
+    "add": "Thêm sản phẩm",
+    "status_filter": {
+      "all": "Tất cả",
+      "active": "Đang bán",
+      "draft": "Nháp",
+      "archived": "Lưu trữ"
+    },
+    "status": {
+      "active": "Đang bán",
+      "draft": "Nháp",
+      "archived": "Lưu trữ"
+    },
+    "column_product": "Sản phẩm",
+    "column_status": "Trạng thái",
+    "column_inventory": "Tồn kho",
+    "column_price": "Giá",
+    "column_category": "Danh mục",
+    "column_actions": "Thao tác dòng",
+    "select_all": "Chọn tất cả sản phẩm",
+    "select_row": "Chọn sản phẩm",
+    "low_stock": "thấp",
+    "actions_for": "Thao tác sản phẩm",
+    "action_edit": "Sửa",
+    "action_duplicate": "Nhân bản",
+    "action_archive": "Lưu trữ",
+    "action_delete": "Xoá",
+    "selected_count": "Đã chọn {count}",
+    "bulk_archive": "Lưu trữ",
+    "bulk_delete": "Xoá",
+    "clear_selection": "Bỏ chọn",
+    "empty_title": "Chưa có sản phẩm",
+    "empty_body": "Sản phẩm bạn thêm sẽ hiện ở đây kèm tồn kho và giá.",
+    "empty_cta": "Tạo sản phẩm đầu tiên",
+    "delete_title": "Xoá các sản phẩm đã chọn?",
+    "delete_body": "Sản phẩm bị xoá sẽ biến mất khỏi cửa hàng và không khôi phục được."
   }
 }
