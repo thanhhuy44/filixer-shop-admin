@@ -151,15 +151,23 @@ The sidebar operates on a 240px fixed width desktop shell (`lg:w-60`), collapsib
 +-----------------------------------------------------------+
 ```
 
-### 3.2 Topbar Pattern & Command Palette
+### 3.2 Topbar Pattern & Command Palette (`header.tsx`)
 
-- **Left**: Mobile menu toggle (`lg:hidden`), dynamic Breadcrumb trail (`Products > Oversized Hoodie > Variants`).
-- **Center**: Quick-Search Bar (`Ctrl+K` / `Cmd+K` global command dialog) searching orders, products, and customers with instant keyboard navigation.
-- **Right**:
-  - Global Store Switcher (pre-configured for Single Store + Multiple Warehouses).
-  - Notifications Bell (Stockout alerts, pending order counter).
-  - Quick Action Button: `+ Add product` or `+ Create order`.
-  - Staff Avatar with dropdown (Profile, Dark Mode Toggle, Sign Out).
+- **Left**:
+  - Mobile menu toggle (`md:hidden` / `<768px`): hamburger icon triggering shadcn `<Sheet>` drawer containing the full navigation rail.
+  - Dynamic Breadcrumb trail (`md:flex`): automatically resolved from route matching (e.g. `Trang chủ > Cài đặt > Nhân sự`).
+- **Center / Right Actions**:
+  - **Quick Search / Command Palette**: `Cmd+K` / `Ctrl+K` trigger button (`max-w-xs w-full justify-between text-muted-foreground text-xs h-9 px-3 border rounded-md bg-muted/30 hover:bg-muted/60`) displaying "Tìm nhanh sản phẩm, đơn hàng..." with a tactile `⌘K` kbd badge.
+  - **Language Switcher**: Segmented pill button (`VI` / `EN`, height 28px, text-xs, active item `bg-background shadow-xs font-semibold`).
+  - **Theme Toggle**: Light / Dark mode switcher button with smooth rotation icon.
+  - **Staff Profile & Session Menu**:
+    - Trigger: Avatar (32px circular, high-contrast border) showing user image or two-letter uppercase initials.
+    - Dropdown Header: Name (`text-sm font-semibold`), Email (`text-xs text-muted-foreground font-mono`), and Role Badge with semantic color tokens:
+      - `Owner`: Slate / Violet (`bg-slate-900 text-white dark:bg-slate-100 dark:text-slate-900 border-transparent font-semibold`).
+      - `Manager`: Blue (`bg-blue-50 text-blue-700 border-blue-200 dark:bg-blue-950/60 dark:text-blue-300 dark:border-blue-800`).
+      - `Fulfillment`: Amber (`bg-amber-50 text-amber-800 border-amber-200 dark:bg-amber-950/60 dark:text-amber-300 dark:border-amber-800`).
+      - `Marketing`: Emerald (`bg-emerald-50 text-emerald-800 border-emerald-200 dark:bg-emerald-950/60 dark:text-emerald-300 dark:border-emerald-800`).
+    - Menu Items: "Hồ sơ của tôi", "Cài đặt cửa hàng" (chỉ hiện khi có quyền `settings`), Separator, "Đăng xuất" (`text-destructive focus:bg-destructive/10 focus:text-destructive`).
 
 ---
 
@@ -287,15 +295,22 @@ The sidebar operates on a 240px fixed width desktop shell (`lg:w-60`), collapsib
 
 ### 4.8 Screen 8: Store Settings & Staff RBAC (`/admin/settings`)
 
-- **Sub-navigation Tabs**: `General` | `Locations` | `Shipping & Delivery` | `Payments` | `Staff & Permissions`.
+- **Sub-navigation Tabs**: `General` | `Locations` | `Shipping & Delivery` | `Payments` | `Staff & Permissions (RBAC)`.
 - **Staff & Permissions (RBAC)**:
-  - Table of active staff members: Name, Email, Assigned Role (`Owner`, `Manager`, `Fulfillment`, `Marketing`), 2FA Status, Last active.
-  - Action: `+ Invite Staff Member` dialog (Email + Role select).
+  - Table of active staff members (40px standard row height):
+    - Col 1: Avatar + Tên + Email (`font-mono text-xs text-muted-foreground`).
+    - Col 2: Role Badge (`Owner`: Slate, `Manager`: Blue, `Fulfillment`: Amber, `Marketing`: Emerald).
+    - Col 3: Status Badge (`Active`: emerald badge `bg-emerald-50 text-emerald-700 border-emerald-200`, `Invited`: amber badge, `Suspended`: slate badge).
+    - Col 4: Two-Factor (2FA) status indicator.
+    - Col 5: Last active timestamp.
+    - Col 6: Thao tác dropdown `...` ("Chỉnh sửa vai trò", "Tạm khoá tài khoản", "Xoá nhân sự" - mở AlertDialog xác nhận 2 bước).
+  - Action: `+ Invite Staff Member` dialog:
+    - Form inputs: Email (`Input type="email"`), Role (`Select` với các options kèm chú thích tóm tắt quyền hạn từng role ngay bên dưới ô chọn).
   - Role Permission Matrix Visualizer:
     - _Owner_: Full system control, financial statements, billing, audit deletion (denied).
-    - _Manager_: Catalog edit, order cancellations, manual discount creation.
-    - _Fulfillment_: View orders, create shipments, adjust inventory stock, no price edits.
-    - _Marketing_: Create discounts, edit banners, view customer segments, no stock adjustments.
+    - _Manager_: Catalog edit, order cancellations, manual discount creation, settings (partial).
+    - _Fulfillment_: View orders, create shipments, adjust inventory stock, products (read-only), customers (order context only), no settings.
+    - _Marketing_: Create discounts, edit campaigns, view customer segments, no stock adjustments, no settings/audit logs.
 - **Locations Tab**:
   - Multi-location warehouse registry.
   - Add Location dialog (Name, Physical Address, Fulfillment Origin toggle, Default Location flag).
@@ -335,7 +350,7 @@ export const productSearchSchema = z.object({
 - **Sticky Form Footer**: On long editor pages (Product Editor, Settings), the form action bar sticks to the bottom of the viewport with subtle blur background:
   `[Unsaved changes] ---------------------------- [ Discard ] [ Save Changes ]`.
 
-### 5.3 States: Empty, Loading, Skeleton & Error
+### 5.3 States: Empty, Loading, Skeleton, Error & 403 Forbidden
 
 1. **Skeleton Loading**:
    - Matches exact row counts and column layouts.
@@ -343,7 +358,18 @@ export const productSearchSchema = z.object({
 2. **Empty State**:
    - Clean illustration / Lucide icon in subtle slate ring (`size-12 p-2.5 rounded-full bg-muted/60`).
    - Clear headline (`No products found`), 1-line guidance text, and a primary CTA (`Add your first product` or `Clear all filters`).
-3. **Error State**:
+3. **Phase Stub / Route Empty State**:
+   - Standard container for early-phase routes (`/admin/*` stubs):
+   - Lucide `Construction` or `FolderClock` icon in a 48px muted container.
+   - Title: "Tính năng đang hoàn thiện (Phase X)".
+   - Subtitle: "Mô-đun này đã được định tuyến sẵn và sẽ khả dụng trong phiên bản tiếp theo."
+4. **403 Forbidden View (`_authed.tsx` guard fallback)**:
+   - Centered card (`max-w-md w-full mx-auto my-16 p-8 border rounded-lg bg-card text-center shadow-xs`).
+   - Icon: `ShieldAlert` or `Lock` (`size-12 mx-auto text-amber-600 bg-amber-50 dark:bg-amber-950/40 p-2.5 rounded-full border border-amber-200 dark:border-amber-800`).
+   - Headline: "Không có quyền truy cập" (`text-lg font-bold tracking-tight text-foreground mt-4`).
+   - Explanation: "Tài khoản của bạn thuộc vai trò **{role}** và không có quyền truy cập vào mô-đun này. Vui lòng liên hệ Chủ cửa hàng (Owner) nếu cần cấp thêm quyền."
+   - Action: Primary button `<Button asChild variant="default"><Link to="/admin">Quay về Bảng điều khiển</Link></Button>`.
+5. **Error State**:
    - In-context alert box with `AlertCircle` icon, human-readable error explanation, and a "Try Again" retry button hooked to query invalidation.
 
 ### 5.4 Destruction & Critical Confirmation Dialog
