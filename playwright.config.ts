@@ -32,6 +32,13 @@ export default defineConfig({
     url: `http://localhost:${PORT}`,
     reuseExistingServer: !process.env.CI,
     timeout: 120_000,
-    env: { PORT: String(PORT) },
+    env: {
+      PORT: String(PORT),
+      // Only forwarded when the caller asks for the stubbed run; the app still
+      // requires `import.meta.env.DEV` before honouring it.
+      ...(process.env.E2E_STAFF_STUB
+        ? { VITE_STAFF_STUB: process.env.E2E_STAFF_STUB }
+        : {}),
+    },
   },
 });
