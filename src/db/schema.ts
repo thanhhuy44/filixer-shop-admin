@@ -1,7 +1,7 @@
-import { pgTable, serial, text, timestamp } from "drizzle-orm/pg-core";
+import { pgTable, text, timestamp, uuid } from "drizzle-orm/pg-core";
 
 export const todos = pgTable("todos", {
-  id: serial().primaryKey(),
+  id: uuid().primaryKey().defaultRandom(),
   title: text().notNull(),
   createdAt: timestamp("created_at").defaultNow(),
 });
