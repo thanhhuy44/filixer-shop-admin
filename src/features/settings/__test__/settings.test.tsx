@@ -38,12 +38,34 @@ const MEMBERS: readonly StaffMember[] = [
 ];
 
 describe("StaffTable", () => {
-  it("renders a 40px row per member with role and status badges", () => {
+  it("renders one h-10 (40px) single-line row per member", () => {
     render(<StaffTable members={MEMBERS} t={t} />);
 
     const rows = within(screen.getByTestId("staff-table")).getAllByRole("row");
 
     expect(rows).toHaveLength(3);
+
+    // Body rows: h-10 (2.5rem = 40px) with py-0 cells, so content cannot push
+    // them taller; the name cell is one 20px line (text-sm) + avatar size-6.
+    for (const row of rows.slice(1)) {
+      expect(row).toHaveClass("h-10");
+
+      for (const cell of within(row).getAllByRole("cell")) {
+        expect(cell).toHaveClass("py-0");
+      }
+    }
+
+    const nameCell = within(rows[1]).getAllByRole("cell")[0];
+
+    expect(within(nameCell).queryAllByRole("paragraph")).toHaveLength(0);
+    expect(nameCell.querySelector(".size-6")).not.toBeNull();
+    expect(within(nameCell).getByText("An Nguyen")).toHaveClass("text-sm");
+    expect(within(nameCell).getByText("an@example.com")).toHaveClass("text-xs");
+  });
+
+  it("shows role and status badges per row", () => {
+    render(<StaffTable members={MEMBERS} t={t} />);
+
     expect(screen.getByText("Linh Tran")).toBeInTheDocument();
     expect(screen.getByText("settings.status.active")).toBeInTheDocument();
     expect(screen.getByText("shell.role.manager")).toBeInTheDocument();

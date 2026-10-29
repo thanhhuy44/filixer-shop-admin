@@ -106,7 +106,11 @@ export const StaffTable = ({
               ["createdAt", "settings.column_created"],
             ] as const
           ).map(([key, labelKey]) => (
-            <TableHead key={key} aria-sort={ariaSortFor(key)} className="h-10">
+            <TableHead
+              key={key}
+              aria-sort={ariaSortFor(key)}
+              className="h-10 py-0"
+            >
               {onSort ? (
                 <button
                   type="button"
@@ -129,35 +133,33 @@ export const StaffTable = ({
       <TableBody>
         {rows.map((member) => (
           <TableRow key={member.id} className="h-10">
-            <TableCell className="h-10">
-              <div className="flex items-center gap-2">
-                <Avatar className="size-7">
+            <TableCell className="h-10 py-0">
+              <div className="flex min-w-0 items-center gap-2">
+                <Avatar className="size-6">
                   <AvatarFallback>{initialsOf(member.name)}</AvatarFallback>
                 </Avatar>
-                <div className="flex min-w-0 flex-col">
-                  <span className="truncate text-sm font-medium">
-                    {member.name}
-                  </span>
-                  <span className="truncate text-xs text-fg-secondary">
-                    {member.email}
-                  </span>
-                </div>
+                <span className="truncate text-sm font-medium">
+                  {member.name}
+                </span>
+                <span className="truncate text-xs text-fg-secondary">
+                  {member.email}
+                </span>
               </div>
             </TableCell>
-            <TableCell className="h-10">
+            <TableCell className="h-10 py-0">
               <Badge variant="secondary">
                 {t(ROLE_LABEL_KEY[member.role])}
               </Badge>
             </TableCell>
-            <TableCell className="h-10">
+            <TableCell className="h-10 py-0">
               <Badge className={STATUS_TONE[member.status]}>
                 {t(`settings.status.${member.status}`)}
               </Badge>
             </TableCell>
-            <TableCell className="h-10 text-xs text-fg-secondary">
+            <TableCell className="h-10 py-0 text-xs text-fg-secondary">
               {member.createdAt}
             </TableCell>
-            <TableCell className="h-10">
+            <TableCell className="h-10 py-0">
               {onChangeRole || onRemove ? (
                 <DropdownMenu>
                   <DropdownMenuTrigger
