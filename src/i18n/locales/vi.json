@@ -1,0 +1,36 @@
+{
+  "nav": {
+    "section": {
+      "overview": "Tổng quan",
+      "commerce": "Thương mại & danh mục",
+      "marketing": "Tiếp thị & tăng trưởng",
+      "system": "Hệ thống & quản trị"
+    },
+    "dashboard": "Bảng điều khiển",
+    "orders": "Đơn hàng",
+    "products": "Sản phẩm",
+    "collections": "Danh mục sản phẩm",
+    "inventory": "Tồn kho",
+    "customers": "Khách hàng",
+    "discounts": "Khuyến mãi & voucher",
+    "campaigns": "Chiến dịch & banner",
+    "settings": "Cài đặt",
+    "audit_logs": "Nhật ký hệ thống"
+  },
+  "role": {
+    "owner": "Chủ cửa hàng",
+    "manager": "Quản lý",
+    "fulfillment": "Xử lý đơn",
+    "marketing": "Tiếp thị"
+  },
+  "shell": {
+    "main_navigation": "Điều hướng chính",
+    "open_navigation": "Mở điều hướng",
+    "close_navigation": "Đóng điều hướng",
+    "collapse_sidebar": "Thu gọn thanh bên",
+    "expand_sidebar": "Mở rộng thanh bên",
+    "sign_out": "Đăng xuất",
+    "store_switcher": "Chuyển cửa hàng",
+    "breadcrumb_label": "Đường dẫn"
+  }
+}
