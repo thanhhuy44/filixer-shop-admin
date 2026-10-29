@@ -4,7 +4,7 @@
 >
 > - **Remote**: `origin` -> `https://github.com/thanhhuy44/filixer-shop-admin` (private)
 > - **Default Branch**: `master` (production / release branch; currently at `19fda4f`)
-> - **Current Working Baseline**: `nightly/2026-10-29` @ `7b624d3` (PR #1 through PR #25 merged, `bun run verify` passing 12 files / 85 tests; `master` currently at `19fda4f`)
+> - **Current Working Baseline**: `nightly/2026-10-29` @ `17b42f8` (PR #1 through PR #29 merged, `bun run verify` passing 14 files / 109 tests; `master` currently at `19fda4f`)
 > - **Branch Flow**: Feature / Chore branch (`feature/<phase>-<task-id>` or `chore/<name>`) -> PR targeting `nightly/YYYY-MM-DD` evening session branch. Only Chief merges PRs. Master receives merges the following day after user self-testing.
 > - **Pre-push Gate**: `bun run verify` is enforced by git hook before pushing.
 >
@@ -18,7 +18,7 @@
 | **Phase 0.5** | UI/UX Design System & Vector Wireframe Blueprint          | 2           | Designer                        | `[x] completed (2026-10-29)`      |
 | **Phase 0**   | Engineering Foundation, Git Strategy & Baseline Gate      | 7           | Backend, DevOps, QC             | `[x] completed (2026-10-29)`      |
 | **Phase 1**   | Store Setup, Staff RBAC & Layout Shell                    | 6           | Backend, Frontend, Designer     | `[x] completed (2026-10-29)`      |
-| **Phase 2**   | Catalog Management (Products, Options, Variants, Media)   | 5           | Backend, Frontend, Designer, QC | `[ ] in_progress (1/5 completed)` |
+| **Phase 2**   | Catalog Management (Products, Options, Variants, Media)   | 5           | Backend, Frontend, Designer, QC | `[ ] in_progress (2/5 completed)` |
 | **Phase 3**   | Collections & Smart Categorization                        | 3           | Backend, Frontend               | `[ ] pending`                     |
 | **Phase 4**   | Multi-Location Inventory & Stock Adjustments              | 4           | Backend, Frontend, QC           | `[ ] pending`                     |
 | **Phase 5**   | Customers & Address Book Management                       | 3           | Backend, Frontend               | `[ ] pending`                     |
@@ -352,37 +352,49 @@
 
 ## Phase 2: Catalog Management (Products, Options, Variants, Media)
 
-### [ ] TASK-2.1: Catalog Database Schema (Products, Options, Variants, Media)
+### [x] TASK-2.1: Catalog Database Schema (Products, Options, Variants, Media)
 
 - **Owner**: Backend
 - **Size**: L
 - **Dependencies**: Phase 1
 - **Files**:
   - Modify: `src/db/schema.ts`
-  - Create: `drizzle/0003_*.sql` (catalog schema)
-- **Description**: Define tables: `products`, `product_options`, `product_option_values`, `product_variants`, `product_media`. Foreign keys with cascade deletes; indices on `status`, `sku`, `barcode`.
+  - Create: `drizzle/0003_uneven_blazing_skull.sql`, `src/test/catalog-schema.test.ts`
+- **Description**: Define tables: `products`, `product_options`, `product_option_values`, `product_variants`, `product_media`. Foreign keys with cascade deletes (media -> variant set null); indices on `status`, `sku`, `barcode`. Hard cap 100 variants exported constant `MAX_VARIANTS_PER_PRODUCT = 100`.
 - **Acceptance Criteria**:
   - Enforce unique constraint on `(product_id, sku)`.
   - Enforce status enum: `draft`, `active`, `archived`.
-- **Gate**: `bun run db:generate && bun run verify` (Exit code: 0).
+  - All IDs strictly UUID with `defaultRandom()`.
+- **Gate**: `bun run db:generate && bun run verify && bunx tsc --noEmit` (Exit code: 0).
+- **Verification Evidence (2026-10-29)**:
+  - PR #26 merged into `nightly/2026-10-29` as `9a9d04d`.
+  - Migration generated as `drizzle/0003_uneven_blazing_skull.sql` (migrations `0000`, `0001`, `0002` byte-identical).
+  - 5 catalog tables with UUID PKs, enum statuses, and cascade FKs.
+  - Gate: `bunx tsc --noEmit` (Exit 0), `bun run verify` (Exit 0, 13 files / 94 tests passed), `bun run ui:gate` (Exit 0, 9 files / 67 tests passed).
 
-### [ ] TASK-2.2: Product & Variant Matrix oRPC Procedures & S3 Presigned URL
+### [ ] TASK-2.2: Product & Variant Matrix oRPC Procedures, Forward-Only 0004 Migration & S3 Presigned URL
 
 - **Owner**: Backend
 - **Size**: L
 - **Dependencies**: TASK-2.1
 - **Files**:
-  - Create: `src/orpc/router/products.ts`, `src/orpc/schema/product.ts`, `src/orpc/router/media.ts`
+  - Modify: `src/db/schema.ts`
+  - Create: `drizzle/0004_*.sql`, `src/orpc/router/products.ts`, `src/orpc/schema/product.ts`, `src/orpc/router/media.ts`
   - Modify: `src/orpc/router/index.ts`
-- **Description**: Implement `listProducts`, `getProduct`, `createProduct`, `updateProduct`, `deleteProduct`, `generateVariantCombinations`, and `generateMediaPresignedUrl`. Contract matches BRD `CreateProductInputSchema` and `PresignedUrlInputSchema`.
+- **Description**: Implement `listProducts`, `getProduct`, `createProduct`, `updateProduct`, `archiveProduct`, and `generateMediaPresignedUrl`. Contract matches BRD `CreateProductInputSchema` and `PresignedUrlInputSchema`:
+  - **Forward-Only Migration `0004_*`**: Generate case-insensitive global unique index `CREATE UNIQUE INDEX "product_variants_sku_lower_unique" ON "product_variants" USING btree (lower("sku"));` via `uniqueIndex("product_variants_sku_lower_unique").on(sql\`lower("sku")\`)`in`schema.ts`.
+  - **SKU Invariant**: Enforce permanent store-wide uniqueness across active and archived products alike; recycling is strictly forbidden.
+  - **Conflict Error Mapping**: Map PostgreSQL 23505 duplicate key errors (for both `product_variants_product_id_sku_unique` and `product_variants_sku_lower_unique`) to typed `ORPCError("CONFLICT")` with `field: "sku"` and concise message without leaking PostgreSQL internals.
+  - **Server-Side Cap Enforcement**: Hard ceiling of 100 variants per product enforced via Zod schema refine and transaction variant count check before insert. Rejects excess with `VALIDATION_FAILED`.
+  - **RBAC**: Guarded via `canMutateCatalog` in `src/orpc/rbac.ts` (`FORBIDDEN` for fulfillment and marketing mutations).
+  - **S3 Presigned URL**: Generated server-side with short TTL (<= 300s); client receives only upload URL; zero AWS SDK leaks into client bundle.
 - **Acceptance Criteria**:
-  - Enforces hard ceiling: max 100 variants per product (`variants.max(100)`). Rejects excess combinations with `VALIDATION_FAILED`.
-  - Given duplicate SKU during insert/update, procedure fails with error `CONFLICT`.
+  - Global case-insensitive unique index on `lower(sku)` prevents cross-product collisions.
+  - Duplicate SKU throws `CONFLICT` identifying `sku` field.
   - Missing title or negative price fails with `VALIDATION_FAILED`.
-  - `generateMediaPresignedUrl` generates valid AWS S3 / Cloudflare R2 presigned PUT URL for files <= 10MB and whitelisted mime types (`image/jpeg`, `image/png`, `image/webp`).
-  - Given options `[Size: S, M]` and `[Color: Red, Blue]`, `generateVariantCombinations` calculates Cartesian product: 4 variants with default SKUs.
-  - Pagination, search by title/sku, and status filter in `listProducts`.
-- **Gate**: `bun run test src/orpc/` (Exit code: 0).
+  - Exceeding 100 variants fails with `VALIDATION_FAILED`.
+  - Presigned PUT URL generated for images <= 10MB (jpeg/png/webp) with <= 300s TTL.
+- **Gate**: `bun run test src/orpc/ && bun run verify` (Exit code: 0).
 
 ### [x] TASK-2.3: Product Catalog List & Filter View (TanStack Table)
 
@@ -419,12 +431,13 @@
 - **Size**: L
 - **Dependencies**: TASK-2.3
 - **Files**:
-  - Create: `src/features/products/components/form/general-section.tsx`, `src/features/products/components/form/options-section.tsx`, `src/features/products/components/form/variant-matrix.tsx`, `src/features/products/components/form/media-uploader.tsx`, `src/features/products/components/form/sidebar-cards.tsx`
-  - Create: `src/routes/_authed/products/new.tsx`, `src/routes/_authed/products/$id.tsx`
+  - Create: `src/features/products/components/form/general-section.tsx`, `src/features/products/components/form/options-section.tsx`, `src/features/products/components/form/variant-matrix.tsx`, `src/features/products/components/form/media-uploader.tsx`, `src/features/products/components/form/sidebar-cards.tsx`, `src/features/products/components/form/editor.tsx`, `src/features/products/components/form/compress.ts`, `src/features/products/editor-model.ts`
+  - Create: `src/routes/_authed.admin.products_.new.tsx`
+  - Test: `src/features/products/__test__/editor.test.tsx`
 - **Description**: Product creation and editing interface matching wireframe `04-product-editor.svg`:
   - **2-Column Responsive Layout**: Main content (65%) and Sidebar cards (35%), stacking on mobile.
   - **Main Content**:
-    1. Title input (auto-generates slug handle), Rich Text description editor with standard formatting controls.
+    1. Title input (auto-generates slug handle), Rich Text description editor.
     2. Media Gallery Uploader: Drag & drop zone supporting JPEG, PNG, WebP (max 10MB); client-side compression before S3/R2 direct presigned PUT; thumbnail grid with reordering, primary image star badge, and delete trigger.
     3. Option & Variant Builder: Dynamic option tags (e.g. Size: S, M, L; Color: Red, Blue). Auto-calculates Cartesian product matrix capped at 100 variants maximum. Variant table with 40px rows and inline inputs for Title, auto-generated SKU (`[BASE_SKU]-[VAL1]-[VAL2]`), Price, Compare-at Price, Cost per item, Barcode, Initial inventory.
   - **Sidebar Cards**: Status select (`Draft` vs `Active`), Category/Collection picker, Product type, Vendor/Brand, Tags input.
@@ -434,6 +447,18 @@
   - Adding an option dynamically generates variant rows preserving existing entered prices, capping at 100 variants maximum.
   - Client-side validation prevents empty variant SKUs or negative prices.
 - **Gate**: `bun run ui:gate && bun run verify` (Exit code: 0).
+- **Progress Note (2026-10-29)**:
+  - **Part 1 Delivered (PR #28 @ `f052768`)**:
+    - Pure model `editor-model.ts` (slugify, SKU builder `BASE-V1-V2`, cartesian combinations, `MAX_VARIANTS = 100` cap with value preservation, empty SKU / negative price validation, 2000px WebP 0.85 canvas compression plan via `compress.ts`).
+    - 65/35 two-column layout, variant matrix table with 40px single-line rows (`h-10 py-0`), inline inputs, row `aria-invalid`, sticky bar with dirty indicator.
+    - Wired at route `/admin/products_/new`.
+    - Added 45 `products.*` i18n keys in `en` and `vi` (exact parity 170/170).
+    - Gate: `bunx tsc --noEmit` (Exit 0), `bun run verify` (Exit 0, 14 files / 109 tests passed), `bun run ui:gate` (Exit 0, 10 files / 82 tests passed). Client bundle free of secrets.
+  - **Remaining ACs for Part 2 (Pending backend TASK-2.2 procedures)**:
+    1. Upload integration: connect presigned S3 PUT URL procedure (currently preview via `createObjectURL`).
+    2. Drag-and-drop media reordering (currently primary star badge + delete).
+    3. Dirty state exit navigation blocker (`beforeunload` / router blocker).
+    4. Rich text description editor (currently Textarea).
 
 ### [ ] TASK-2.5: Product Feature Unit Tests Suite
 
