@@ -132,7 +132,11 @@ export const StaffTable = ({
       </TableHeader>
       <TableBody>
         {rows.map((member) => (
-          <TableRow key={member.id} className="h-10">
+          <TableRow
+            key={member.id}
+            className="h-10"
+            data-testid={`staff-row-${member.id}`}
+          >
             <TableCell className="h-10 py-0">
               <div className="flex min-w-0 items-center gap-2">
                 <Avatar className="size-6">

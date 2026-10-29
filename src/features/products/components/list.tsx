@@ -145,7 +145,11 @@ export const ProductList = ({
           const low = isLowStock(product.inventory);
 
           return (
-            <TableRow key={product.id} className="h-10">
+            <TableRow
+              key={product.id}
+              className="h-10"
+              data-testid={`product-row-${product.id}`}
+            >
               <TableCell className="h-10 py-0">
                 <Checkbox
                   checked={selection.includes(product.id)}
