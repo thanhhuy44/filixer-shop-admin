@@ -1,15 +1,44 @@
 import { ORPCError, os } from "@orpc/server";
 
+import { db } from "@/db/index.ts";
+import type { staffMembers, stores } from "@/db/schema.ts";
 import { auth } from "@/lib/auth";
+import {
+  canAccessCustomerDirectory,
+  canAccessModule,
+  canMutateCatalog,
+  getAccessibleModules,
+  getRolePermissions,
+} from "@/orpc/rbac.ts";
+import type { ModuleId } from "@/orpc/rbac.ts";
+
+export interface AuthenticatedUser {
+  id: string;
+  email: string;
+  name: string;
+  image?: string | null;
+}
 
 export interface ORPCContext {
   headers?: Headers;
+  user?: AuthenticatedUser;
+  staff?: typeof staffMembers.$inferSelect;
+  store?: typeof stores.$inferSelect;
 }
 
 export const publicProcedure = os.$context<ORPCContext>();
 
 export const protectedProcedure = publicProcedure.use(
   async ({ context, next }) => {
+    if (context.user) {
+      return next({
+        context: {
+          ...context,
+          user: context.user,
+        },
+      });
+    }
+
     if (!context.headers) {
       throw new ORPCError("UNAUTHORIZED", {
         message: "Missing request headers",
@@ -33,5 +62,81 @@ export const protectedProcedure = publicProcedure.use(
         session: session.session,
       },
     });
+  },
+);
+
+export const staffProcedure = protectedProcedure.use(
+  async ({ context, next }) => {
+    let staffRecord = context.staff;
+    let storeRecord = context.store;
+
+    if (!staffRecord || !storeRecord) {
+      const found = await db.query.staffMembers.findFirst({
+        where: (table, { eq }) => eq(table.userId, context.user.id),
+        with: {
+          store: true,
+        },
+      });
+
+      if (!found) {
+        throw new ORPCError("NOT_FOUND", {
+          message: "Staff member or store profile not found",
+        });
+      }
+
+      staffRecord = found;
+      storeRecord = found.store;
+    }
+
+    if (staffRecord.status === "suspended") {
+      throw new ORPCError("FORBIDDEN", {
+        message: "Staff account is suspended",
+      });
+    }
+
+    return next({
+      context: {
+        ...context,
+        staff: staffRecord,
+        store: storeRecord,
+        accessibleModules: getAccessibleModules(staffRecord.role),
+        permissions: getRolePermissions(staffRecord.role),
+      },
+    });
+  },
+);
+
+export const requireModule = (module: ModuleId) =>
+  staffProcedure.use(async ({ context, next }) => {
+    if (!canAccessModule(context.staff.role, module)) {
+      throw new ORPCError("FORBIDDEN", {
+        message: `Role '${context.staff.role}' is not authorized to access module '${module}'`,
+      });
+    }
+
+    return next({ context });
+  });
+
+export const requireCatalogWrite = staffProcedure.use(
+  async ({ context, next }) => {
+    if (!canMutateCatalog(context.staff.role)) {
+      throw new ORPCError("FORBIDDEN", {
+        message: `Role '${context.staff.role}' has view-only access to catalog`,
+      });
+    }
+
+    return next({ context });
+  },
+);
+
+export const requireCustomerDirectory = staffProcedure.use(
+  async ({ context, next }) => {
+    if (!canAccessCustomerDirectory(context.staff.role)) {
+      throw new ORPCError("FORBIDDEN", {
+        message: `Role '${context.staff.role}' customer access is limited to order context only`,
+      });
+    }
+
+    return next({ context });
   },
 );

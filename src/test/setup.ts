@@ -1,6 +1,17 @@
 import "@testing-library/jest-dom/vitest";
 import { cleanup } from "@testing-library/react";
+import { config } from "dotenv";
 import { afterEach } from "vitest";
+
+// Load local env files for unit tests
+config({ path: [".env.local", ".env"], quiet: true });
+
+// Supply deterministic unit test defaults if env is unset
+process.env.DATABASE_URL ||=
+  "postgresql://postgres:postgres@localhost:5432/test";
+process.env.BETTER_AUTH_SECRET ||=
+  "unit-test-better-auth-secret-key-min-32-characters";
+process.env.BETTER_AUTH_URL ||= "http://localhost:3000";
 
 // Automatically clean up after each test
 afterEach(() => {
