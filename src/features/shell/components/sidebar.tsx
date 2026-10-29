@@ -1,15 +1,27 @@
 import type { ReactNode } from "react";
 
+import {
+  SidebarContent,
+  SidebarGroup,
+  SidebarGroupContent,
+  SidebarGroupLabel,
+  SidebarMenu,
+  SidebarMenuButton,
+  SidebarMenuItem,
+  Sidebar as SidebarRoot,
+} from "@/components/ui/sidebar";
+
 import type { NavSection } from "../nav";
 
 /**
- * Presentational sidebar — spec §3.1.
+ * Admin sidebar — spec §3.1. Components come from the shadcn registry
+ * (`sidebar`), not hand-written markup: the registry version already owns the
+ * mobile Sheet drawer, collapse-to-icon rail and `data-active` styling.
  *
- * No router, no i18n runtime, no Base UI imports: `items` and `t` arrive as
- * props so the component renders in a unit test without a Router context and
- * does not block on the pending dependency install. Swap the anchor for the
- * router <Link> once the shell route exists (keyboard/active handling is
- * already correct: `aria-current` drives the active style).
+ * Source: https://ui.shadcn.com/docs/components/base/sidebar (fetched 2026-10-29)
+ *
+ * Still props-only (sections + activePath + t) so it renders without a Router
+ * context; the router `<Link>` swap happens when `/admin/*` routes land.
  */
 
 export interface SidebarProps {
@@ -18,50 +30,49 @@ export interface SidebarProps {
   readonly t: (key: string) => string;
 }
 
-const ITEM_CLASS =
-  "flex min-h-11 items-center rounded-md px-3 text-sm transition-colors duration-[120ms]";
-const ITEM_IDLE_CLASS = "text-fg-secondary hover:bg-accent-soft";
-const ITEM_ACTIVE_CLASS = "bg-accent-soft text-accent font-medium";
-
 export const Sidebar = ({
   sections,
   activePath,
   t,
 }: SidebarProps): ReactNode => {
   return (
-    <nav
-      aria-label={t("shell.main_navigation")}
-      className="hidden w-60 shrink-0 border-r border-border bg-surface lg:block"
-      data-testid="admin-sidebar"
-    >
-      <ul className="flex flex-col gap-6 p-3">
-        {sections.map((section) => (
-          <li key={section.id}>
-            <p className="px-3 pb-1 text-2xs uppercase tracking-wide text-muted-foreground">
-              {t(section.labelKey)}
-            </p>
-            <ul className="flex flex-col gap-0.5">
-              {section.items.map((item) => {
-                const isActive = item.path === activePath;
+    <SidebarRoot collapsible="icon" data-testid="admin-sidebar">
+      <SidebarContent>
+        <nav aria-label={t("shell.main_navigation")}>
+          {sections.map((section) => (
+            <SidebarGroup key={section.id}>
+              <SidebarGroupLabel className="font-medium tracking-[0.02em]">
+                {t(section.labelKey)}
+              </SidebarGroupLabel>
+              <SidebarGroupContent>
+                <SidebarMenu>
+                  {section.items.map((item) => {
+                    const isActive = item.path === activePath;
 
-                return (
-                  <li key={item.id}>
-                    <a
-                      href={item.path}
-                      aria-current={isActive ? "page" : undefined}
-                      className={`${ITEM_CLASS} ${
-                        isActive ? ITEM_ACTIVE_CLASS : ITEM_IDLE_CLASS
-                      }`}
-                    >
-                      {t(item.labelKey)}
-                    </a>
-                  </li>
-                );
-              })}
-            </ul>
-          </li>
-        ))}
-      </ul>
-    </nav>
+                    return (
+                      <SidebarMenuItem key={item.id}>
+                        <SidebarMenuButton
+                          isActive={isActive}
+                          tooltip={t(item.labelKey)}
+                          className="h-11 ease-precision"
+                          render={
+                            <a
+                              href={item.path}
+                              aria-current={isActive ? "page" : undefined}
+                            />
+                          }
+                        >
+                          <span>{t(item.labelKey)}</span>
+                        </SidebarMenuButton>
+                      </SidebarMenuItem>
+                    );
+                  })}
+                </SidebarMenu>
+              </SidebarGroupContent>
+            </SidebarGroup>
+          ))}
+        </nav>
+      </SidebarContent>
+    </SidebarRoot>
   );
 };
