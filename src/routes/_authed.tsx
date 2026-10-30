@@ -11,9 +11,12 @@ import {
 import { AdminShell } from "@/features/shell/components/admin-shell";
 import { BackendErrorCard } from "@/features/shell/components/backend-error-card";
 import { resolveGuardState } from "@/features/shell/guard-state";
+import type { StaffRole } from "@/features/shell/nav";
+import { StaffProvider } from "@/features/shell/staff-context";
 import { readStaffStubRole } from "@/features/shell/staff-stub";
 import { LocaleProvider, useLocale } from "@/i18n/context";
 import { orpc } from "@/orpc/client";
+import { getRolePermissions } from "@/orpc/rbac";
 
 /**
  * Protected layout for every `/admin/*` screen.
@@ -64,12 +67,25 @@ const AuthedContent = (): ReactNode => {
     enabled: stubRole === null,
   });
 
-  if (stubRole !== null) {
-    return (
-      <AdminShell role={stubRole} pathname={pathname}>
+  /**
+   * One shell for both paths, so a page never has to guess where its role and
+   * permissions came from. The stub derives permissions from the RBAC matrix
+   * locally; a real session uses what `staff.me` returned.
+   */
+  const shell = (
+    role: StaffRole,
+    permissions: readonly string[],
+    isStub: boolean,
+  ): ReactNode => (
+    <AdminShell role={role} pathname={pathname}>
+      <StaffProvider value={{ role, permissions, isStub }}>
         <Outlet />
-      </AdminShell>
-    );
+      </StaffProvider>
+    </AdminShell>
+  );
+
+  if (stubRole !== null) {
+    return shell(stubRole, getRolePermissions(stubRole), true);
   }
 
   const guard = resolveGuardState({
@@ -100,11 +116,7 @@ const AuthedContent = (): ReactNode => {
 
   if (!role) return <Navigate to={SIGN_IN_PATH} replace />;
 
-  return (
-    <AdminShell role={role} pathname={pathname}>
-      <Outlet />
-    </AdminShell>
-  );
+  return shell(role, staffMe.data?.permissions ?? [], false);
 };
 
 const AuthedLayout = (): ReactNode => (
