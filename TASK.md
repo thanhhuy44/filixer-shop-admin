@@ -4,7 +4,7 @@
 >
 > - **Remote**: `origin` -> `https://github.com/thanhhuy44/filixer-shop-admin` (private)
 > - **Default Branch**: `master` (production / release branch; currently at `ab34aa5`)
-> - **Current Working Baseline**: `nightly/2026-10-30` @ `ab34aa5` (PR #1 through PR #40 merged into master, `bun run verify` passing 23 files / 187 tests; `bun run ui:gate` passing 18 files / 126 tests; `bun run e2e` 13 passed, `bun run e2e:stubbed` 13 passed; `master` currently at `ab34aa5`)
+> - **Current Working Baseline**: `nightly/2026-10-30` @ `2e2aeb3` (PR #1 through PR #40 merged into master, followed by docs PR #41 @ `6139481` [Screen 9/10 specs] and PR #43 @ `2e2aeb3` [semantic badge tokens]; docs-only changes with test counts unchanged: `bun run verify` passing 23 files / 187 tests; `bun run ui:gate` passing 18 files / 126 tests; `bun run e2e` 13 passed, `bun run e2e:stubbed` 13 passed; `master` currently at `ab34aa5`)
 > - **Branch Flow**: Feature / Chore branch (`feature/<phase>-<task-id>` or `chore/<name>`) -> PR targeting `nightly/YYYY-MM-DD` evening session branch. Only Chief merges PRs. Master receives merges the following day after user self-testing.
 > - **Pre-push Gate**: `bun run verify` is enforced by git hook before pushing.
 >
