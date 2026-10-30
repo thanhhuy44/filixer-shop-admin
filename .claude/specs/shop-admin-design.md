@@ -333,13 +333,13 @@ The sidebar operates on a 240px fixed width desktop shell (`lg:w-60`), collapsib
     - Tên danh mục: `text-sm font-semibold text-foreground hover:underline`.
     - Slug: `text-xs text-muted-foreground font-mono` (`/collections/{slug}`).
   - Col 3 (Loại danh mục):
-    - `Smart`: Badge màu Indigo/Violet (`bg-indigo-50 text-indigo-700 border-indigo-200 dark:bg-indigo-950/60 dark:text-indigo-300 dark:border-indigo-800 font-medium text-xs`) kèm icon `Sparkles` 12px.
-    - `Manual`: Badge màu Slate/Muted (`bg-slate-100 text-slate-800 border-slate-200 dark:bg-slate-800 dark:text-slate-200 font-medium text-xs`) kèm icon `Layers` 12px.
+    - `Smart`: Badge token chuẩn Accent (`border-accent/40 bg-accent-soft text-accent font-medium text-xs`) kèm icon `Sparkles` 12px.
+    - `Manual`: Badge token chuẩn Muted (`border-border bg-muted text-fg-secondary font-medium text-xs`) kèm icon `Layers` 12px.
   - Col 4 (Số lượng sản phẩm):
     - Badge/Text đếm số sản phẩm gán vào danh mục (`font-mono text-xs text-foreground font-medium`, ví dụ `24 sản phẩm`).
   - Col 5 (Trạng thái phát hành):
-    - `Published`: Badge xanh lá (`bg-emerald-50 text-emerald-700 border-emerald-200`).
-    - `Draft`: Badge xám nhạt (`bg-slate-100 text-slate-600 border-slate-200`).
+    - `Published`: Badge token Success (`border-success/40 bg-success-soft text-success`).
+    - `Draft`: Badge token Draft (`border-border bg-surface-raised text-fg-secondary`).
   - Col 6 (Cập nhật lần cuối): Timestamp định dạng ngày giờ (`text-xs text-muted-foreground font-mono`).
   - Col 7 (Thao tác): Nút `...` (DropdownMenu):
     - `Chỉnh sửa` -> điều hướng đến `/admin/collections/$collectionId`.
