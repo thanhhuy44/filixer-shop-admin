@@ -59,7 +59,8 @@
       "discounts": "Vouchers and automatic discounts will appear here.",
       "campaigns": "Email and banner campaigns will appear here.",
       "audit_logs": "Staff actions and security events will appear here."
-    }
+    },
+    "crumb_detail": "Detail"
   },
   "auth": {
     "brand": "Shop Admin",

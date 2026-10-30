@@ -59,7 +59,8 @@
       "discounts": "Voucher và giảm giá tự động sẽ ở đây.",
       "campaigns": "Chiến dịch email và banner sẽ ở đây.",
       "audit_logs": "Hành động của nhân viên và sự kiện bảo mật sẽ ở đây."
-    }
+    },
+    "crumb_detail": "Chi tiết"
   },
   "auth": {
     "brand": "Shop Admin",

@@ -36,6 +36,26 @@ describe("breadcrumbsFor", () => {
     });
   });
 
+  it("replaces a uuid segment with a neutral label", () => {
+    const crumbs = breadcrumbsFor(
+      "/admin/collections/50000000-0000-4000-a000-000000000101",
+    );
+
+    expect(crumbs).toHaveLength(3);
+    expect(crumbs[2]).toEqual({
+      kind: "record",
+      id: "/admin/collections/50000000-0000-4000-a000-000000000101",
+      path: "/admin/collections/50000000-0000-4000-a000-000000000101",
+      labelKey: "shell.crumb_detail",
+    });
+  });
+
+  it("leaves a short id raw, because it is not a uuid", () => {
+    const crumbs = breadcrumbsFor("/admin/products/42");
+
+    expect(crumbs[2].kind).toBe("segment");
+  });
+
   it("keeps unknown deeper segments as raw text instead of inventing keys", () => {
     const crumbs = breadcrumbsFor("/admin/products/42");
 
