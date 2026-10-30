@@ -252,6 +252,12 @@
     "delete": "Xoá danh mục",
     "delete_title": "Xoá danh mục này?",
     "delete_body": "xoá danh mục không xoá các sản phẩm bên trong cửa hàng. Thao tác này không thể hoàn tác.",
-    "delete_confirm": "Xoá danh mục"
+    "delete_confirm": "Xoá danh mục",
+    "error_title": "Cần nhập tên danh mục.",
+    "error_slug": "Đường dẫn chỉ gồm chữ thường, số và một dấu gạch nối giữa các từ.",
+    "error_rules_empty": "Danh mục tự động cần ít nhất một điều kiện.",
+    "error_condition": "Cần nhập giá trị cho điều kiện.",
+    "error_condition_number": "Điều kiện giá phải là một số dương.",
+    "error_image_url": "Ảnh đại diện phải là URL http(s)."
   }
 }

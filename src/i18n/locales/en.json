@@ -252,6 +252,12 @@
     "delete": "Delete collection",
     "delete_title": "Delete this collection?",
     "delete_body": "deleting the collection keeps the products in your store. This cannot be undone.",
-    "delete_confirm": "Delete collection"
+    "delete_confirm": "Delete collection",
+    "error_title": "Collection name is required.",
+    "error_slug": "Slug must be lowercase letters, numbers and single hyphens.",
+    "error_rules_empty": "A smart collection needs at least one rule.",
+    "error_condition": "Rule value is required.",
+    "error_condition_number": "Price rule needs a positive number.",
+    "error_image_url": "Featured image must be an http(s) URL."
   }
 }
