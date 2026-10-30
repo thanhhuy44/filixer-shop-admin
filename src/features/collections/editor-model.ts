@@ -240,11 +240,11 @@ export interface CollectionMutationDraft {
   readonly rulesMatchPolicy: RulesMatchPolicy;
   readonly imageUrl: string | null;
   readonly isPublished: boolean;
-  readonly productIds: readonly string[];
-  readonly rules: readonly {
-    readonly column: RuleColumn;
-    readonly relation: RuleRelation;
-    readonly condition: string;
+  productIds: string[];
+  rules: {
+    column: RuleColumn;
+    relation: RuleRelation;
+    condition: string;
   }[];
 }
 
@@ -263,7 +263,7 @@ export const toMutationInput = (
   rulesMatchPolicy: draft.rulesMatchPolicy,
   imageUrl: draft.imageUrl === "" ? null : draft.imageUrl,
   isPublished: draft.isPublished,
-  productIds: draft.type === "manual" ? draft.productIds : [],
+  productIds: draft.type === "manual" ? [...draft.productIds] : [],
   rules:
     draft.type === "smart"
       ? draft.rules.map((rule) => ({

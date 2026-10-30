@@ -24,6 +24,41 @@ export interface Product {
 
 export const LOW_STOCK_THRESHOLD = 5;
 
+/** Server caps: `ProductTagSchema` is 64 chars, and at most 20 tags. */
+export const MAX_TAGS = 20;
+export const MAX_TAG_LENGTH = 64;
+
+/**
+ * Editor tag input -> the array the procedure stores.
+ *
+ * The field is free text (`"summer, sale"`), so this trims each entry, drops the
+ * empty ones, and de-duplicates **case-insensitively** keeping the first
+ * spelling — the rule engine compares tags with `lower()`, so `Sale` and `sale`
+ * are the same tag and storing both would make every tag list and filter show a
+ * phantom duplicate. The cap is applied last; an over-long tag is kept rather
+ * than truncated, so the server rejects it visibly instead of the UI silently
+ * changing what the user typed.
+ */
+export const normalizeTags = (raw: string): string[] => {
+  const seen = new Set<string>();
+  const tags: string[] = [];
+
+  for (const part of raw.split(",")) {
+    const tag = part.trim();
+
+    if (tag === "") continue;
+
+    const key = tag.toLowerCase();
+
+    if (seen.has(key)) continue;
+
+    seen.add(key);
+    tags.push(tag);
+  }
+
+  return tags.slice(0, MAX_TAGS);
+};
+
 export const PRODUCT_STATUSES: readonly ProductStatus[] = [
   "active",
   "draft",

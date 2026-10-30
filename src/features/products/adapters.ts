@@ -6,6 +6,7 @@ import type {
 
 import type { EditorDraft } from "./components/form/editor";
 import type { Product } from "./model";
+import { normalizeTags } from "./model";
 
 /**
  * Boundary between the oRPC contract (TASK-2.2) and the feature UI.
@@ -74,6 +75,7 @@ export const toCreateProductInput = (
   return {
     title: draft.title.trim(),
     slug: draft.handle.trim() === "" ? undefined : draft.handle.trim(),
+    tags: normalizeTags(draft.tags),
     description: draft.description.trim() === "" ? null : draft.description,
     vendor: draft.vendor.trim() === "" ? null : draft.vendor.trim(),
     productType:

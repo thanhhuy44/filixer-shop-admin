@@ -10,6 +10,7 @@ import {
 
 import { AdminShell } from "@/features/shell/components/admin-shell";
 import { BackendErrorCard } from "@/features/shell/components/backend-error-card";
+import { ShellSkeleton } from "@/features/shell/components/shell-skeleton";
 import { resolveGuardState } from "@/features/shell/guard-state";
 import type { StaffRole } from "@/features/shell/nav";
 import { StaffProvider } from "@/features/shell/staff-context";
@@ -39,18 +40,6 @@ import { getRolePermissions } from "@/orpc/rbac";
  */
 
 const SIGN_IN_PATH = "/sign-in";
-
-const ShellSkeleton = (): ReactNode => (
-  <div
-    data-testid="shell-skeleton"
-    className="flex min-h-svh flex-col gap-3 p-6"
-    aria-busy="true"
-  >
-    <div className="h-10 w-full animate-pulse rounded-md bg-surface-raised" />
-    <div className="h-6 w-64 animate-pulse rounded-md bg-surface-raised" />
-    <div className="h-6 w-48 animate-pulse rounded-md bg-surface-raised" />
-  </div>
-);
 
 const AuthedContent = (): ReactNode => {
   const { t } = useLocale();
