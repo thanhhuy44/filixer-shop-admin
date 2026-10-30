@@ -922,4 +922,39 @@ describe("Collection CRUD Operations via Mocks", () => {
     findManySpy.mockRestore();
     executeSpy.mockRestore();
   });
+
+  it("escapes wildcard characters in listCollections q search query", async () => {
+    const client = createProcedureClient(listCollections, {
+      context: () => ({
+        user: mockUser,
+        staff: createMockStaff("owner"),
+        store: mockStore,
+      }),
+    });
+
+    let passedWhere: any;
+    const countSpy = vi.spyOn(db, "select").mockReturnValueOnce({
+      from: () => ({
+        where: async (w: any) => {
+          passedWhere = w;
+          return [{ count: 0 }];
+        },
+      }),
+    } as any);
+
+    const findManySpy = vi
+      .spyOn(db.query.collections, "findMany")
+      .mockResolvedValueOnce([]);
+
+    await client({ q: "100%_special" });
+
+    const pgDialect = new PgDialect();
+    const query = pgDialect.sqlToQuery(passedWhere);
+    expect(query.sql).toContain("LIKE lower($1) ESCAPE '\\'");
+    expect(query.sql).toContain("LIKE lower($2) ESCAPE '\\'");
+    expect(query.params).toEqual(["%100\\%\\_special%", "%100\\%\\_special%"]);
+
+    countSpy.mockRestore();
+    findManySpy.mockRestore();
+  });
 });

@@ -1,15 +1,5 @@
 import { ORPCError } from "@orpc/server";
-import {
-  and,
-  asc,
-  count,
-  desc,
-  eq,
-  ilike,
-  inArray,
-  or,
-  sql,
-} from "drizzle-orm";
+import { and, asc, count, desc, eq, inArray, or, sql } from "drizzle-orm";
 import type { SQL } from "drizzle-orm";
 
 import { db } from "@/db/index.ts";
@@ -175,9 +165,12 @@ export const listCollections = requireModule("collections")
 
     const trimmedQuery = q.trim();
     if (trimmedQuery) {
-      const pattern = `%${trimmedQuery}%`;
+      const pattern = `%${escapeLikePattern(trimmedQuery)}%`;
       conditions.push(
-        or(ilike(collections.title, pattern), ilike(collections.slug, pattern)),
+        or(
+          sql`lower(${collections.title}) LIKE lower(${pattern}) ESCAPE '\\'`,
+          sql`lower(${collections.slug}) LIKE lower(${pattern}) ESCAPE '\\'`,
+        ),
       );
     }
 
