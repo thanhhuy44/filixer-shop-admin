@@ -26,12 +26,31 @@ export type CollectionRuleRelation = z.infer<
   typeof CollectionRuleRelationSchema
 >;
 
-export const CollectionRuleInputSchema = z.object({
-  id: z.string().uuid().optional(),
-  column: CollectionRuleColumnSchema,
-  relation: CollectionRuleRelationSchema,
-  condition: z.string().min(1, "Condition is required"),
-});
+export const CollectionRuleInputSchema = z
+  .object({
+    id: z.string().uuid().optional(),
+    column: CollectionRuleColumnSchema,
+    relation: CollectionRuleRelationSchema,
+    condition: z.string().min(1, "Condition is required"),
+  })
+  .superRefine((val, ctx) => {
+    if (val.column === "price") {
+      const trimmed = val.condition.trim();
+      const num = Number(trimmed);
+      if (
+        trimmed === "" ||
+        Number.isNaN(num) ||
+        num < 0 ||
+        !Number.isFinite(num)
+      ) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          path: ["condition"],
+          message: "Price condition must be a non-negative number",
+        });
+      }
+    }
+  });
 export type CollectionRuleInput = z.infer<typeof CollectionRuleInputSchema>;
 
 export const CreateCollectionInputSchema = z.object({
@@ -96,6 +115,8 @@ export type ListCollectionsOutput = z.infer<typeof ListCollectionsOutputSchema>;
 
 export const GetCollectionInputSchema = z.object({
   id: z.string().uuid(),
+  page: z.number().int().min(1).default(1),
+  limit: z.number().int().min(1).max(100).default(50),
 });
 export type GetCollectionInput = z.infer<typeof GetCollectionInputSchema>;
 
@@ -131,7 +152,13 @@ export const CollectionDetailSchema = z.object({
       condition: z.string(),
     }),
   ),
-  products: z.array(CollectionProductItemSchema),
+  products: z.object({
+    items: z.array(CollectionProductItemSchema),
+    total: z.number().int(),
+    page: z.number().int(),
+    limit: z.number().int(),
+    totalPages: z.number().int(),
+  }),
 });
 export type CollectionDetail = z.infer<typeof CollectionDetailSchema>;
 

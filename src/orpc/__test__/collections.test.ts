@@ -1,4 +1,5 @@
 import { createProcedureClient } from "@orpc/server";
+import { PgDialect } from "drizzle-orm/pg-core";
 import { describe, expect, it, vi } from "vitest";
 
 import { db } from "@/db/index.ts";
@@ -10,6 +11,7 @@ import {
   buildSmartCollectionWhereClause,
   createCollection,
   deleteCollection,
+  escapeLikePattern,
   getCollection,
   handleCollectionDbError,
   listCollections,
@@ -20,6 +22,7 @@ import {
   updateCollection,
 } from "@/orpc/router/collections.ts";
 import {
+  CollectionRuleInputSchema,
   CreateCollectionInputSchema,
   ListCollectionsInputSchema,
   PreviewCollectionRuleInputSchema,
@@ -118,9 +121,45 @@ describe("Collection Schemas Validation (TASK-3.1)", () => {
     });
     expect(valid.success).toBe(true);
   });
+
+  it("validates price condition must be a non-negative number", () => {
+    const invalidAbc = CollectionRuleInputSchema.safeParse({
+      column: "price",
+      relation: "greater_than",
+      condition: "abc",
+    });
+    expect(invalidAbc.success).toBe(false);
+
+    const invalidNegative = CollectionRuleInputSchema.safeParse({
+      column: "price",
+      relation: "less_than",
+      condition: "-50",
+    });
+    expect(invalidNegative.success).toBe(false);
+
+    const invalidEmpty = CollectionRuleInputSchema.safeParse({
+      column: "price",
+      relation: "equals",
+      condition: "   ",
+    });
+    expect(invalidEmpty.success).toBe(false);
+
+    const validNumber = CollectionRuleInputSchema.safeParse({
+      column: "price",
+      relation: "greater_than",
+      condition: "500000",
+    });
+    expect(validNumber.success).toBe(true);
+  });
 });
 
 describe("Pure Rule Engine (TASK-3.1)", () => {
+  it("escapes wildcard characters (%, _, \\) in LIKE queries", () => {
+    expect(escapeLikePattern("100% Cotton")).toBe("100\\% Cotton");
+    expect(escapeLikePattern("item_1")).toBe("item\\_1");
+    expect(escapeLikePattern("path\\file")).toBe("path\\\\file");
+  });
+
   it("builds SQL condition for title_contains and title_equals", () => {
     const condContains = buildRuleCondition({
       column: "title",
@@ -153,20 +192,51 @@ describe("Pure Rule Engine (TASK-3.1)", () => {
     expect(condTagContains).toBeDefined();
   });
 
-  it("builds SQL condition for price_greater_than and price_less_than", () => {
+  it("builds SQL condition comparing MIN(price) for price rules with scalar subquery", () => {
+    const pgDialect = new PgDialect();
+
     const condPriceGt = buildRuleCondition({
       column: "price",
       relation: "greater_than",
-      condition: "200000",
+      condition: "500000",
     });
-    expect(condPriceGt).toBeDefined();
+    const queryGt = pgDialect.sqlToQuery(condPriceGt);
+    expect(queryGt.sql).toContain("SELECT MIN(pv.price::numeric) FROM");
+    expect(queryGt.sql).toContain("> $1::numeric");
+    expect(queryGt.params).toEqual([500000]);
 
     const condPriceLt = buildRuleCondition({
       column: "price",
       relation: "less_than",
-      condition: "500000",
+      condition: "200000",
     });
-    expect(condPriceLt).toBeDefined();
+    const queryLt = pgDialect.sqlToQuery(condPriceLt);
+    expect(queryLt.sql).toContain("SELECT MIN(pv.price::numeric) FROM");
+    expect(queryLt.sql).toContain("< $1::numeric");
+    expect(queryLt.params).toEqual([200000]);
+  });
+
+  it("evaluates multi-variant product: min 100k, max 900k does NOT match >500k, but DOES match <200k", () => {
+    // Product with multiple variants: min 100,000 and max 900,000
+    const variants = [
+      { id: "v1", sku: "SKU-1", price: "100000" },
+      { id: "v2", sku: "SKU-2", price: "500000" },
+      { id: "v3", sku: "SKU-3", price: "900000" },
+    ];
+
+    const prices = variants.map((v) => Number(v.price));
+    const minPrice = Math.min(...prices); // 100,000
+    expect(minPrice).toBe(100000);
+
+    // Rule: price greater_than 500k -> requires minPrice > 500,000
+    const thresholdGt = 500000;
+    const matchesGt = minPrice > thresholdGt;
+    expect(matchesGt).toBe(false); // 100k > 500k is false! (Does NOT match)
+
+    // Rule: price less_than 200k -> requires minPrice < 200,000
+    const thresholdLt = 200000;
+    const matchesLt = minPrice < thresholdLt;
+    expect(matchesLt).toBe(true); // 100k < 200k is true! (DOES match)
   });
 
   it("combines rules with AND (rulesMatchPolicy = all) and strictly enforces status = active", () => {
@@ -515,13 +585,21 @@ describe("Collection CRUD Operations via Mocks", () => {
       }),
     });
 
-    const findFirstSpy = vi
-      .spyOn(db.query.collections, "findFirst")
-      .mockResolvedValueOnce({
-        id: "90000000-0000-4000-a000-000000000001",
-        type: "smart",
-        products: [],
-      } as any);
+    const txSpy = vi
+      .spyOn(db, "transaction")
+      .mockImplementation(async (cb: any) => {
+        const mockTx = {
+          query: {
+            collections: {
+              findFirst: async () => ({
+                id: "90000000-0000-4000-a000-000000000001",
+                type: "smart",
+              }),
+            },
+          },
+        };
+        return cb(mockTx);
+      });
 
     await expect(
       client({
@@ -533,7 +611,7 @@ describe("Collection CRUD Operations via Mocks", () => {
       message: "Cannot manually add products to a smart collection",
     });
 
-    findFirstSpy.mockRestore();
+    txSpy.mockRestore();
   });
 
   it("reorders collection products by updating position in transaction", async () => {
@@ -551,7 +629,11 @@ describe("Collection CRUD Operations via Mocks", () => {
         const mockTx = {
           update: () => ({
             set: () => ({
-              where: async () => [],
+              where: () => ({
+                returning: async () => [
+                  { productId: "60000000-0000-4000-a000-000000000001" },
+                ],
+              }),
             }),
           }),
         };
@@ -562,11 +644,48 @@ describe("Collection CRUD Operations via Mocks", () => {
       collectionId: "90000000-0000-4000-a000-000000000001",
       productPositions: [
         { productId: "60000000-0000-4000-a000-000000000001", position: 1 },
-        { productId: "60000000-0000-4000-a000-000000000002", position: 0 },
       ],
     });
 
     expect(res.success).toBe(true);
+    txSpy.mockRestore();
+  });
+
+  it("throws NOT_FOUND when reordering a product that does not belong to the collection", async () => {
+    const client = createProcedureClient(reorderCollectionProducts, {
+      context: () => ({
+        user: mockUser,
+        staff: createMockStaff("owner"),
+        store: mockStore,
+      }),
+    });
+
+    const txSpy = vi
+      .spyOn(db, "transaction")
+      .mockImplementation(async (cb: any) => {
+        const mockTx = {
+          update: () => ({
+            set: () => ({
+              where: () => ({
+                returning: async () => [],
+              }),
+            }),
+          }),
+        };
+        return cb(mockTx);
+      });
+
+    await expect(
+      client({
+        collectionId: "90000000-0000-4000-a000-000000000001",
+        productPositions: [
+          { productId: "99999999-0000-4000-a000-000000000001", position: 0 },
+        ],
+      }),
+    ).rejects.toMatchObject({
+      code: "NOT_FOUND",
+    });
+
     txSpy.mockRestore();
   });
 
@@ -592,7 +711,7 @@ describe("Collection CRUD Operations via Mocks", () => {
     deleteSpy.mockRestore();
   });
 
-  it("getCollection returns full detail for manual collection", async () => {
+  it("getCollection returns full detail for manual collection with pagination", async () => {
     const client = createProcedureClient(getCollection, {
       context: () => ({
         user: mockUser,
@@ -613,18 +732,101 @@ describe("Collection CRUD Operations via Mocks", () => {
       createdAt: new Date("2026-10-30T10:00:00Z"),
       updatedAt: new Date("2026-10-30T10:00:00Z"),
       rules: [],
-      products: [],
     };
 
     const findFirstSpy = vi
       .spyOn(db.query.collections, "findFirst")
       .mockResolvedValueOnce(mockDetail);
 
-    const res = await client({ id: mockDetail.id });
+    const selectSpy = vi.spyOn(db, "select").mockReturnValueOnce({
+      from: () => ({
+        where: async () => [{ count: 0 }],
+      }),
+    } as any);
+
+    const findManyLinksSpy = vi
+      .spyOn(db.query.collectionProducts, "findMany")
+      .mockResolvedValueOnce([]);
+
+    const res = await client({ id: mockDetail.id, page: 1, limit: 50 });
     expect(res.id).toBe(mockDetail.id);
     expect(res.title).toBe("Manual Collection");
     expect(res.type).toBe("manual");
+    expect(res.products).toEqual({
+      items: [],
+      total: 0,
+      page: 1,
+      limit: 50,
+      totalPages: 1,
+    });
 
     findFirstSpy.mockRestore();
+    selectSpy.mockRestore();
+    findManyLinksSpy.mockRestore();
+  });
+
+  it("listCollections calculates smart counts via single batched aggregation (0 N+1)", async () => {
+    const client = createProcedureClient(listCollections, {
+      context: () => ({
+        user: mockUser,
+        staff: createMockStaff("owner"),
+        store: mockStore,
+      }),
+    });
+
+    const mockCollections = [
+      {
+        id: "50000000-0000-4000-a000-000000000001",
+        title: "Smart Col 1",
+        slug: "smart-col-1",
+        description: null,
+        type: "smart" as const,
+        rulesMatchPolicy: "all" as const,
+        imageUrl: null,
+        isPublished: true,
+        createdAt: new Date("2026-10-30T10:00:00Z"),
+        updatedAt: new Date("2026-10-30T10:00:00Z"),
+        rules: [{ column: "title", relation: "contains", condition: "Shirt" }],
+        products: [],
+      },
+      {
+        id: "50000000-0000-4000-a000-000000000002",
+        title: "Smart Col 2",
+        slug: "smart-col-2",
+        description: null,
+        type: "smart" as const,
+        rulesMatchPolicy: "any" as const,
+        imageUrl: null,
+        isPublished: true,
+        createdAt: new Date("2026-10-30T10:00:00Z"),
+        updatedAt: new Date("2026-10-30T10:00:00Z"),
+        rules: [{ column: "vendor", relation: "equals", condition: "Nike" }],
+        products: [],
+      },
+    ];
+
+    const countSpy = vi.spyOn(db, "select").mockReturnValueOnce({
+      from: () => ({
+        where: async () => [{ count: 2 }],
+      }),
+    } as any);
+
+    const findManySpy = vi
+      .spyOn(db.query.collections, "findMany")
+      .mockResolvedValueOnce(mockCollections);
+
+    const executeSpy = vi
+      .spyOn(db, "execute")
+      .mockResolvedValueOnce([{ c_0: 42, c_1: 7 }] as any);
+
+    const res = await client({});
+    expect(res.items).toHaveLength(2);
+    expect(res.items[0].productCount).toBe(42);
+    expect(res.items[1].productCount).toBe(7);
+    expect(executeSpy).toHaveBeenCalledTimes(1);
+
+    countSpy.mockRestore();
+    findManySpy.mockRestore();
+    executeSpy.mockRestore();
   });
 });

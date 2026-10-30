@@ -60,6 +60,7 @@ export const CreateProductInputSchema = z.object({
   vendor: z.string().optional().nullable(),
   productType: z.string().optional().nullable(),
   status: ProductStatusSchema.default("draft"),
+  tags: z.array(z.string()).optional(),
   options: z.array(ProductOptionInputSchema).default([]),
   variants: z
     .array(ProductVariantInputSchema)
@@ -80,6 +81,7 @@ export const UpdateProductInputSchema = z.object({
   vendor: z.string().optional().nullable(),
   productType: z.string().optional().nullable(),
   status: ProductStatusSchema.optional(),
+  tags: z.array(z.string()).optional(),
   options: z.array(ProductOptionInputSchema).optional(),
   variants: z
     .array(ProductVariantInputSchema)
@@ -113,6 +115,7 @@ export const ProductListItemSchema = z.object({
   category: z.string(),
   vendor: z.string().nullable().optional(),
   productType: z.string().nullable().optional(),
+  tags: z.array(z.string()).optional(),
   thumbnailUrl: z.string().nullable().optional(),
   updatedAt: z.string(),
   createdAt: z.string(),
@@ -141,6 +144,7 @@ export const ProductDetailSchema = z.object({
   description: z.string().nullable().optional(),
   vendor: z.string().nullable().optional(),
   productType: z.string().nullable().optional(),
+  tags: z.array(z.string()).default([]),
   status: ProductStatusSchema,
   createdAt: z.string(),
   updatedAt: z.string(),
@@ -251,7 +255,7 @@ export const GeneratePresignedUrlInputSchema = z.object({
     .int()
     .max(10 * 1024 * 1024, "Max image size is 10MB"),
   scope: z.enum(["product", "collection"]).default("product"),
-  entityId: z.string().optional(),
+  entityId: z.string().uuid().optional(),
 });
 export type GeneratePresignedUrlInput = z.infer<
   typeof GeneratePresignedUrlInputSchema

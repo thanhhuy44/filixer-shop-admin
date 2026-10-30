@@ -80,6 +80,9 @@ export const handleCollectionDbError = (error: unknown): never => {
   throw error;
 };
 
+export const escapeLikePattern = (str: string): string =>
+  str.replace(/([%_\\])/g, "\\$1");
+
 /**
  * Pure Rule Engine translator: maps a single collection rule to a Drizzle SQL condition.
  */
@@ -89,7 +92,7 @@ export const buildRuleCondition = (rule: CollectionRuleInput): SQL => {
   switch (rule.column) {
     case "title": {
       if (rule.relation === "equals") {
-        return ilike(products.title, cond);
+        return sql`lower(${products.title}) = lower(${cond})`;
       }
       if (rule.relation === "greater_than") {
         return sql`lower(${products.title}) > lower(${cond})`;
@@ -97,12 +100,13 @@ export const buildRuleCondition = (rule: CollectionRuleInput): SQL => {
       if (rule.relation === "less_than") {
         return sql`lower(${products.title}) < lower(${cond})`;
       }
-      return ilike(products.title, `%${cond}%`);
+      const pattern = `%${escapeLikePattern(cond)}%`;
+      return sql`lower(${products.title}) LIKE lower(${pattern}) ESCAPE '\\'`;
     }
 
     case "vendor": {
       if (rule.relation === "equals") {
-        return ilike(products.vendor, cond);
+        return sql`lower(${products.vendor}) = lower(${cond})`;
       }
       if (rule.relation === "greater_than") {
         return sql`lower(${products.vendor}) > lower(${cond})`;
@@ -110,7 +114,8 @@ export const buildRuleCondition = (rule: CollectionRuleInput): SQL => {
       if (rule.relation === "less_than") {
         return sql`lower(${products.vendor}) < lower(${cond})`;
       }
-      return ilike(products.vendor, `%${cond}%`);
+      const pattern = `%${escapeLikePattern(cond)}%`;
+      return sql`lower(${products.vendor}) LIKE lower(${pattern}) ESCAPE '\\'`;
     }
 
     case "tag": {
@@ -123,39 +128,28 @@ export const buildRuleCondition = (rule: CollectionRuleInput): SQL => {
       if (rule.relation === "less_than") {
         return sql`EXISTS (SELECT 1 FROM unnest(${products.tags}) AS t WHERE lower(t) < lower(${cond}))`;
       }
-      const pattern = `%${cond}%`;
-      return sql`EXISTS (SELECT 1 FROM unnest(${products.tags}) AS t WHERE lower(t) LIKE lower(${pattern}))`;
+      const pattern = `%${escapeLikePattern(cond)}%`;
+      return sql`EXISTS (SELECT 1 FROM unnest(${products.tags}) AS t WHERE lower(t) LIKE lower(${pattern}) ESCAPE '\\')`;
     }
 
     case "price": {
-      const numericPrice = Number(cond) || 0;
+      const numericPrice = Number(cond);
+      const minPriceSubquery = sql`(
+        SELECT MIN(pv.price::numeric) FROM ${productVariants} pv
+        WHERE pv.product_id = ${products.id}
+      )`;
+
       if (rule.relation === "greater_than") {
-        return sql`EXISTS (
-          SELECT 1 FROM ${productVariants} pv
-          WHERE pv.product_id = ${products.id}
-          AND pv.price::numeric > ${numericPrice}::numeric
-        )`;
+        return sql`${minPriceSubquery} > ${numericPrice}::numeric`;
       }
       if (rule.relation === "less_than") {
-        return sql`EXISTS (
-          SELECT 1 FROM ${productVariants} pv
-          WHERE pv.product_id = ${products.id}
-          AND pv.price::numeric < ${numericPrice}::numeric
-        )`;
+        return sql`${minPriceSubquery} < ${numericPrice}::numeric`;
       }
       if (rule.relation === "contains") {
-        const pattern = `%${cond}%`;
-        return sql`EXISTS (
-          SELECT 1 FROM ${productVariants} pv
-          WHERE pv.product_id = ${products.id}
-          AND pv.price::text LIKE ${pattern}
-        )`;
+        const pattern = `%${escapeLikePattern(cond)}%`;
+        return sql`${minPriceSubquery}::text LIKE ${pattern} ESCAPE '\\'`;
       }
-      return sql`EXISTS (
-        SELECT 1 FROM ${productVariants} pv
-        WHERE pv.product_id = ${products.id}
-        AND pv.price::numeric = ${numericPrice}::numeric
-      )`;
+      return sql`${minPriceSubquery} = ${numericPrice}::numeric`;
     }
 
     default:
@@ -230,39 +224,51 @@ export const listCollections = requireModule("collections")
       },
     });
 
-    const items = await Promise.all(
-      records.map(async (col) => {
-        let productCount = 0;
-        if (col.type === "manual") {
-          productCount = col.products.length;
-        } else {
-          // Smart collection: evaluate rules count on active products
-          const smartWhere = buildSmartCollectionWhereClause(
-            col.rules,
-            col.rulesMatchPolicy,
-          );
-          const smartCountList = await db
-            .select({ count: count() })
-            .from(products)
-            .where(smartWhere);
-          productCount = Number(smartCountList[0]?.count ?? 0);
-        }
+    const smartCols = records.filter((r) => r.type === "smart");
+    const smartCountsMap = new Map<string, number>();
 
-        return {
-          id: col.id,
-          title: col.title,
-          slug: col.slug,
-          description: col.description ?? null,
-          type: col.type,
-          rulesMatchPolicy: col.rulesMatchPolicy,
-          imageUrl: col.imageUrl ?? null,
-          isPublished: col.isPublished,
-          productCount,
-          createdAt: col.createdAt.toISOString(),
-          updatedAt: col.updatedAt.toISOString(),
-        };
-      }),
-    );
+    if (smartCols.length > 0) {
+      const countFields = smartCols.map((col, idx) => {
+        const smartWhere = buildSmartCollectionWhereClause(
+          col.rules,
+          col.rulesMatchPolicy,
+        );
+        return sql`count(*) FILTER (WHERE ${smartWhere})::int AS ${sql.identifier(`c_${idx}`)}`;
+      });
+
+      const countsResult = await db.execute<{ [key: string]: number }>(
+        sql`SELECT ${sql.join(countFields, sql`, `)} FROM ${products}`,
+      );
+
+      const row =
+        (countsResult as unknown as Array<Record<string, number>>)[0] ?? {};
+      smartCols.forEach((col, idx) => {
+        smartCountsMap.set(col.id, Number(row[`c_${idx}`] ?? 0));
+      });
+    }
+
+    const items = records.map((col) => {
+      let productCount = 0;
+      if (col.type === "manual") {
+        productCount = col.products.length;
+      } else {
+        productCount = smartCountsMap.get(col.id) ?? 0;
+      }
+
+      return {
+        id: col.id,
+        title: col.title,
+        slug: col.slug,
+        description: col.description ?? null,
+        type: col.type,
+        rulesMatchPolicy: col.rulesMatchPolicy,
+        imageUrl: col.imageUrl ?? null,
+        isPublished: col.isPublished,
+        productCount,
+        createdAt: col.createdAt.toISOString(),
+        updatedAt: col.updatedAt.toISOString(),
+      };
+    });
 
     return {
       items,
@@ -277,23 +283,13 @@ export const getCollection = requireModule("collections")
   .input(GetCollectionInputSchema)
   .output(CollectionDetailSchema)
   .handler(async ({ input }) => {
+    const { id, page, limit } = input;
+    const offset = (page - 1) * limit;
+
     const col = await db.query.collections.findFirst({
-      where: eq(collections.id, input.id),
+      where: eq(collections.id, id),
       with: {
         rules: true,
-        products: {
-          orderBy: [asc(collectionProducts.position)],
-          with: {
-            product: {
-              with: {
-                variants: true,
-                media: {
-                  orderBy: [asc(productMedia.position)],
-                },
-              },
-            },
-          },
-        },
       },
     });
 
@@ -307,8 +303,31 @@ export const getCollection = requireModule("collections")
     let productCount = 0;
 
     if (col.type === "manual") {
-      productCount = col.products.length;
-      productItems = col.products.map((cp) => {
+      const countResult = await db
+        .select({ count: count() })
+        .from(collectionProducts)
+        .where(eq(collectionProducts.collectionId, id));
+
+      productCount = Number(countResult[0]?.count ?? 0);
+
+      const manualLinks = await db.query.collectionProducts.findMany({
+        where: eq(collectionProducts.collectionId, id),
+        orderBy: [asc(collectionProducts.position)],
+        limit,
+        offset,
+        with: {
+          product: {
+            with: {
+              variants: true,
+              media: {
+                orderBy: [asc(productMedia.position)],
+              },
+            },
+          },
+        },
+      });
+
+      productItems = manualLinks.map((cp) => {
         const prod = cp.product;
         const variants = prod.variants;
         const prices = variants.map((v) => Number(v.price));
@@ -344,6 +363,8 @@ export const getCollection = requireModule("collections")
       const matchedProducts = await db.query.products.findMany({
         where: smartWhere,
         orderBy: [desc(products.updatedAt)],
+        limit,
+        offset,
         with: {
           variants: true,
           media: {
@@ -368,10 +389,12 @@ export const getCollection = requireModule("collections")
           priceMin,
           priceMax,
           thumbnailUrl,
-          position: idx,
+          position: offset + idx,
         };
       });
     }
+
+    const totalPages = Math.ceil(productCount / limit) || 1;
 
     return {
       id: col.id,
@@ -391,7 +414,13 @@ export const getCollection = requireModule("collections")
         relation: r.relation,
         condition: r.condition,
       })),
-      products: productItems,
+      products: {
+        items: productItems,
+        total: productCount,
+        page,
+        limit,
+        totalPages,
+      },
     };
   });
 
@@ -509,6 +538,26 @@ export const updateCollection = requireCatalogWrite
         }
         const updatedCollection = updatedList[0];
 
+        // Cleanup old type relationships if collection type was switched
+        if (
+          input.type === "manual" &&
+          existing.type !== "manual" &&
+          input.rules === undefined
+        ) {
+          await tx
+            .delete(collectionRules)
+            .where(eq(collectionRules.collectionId, input.id));
+        }
+        if (
+          input.type === "smart" &&
+          existing.type !== "smart" &&
+          input.productIds === undefined
+        ) {
+          await tx
+            .delete(collectionProducts)
+            .where(eq(collectionProducts.collectionId, input.id));
+        }
+
         // Update rules if provided
         if (input.rules !== undefined) {
           await tx
@@ -592,38 +641,51 @@ export const deleteCollection = requireCatalogWrite
 export const addCollectionProducts = requireCatalogWrite
   .input(AddCollectionProductsInputSchema)
   .handler(async ({ input }) => {
-    const col = await db.query.collections.findFirst({
-      where: eq(collections.id, input.collectionId),
-      with: { products: true },
-    });
-
-    if (!col) {
-      throw new ORPCError("NOT_FOUND", { message: "Collection not found" });
-    }
-
-    if (col.type !== "manual") {
-      throw new ORPCError("BAD_REQUEST", {
-        message: "Cannot manually add products to a smart collection",
+    return await db.transaction(async (tx) => {
+      const col = await tx.query.collections.findFirst({
+        where: eq(collections.id, input.collectionId),
       });
-    }
 
-    const existingProductIds = new Set(col.products.map((p) => p.productId));
-    const toInsert = input.productIds.filter(
-      (id) => !existingProductIds.has(id),
-    );
+      if (!col) {
+        throw new ORPCError("NOT_FOUND", { message: "Collection not found" });
+      }
 
-    if (toInsert.length > 0) {
-      let startPos = col.products.length;
-      await db.insert(collectionProducts).values(
-        toInsert.map((pId) => ({
-          collectionId: input.collectionId,
-          productId: pId,
-          position: startPos++,
-        })),
+      if (col.type !== "manual") {
+        throw new ORPCError("BAD_REQUEST", {
+          message: "Cannot manually add products to a smart collection",
+        });
+      }
+
+      const existingLinks = await tx
+        .select({
+          productId: collectionProducts.productId,
+          position: collectionProducts.position,
+        })
+        .from(collectionProducts)
+        .where(eq(collectionProducts.collectionId, input.collectionId));
+
+      const existingProductIds = new Set(existingLinks.map((p) => p.productId));
+      const toInsert = input.productIds.filter(
+        (id) => !existingProductIds.has(id),
       );
-    }
 
-    return { success: true, addedCount: toInsert.length };
+      if (toInsert.length > 0) {
+        const maxPos = existingLinks.reduce(
+          (max, l) => Math.max(max, l.position),
+          -1,
+        );
+        let startPos = maxPos + 1;
+        await tx.insert(collectionProducts).values(
+          toInsert.map((pId) => ({
+            collectionId: input.collectionId,
+            productId: pId,
+            position: startPos++,
+          })),
+        );
+      }
+
+      return { success: true, addedCount: toInsert.length };
+    });
   });
 
 export const removeCollectionProducts = requireCatalogWrite
@@ -646,7 +708,7 @@ export const reorderCollectionProducts = requireCatalogWrite
   .handler(async ({ input }) => {
     await db.transaction(async (tx) => {
       for (const item of input.productPositions) {
-        await tx
+        const updated = await tx
           .update(collectionProducts)
           .set({ position: item.position })
           .where(
@@ -654,7 +716,14 @@ export const reorderCollectionProducts = requireCatalogWrite
               eq(collectionProducts.collectionId, input.collectionId),
               eq(collectionProducts.productId, item.productId),
             ),
-          );
+          )
+          .returning();
+
+        if (updated.length === 0) {
+          throw new ORPCError("NOT_FOUND", {
+            message: `Product ${item.productId} is not part of collection ${input.collectionId}`,
+          });
+        }
       }
     });
 

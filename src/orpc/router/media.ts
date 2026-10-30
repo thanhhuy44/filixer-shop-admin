@@ -30,8 +30,10 @@ export const buildUploadPolicy = ({
     .replace(/\.\.+/g, "_")
     .replace(/[^a-zA-Z0-9._-]/g, "_");
   const folder = scope === "collection" ? "collections" : "products";
-  const targetId = entityId ?? productId;
-  const key = `${folder}/${targetId}/${crypto.randomUUID()}-${sanitizedFilename}`;
+  const rawTargetId =
+    entityId ?? (scope === "collection" ? "general" : productId);
+  const safeTargetId = rawTargetId.replace(/[^a-zA-Z0-9_-]/g, "_");
+  const key = `${folder}/${safeTargetId}/${crypto.randomUUID()}-${sanitizedFilename}`;
 
   return {
     Key: key,
