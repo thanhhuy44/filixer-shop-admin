@@ -158,7 +158,7 @@ The Shop Admin application empowers store operators, inventory clerks, fulfillme
 - **Status**: **DONE (2026-10-30)**. Merged to `nightly/2026-10-30` as `ce07c93`.
 - **Prerequisites**: Phase 2 completed.
 - **Deliverables**:
-  - Drizzle tables: `collections`, `collection_products`, `collection_rules` with forward-only migration `drizzle/0005_bouncy_wolfsbane.sql`.
+  - Drizzle tables: `collections`, `collection_products`, `collection_rules` with forward-only migration `drizzle/0005_dizzy_iron_lad.sql`.
   - oRPC procedures: `listCollections` (with dynamic `productCount`), `getCollection`, `createCollection`, `updateCollection`, `deleteCollection`, `previewCollectionRule`, `addCollectionProducts`, `removeCollectionProducts`, `reorderCollectionProducts`.
   - RBAC: Marketing role restricted to Read Only (`collections:read` without `collections:write`), mutations restricted to Owner and Manager.
   - Feature UI: `src/features/collections/` adhering to flat-route convention (`_authed.admin.collections.tsx`, `_authed.admin.collections_.new.tsx`, `_authed.admin.collections_.$collectionId.tsx`), 40px table row density, design tokens (no raw palette classes), interactive rule builder with live active product preview count, and manual product picker dialog.

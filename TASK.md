@@ -501,13 +501,13 @@
 - **Dependencies**: Phase 2
 - **Files**:
   - Modify: `src/db/schema.ts`, `src/orpc/router/index.ts`, `src/orpc/rbac.ts`
-  - Create: `drizzle/0005_bouncy_wolfsbane.sql`, `src/orpc/schema/collection.ts`, `src/orpc/router/collections.ts`, `src/orpc/__test__/collections.test.ts`
+  - Create: `drizzle/0005_dizzy_iron_lad.sql`, `src/orpc/schema/collection.ts`, `src/orpc/router/collections.ts`, `src/orpc/__test__/collections.test.ts`
 - **Description**: Define tables `collections`, `collection_products`, `collection_rules`. Implement oRPC procedures for manual collections, automated rule evaluation, and preview:
   - **Database Schema**:
     - `collections`: `id` (UUID PK defaultRandom()), `title` (text not null), `slug` (text not null unique), `description` (text), `type` (`manual`, `smart` enum), `rules_match_policy` (`all`, `any` enum), `image_url` (text), `is_published` (boolean default true), timestamps `defaultNow()`.
     - `collection_rules`: `id` (UUID PK defaultRandom()), `collection_id` (FK -> `collections.id` onDelete cascade), `column` (`tag`, `price`, `vendor`, `title` enum), `relation` (`equals`, `contains`, `greater_than`, `less_than` enum), `condition` (text not null), timestamps `defaultNow()`.
     - `collection_products`: `collection_id` (FK -> `collections.id` onDelete cascade), `product_id` (FK -> `products.id` onDelete cascade), `position` (int not null default 0), timestamps `defaultNow()`. Composite PK `(collection_id, product_id)`.
-  - **Migration `0005_bouncy_wolfsbane.sql`**: Generated forward-only migration via `bun run db:generate`, keeping `0000` through `0004` byte-identical.
+  - **Migration `0005_dizzy_iron_lad.sql`**: Generated forward-only migration via `bun run db:generate`, keeping `0000` through `0004` byte-identical.
   - **RBAC Alignment (BRD Authoritative)**: Removed `collections:write` from `marketing` role in `src/orpc/rbac.ts`; retained `collections:read`. Mutations (`createCollection`, `updateCollection`, `deleteCollection`, manual item management) strictly restricted to `owner` and `manager` (`canMutateCatalog` / `canMutateCollections`). Fulfillment rejected with `FORBIDDEN` across all collection procedures. Unit tests assert marketing mutation rejection.
   - **Rule Engine & Procedures**:
     - `listCollections`: pagination (`page`, `limit`), `q` search on title/slug, `type` filter, `isPublished` filter. Returns `{ items: CollectionListItem[], total, page, limit }` with dynamic `productCount`.
@@ -525,7 +525,7 @@
 - **Gate**: `bun run test src/orpc/__test__/collections.test.ts && bun run verify` (Exit code: 0).
 - **Verification Evidence (2026-10-30)**:
   - PR #45 merged into `nightly/2026-10-30` as `20b7487`.
-  - Migration generated as `drizzle/0005_bouncy_wolfsbane.sql` (migrations `0000`–`0004` byte-identical).
+  - Migration generated as `drizzle/0005_dizzy_iron_lad.sql` (migrations `0000`–`0004` byte-identical).
   - RBAC matrix updated: marketing restricted to read-only on collections (`collections:read`), fulfillment denied with `FORBIDDEN`.
   - Gate: `bunx tsc --noEmit` (Exit 0), `bun run verify` (Exit 0, 26 files / 232 tests passed), `bun run ui:gate` (Exit 0, 18 files / 126 tests passed).
 
