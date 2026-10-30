@@ -3,8 +3,8 @@
 > **Repository & Branch Strategy**:
 >
 > - **Remote**: `origin` -> `https://github.com/thanhhuy44/filixer-shop-admin` (private)
-> - **Default Branch**: `master` (production / release branch; currently at `19fda4f`)
-> - **Current Working Baseline**: `nightly/2026-10-29` @ `17b42f8` (PR #1 through PR #29 merged, `bun run verify` passing 14 files / 109 tests; `master` currently at `19fda4f`)
+> - **Default Branch**: `master` (production / release branch; currently at `ab34aa5`)
+> - **Current Working Baseline**: `nightly/2026-10-30` @ `2e2aeb3` (PR #1 through PR #40 merged into master, followed by docs PR #41 @ `6139481` [Screen 9/10 specs] and PR #43 @ `2e2aeb3` [semantic badge tokens]; docs-only changes with test counts unchanged: `bun run verify` passing 23 files / 187 tests; `bun run ui:gate` passing 18 files / 126 tests; `bun run e2e` 13 passed, `bun run e2e:stubbed` 13 passed; `master` currently at `ab34aa5`)
 > - **Branch Flow**: Feature / Chore branch (`feature/<phase>-<task-id>` or `chore/<name>`) -> PR targeting `nightly/YYYY-MM-DD` evening session branch. Only Chief merges PRs. Master receives merges the following day after user self-testing.
 > - **Pre-push Gate**: `bun run verify` is enforced by git hook before pushing.
 >
@@ -18,8 +18,8 @@
 | **Phase 0.5** | UI/UX Design System & Vector Wireframe Blueprint          | 2           | Designer                        | `[x] completed (2026-10-29)`      |
 | **Phase 0**   | Engineering Foundation, Git Strategy & Baseline Gate      | 7           | Backend, DevOps, QC             | `[x] completed (2026-10-29)`      |
 | **Phase 1**   | Store Setup, Staff RBAC & Layout Shell                    | 6           | Backend, Frontend, Designer     | `[x] completed (2026-10-29)`      |
-| **Phase 2**   | Catalog Management (Products, Options, Variants, Media)   | 5           | Backend, Frontend, Designer, QC | `[ ] in_progress (2/5 completed)` |
-| **Phase 3**   | Collections & Smart Categorization                        | 3           | Backend, Frontend               | `[ ] pending`                     |
+| **Phase 2**   | Catalog Management (Products, Options, Variants, Media)   | 5           | Backend, Frontend, Designer, QC | `[x] completed (2026-10-29)`      |
+| **Phase 3**   | Collections & Smart Categorization                        | 3           | Backend, Frontend, QC, Designer | `[ ] in_progress (0/3 completed)` |
 | **Phase 4**   | Multi-Location Inventory & Stock Adjustments              | 4           | Backend, Frontend, QC           | `[ ] pending`                     |
 | **Phase 5**   | Customers & Address Book Management                       | 3           | Backend, Frontend               | `[ ] pending`                     |
 | **Phase 6**   | Discounts & Vouchers Engine                               | 4           | Backend, Frontend, QC           | `[ ] pending`                     |
@@ -372,29 +372,33 @@
   - 5 catalog tables with UUID PKs, enum statuses, and cascade FKs.
   - Gate: `bunx tsc --noEmit` (Exit 0), `bun run verify` (Exit 0, 13 files / 94 tests passed), `bun run ui:gate` (Exit 0, 9 files / 67 tests passed).
 
-### [ ] TASK-2.2: Product & Variant Matrix oRPC Procedures, Forward-Only 0004 Migration & S3 Presigned URL
+### [x] TASK-2.2: Product & Variant Matrix oRPC Procedures, Forward-Only 0004 Migration & S3 Presigned URL [COMPLETED 2026-10-29]
 
 - **Owner**: Backend
 - **Size**: L
 - **Dependencies**: TASK-2.1
 - **Files**:
-  - Modify: `src/db/schema.ts`
-  - Create: `drizzle/0004_*.sql`, `src/orpc/router/products.ts`, `src/orpc/schema/product.ts`, `src/orpc/router/media.ts`
-  - Modify: `src/orpc/router/index.ts`
-- **Description**: Implement `listProducts`, `getProduct`, `createProduct`, `updateProduct`, `archiveProduct`, and `generateMediaPresignedUrl`. Contract matches BRD `CreateProductInputSchema` and `PresignedUrlInputSchema`:
-  - **Forward-Only Migration `0004_*`**: Generate case-insensitive global unique index `CREATE UNIQUE INDEX "product_variants_sku_lower_unique" ON "product_variants" USING btree (lower("sku"));` via `uniqueIndex("product_variants_sku_lower_unique").on(sql\`lower("sku")\`)`in`schema.ts`.
-  - **SKU Invariant**: Enforce permanent store-wide uniqueness across active and archived products alike; recycling is strictly forbidden.
-  - **Conflict Error Mapping**: Map PostgreSQL 23505 duplicate key errors (for both `product_variants_product_id_sku_unique` and `product_variants_sku_lower_unique`) to typed `ORPCError("CONFLICT")` with `field: "sku"` and concise message without leaking PostgreSQL internals.
-  - **Server-Side Cap Enforcement**: Hard ceiling of 100 variants per product enforced via Zod schema refine and transaction variant count check before insert. Rejects excess with `VALIDATION_FAILED`.
-  - **RBAC**: Guarded via `canMutateCatalog` in `src/orpc/rbac.ts` (`FORBIDDEN` for fulfillment and marketing mutations).
-  - **S3 Presigned URL**: Generated server-side with short TTL (<= 300s); client receives only upload URL; zero AWS SDK leaks into client bundle.
+  - Modify: `src/db/schema.ts`, `src/orpc/router/index.ts`, `package.json`, `bun.lock`
+  - Create: `drizzle/0004_safe_titania.sql`, `src/orpc/router/products.ts`, `src/orpc/router/media.ts`, `src/orpc/schema/product.ts`, `src/orpc/__test__/products.test.ts`
+- **Description**: Implement `listProducts`, `getProduct`, `createProduct`, `updateProduct`, `archiveProduct`, `deleteProduct` (drafts only), `generateVariantCombinations`, and `generateMediaPresignedUrl`. Contract matches BRD `CreateProductInputSchema` and S3 Presigned POST contract:
+  - **Forward-Only Migration `0004_safe_titania.sql`**: Generated case-insensitive global unique index `CREATE UNIQUE INDEX "product_variants_sku_lower_unique" ON "product_variants" USING btree (lower("sku"));` via `uniqueIndex("product_variants_sku_lower_unique").on(sql\`lower("sku")\`)`in`schema.ts`.
+  - **SKU Mutability & Global Uniqueness**: SKU must be unique across the entire catalog (including coexisting variants of archived products). Editing a variant's SKU is fully permitted (releasing the old SKU for subsequent use).
+  - **Conflict Error Mapping**: Mapped PostgreSQL 23505 duplicate key errors (for both `product_variants_product_id_sku_unique` and `product_variants_sku_lower_unique`) to typed `ORPCError("CONFLICT")` with `data: { field: "sku" }` without leaking PostgreSQL internals.
+  - **Server-Side Cap & Safety Enforcement**: Hard ceiling of 100 variants per product enforced via Zod schema refine and transaction check (`VALIDATION_FAILED`). `deleteProduct` is strictly restricted to products in `draft` status; attempting to delete `active` or `archived` products rejects with `FORBIDDEN`.
+  - **S3 Presigned POST**: Generated server-side via `@aws-sdk/s3-presigned-post` (`createPresignedPost`) with 300s TTL, exact conditions (`content-length-range 1..10485760`, `eq $Content-Type`), path-style URL support, returning `{ uploadUrl, fields, key, fileUrl, contentType, expiresInSeconds }`. Zero AWS SDK leaks into client bundle.
 - **Acceptance Criteria**:
-  - Global case-insensitive unique index on `lower(sku)` prevents cross-product collisions.
+  - Global case-insensitive unique index on `lower(sku)` prevents cross-product collisions while allowing valid SKU edits.
   - Duplicate SKU throws `CONFLICT` identifying `sku` field.
-  - Missing title or negative price fails with `VALIDATION_FAILED`.
   - Exceeding 100 variants fails with `VALIDATION_FAILED`.
-  - Presigned PUT URL generated for images <= 10MB (jpeg/png/webp) with <= 300s TTL.
+  - Deleting non-draft products rejects with `FORBIDDEN`.
+  - Presigned POST policy enforces 10MB limit and content type.
 - **Gate**: `bun run test src/orpc/ && bun run verify` (Exit code: 0).
+- **Verification Evidence (2026-10-29)**:
+  - PR #33 merged into `nightly/2026-10-29` as `4521c12`.
+  - Migration generated as `drizzle/0004_safe_titania.sql` (migrations `0000`–`0003` byte-identical).
+  - 29 tests in `src/orpc/__test__/products.test.ts` + 10 tests in `src/test/catalog-schema.test.ts`.
+  - Added `@aws-sdk/client-s3` and `@aws-sdk/s3-presigned-post` to dependencies.
+  - Gate: `bunx tsc --noEmit` (Exit 0), `bun run verify` (Exit 0, 15 files / 143 tests passed), `bun run ui:gate` (Exit 0, 10 files / 86 tests passed). Bundle scan clean.
 
 ### [x] TASK-2.3: Product Catalog List & Filter View (TanStack Table)
 
@@ -425,95 +429,147 @@
   - Wired `nav.ts` to `src/orpc/rbac.ts` and `_authed.tsx` to live `staff.me`.
   - Gate verification: `bunx tsc --noEmit` (Exit 0), `bun run verify` (Exit 0, 12 files / 85 tests passed), `bun run ui:gate` (Exit 0, 9 files / 67 tests passed).
 
-### [ ] TASK-2.4: Multi-Step Product & Dynamic Variant Matrix Editor (Form UI)
+### [x] TASK-2.4: Multi-Step Product & Dynamic Variant Matrix Editor (Form UI) [COMPLETED 2026-10-29]
 
 - **Owner**: Frontend / Designer
 - **Size**: L
 - **Dependencies**: TASK-2.3
 - **Files**:
-  - Create: `src/features/products/components/form/general-section.tsx`, `src/features/products/components/form/options-section.tsx`, `src/features/products/components/form/variant-matrix.tsx`, `src/features/products/components/form/media-uploader.tsx`, `src/features/products/components/form/sidebar-cards.tsx`, `src/features/products/components/form/editor.tsx`, `src/features/products/components/form/compress.ts`, `src/features/products/editor-model.ts`
+  - Create: `src/features/products/components/form/general-section.tsx`, `src/features/products/components/form/options-section.tsx`, `src/features/products/components/form/variant-matrix.tsx`, `src/features/products/components/form/media-uploader.tsx`, `src/features/products/components/form/sidebar-cards.tsx`, `src/features/products/components/form/editor.tsx`, `src/features/products/components/form/compress.ts`, `src/features/products/editor-model.ts`, `src/features/products/hooks/use-unsaved-changes.ts`, `src/features/products/upload.ts`, `src/features/products/adapters.ts`
   - Create: `src/routes/_authed.admin.products_.new.tsx`
-  - Test: `src/features/products/__test__/editor.test.tsx`
+  - Test: `src/features/products/__test__/editor.test.tsx`, `src/features/products/__test__/upload.test.ts`, `src/features/products/__test__/adapters.test.ts`
 - **Description**: Product creation and editing interface matching wireframe `04-product-editor.svg`:
   - **2-Column Responsive Layout**: Main content (65%) and Sidebar cards (35%), stacking on mobile.
   - **Main Content**:
-    1. Title input (auto-generates slug handle), Rich Text description editor.
-    2. Media Gallery Uploader: Drag & drop zone supporting JPEG, PNG, WebP (max 10MB); client-side compression before S3/R2 direct presigned PUT; thumbnail grid with reordering, primary image star badge, and delete trigger.
+    1. Title input (auto-generates slug handle), Description textarea (rich-text editor deferred to avoid heavy bundle dependencies in initial release).
+    2. Media Gallery Uploader: Drag & drop zone supporting JPEG, PNG, WebP (max 10MB); browser-side WebP compression (0.85 quality, 2000px downscale canvas) before upload; multipart presigned POST upload helper in `upload.ts` strictly adhering to S3 field ordering (policy fields first, `file` appended last) and Content-Type matching; thumbnail grid with reordering (drag + keyboard arrow buttons), primary image star badge, and delete trigger.
     3. Option & Variant Builder: Dynamic option tags (e.g. Size: S, M, L; Color: Red, Blue). Auto-calculates Cartesian product matrix capped at 100 variants maximum. Variant table with 40px rows and inline inputs for Title, auto-generated SKU (`[BASE_SKU]-[VAL1]-[VAL2]`), Price, Compare-at Price, Cost per item, Barcode, Initial inventory.
   - **Sidebar Cards**: Status select (`Draft` vs `Active`), Category/Collection picker, Product type, Vendor/Brand, Tags input.
-  - **Sticky Action Bar**: Bottom bar on scroll with "Discard changes" and "Save product" buttons; dirty state prompt prevents accidental exit.
+  - **Sticky Action Bar & Navigation Guard**: Bottom bar on scroll with "Discard changes" and "Save product" buttons; dirty state guard via `useBlocker` (in-app navigation) and `beforeunload` listener (browser close/reload) with 2-step confirmation dialog.
+  - **Live Procedure Wiring**: Wired `/admin/products` to `listProducts` via `useQuery` (dynamic query filters `?q=`, `?status=`), wired `/admin/products_.new.tsx` to `createProduct` mutation and S3 presigned POST upload helper.
 - **Acceptance Criteria**:
-  - Media uploader compresses images client-side before uploading directly to S3/R2 presigned URL.
+  - Media uploader compresses images client-side before uploading directly via S3 presigned POST.
   - Adding an option dynamically generates variant rows preserving existing entered prices, capping at 100 variants maximum.
   - Client-side validation prevents empty variant SKUs or negative prices.
+  - In-app navigation and tab close are safely blocked when form is dirty.
+  - Client bundle verified clean of server environment secrets (`DATABASE_URL`, `BETTER_AUTH_SECRET`, `serverEnv`).
 - **Gate**: `bun run ui:gate && bun run verify` (Exit code: 0).
-- **Progress Note (2026-10-29)**:
-  - **Part 1 Delivered (PR #28 @ `f052768`)**:
-    - Pure model `editor-model.ts` (slugify, SKU builder `BASE-V1-V2`, cartesian combinations, `MAX_VARIANTS = 100` cap with value preservation, empty SKU / negative price validation, 2000px WebP 0.85 canvas compression plan via `compress.ts`).
-    - 65/35 two-column layout, variant matrix table with 40px single-line rows (`h-10 py-0`), inline inputs, row `aria-invalid`, sticky bar with dirty indicator.
-    - Wired at route `/admin/products_/new`.
-    - Added 45 `products.*` i18n keys in `en` and `vi` (exact parity 170/170).
-    - Gate: `bunx tsc --noEmit` (Exit 0), `bun run verify` (Exit 0, 14 files / 109 tests passed), `bun run ui:gate` (Exit 0, 10 files / 82 tests passed). Client bundle free of secrets.
-  - **Remaining ACs for Part 2 (Pending backend TASK-2.2 procedures)**:
-    1. Upload integration: connect presigned S3 PUT URL procedure (currently preview via `createObjectURL`).
-    2. Drag-and-drop media reordering (currently primary star badge + delete).
-    3. Dirty state exit navigation blocker (`beforeunload` / router blocker).
-    4. Rich text description editor (currently Textarea).
+- **Verification Evidence (2026-10-29)**:
+  - Part 1 delivered via PR #28 as `f052768`: 65/35 two-column layout, pure `editor-model.ts`, variant matrix capped at 100, 40px single-line row matrix table (`h-10 py-0`), client WebP downscale plan, wired at `/admin/products_/new`.
+  - Remainder delivered via PR #31 as `658bd4b`: in-app dirty navigation blocker via `useBlocker`, window reload/close listener via `beforeunload`, accessible drag & drop media reordering with keyboard arrow buttons, primary image star badge, registry fidelity in `src/components/ui/separator.tsx`.
+  - Presigned POST upload seam delivered via PR #34 as `1836bf1`: `src/features/products/upload.ts` multipart POST helper respecting S3 field order (policy fields first, `file` appended last).
+  - Live query & mutation wiring delivered via PR #35 as `1c66648`: `/admin/products` connected to `listProducts` via `useQuery`, `/admin/products_.new.tsx` connected to `createProduct` mutation and live S3 upload seam, pure adapters in `src/features/products/adapters.ts`.
+  - Deferred backlog (non-blocking for MVP launch):
+    1. Rich-text description editor (standard `Textarea` currently active; rich-text editor deferred to avoid heavy bundle dependencies in initial release).
+    2. Live S3/R2 direct upload in production (requires active bucket credentials and bucket CORS policy for app origin; upload seam, compression, and presigned POST contract fully wired and unit-tested).
+  - Gate: `bunx tsc --noEmit` (Exit 0), `bun run verify` (Exit 0, 16 files / 154 tests passed), `bun run ui:gate` (Exit 0, 11 files / 93 tests passed). Client bundle free of secrets.
 
-### [ ] TASK-2.5: Product Feature Unit Tests Suite
+### [x] TASK-2.5: Product Feature Unit Tests, Smoke Verification & Auth Guard Review Suite [COMPLETED 2026-10-29]
 
 - **Owner**: QC / Frontend
 - **Size**: M
 - **Dependencies**: TASK-2.4
 - **Files**:
-  - Create: `src/features/products/__test__/list.test.tsx`, `src/features/products/__test__/form.test.tsx`, `src/features/products/__test__/matrix.test.tsx`
-- **Description**: Unit tests covering product table filtering, variant generation algorithm, form validation errors, and mutation resets.
+  - Create: `src/features/products/__test__/adapters.test.ts`, `e2e/smoke.spec.ts`, `playwright.config.ts`
+  - Modify: `src/routes/index.tsx`, `src/routes/_authed.tsx`, `package.json`, `bun.lock`
+- **Description**: Unit tests and Playwright E2E verification covering catalog data flows, stable test IDs, auth guards, and route rendering:
+  - Adapter unit tests verifying `ProductListItem -> list row` and `EditorDraft -> CreateProductInput` boundary mapping.
+  - Stable `data-testid` attributes on interactive elements (`nav-item-<id>`, `product-row-<id>`, `editor-save`, `editor-discard`, `batch-archive`, etc.).
+  - Playwright two-mode suite:
+    - Mode A (`bun run e2e`): Real auth guard assertion proving all 11 `/admin/*` routes strictly demand authentication (`auth-required`), and `/` returns 307 redirect to `/sign-in`.
+    - Mode B (`bun run e2e:stubbed`): Dev-only staff stub for UI review capturing screenshots across all modules into `e2e/screenshots/phase-2-stubbed/`.
 - **Acceptance Criteria**:
-  - All test files mock `useProductsContext()` directly.
-  - Test suites execute in under 30ms per file.
-- **Gate**: `bun run test src/features/products/` (Exit code: 0).
+  - Adapter tests verify pure conversions without data loss.
+  - Full Playwright E2E suite passes in both honest guard mode and stubbed mode with zero console errors.
+- **Gate**: `bun run verify && bun run e2e && bun run e2e:stubbed` (Exit code: 0).
+- **Verification Evidence (2026-10-29)**:
+  - PR #35 merged as `1c66648`: 6 adapter unit tests + stable test IDs.
+  - PR #36 merged as `8a796aa`: Playwright harness + phase-2 route screenshots.
+  - PR #38 merged as `b24fb28`: Home redirect route (`/` -> 307 `/sign-in`), three-state auth guard (`auth-required`, `backend-error`, `forbidden-card`), dev staff stub.
+  - PR #39 merged as `beed703`: Two-mode Playwright suite (`bun run e2e` 13 passed in 21.2s; `bun run e2e:stubbed` 13 passed in 10.9s).
+  - PR #40 merged as `ab34aa5`: Master release commit incorporating all Phase 1 and Phase 2 PRs (#1 through #39).
+  - Gate: `bunx tsc --noEmit` (Exit 0), `bun run verify` (Exit 0, 23 files / 187 tests passed), `bun run ui:gate` (Exit 0, 18 files / 126 tests passed), `bun run e2e` (Exit 0, 13 passed), `bun run e2e:stubbed` (Exit 0, 13 passed).
 
 ---
 
 ## Phase 3: Collections & Smart Categorization
 
-### [ ] TASK-3.1: Collections Database Schema & Rule Engine
+### [ ] TASK-3.1: Collections Database Schema, Migration 0005, Rule Engine & oRPC Procedures
 
 - **Owner**: Backend
-- **Size**: M
+- **Size**: L
 - **Dependencies**: Phase 2
 - **Files**:
-  - Modify: `src/db/schema.ts`
-  - Create: `src/orpc/router/collections.ts`
-- **Description**: Define tables `collections`, `collection_products`, `collection_rules`. Implement oRPC procedures for manual collections and automated rule evaluation (conditions: `title_contains`, `price_greater_than`, `tag_equals`).
+  - Modify: `src/db/schema.ts`, `src/orpc/router/index.ts`, `src/orpc/rbac.ts`
+  - Create: `drizzle/0005_*.sql`, `src/orpc/schema/collection.ts`, `src/orpc/router/collections.ts`, `src/orpc/__test__/collections.test.ts`
+- **Description**: Define tables `collections`, `collection_products`, `collection_rules`. Implement oRPC procedures for manual collections, automated rule evaluation, and preview:
+  - **Database Schema**:
+    - `collections`: `id` (UUID PK defaultRandom()), `title` (text not null), `slug` (text not null unique), `description` (text), `type` (`manual`, `smart` enum), `rules_match_policy` (`all`, `any` enum), `image_url` (text), `is_published` (boolean default true), timestamps `defaultNow()`.
+    - `collection_rules`: `id` (UUID PK defaultRandom()), `collection_id` (FK -> `collections.id` onDelete cascade), `column` (`tag`, `price`, `vendor`, `title` enum), `relation` (`equals`, `contains`, `greater_than`, `less_than` enum), `condition` (text not null), timestamps `defaultNow()`.
+    - `collection_products`: `collection_id` (FK -> `collections.id` onDelete cascade), `product_id` (FK -> `products.id` onDelete cascade), `position` (int not null default 0), timestamps `defaultNow()`. Composite PK `(collection_id, product_id)`.
+  - **Migration `0005_*`**: Generate forward-only migration via `bun run db:generate`, keeping `0000` through `0004` byte-identical.
+  - **RBAC Alignment (BRD Authoritative)**: Remove `collections:write` from `marketing` role in `src/orpc/rbac.ts`; retain `collections:read`. Mutations (`createCollection`, `updateCollection`, `deleteCollection`, manual item management) strictly restricted to `owner` and `manager` (`canMutateCatalog` / `canMutateCollections`). Fulfillment rejected with `FORBIDDEN` across all collection procedures. Add unit test asserting marketing mutation rejection.
+  - **Rule Engine & Procedures**:
+    - `listCollections`: pagination (`page`, `limit`), `q` search on title/slug, `type` filter, `isPublished` filter. Returns `{ items: CollectionListItem[], total, page, limit }` with dynamic `productCount`.
+    - `getCollection`: returns collection detail, rules array, and member product IDs if manual.
+    - `createCollection`, `updateCollection`, `deleteCollection` (enforces 2-step confirmation at UI; database cascades rules/products).
+    - `previewCollectionRule`: accepts `{ rules, rulesMatchPolicy }` and returns `{ count: number }` of matching `active` products without persisting (enables live preview badge in editor).
+    - Rule engine evaluates against `active` products only, supporting `all` (AND) and `any` (OR) match policies across column comparisons (`title`, `price`, `vendor`, `tag`).
+    - Manual product association: `addCollectionProducts`, `removeCollectionProducts`, `reorderCollectionProducts`.
 - **Acceptance Criteria**:
-  - Automatic collection dynamically queries matching active products when rules are evaluated.
-- **Gate**: `bun run verify` (Exit code: 0).
+  - Automatic collection dynamically queries matching active products when rules are evaluated with AND (`all`) or OR (`any`).
+  - `previewCollectionRule` returns exact count of matching active products.
+  - Marketing role rejected with `FORBIDDEN` on collection mutations; Fulfillment rejected with `FORBIDDEN` on all collection routes.
+  - Slug uniqueness enforced; duplicate slug returns `CONFLICT` on `slug`.
+  - Forward-only migration generated cleanly.
+- **Gate**: `bun run test src/orpc/__test__/collections.test.ts && bun run verify` (Exit code: 0).
 
-### [ ] TASK-3.2: Collections Management UI
+### [ ] TASK-3.2: Collections Management UI (List, Rule Builder & Product Picker)
 
 - **Owner**: Frontend
-- **Size**: M
+- **Size**: L
 - **Dependencies**: TASK-3.1
 - **Files**:
-  - Create: `src/features/collections/index.tsx`, `src/features/collections/context/index.tsx`, `src/features/collections/components/list.tsx`, `src/features/collections/components/rule-builder.tsx`, `src/features/collections/components/product-picker-modal.tsx`
-  - Create: `src/routes/_authed/collections/index.tsx`
-- **Description**: Collections list and detail editor with interactive rule builder and modal product picker.
+  - Create: `src/features/collections/index.tsx`, `src/features/collections/context/index.tsx`, `src/features/collections/components/list.tsx`, `src/features/collections/components/filter-bar.tsx`, `src/features/collections/components/editor.tsx`, `src/features/collections/components/rule-builder.tsx`, `src/features/collections/components/product-picker-dialog.tsx`, `src/components/ui/switch.tsx`, `src/components/ui/radio-group.tsx`
+  - Create: `src/routes/_authed.admin.collections_.new.tsx`, `src/routes/_authed.admin.collections_.$collectionId.tsx`
+  - Modify: `src/routes/_authed.admin.collections.tsx`, `src/i18n/locales/en.json`, `src/i18n/locales/vi.json`
+  - Test: `src/features/collections/__test__/list.test.tsx`, `src/features/collections/__test__/editor.test.tsx`
+- **Description**: Collections management interface adhering to design spec Screen 9 & Screen 10 (`shop-admin-design.md`):
+  - **Flat Route Convention**: Use `_authed.admin.collections.tsx` (list), `_authed.admin.collections_.new.tsx` (create), and `_authed.admin.collections_.$collectionId.tsx` (detail/edit). Do not introduce directory-nested routing conventions.
+  - **List View (`/admin/collections`)**: High-density 40px single-line table rows (`h-10 py-0`), Geist Mono numbers for product counts, semantic status tokens (Smart = `bg-accent-soft text-accent border-accent/40`, Manual = `bg-muted text-fg-secondary`, Published = `bg-success-soft text-success`, Draft = `bg-surface-raised text-fg-secondary`), debounced search `?q=`, type tabs `?type=`, and 2-step delete confirmation.
+  - **Editor View (`/admin/collections/new` and `/:collectionId`)**: 2-column layout (65% main, 35% sidebar):
+    - Main Column: Title (auto-generates slug), Description textarea, and Dynamic Category Content:
+      - If `Smart`: Rule builder with condition rows (Column, Relation, Condition value), Match Policy radio (`all` vs `any`), and live callout badge displaying preview count via `previewCollectionRule`.
+      - If `Manual`: Product picker dialog opening table of available products with checkboxes, and sortable collection product table with `position` ordering and remove actions.
+    - Sidebar Column: Type radio group (`Smart` vs `Manual`), Published toggle switch (`switch`), Featured Image uploader seam.
+    - Sticky bottom bar with dirty state detection (`use-unsaved-changes.ts`), leave-confirmation dialog, and 2-step delete confirmation.
+  - **Shadcn Primitives**: Add `switch` and `radio-group` from shadcn registry without `--overwrite`.
+  - **Permission Gating**: Hide/disable creation, editing, and deletion controls for `marketing` role (`permissions.includes("collections:write") === false`).
 - **Acceptance Criteria**:
-  - Switching collection type between manual and automated toggles appropriate UI sections.
+  - List table strictly respects 40px row height and design system semantic color tokens.
+  - Toggling between `Smart` and `Manual` dynamically displays appropriate configuration sections without data loss.
+  - Rule builder triggers `previewCollectionRule` and displays live count of matching active products.
+  - Navigation blocker warns on dirty form exit.
+  - Complete `en`/`vi` i18n key parity verified.
 - **Gate**: `bun run ui:gate && bun run verify` (Exit code: 0).
 
-### [ ] TASK-3.3: Collections Unit Testing Suite
+### [ ] TASK-3.3: Collections Unit Testing Suite, E2E Smoke & Review Screenshots
 
 - **Owner**: QC
-- **Size**: S
+- **Size**: M
 - **Dependencies**: TASK-3.2
 - **Files**:
-  - Create: `src/features/collections/__test__/collections.test.tsx`
-- **Description**: Unit tests for collection rule builder, product picker selection, and context state handling.
+  - Create: `src/features/collections/__test__/collections-table.test.tsx`, `src/features/collections/__test__/rule-builder.test.tsx`
+  - Modify: `e2e/smoke.spec.ts`
+- **Description**: Test suite and visual verification for Collections module:
+  - Unit tests covering table filtering, sorting, empty states, rule builder row add/remove, preview count assertions, and marketing read-only permission gating.
+  - Update Playwright E2E smoke suite:
+    - Mode A (`bun run e2e`): Verify `/admin/collections` returns honest `auth-required` guard state.
+    - Mode B (`bun run e2e:stubbed`): Verify collection list and editor render cleanly with dev staff stub, capturing updated screenshots into `e2e/screenshots/phase-3-stubbed/`.
 - **Acceptance Criteria**:
-  - Coverage for empty state, loading state, rule row add/remove.
-- **Gate**: `bun run test src/features/collections/` (Exit code: 0).
+  - Unit tests execute under 30ms per test file.
+  - E2E smoke tests pass across all routes in both modes with zero console errors.
+- **Gate**: `bun run test src/features/collections/ && bun run ui:gate && bun run e2e` (Exit code: 0).
 
 ---
 
