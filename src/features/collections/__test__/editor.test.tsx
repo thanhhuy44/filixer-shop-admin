@@ -26,6 +26,7 @@ const baseProps = {
   previewCount: null,
   previewPending: false,
   pickerProducts: [],
+  productsById: {},
   pickerLoading: false,
   onDraftChange: vi.fn(),
   onSave: vi.fn(),
@@ -105,6 +106,42 @@ describe("CollectionEditor", () => {
     renderEditor({ draft: draftOf({ type: "smart", rules: [makeRule()] }) });
 
     expect(screen.getByTestId("rule-builder")).toBeInTheDocument();
+  });
+
+  it("shows a manual product's name and thumbnail instead of its id", () => {
+    const productId = "11111111-1111-4111-8111-111111111111";
+
+    renderEditor({
+      draft: draftOf({ productIds: [productId] }),
+      productsById: {
+        [productId]: {
+          id: productId,
+          title: "Áo thun cotton",
+          sku: "AT-001",
+          priceMin: 150000,
+          thumbnailUrl: "https://cdn.test/ao.webp",
+        },
+      },
+    });
+
+    const row = screen.getByTestId(`collection-product-${productId}`);
+
+    expect(row).toHaveTextContent("Áo thun cotton");
+    expect(row).toHaveTextContent("AT-001");
+    expect(row.querySelector("img")).toHaveAttribute(
+      "src",
+      "https://cdn.test/ao.webp",
+    );
+  });
+
+  it("falls back to the id when the product row is not loaded", () => {
+    const productId = "22222222-2222-4222-8222-222222222222";
+
+    renderEditor({ draft: draftOf({ productIds: [productId] }) });
+
+    expect(
+      screen.getByTestId(`collection-product-${productId}`),
+    ).toHaveTextContent(productId);
   });
 
   it("opens the product picker for a manual collection", async () => {

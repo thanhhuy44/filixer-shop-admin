@@ -71,6 +71,13 @@ export interface CollectionDraft {
   readonly rulesMatchPolicy: RulesMatchPolicy;
   readonly rules: readonly RuleDraft[];
   readonly productIds: readonly string[];
+  /**
+   * True once the picker added or removed a product. `updateCollection` treats
+   * a present `productIds` as "replace all links", and the editor only loads the
+   * first page, so sending the loaded subset would silently delete the rest of a
+   * collection with more than one page of products.
+   */
+  readonly productsTouched: boolean;
   readonly isPublished: boolean;
   readonly imageUrl: string;
 }
@@ -114,6 +121,7 @@ export const emptyCollectionDraft = (): CollectionDraft => ({
   rulesMatchPolicy: "all",
   rules: [],
   productIds: [],
+  productsTouched: false,
   isPublished: false,
   imageUrl: "",
 });
@@ -135,6 +143,7 @@ export const draftFromCollection = (
   rulesMatchPolicy: collection.rulesMatchPolicy,
   rules: rules.map((rule) => ({ ...rule, id: nextRuleId() })),
   productIds,
+  productsTouched: false,
   isPublished: collection.isPublished,
   imageUrl: collection.imageUrl ?? "",
 });
@@ -240,7 +249,7 @@ export interface CollectionMutationDraft {
   readonly rulesMatchPolicy: RulesMatchPolicy;
   readonly imageUrl: string | null;
   readonly isPublished: boolean;
-  productIds: string[];
+  productIds?: string[];
   rules: {
     column: RuleColumn;
     relation: RuleRelation;
@@ -263,7 +272,11 @@ export const toMutationInput = (
   rulesMatchPolicy: draft.rulesMatchPolicy,
   imageUrl: draft.imageUrl === "" ? null : draft.imageUrl,
   isPublished: draft.isPublished,
-  productIds: draft.type === "manual" ? [...draft.productIds] : [],
+  // Only sent when the selection actually changed; see `productsTouched`.
+  productIds:
+    draft.type === "manual" && draft.productsTouched
+      ? [...draft.productIds]
+      : undefined,
   rules:
     draft.type === "smart"
       ? draft.rules.map((rule) => ({

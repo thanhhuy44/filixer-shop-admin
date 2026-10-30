@@ -52,7 +52,11 @@ export interface CollectionEditorProps {
   readonly previewCount: number | null;
   readonly previewPending: boolean;
   readonly pickerProducts: readonly PickerProduct[];
+  /** id -> row data, so a manual collection shows names, not uuids. */
+  readonly productsById: Readonly<Record<string, PickerProduct | undefined>>;
   readonly pickerLoading: boolean;
+  /** Server failure copy for save/delete, if any. */
+  readonly mutationError?: string | null;
   readonly onDraftChange: (draft: CollectionDraft) => void;
   readonly onSave: () => void;
   readonly onCancel: () => void;
@@ -71,7 +75,9 @@ export const CollectionEditor = ({
   previewCount,
   previewPending,
   pickerProducts,
+  productsById,
   pickerLoading,
+  mutationError = null,
   onDraftChange,
   onSave,
   onCancel,
@@ -275,10 +281,25 @@ export const CollectionEditor = ({
                     {draft.productIds.map((productId) => (
                       <li
                         key={productId}
-                        className="flex h-10 items-center justify-between rounded-md border border-border px-2"
+                        className="flex h-10 items-center justify-between gap-2 rounded-md border border-border px-2"
+                        data-testid={`collection-product-${productId}`}
                       >
-                        <span className="truncate font-mono text-xs text-fg-secondary">
-                          {productId}
+                        <span className="flex min-w-0 items-center gap-2">
+                          {productsById[productId]?.thumbnailUrl ? (
+                            <img
+                              src={productsById[productId].thumbnailUrl ?? ""}
+                              alt=""
+                              className="size-6 rounded-sm border border-border/40 object-cover"
+                            />
+                          ) : null}
+                          <span className="truncate text-sm text-foreground">
+                            {productsById[productId]?.title ?? productId}
+                          </span>
+                          {productsById[productId] ? (
+                            <span className="truncate font-mono text-xs text-fg-secondary">
+                              {productsById[productId].sku}
+                            </span>
+                          ) : null}
                         </span>
                         <Button
                           type="button"
@@ -290,6 +311,7 @@ export const CollectionEditor = ({
                           onClick={() =>
                             onDraftChange({
                               ...draft,
+                              productsTouched: true,
                               productIds: draft.productIds.filter(
                                 (id) => id !== productId,
                               ),
@@ -387,6 +409,16 @@ export const CollectionEditor = ({
           ) : null}
         </div>
       </div>
+
+      {mutationError ? (
+        <p
+          role="alert"
+          className="text-sm text-destructive"
+          data-testid="collection-mutation-error"
+        >
+          {t(mutationError)}
+        </p>
+      ) : null}
 
       {dirty && canWrite ? (
         <div

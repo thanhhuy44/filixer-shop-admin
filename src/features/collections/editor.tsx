@@ -5,6 +5,17 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
 
 import { DestructiveConfirm } from "@/components/destructive-confirm";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
+import { useUnsavedChanges } from "@/features/products/hooks/use-unsaved-changes";
 import { can, useStaff } from "@/features/shell/staff-context";
 import { useLocale } from "@/i18n/context";
 import { orpc } from "@/orpc/client";
@@ -17,6 +28,7 @@ import {
   canPreview,
   draftFromCollection,
   emptyCollectionDraft,
+  isDirty,
   toMutationInput,
   validateDraft,
 } from "./editor-model";
@@ -64,9 +76,11 @@ export const CollectionEditorRoute = ({
   const [debouncedRules, setDebouncedRules] = useState(draft.rules);
   const [showErrors, setShowErrors] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
+  const [mutationError, setMutationError] = useState<string | null>(null);
 
   const canWrite = can(staff, "collections:write");
   const errors = showErrors ? validateDraft(draft) : {};
+  const blocker = useUnsavedChanges(isDirty(draft, saved));
 
   const picker = useQuery({
     ...orpc.products.listProducts.queryOptions({
@@ -99,6 +113,7 @@ export const CollectionEditorRoute = ({
 
   const create = useMutation({
     ...orpc.collections.createCollection.mutationOptions(),
+    onError: () => setMutationError("collections.save_failed"),
     onSuccess: (created) => {
       void queryClient.invalidateQueries({
         queryKey: orpc.collections.listCollections.queryKey({
@@ -115,6 +130,7 @@ export const CollectionEditorRoute = ({
 
   const update = useMutation({
     ...orpc.collections.updateCollection.mutationOptions(),
+    onError: () => setMutationError("collections.save_failed"),
     onSuccess: () => {
       setSaved(draft);
       void queryClient.invalidateQueries({
@@ -127,6 +143,7 @@ export const CollectionEditorRoute = ({
 
   const remove = useMutation({
     ...orpc.collections.deleteCollection.mutationOptions(),
+    onError: () => setMutationError("collections.delete_failed"),
     onSuccess: () => {
       void queryClient.invalidateQueries({
         queryKey: orpc.collections.listCollections.queryKey({
@@ -159,7 +176,28 @@ export const CollectionEditorRoute = ({
     thumbnailUrl: product.thumbnailUrl,
   }));
 
+  // Rows the collection already had come from `getCollection`; rows added in
+  // this session come from the picker query, so a newly picked product shows
+  // its name before the first save instead of a uuid.
+  const productsById: Record<string, PickerProduct> = {};
+
+  for (const product of detail?.products.items ?? []) {
+    productsById[product.id] = {
+      id: product.id,
+      title: product.title,
+      sku: product.sku,
+      priceMin: product.priceMin,
+      thumbnailUrl: product.thumbnailUrl,
+    };
+  }
+
+  for (const product of pickerProducts) {
+    productsById[product.id] = product;
+  }
+
   const save = (): void => {
+    setMutationError(null);
+
     if (Object.keys(validateDraft(draft)).length > 0) {
       setShowErrors(true);
       return;
@@ -187,6 +225,8 @@ export const CollectionEditorRoute = ({
         previewCount={preview.data?.count ?? null}
         previewPending={preview.isFetching}
         pickerProducts={pickerProducts}
+        productsById={productsById}
+        mutationError={mutationError}
         pickerLoading={picker.isPending}
         onDraftChange={setDraft}
         onSave={save}
@@ -199,6 +239,7 @@ export const CollectionEditorRoute = ({
         onPickerAdd={(productIds) => {
           setDraft((current) => ({
             ...current,
+            productsTouched: true,
             productIds: [
               ...current.productIds,
               ...productIds.filter((id) => !current.productIds.includes(id)),
@@ -206,6 +247,33 @@ export const CollectionEditorRoute = ({
           }));
         }}
       />
+
+      <AlertDialog
+        open={blocker.status === "blocked"}
+        onOpenChange={(open) => {
+          if (!open) blocker.reset();
+        }}
+      >
+        <AlertDialogContent data-testid="collection-dirty-exit">
+          <AlertDialogHeader>
+            <AlertDialogTitle>{t("collections.leave_title")}</AlertDialogTitle>
+            <AlertDialogDescription>
+              {t("collections.leave_body")}
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel onClick={() => blocker.reset()}>
+              {t("collections.leave_stay")}
+            </AlertDialogCancel>
+            <AlertDialogAction
+              onClick={() => blocker.proceed()}
+              className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+            >
+              {t("collections.leave_confirm")}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
 
       <DestructiveConfirm
         open={confirmDelete}

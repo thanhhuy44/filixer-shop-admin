@@ -19,6 +19,7 @@ const draftWith = (
   rulesMatchPolicy: "all",
   rules,
   productIds: [],
+  productsTouched: false,
   isPublished: false,
   imageUrl: "",
 });

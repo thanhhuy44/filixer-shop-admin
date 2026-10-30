@@ -9,7 +9,9 @@ import type {
   CollectionStatusFilter,
   CollectionTypeFilter,
 } from "@/features/collections/model";
+import { BackendErrorCard } from "@/features/shell/components/backend-error-card";
 import { can, useStaff } from "@/features/shell/staff-context";
+import { useLocale } from "@/i18n/context";
 import { orpc } from "@/orpc/client";
 
 /**
@@ -43,6 +45,7 @@ const Page = (): ReactNode => {
   const search = Route.useSearch();
   const navigate = useNavigate();
   const staff = useStaff();
+  const { t } = useLocale();
   const queryClient = useQueryClient();
 
   const list = useQuery({
@@ -85,6 +88,22 @@ const Page = (): ReactNode => {
     });
   };
 
+  // A failed list must not look like an empty catalog: "no collections yet"
+  // with a create CTA is a lie when the API is down.
+  if (list.isError) {
+    return (
+      <main className="p-6">
+        <BackendErrorCard
+          t={t}
+          isRetrying={list.isFetching}
+          onRetry={() => {
+            void list.refetch();
+          }}
+        />
+      </main>
+    );
+  }
+
   return (
     <CollectionsPage
       collections={toCollectionRows(list.data?.items ?? [])}
@@ -92,6 +111,7 @@ const Page = (): ReactNode => {
       type={search.type}
       status={search.status}
       loading={list.isPending}
+      total={list.data?.total}
       canWrite={can(staff, "collections:write")}
       onQueryChange={(q) => setFilters({ q })}
       onTypeChange={(type) => setFilters({ type })}

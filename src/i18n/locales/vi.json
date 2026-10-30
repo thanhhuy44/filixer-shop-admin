@@ -312,6 +312,13 @@
     "unsaved_changes": "Có thay đổi chưa lưu",
     "discard": "Huỷ bỏ",
     "save": "Lưu danh mục",
-    "saving": "Đang lưu…"
+    "saving": "Đang lưu…",
+    "leave_title": "Rời trang mà không lưu?",
+    "leave_body": "Danh mục này có thay đổi chưa lưu. Rời đi bây giờ sẽ bỏ các thay đổi đó.",
+    "leave_stay": "Tiếp tục sửa",
+    "leave_confirm": "Bỏ thay đổi và rời đi",
+    "save_failed": "Không lưu được danh mục này. Thử lại.",
+    "delete_failed": "Không xoá được danh mục này. Thử lại.",
+    "total_suffix": "danh mục"
   }
 }

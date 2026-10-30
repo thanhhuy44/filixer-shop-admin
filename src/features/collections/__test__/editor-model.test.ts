@@ -182,19 +182,51 @@ describe("toMutationInput", () => {
     expect(input.rules[0]).not.toHaveProperty("id");
   });
 
-  it("clears product links for smart and rules for manual", () => {
+  it("omits product links for smart collections", () => {
     const smart = toMutationInput({
       ...validDraft(),
       type: "smart",
       productIds: ["11111111-1111-4111-8111-111111111111"],
+      productsTouched: true,
     });
+
+    expect(smart.productIds).toBeUndefined();
+  });
+
+  it("omits untouched product links so a save cannot truncate a long collection", () => {
+    const untouched = toMutationInput({
+      ...validDraft(),
+      type: "manual",
+      productIds: ["11111111-1111-4111-8111-111111111111"],
+    });
+
+    expect(untouched.productIds).toBeUndefined();
+  });
+
+  it("sends the selection once the user actually changed it", () => {
+    const touched = toMutationInput({
+      ...validDraft(),
+      type: "manual",
+      productsTouched: true,
+      productIds: [
+        "11111111-1111-4111-8111-111111111111",
+        "22222222-2222-4222-8222-222222222222",
+      ],
+    });
+
+    expect(touched.productIds).toEqual([
+      "11111111-1111-4111-8111-111111111111",
+      "22222222-2222-4222-8222-222222222222",
+    ]);
+  });
+
+  it("clears rules for a manual collection", () => {
     const manual = toMutationInput({
       ...validDraft(),
       type: "manual",
       rules: [makeRule()],
     });
 
-    expect(smart.productIds).toEqual([]);
     expect(manual.rules).toEqual([]);
   });
 

@@ -1,9 +1,5 @@
-import type {
-  CollectionDetail,
-  CollectionListItem,
-} from "@/orpc/schema/collection";
+import type { CollectionListItem } from "@/orpc/schema/collection";
 
-import type { CollectionDraft, RuleDraft } from "./editor-model";
 import type { Collection } from "./model";
 
 /**
@@ -27,38 +23,3 @@ export const toCollectionRows = (
     imageUrl: item.imageUrl ?? null,
     updatedAt: item.updatedAt,
   }));
-
-export interface DetailDraft {
-  readonly draft: CollectionDraft;
-  readonly rules: readonly RuleDraft[];
-}
-
-/**
- * `CollectionDetail` -> editor draft. Rules are passed separately because the
- * editor owns their client-side ids; the draft keeps the product ids so a
- * manual collection round-trips its selection.
- */
-export const toDetailDraft = (
-  detail: CollectionDetail,
-): Omit<CollectionDraft, "rules"> & {
-  readonly rules: readonly {
-    readonly column: RuleDraft["column"];
-    readonly relation: RuleDraft["relation"];
-    readonly condition: string;
-  }[];
-} => ({
-  title: detail.title,
-  slug: detail.slug,
-  slugTouched: true,
-  description: detail.description ?? "",
-  type: detail.type,
-  rulesMatchPolicy: detail.rulesMatchPolicy,
-  rules: detail.rules.map((rule) => ({
-    column: rule.column,
-    relation: rule.relation,
-    condition: rule.condition,
-  })),
-  productIds: detail.products.items.map((product) => product.id),
-  isPublished: detail.isPublished,
-  imageUrl: detail.imageUrl ?? "",
-});

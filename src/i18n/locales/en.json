@@ -312,6 +312,13 @@
     "unsaved_changes": "You have unsaved changes",
     "discard": "Discard",
     "save": "Save collection",
-    "saving": "Saving…"
+    "saving": "Saving…",
+    "leave_title": "Leave without saving?",
+    "leave_body": "This collection has unsaved changes. Leaving now discards them.",
+    "leave_stay": "Keep editing",
+    "leave_confirm": "Discard and leave",
+    "save_failed": "Could not save this collection. Try again.",
+    "delete_failed": "Could not delete this collection. Try again.",
+    "total_suffix": "collections"
   }
 }
