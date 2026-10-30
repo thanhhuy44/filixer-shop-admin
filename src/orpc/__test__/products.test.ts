@@ -161,6 +161,46 @@ describe("Catalog Schemas & Constraints (TASK-2.2)", () => {
     ).toBe(false);
   });
 
+  it("rejects duplicate tags after trim (case-insensitive) at path ['tags']", () => {
+    // Exact duplicate ["sale", "sale"]
+    const exactDup = CreateProductInputSchema.safeParse({
+      title: "Product",
+      tags: ["sale", "sale"],
+      variants: [{ title: "V1", sku: "SKU-1", price: 100 }],
+    });
+    expect(exactDup.success).toBe(false);
+    if (!exactDup.success) {
+      expect(exactDup.error.issues[0]?.path).toEqual(["tags"]);
+    }
+
+    // Case-insensitive duplicate ["Sale", "sale"]
+    const caseDup = CreateProductInputSchema.safeParse({
+      title: "Product",
+      tags: ["Sale", "sale"],
+      variants: [{ title: "V1", sku: "SKU-1", price: 100 }],
+    });
+    expect(caseDup.success).toBe(false);
+    if (!caseDup.success) {
+      expect(caseDup.error.issues[0]?.path).toEqual(["tags"]);
+    }
+
+    // Duplicate after whitespace trim ["  sale  ", "sale"]
+    const trimDup = CreateProductInputSchema.safeParse({
+      title: "Product",
+      tags: ["  sale  ", "sale"],
+      variants: [{ title: "V1", sku: "SKU-1", price: 100 }],
+    });
+    expect(trimDup.success).toBe(false);
+
+    // Unique tags
+    const unique = CreateProductInputSchema.safeParse({
+      title: "Product",
+      tags: ["sale", "summer", "new"],
+      variants: [{ title: "V1", sku: "SKU-1", price: 100 }],
+    });
+    expect(unique.success).toBe(true);
+  });
+
   it("validates presigned URL size <= 10MB and whitelisted mime types", () => {
     const valid = GeneratePresignedUrlInputSchema.safeParse({
       filename: "test.jpg",
