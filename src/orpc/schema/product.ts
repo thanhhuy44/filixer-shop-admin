@@ -53,6 +53,33 @@ export const ProductMediaInputSchema = z.object({
 });
 export type ProductMediaInput = z.infer<typeof ProductMediaInputSchema>;
 
+export const MAX_PRODUCT_TAGS = 20;
+export const MAX_TAG_LENGTH = 64;
+
+export const ProductTagSchema = z
+  .string()
+  .trim()
+  .min(1, "Tag cannot be empty")
+  .max(MAX_TAG_LENGTH, `Tag cannot exceed ${MAX_TAG_LENGTH} characters`);
+
+export const ProductTagsSchema = z
+  .array(ProductTagSchema)
+  .max(MAX_PRODUCT_TAGS, `Maximum ${MAX_PRODUCT_TAGS} tags per product`)
+  .superRefine((tags, ctx) => {
+    const seen = new Set<string>();
+    for (const t of tags) {
+      const normalized = t.trim().toLowerCase();
+      if (seen.has(normalized)) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          message: "Duplicate tags are not allowed (case-insensitive)",
+        });
+        return;
+      }
+      seen.add(normalized);
+    }
+  });
+
 export const CreateProductInputSchema = z.object({
   title: z.string().min(1, "Title is required").max(255),
   slug: z.string().min(1).max(255).optional(),
@@ -60,7 +87,7 @@ export const CreateProductInputSchema = z.object({
   vendor: z.string().optional().nullable(),
   productType: z.string().optional().nullable(),
   status: ProductStatusSchema.default("draft"),
-  tags: z.array(z.string()).optional(),
+  tags: ProductTagsSchema.optional(),
   options: z.array(ProductOptionInputSchema).default([]),
   variants: z
     .array(ProductVariantInputSchema)
@@ -81,7 +108,7 @@ export const UpdateProductInputSchema = z.object({
   vendor: z.string().optional().nullable(),
   productType: z.string().optional().nullable(),
   status: ProductStatusSchema.optional(),
-  tags: z.array(z.string()).optional(),
+  tags: ProductTagsSchema.optional(),
   options: z.array(ProductOptionInputSchema).optional(),
   variants: z
     .array(ProductVariantInputSchema)
