@@ -3,9 +3,9 @@
 > **Repository & Branch Strategy**:
 >
 > - **Remote**: `origin` -> `https://github.com/thanhhuy44/filixer-shop-admin` (private)
-> - **Default Branch**: `master` (user strictly requires `master`, never use `main`)
-> - **Current Baseline**: `master` @ `3c70048` (PR #1 through PR #13 merged, `bun run verify` passing 8 files / 41 tests)
-> - **Branch Flow**: Feature / Chore branch (`feature/<phase>-<task-id>` or `chore/<name>`) -> PR targeting `master` (never commit directly to `master`)
+> - **Default Branch**: `master` (production / release branch; currently at `19fda4f`)
+> - **Current Working Baseline**: `nightly/2026-10-29` @ `17b42f8` (PR #1 through PR #29 merged, `bun run verify` passing 14 files / 109 tests; `master` currently at `19fda4f`)
+> - **Branch Flow**: Feature / Chore branch (`feature/<phase>-<task-id>` or `chore/<name>`) -> PR targeting `nightly/YYYY-MM-DD` evening session branch. Only Chief merges PRs. Master receives merges the following day after user self-testing.
 > - **Pre-push Gate**: `bun run verify` is enforced by git hook before pushing.
 >
 > **Execution Directive**: Every task follows the Task Contract: **One task = One deliverable + One gate**. Never mark a task as completed without running the gate and reporting the verifiable output. All code changes must be developed on a branch and merged into `master` via PR.
@@ -17,8 +17,8 @@
 | ------------- | --------------------------------------------------------- | ----------- | ------------------------------- | --------------------------------- |
 | **Phase 0.5** | UI/UX Design System & Vector Wireframe Blueprint          | 2           | Designer                        | `[x] completed (2026-10-29)`      |
 | **Phase 0**   | Engineering Foundation, Git Strategy & Baseline Gate      | 7           | Backend, DevOps, QC             | `[x] completed (2026-10-29)`      |
-| **Phase 1**   | Store Setup, Staff RBAC & Layout Shell                    | 6           | Backend, Frontend, Designer     | `[ ] in_progress (2/6 completed)` |
-| **Phase 2**   | Catalog Management (Products, Options, Variants, Media)   | 5           | Backend, Frontend, Designer, QC | `[ ] pending`                     |
+| **Phase 1**   | Store Setup, Staff RBAC & Layout Shell                    | 6           | Backend, Frontend, Designer     | `[x] completed (2026-10-29)`      |
+| **Phase 2**   | Catalog Management (Products, Options, Variants, Media)   | 5           | Backend, Frontend, Designer, QC | `[ ] in_progress (2/5 completed)` |
 | **Phase 3**   | Collections & Smart Categorization                        | 3           | Backend, Frontend               | `[ ] pending`                     |
 | **Phase 4**   | Multi-Location Inventory & Stock Adjustments              | 4           | Backend, Frontend, QC           | `[ ] pending`                     |
 | **Phase 5**   | Customers & Address Book Management                       | 3           | Backend, Frontend               | `[ ] pending`                     |
@@ -173,7 +173,7 @@
 - **Dependencies**: TASK-0.3
 - **Files**:
   - Modify: `src/db/index.ts`, `src/routes/__root.tsx`, `CLAUDE.md`
-  - Create: `drizzle/0000_fancy_lord_tyger.sql`
+  - Create: `drizzle/0000_flaky_rhodey.sql` (baseline migration, regenerated in TASK-1.0A)
 - **Description**: Wire `serverEnv.DATABASE_URL` in `src/db/index.ts` and `clientEnv.VITE_APP_TITLE` in `src/routes/__root.tsx` to eliminate dead code and establish live fail-fast contracts. Update `CLAUDE.md` env paths (`src/env/{server,client}.ts`) and add `verify`/`ui:gate` to Commands. Generate baseline SQL migration in `drizzle/` for deployment migration via `bun run db:migrate`.
 - **Acceptance Criteria**:
   - `grep -rn "@/env" src` yields real consumers in `src/db/index.ts` and `src/routes/__root.tsx`.
@@ -243,54 +243,65 @@
   - Migration generated as `drizzle/0001_opposite_captain_america.sql` (0000 remained 100% byte-identical).
   - Verification: `bunx tsc --noEmit` (Exit 0), `bun run verify` (Exit 0, 8 files / 41 tests passed).
 
-### [ ] TASK-1.1: Store Settings & Staff RBAC Database Schemas
+### [x] TASK-1.1: Store Settings & Staff RBAC Database Schemas
 
 - **Owner**: Backend
 - **Size**: M
 - **Dependencies**: TASK-1.0B
 - **Files**:
   - Modify: `src/db/schema.ts`
-  - Create: `drizzle/0002_store_rbac.sql`
+  - Create: `drizzle/0002_brief_garia.sql`
 - **Description**: Define tables exactly matching BRD §Domain Model:
-  - `store_settings`: `(id UUID PK, store_name text, contact_email text, currency varchar(3), locale varchar(5), timezone text, weight_unit varchar(10), dimension_unit varchar(10), created_at, updated_at)`.
-  - `staff_members`: `(id UUID PK, user_id text FK -> better-auth user.id, store_id UUID FK -> store_settings.id, role varchar enum, status varchar enum 'active'|'invited'|'suspended', created_at, updated_at)`.
-  - `audit_logs`: `(id UUID PK, actor_id text, actor_email text, action text, entity_type text, entity_id text, old_values jsonb, new_values jsonb, ip_address text, created_at timestamptz)`.
+  - `stores`: `(id UUID PK defaultRandom(), name text, contact_email text, currency varchar(3) default 'VND', locale varchar(5) default 'vi-VN', timezone text default 'Asia/Ho_Chi_Minh', weight_unit varchar(10) default 'kg', dimension_unit varchar(10) default 'cm', created_at defaultNow(), updated_at defaultNow())`.
+  - `staff_members`: `(id UUID PK defaultRandom(), user_id UUID FK -> user.id onDelete cascade, store_id UUID FK -> stores.id onDelete cascade, role staffRoleEnum, status staffStatusEnum default 'active', created_at defaultNow(), updated_at defaultNow())`. Unique constraint on `(user_id, store_id)` and btree indexes.
+  - Relations for `stores`, `staff_members`, and `user`.
 - **Acceptance Criteria**:
   - Roles enum: `owner`, `manager`, `fulfillment`, `marketing`. Status enum: `active`, `invited`, `suspended`.
   - `user_id` links directly to better-auth `user.id`.
-  - Generates `drizzle/0002_*.sql` without modifying or overwriting existing migrations.
-- **Gate**: `bun run db:generate && bun run verify` (Exit code: 0).
+  - Generates `drizzle/0002_*.sql` without modifying or overwriting existing migrations (`0000` and `0001` byte-identical).
+- **Gate**: `bun run db:generate && bun run verify && bunx tsc --noEmit` (Exit code: 0).
+- **Verification Evidence (2026-10-29)**:
+  - PR #16 merged into `nightly/2026-10-29` as `6970d4b`.
+  - Migration generated as `drizzle/0002_brief_garia.sql` (blob SHAs for `0000_flaky_rhodey.sql` and `0001_opposite_captain_america.sql` byte-identical).
+  - Verification: `bunx tsc --noEmit` (Exit 0), `bun run verify` (Exit 0, 8 files / 41 tests passed), `bun run ui:gate` (Exit 0, 6 files / 36 tests passed).
 
-### [ ] TASK-1.2: Store Settings & Staff Management oRPC Procedures
+### [x] TASK-1.2: Store Settings & Staff Management oRPC Procedures
 
 - **Owner**: Backend
 - **Size**: M
 - **Dependencies**: TASK-1.1
 - **Files**:
-  - Create: `src/orpc/router/store.ts`, `src/orpc/router/staff.ts`
-  - Modify: `src/orpc/router/index.ts`, `src/orpc/procedure.ts`
+  - Create: `src/orpc/rbac.ts`, `src/orpc/router/staff.ts`, `src/orpc/__test__/rbac.test.ts`, `src/orpc/__test__/staff.test.ts`
+  - Modify: `src/orpc/router/index.ts`, `src/orpc/procedure.ts`, `src/test/setup.ts`
 - **Description**: Implement procedures strictly adhering to BRD `StaffMeOutputSchema`: `staff.me`, `getStoreSettings`, `updateStoreSettings`, `listStaff`, `inviteStaffMember`, `updateStaffRole`, `removeStaffMember`. Implement RBAC procedure middleware verifying caller permissions across the 4 roles at server layer:
   - `staff.me` returns authenticated profile with store info and `accessibleModules` array (10 enum items) driving frontend navigation.
   - Enforce server-side security contracts: `marketing` is strictly blocked from `settings` and `audit_logs` (`FORBIDDEN`); `fulfillment` has read-only access to catalog (`products.update/create/delete` returns `FORBIDDEN`) and customer access scoped only to orders (`customers.list/detail` returns `FORBIDDEN`); non-owner cannot update store financial/currency settings or invite manager roles (`FORBIDDEN`).
+  - Canonical dependency-free RBAC model in `src/orpc/rbac.ts` (0 imports, client-safe) defining `ROLE_MODULES` with 10/10/4/6 mapping assert tests.
   - Inputs validated strictly via Zod schemas.
 - **Acceptance Criteria**:
   - `staff.me` returns authenticated profile with store info and `accessibleModules` array matching the BRD Role-to-Module Navigation Matrix.
   - Unauthorized procedure calls reject with standardized error `FORBIDDEN` regardless of client UI state.
   - Inputs validated strictly via Zod schemas.
 - **Gate**: `bun run verify` (Exit code: 0).
+- **Verification Evidence (2026-10-29)**:
+  - PR #21 merged into `nightly/2026-10-29` as `bf879e7`.
+  - Canonical `src/orpc/rbac.ts` implemented with zero dependencies, defining `StaffRole`, `ModuleId`, `ROLE_MODULES` (owner 10, manager 10, fulfillment 4, marketing 6) with exact literal assertions in `src/orpc/__test__/rbac.test.ts`.
+  - Procedure middleware in `src/orpc/procedure.ts` enforces `ORPCError("FORBIDDEN")` for unauthorized role mutations (lines 92, 112, 122, 135).
+  - PR #22 merged as `f734717`, removing `dotenv` from `src/test/setup.ts` and pinning deterministic test environment.
+  - Verification: `bunx tsc --noEmit` (Exit 0), `bun run verify` (Exit 0, 11 files / 70 tests passed).
 
-### [ ] TASK-1.3: Admin Layout Navigation Shell & i18n Dictionary
+### [x] TASK-1.3: Admin Layout Navigation Shell & i18n Dictionary
 
 - **Owner**: Frontend
 - **Size**: M
-- **Dependencies**: TASK-1.2
+- **Dependencies**: TASK-1.1
 - **Files**:
   - Create: `src/features/shell/nav.ts`, `src/components/layout/sidebar.tsx`, `src/components/layout/header.tsx`, `src/components/layout/breadcrumbs.tsx`, `src/features/shell/components/forbidden-card.tsx`, `src/i18n/locales/en.json`, `src/i18n/locales/vi.json`
   - Create: 10 route stubs in `src/routes/_authed/` (`index.tsx`, `orders.tsx`, `products.tsx`, `collections.tsx`, `inventory.tsx`, `customers.tsx`, `discounts.tsx`, `campaigns.tsx`, `settings.tsx`, `audit-logs.tsx`)
-  - Modify: `src/routes/_authed.tsx`, `src/components/ui/sidebar.tsx`
+  - Modify: `src/routes/_authed.tsx`, `src/components/ui/sidebar.tsx`, `package.json`, `bun.lock`, `tsconfig.json`
   - Test: `src/features/shell/__test__/nav.test.ts`, `src/features/shell/__test__/header.test.tsx`, `src/test/i18n.test.ts`
 - **Description**: Complete responsive admin shell with `/admin/*` routing prefix across all 10 core modules:
-  - **Sidebar Rail & Registry Polish**: Add 1 Lucide icon per module to ensure collapsed 64px icon rail renders properly without clipped text pills. Add targeted `/* eslint-disable no-shadow -- vendor */` comment in `src/components/ui/sidebar.tsx:95` to clean upstream warnings.
+  - **Sidebar Rail & Registry Polish**: Add 1 Lucide icon per module to ensure collapsed 64px icon rail renders properly without clipped text pills. Add targeted `/* eslint-disable no-shadow -- vendor */` comment in `src/components/ui/sidebar.tsx:98` to clean upstream warnings.
   - **Header (`header.tsx`)**:
     - Left: Mobile hamburger menu button (`<768px`, triggers Sheet drawer) + dynamic Breadcrumbs trail.
     - Center/Right: Quick Search / `Cmd+K` trigger ("Tìm nhanh sản phẩm, đơn hàng..."), language toggle pill (`VI` / `EN`), Theme toggle (light/dark), Staff avatar dropdown.
@@ -306,83 +317,113 @@
   - 10 thin route stubs render cleanly with zero 404s.
   - Symmetrical `en`/`vi` key match verified via test.
 - **Gate**: `bun run test src/features/shell && bun run ui:gate && bun run verify` (Exit code: 0).
-- **Progress Note (2026-10-29)**:
-  - Part 1 (nav model, shadcn sidebar & breadcrumb registry components, i18n bundle) merged into `master` via PR #2 (`a6e96f7`) and PR #5 (`004b5a4`).
-  - Part 2 (Lucide module icons, `header.tsx`, `_authed.tsx` layout guard, `ForbiddenCard`, 10 `/admin/*` route stubs, `<Link>` + `matchRoute`) scheduled for completion at 19:00 slot.
+- **Verification Evidence (2026-10-29)**:
+  - Part 1 merged via PR #2 (`a6e96f7`) and PR #5 (`004b5a4`).
+  - Part 2 merged into `nightly/2026-10-29` via PR #17 as `364c62a`.
+  - Added Lucide icons per module for 64px rail, `header.tsx` with Cmd+K and staff dropdown, `_authed.tsx` guard with `ForbiddenCard`, 10 route stubs under `/admin/*`, `cmdk@1.1.1` dependency, and i18n runtime (`useLocale` with 50 keys per locale, diff 0).
+  - Gate: `bunx tsc --noEmit` (Exit 0), `bun run verify` (Exit 0, 9 files / 47 tests passed), `bun run ui:gate` (Exit 0, 7 files / 42 tests passed).
+  - Note: Guard currently uses temporary `FALLBACK_ROLE = "owner"` pending live `staff.me` integration in TASK-1.2.
 
-### [ ] TASK-1.4: Staff & Settings Feature UI with Unit Tests
+### [x] TASK-1.4: Staff & Settings Feature UI with Unit Tests
 
 - **Owner**: Frontend
 - **Size**: M
 - **Dependencies**: TASK-1.3
 - **Files**:
-  - Create: `src/features/settings/index.tsx`, `src/features/settings/context/index.tsx`, `src/features/settings/components/store-form.tsx`, `src/features/settings/components/staff-table.tsx`, `src/features/settings/components/invite-dialog.tsx`, `src/features/settings/__test__/settings.test.tsx`
-  - Create: `src/routes/_authed/settings.tsx`
-- **Description**: Implement Store Settings page and Staff management table following the feature module pattern with context mocking tests:
+  - Create: `src/features/settings/components/staff-table.tsx`, `src/features/settings/components/invite-dialog.tsx`, `src/features/settings/__test__/staff-table.test.tsx`
+  - Modify: `src/i18n/locales/en.json`, `src/i18n/locales/vi.json`
+- **Description**: Implement Staff management table following the feature module pattern with context mocking tests:
   - **Horizontal Sub-Tabs**: General, Locations, Shipping, Payments, Staff (RBAC).
-  - **Staff Table (40px row height)**: Avatar + Name + Email, Role Badge (semantic colors), Status Badge (`Active`: emerald, `Invited`: amber, `Suspended`: muted zinc), Created Date, Actions dropdown (`...`).
+  - **Staff Table (40px row height)**: Single-line row structure (`h-10 py-0`, avatar `size-6` = 24px, inline name `text-sm` = 20px, inline email `text-xs`), Role Badge (semantic colors: `Owner` Slate, `Manager` Blue, `Fulfillment` Amber, `Marketing` Emerald), Status Badge (`Active`: emerald, `Invited`: amber, `Suspended`: muted zinc), Created Date, Actions dropdown (`...`).
   - **Invite Staff Dialog**: Form with email input + Role select with inline capability descriptions; 2-step confirmation dialog for destructive actions (suspend, revoke, remove staff).
 - **Acceptance Criteria**:
   - Form validation with `react-hook-form` + `@hookform/resolvers/zod`.
   - 2-step confirmation for destructive actions (spec §2.3).
+  - Single-line 40px table row density verified without text wrapping or content expansion.
   - Unit tests verify render states, table sorting, and role update interactions.
 - **Gate**: `bun run test src/features/settings/` (Exit code: 0, execution < 30ms).
+- **Verification Evidence (2026-10-29)**:
+  - PR #19 merged into `nightly/2026-10-29` as `d1c5b66`.
+  - Staff table verified at exact 40px single-line row height with `h-10 py-0` on cells, `.size-6` avatar, inline name/email, and semantic role/status badges.
+  - 2-step confirmation implemented for staff deletion/suspension.
+  - Gate: `bunx tsc --noEmit` (Exit 0), `bun run verify` (Exit 0, 10 files / 57 tests passed), `bun run ui:gate` (Exit 0, 8 files / 52 tests passed).
 
 ---
 
 ## Phase 2: Catalog Management (Products, Options, Variants, Media)
 
-### [ ] TASK-2.1: Catalog Database Schema (Products, Options, Variants, Media)
+### [x] TASK-2.1: Catalog Database Schema (Products, Options, Variants, Media)
 
 - **Owner**: Backend
 - **Size**: L
 - **Dependencies**: Phase 1
 - **Files**:
   - Modify: `src/db/schema.ts`
-  - Create: `drizzle/0002_catalog_schema.sql`
-- **Description**: Define tables: `products`, `product_options`, `product_option_values`, `product_variants`, `product_media`. Foreign keys with cascade deletes; indices on `status`, `sku`, `barcode`.
+  - Create: `drizzle/0003_uneven_blazing_skull.sql`, `src/test/catalog-schema.test.ts`
+- **Description**: Define tables: `products`, `product_options`, `product_option_values`, `product_variants`, `product_media`. Foreign keys with cascade deletes (media -> variant set null); indices on `status`, `sku`, `barcode`. Hard cap 100 variants exported constant `MAX_VARIANTS_PER_PRODUCT = 100`.
 - **Acceptance Criteria**:
   - Enforce unique constraint on `(product_id, sku)`.
   - Enforce status enum: `draft`, `active`, `archived`.
-- **Gate**: `bun run db:generate && bun run verify` (Exit code: 0).
+  - All IDs strictly UUID with `defaultRandom()`.
+- **Gate**: `bun run db:generate && bun run verify && bunx tsc --noEmit` (Exit code: 0).
+- **Verification Evidence (2026-10-29)**:
+  - PR #26 merged into `nightly/2026-10-29` as `9a9d04d`.
+  - Migration generated as `drizzle/0003_uneven_blazing_skull.sql` (migrations `0000`, `0001`, `0002` byte-identical).
+  - 5 catalog tables with UUID PKs, enum statuses, and cascade FKs.
+  - Gate: `bunx tsc --noEmit` (Exit 0), `bun run verify` (Exit 0, 13 files / 94 tests passed), `bun run ui:gate` (Exit 0, 9 files / 67 tests passed).
 
-### [ ] TASK-2.2: Product & Variant Matrix oRPC Procedures & S3 Presigned URL
+### [ ] TASK-2.2: Product & Variant Matrix oRPC Procedures, Forward-Only 0004 Migration & S3 Presigned URL
 
 - **Owner**: Backend
 - **Size**: L
 - **Dependencies**: TASK-2.1
 - **Files**:
-  - Create: `src/orpc/router/products.ts`, `src/orpc/schema/product.ts`, `src/orpc/router/media.ts`
+  - Modify: `src/db/schema.ts`
+  - Create: `drizzle/0004_*.sql`, `src/orpc/router/products.ts`, `src/orpc/schema/product.ts`, `src/orpc/router/media.ts`
   - Modify: `src/orpc/router/index.ts`
-- **Description**: Implement `listProducts`, `getProduct`, `createProduct`, `updateProduct`, `deleteProduct`, `generateVariantCombinations`, and `generateMediaPresignedUrl`. Contract matches BRD `CreateProductInputSchema` and `PresignedUrlInputSchema`.
+- **Description**: Implement `listProducts`, `getProduct`, `createProduct`, `updateProduct`, `archiveProduct`, and `generateMediaPresignedUrl`. Contract matches BRD `CreateProductInputSchema` and `PresignedUrlInputSchema`:
+  - **Forward-Only Migration `0004_*`**: Generate case-insensitive global unique index `CREATE UNIQUE INDEX "product_variants_sku_lower_unique" ON "product_variants" USING btree (lower("sku"));` via `uniqueIndex("product_variants_sku_lower_unique").on(sql\`lower("sku")\`)`in`schema.ts`.
+  - **SKU Invariant**: Enforce permanent store-wide uniqueness across active and archived products alike; recycling is strictly forbidden.
+  - **Conflict Error Mapping**: Map PostgreSQL 23505 duplicate key errors (for both `product_variants_product_id_sku_unique` and `product_variants_sku_lower_unique`) to typed `ORPCError("CONFLICT")` with `field: "sku"` and concise message without leaking PostgreSQL internals.
+  - **Server-Side Cap Enforcement**: Hard ceiling of 100 variants per product enforced via Zod schema refine and transaction variant count check before insert. Rejects excess with `VALIDATION_FAILED`.
+  - **RBAC**: Guarded via `canMutateCatalog` in `src/orpc/rbac.ts` (`FORBIDDEN` for fulfillment and marketing mutations).
+  - **S3 Presigned URL**: Generated server-side with short TTL (<= 300s); client receives only upload URL; zero AWS SDK leaks into client bundle.
 - **Acceptance Criteria**:
-  - Enforces hard ceiling: max 100 variants per product (`variants.max(100)`). Rejects excess combinations with `VALIDATION_FAILED`.
-  - Given duplicate SKU during insert/update, procedure fails with error `CONFLICT`.
+  - Global case-insensitive unique index on `lower(sku)` prevents cross-product collisions.
+  - Duplicate SKU throws `CONFLICT` identifying `sku` field.
   - Missing title or negative price fails with `VALIDATION_FAILED`.
-  - `generateMediaPresignedUrl` generates valid AWS S3 / Cloudflare R2 presigned PUT URL for files <= 10MB and whitelisted mime types (`image/jpeg`, `image/png`, `image/webp`).
-  - Given options `[Size: S, M]` and `[Color: Red, Blue]`, `generateVariantCombinations` calculates Cartesian product: 4 variants with default SKUs.
-  - Pagination, search by title/sku, and status filter in `listProducts`.
-- **Gate**: `bun run test src/orpc/` (Exit code: 0).
+  - Exceeding 100 variants fails with `VALIDATION_FAILED`.
+  - Presigned PUT URL generated for images <= 10MB (jpeg/png/webp) with <= 300s TTL.
+- **Gate**: `bun run test src/orpc/ && bun run verify` (Exit code: 0).
 
-### [ ] TASK-2.3: Product Catalog List & Filter View (TanStack Table)
+### [x] TASK-2.3: Product Catalog List & Filter View (TanStack Table)
 
 - **Owner**: Frontend
 - **Size**: M
-- **Dependencies**: TASK-2.2
+- **Dependencies**: TASK-1.3
 - **Files**:
-  - Create: `src/features/products/index.tsx`, `src/features/products/context/index.tsx`, `src/features/products/components/list.tsx`, `src/features/products/components/filter-bar.tsx`, `src/features/products/components/batch-actions.tsx`
-  - Create: `src/routes/_authed/products/index.tsx`
+  - Create: `src/features/products/index.tsx`, `src/features/products/context/index.tsx`, `src/features/products/components/list.tsx`, `src/features/products/components/filter-bar.tsx`, `src/features/products/components/batch-actions.tsx`, `src/components/ui/checkbox.tsx`, `src/features/products/__test__/products-table.test.tsx`
+  - Modify: `src/routes/_authed.tsx`, `src/features/shell/nav.ts`, `src/i18n/locales/en.json`, `src/i18n/locales/vi.json`
 - **Description**: Products data table following wireframe `03-product-list.svg`:
-  - **Table Layout & Density**: High-density 40px row height, Geist Mono for numeric SKUs and prices.
+  - **Table Layout & Density**: High-density 40px row height (`h-10 py-0`), Geist Mono for numeric SKUs and prices.
   - **Columns**: Checkbox selection, Thumbnail (36x36 rounded object-cover), Title & SKU with hover preview, Status badge (`Active`: emerald border/bg, `Draft`: neutral zinc, `Archived`: muted slate), Inventory balance (sum across variants, amber warning if <= low-stock threshold), Price range (`150,000 ₫ - 350,000 ₫`, right-aligned), Category/Vendor tags, Actions dropdown (Edit, Duplicate, Archive, Delete with 2-step confirm).
   - **Top Filter Bar**: Search input (debounced 200ms, URL param `?q=`), Status filter tabs (`All`, `Active`, `Draft`, `Archived` - binds `?status=`), Category dropdown, "Add product" primary button.
   - **Batch Actions Bar**: Floating pill when >= 1 row selected (Change status, Bulk assign category, Delete with 2-step confirm).
   - **States**: Skeleton shimmer table (5 rows, 40px height, CLS < 0.05); Empty state with box icon, explanatory copy, and "Create first product" CTA.
+  - **Phase 1 Technical Debts Closed**:
+    - `src/features/shell/nav.ts`: Removed all local role constants (`STAFF_ROLES`, `GROWTH`, `STOCK`, `ADMIN_ONLY`), imported canonical `ROLE_MODULES` from `src/orpc/rbac.ts` one-way with 0 imports in `rbac.ts`.
+    - `src/routes/_authed.tsx`: Removed `FALLBACK_ROLE = "owner"`, connected to live `staff.me` session guard (pending -> shell skeleton, unauthorized/missing session -> `ForbiddenCard`).
 - **Acceptance Criteria**:
   - Page changes, sorting, and filters update URL query params without full page reload.
   - Empty, loading, and error states rendered gracefully adhering to design tokens.
   - 40px row density and semantic status badge tokens verified.
+  - Client bundle verified clean of server environment secrets (`DATABASE_URL`, `BETTER_AUTH_SECRET`, `serverEnv`).
 - **Gate**: `bun run ui:gate && bun run verify` (Exit code: 0).
+- **Verification Evidence (2026-10-29)**:
+  - PR #25 merged into `nightly/2026-10-29` as `7b624d3`.
+  - Added shadcn `checkbox` registry component, products list UI, filter bar with search debounce (200ms) and status tabs, batch action floating pill with 2-step confirmation.
+  - Wired `nav.ts` to `src/orpc/rbac.ts` and `_authed.tsx` to live `staff.me`.
+  - Gate verification: `bunx tsc --noEmit` (Exit 0), `bun run verify` (Exit 0, 12 files / 85 tests passed), `bun run ui:gate` (Exit 0, 9 files / 67 tests passed).
 
 ### [ ] TASK-2.4: Multi-Step Product & Dynamic Variant Matrix Editor (Form UI)
 
@@ -390,12 +431,13 @@
 - **Size**: L
 - **Dependencies**: TASK-2.3
 - **Files**:
-  - Create: `src/features/products/components/form/general-section.tsx`, `src/features/products/components/form/options-section.tsx`, `src/features/products/components/form/variant-matrix.tsx`, `src/features/products/components/form/media-uploader.tsx`, `src/features/products/components/form/sidebar-cards.tsx`
-  - Create: `src/routes/_authed/products/new.tsx`, `src/routes/_authed/products/$id.tsx`
+  - Create: `src/features/products/components/form/general-section.tsx`, `src/features/products/components/form/options-section.tsx`, `src/features/products/components/form/variant-matrix.tsx`, `src/features/products/components/form/media-uploader.tsx`, `src/features/products/components/form/sidebar-cards.tsx`, `src/features/products/components/form/editor.tsx`, `src/features/products/components/form/compress.ts`, `src/features/products/editor-model.ts`
+  - Create: `src/routes/_authed.admin.products_.new.tsx`
+  - Test: `src/features/products/__test__/editor.test.tsx`
 - **Description**: Product creation and editing interface matching wireframe `04-product-editor.svg`:
   - **2-Column Responsive Layout**: Main content (65%) and Sidebar cards (35%), stacking on mobile.
   - **Main Content**:
-    1. Title input (auto-generates slug handle), Rich Text description editor with standard formatting controls.
+    1. Title input (auto-generates slug handle), Rich Text description editor.
     2. Media Gallery Uploader: Drag & drop zone supporting JPEG, PNG, WebP (max 10MB); client-side compression before S3/R2 direct presigned PUT; thumbnail grid with reordering, primary image star badge, and delete trigger.
     3. Option & Variant Builder: Dynamic option tags (e.g. Size: S, M, L; Color: Red, Blue). Auto-calculates Cartesian product matrix capped at 100 variants maximum. Variant table with 40px rows and inline inputs for Title, auto-generated SKU (`[BASE_SKU]-[VAL1]-[VAL2]`), Price, Compare-at Price, Cost per item, Barcode, Initial inventory.
   - **Sidebar Cards**: Status select (`Draft` vs `Active`), Category/Collection picker, Product type, Vendor/Brand, Tags input.
@@ -405,6 +447,18 @@
   - Adding an option dynamically generates variant rows preserving existing entered prices, capping at 100 variants maximum.
   - Client-side validation prevents empty variant SKUs or negative prices.
 - **Gate**: `bun run ui:gate && bun run verify` (Exit code: 0).
+- **Progress Note (2026-10-29)**:
+  - **Part 1 Delivered (PR #28 @ `f052768`)**:
+    - Pure model `editor-model.ts` (slugify, SKU builder `BASE-V1-V2`, cartesian combinations, `MAX_VARIANTS = 100` cap with value preservation, empty SKU / negative price validation, 2000px WebP 0.85 canvas compression plan via `compress.ts`).
+    - 65/35 two-column layout, variant matrix table with 40px single-line rows (`h-10 py-0`), inline inputs, row `aria-invalid`, sticky bar with dirty indicator.
+    - Wired at route `/admin/products_/new`.
+    - Added 45 `products.*` i18n keys in `en` and `vi` (exact parity 170/170).
+    - Gate: `bunx tsc --noEmit` (Exit 0), `bun run verify` (Exit 0, 14 files / 109 tests passed), `bun run ui:gate` (Exit 0, 10 files / 82 tests passed). Client bundle free of secrets.
+  - **Remaining ACs for Part 2 (Pending backend TASK-2.2 procedures)**:
+    1. Upload integration: connect presigned S3 PUT URL procedure (currently preview via `createObjectURL`).
+    2. Drag-and-drop media reordering (currently primary star badge + delete).
+    3. Dirty state exit navigation blocker (`beforeunload` / router blocker).
+    4. Rich text description editor (currently Textarea).
 
 ### [ ] TASK-2.5: Product Feature Unit Tests Suite
 
@@ -629,7 +683,7 @@
 - **Dependencies**: Phase 2, Phase 4, Phase 5, Phase 6
 - **Files**:
   - Modify: `src/db/schema.ts`
-  - Create: `drizzle/0003_orders_schema.sql`
+  - Create: `drizzle/0004_*.sql` (orders schema)
 - **Description**: Define tables: `orders`, `order_items`, `order_fulfillments`, `order_fulfillment_items`. Enum states: `financial_status` (`pending`, `paid`, `refunded`), `fulfillment_status` (`unfulfilled`, `partially_fulfilled`, `fulfilled`), `status` (`open`, `archived`, `cancelled`).
 - **Acceptance Criteria**:
   - Foreign keys to customers, variants, and locations.

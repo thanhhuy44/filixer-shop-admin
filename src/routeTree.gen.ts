@@ -10,19 +10,91 @@
 
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
+import { Route as AuthedRouteImport } from './routes/_authed'
+import { Route as SignInRouteImport } from './routes/sign-in'
 import { Route as ApiSplatRouteImport } from './routes/api.$'
+import { Route as AuthedAdminIndexRouteImport } from './routes/_authed.admin.index'
+import { Route as AuthedAdminAuditLogsRouteImport } from './routes/_authed.admin.audit-logs'
+import { Route as AuthedAdminCampaignsRouteImport } from './routes/_authed.admin.campaigns'
+import { Route as AuthedAdminCollectionsRouteImport } from './routes/_authed.admin.collections'
+import { Route as AuthedAdminCustomersRouteImport } from './routes/_authed.admin.customers'
+import { Route as AuthedAdminDiscountsRouteImport } from './routes/_authed.admin.discounts'
+import { Route as AuthedAdminInventoryRouteImport } from './routes/_authed.admin.inventory'
+import { Route as AuthedAdminOrdersRouteImport } from './routes/_authed.admin.orders'
+import { Route as AuthedAdminProductsRouteImport } from './routes/_authed.admin.products'
+import { Route as AuthedAdminSettingsRouteImport } from './routes/_authed.admin.settings'
 import { Route as ApiAuthSplatRouteImport } from './routes/api/auth/$'
 import { Route as ApiRpcSplatRouteImport } from './routes/api.rpc.$'
+import { Route as AuthedAdminProductsNewRouteImport } from './routes/_authed.admin.products_.new'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
   path: '/',
   getParentRoute: () => rootRouteImport,
 } as any)
+const AuthedRoute = AuthedRouteImport.update({
+  id: '/_authed',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const SignInRoute = SignInRouteImport.update({
+  id: '/sign-in',
+  path: '/sign-in',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiSplatRoute = ApiSplatRouteImport.update({
   id: '/api/$',
   path: '/api/$',
   getParentRoute: () => rootRouteImport,
+} as any)
+const AuthedAdminIndexRoute = AuthedAdminIndexRouteImport.update({
+  id: '/admin/',
+  path: '/admin/',
+  getParentRoute: () => AuthedRoute,
+} as any)
+const AuthedAdminAuditLogsRoute = AuthedAdminAuditLogsRouteImport.update({
+  id: '/admin/audit-logs',
+  path: '/admin/audit-logs',
+  getParentRoute: () => AuthedRoute,
+} as any)
+const AuthedAdminCampaignsRoute = AuthedAdminCampaignsRouteImport.update({
+  id: '/admin/campaigns',
+  path: '/admin/campaigns',
+  getParentRoute: () => AuthedRoute,
+} as any)
+const AuthedAdminCollectionsRoute = AuthedAdminCollectionsRouteImport.update({
+  id: '/admin/collections',
+  path: '/admin/collections',
+  getParentRoute: () => AuthedRoute,
+} as any)
+const AuthedAdminCustomersRoute = AuthedAdminCustomersRouteImport.update({
+  id: '/admin/customers',
+  path: '/admin/customers',
+  getParentRoute: () => AuthedRoute,
+} as any)
+const AuthedAdminDiscountsRoute = AuthedAdminDiscountsRouteImport.update({
+  id: '/admin/discounts',
+  path: '/admin/discounts',
+  getParentRoute: () => AuthedRoute,
+} as any)
+const AuthedAdminInventoryRoute = AuthedAdminInventoryRouteImport.update({
+  id: '/admin/inventory',
+  path: '/admin/inventory',
+  getParentRoute: () => AuthedRoute,
+} as any)
+const AuthedAdminOrdersRoute = AuthedAdminOrdersRouteImport.update({
+  id: '/admin/orders',
+  path: '/admin/orders',
+  getParentRoute: () => AuthedRoute,
+} as any)
+const AuthedAdminProductsRoute = AuthedAdminProductsRouteImport.update({
+  id: '/admin/products',
+  path: '/admin/products',
+  getParentRoute: () => AuthedRoute,
+} as any)
+const AuthedAdminSettingsRoute = AuthedAdminSettingsRouteImport.update({
+  id: '/admin/settings',
+  path: '/admin/settings',
+  getParentRoute: () => AuthedRoute,
 } as any)
 const ApiAuthSplatRoute = ApiAuthSplatRouteImport.update({
   id: '/api/auth/$',
@@ -34,36 +106,130 @@ const ApiRpcSplatRoute = ApiRpcSplatRouteImport.update({
   path: '/api/rpc/$',
   getParentRoute: () => rootRouteImport,
 } as any)
+const AuthedAdminProductsNewRoute = AuthedAdminProductsNewRouteImport.update({
+  id: '/admin/products_/new',
+  path: '/admin/products/new',
+  getParentRoute: () => AuthedRoute,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
+  '/sign-in': typeof SignInRoute
   '/api/$': typeof ApiSplatRoute
+  '/admin/audit-logs': typeof AuthedAdminAuditLogsRoute
+  '/admin/campaigns': typeof AuthedAdminCampaignsRoute
+  '/admin/collections': typeof AuthedAdminCollectionsRoute
+  '/admin/customers': typeof AuthedAdminCustomersRoute
+  '/admin/discounts': typeof AuthedAdminDiscountsRoute
+  '/admin/inventory': typeof AuthedAdminInventoryRoute
+  '/admin/orders': typeof AuthedAdminOrdersRoute
+  '/admin/products': typeof AuthedAdminProductsRoute
+  '/admin/settings': typeof AuthedAdminSettingsRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
   '/api/rpc/$': typeof ApiRpcSplatRoute
+  '/admin/': typeof AuthedAdminIndexRoute
+  '/admin/products/new': typeof AuthedAdminProductsNewRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
+  '/sign-in': typeof SignInRoute
   '/api/$': typeof ApiSplatRoute
+  '/admin/audit-logs': typeof AuthedAdminAuditLogsRoute
+  '/admin/campaigns': typeof AuthedAdminCampaignsRoute
+  '/admin/collections': typeof AuthedAdminCollectionsRoute
+  '/admin/customers': typeof AuthedAdminCustomersRoute
+  '/admin/discounts': typeof AuthedAdminDiscountsRoute
+  '/admin/inventory': typeof AuthedAdminInventoryRoute
+  '/admin/orders': typeof AuthedAdminOrdersRoute
+  '/admin/products': typeof AuthedAdminProductsRoute
+  '/admin/settings': typeof AuthedAdminSettingsRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
   '/api/rpc/$': typeof ApiRpcSplatRoute
+  '/admin': typeof AuthedAdminIndexRoute
+  '/admin/products/new': typeof AuthedAdminProductsNewRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
+  '/_authed': typeof AuthedRouteWithChildren
+  '/sign-in': typeof SignInRoute
   '/api/$': typeof ApiSplatRoute
+  '/_authed/admin/audit-logs': typeof AuthedAdminAuditLogsRoute
+  '/_authed/admin/campaigns': typeof AuthedAdminCampaignsRoute
+  '/_authed/admin/collections': typeof AuthedAdminCollectionsRoute
+  '/_authed/admin/customers': typeof AuthedAdminCustomersRoute
+  '/_authed/admin/discounts': typeof AuthedAdminDiscountsRoute
+  '/_authed/admin/inventory': typeof AuthedAdminInventoryRoute
+  '/_authed/admin/orders': typeof AuthedAdminOrdersRoute
+  '/_authed/admin/products': typeof AuthedAdminProductsRoute
+  '/_authed/admin/settings': typeof AuthedAdminSettingsRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
   '/api/rpc/$': typeof ApiRpcSplatRoute
+  '/_authed/admin/': typeof AuthedAdminIndexRoute
+  '/_authed/admin/products_/new': typeof AuthedAdminProductsNewRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
-  fullPaths: '/' | '/api/$' | '/api/auth/$' | '/api/rpc/$'
+  fullPaths:
+    | '/'
+    | '/sign-in'
+    | '/api/$'
+    | '/admin/audit-logs'
+    | '/admin/campaigns'
+    | '/admin/collections'
+    | '/admin/customers'
+    | '/admin/discounts'
+    | '/admin/inventory'
+    | '/admin/orders'
+    | '/admin/products'
+    | '/admin/settings'
+    | '/api/auth/$'
+    | '/api/rpc/$'
+    | '/admin/'
+    | '/admin/products/new'
   fileRoutesByTo: FileRoutesByTo
-  to: '/' | '/api/$' | '/api/auth/$' | '/api/rpc/$'
-  id: '__root__' | '/' | '/api/$' | '/api/auth/$' | '/api/rpc/$'
+  to:
+    | '/'
+    | '/sign-in'
+    | '/api/$'
+    | '/admin/audit-logs'
+    | '/admin/campaigns'
+    | '/admin/collections'
+    | '/admin/customers'
+    | '/admin/discounts'
+    | '/admin/inventory'
+    | '/admin/orders'
+    | '/admin/products'
+    | '/admin/settings'
+    | '/api/auth/$'
+    | '/api/rpc/$'
+    | '/admin'
+    | '/admin/products/new'
+  id:
+    | '__root__'
+    | '/'
+    | '/_authed'
+    | '/sign-in'
+    | '/api/$'
+    | '/_authed/admin/audit-logs'
+    | '/_authed/admin/campaigns'
+    | '/_authed/admin/collections'
+    | '/_authed/admin/customers'
+    | '/_authed/admin/discounts'
+    | '/_authed/admin/inventory'
+    | '/_authed/admin/orders'
+    | '/_authed/admin/products'
+    | '/_authed/admin/settings'
+    | '/api/auth/$'
+    | '/api/rpc/$'
+    | '/_authed/admin/'
+    | '/_authed/admin/products_/new'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
+  AuthedRoute: typeof AuthedRouteWithChildren
+  SignInRoute: typeof SignInRoute
   ApiSplatRoute: typeof ApiSplatRoute
   ApiAuthSplatRoute: typeof ApiAuthSplatRoute
   ApiRpcSplatRoute: typeof ApiRpcSplatRoute
@@ -78,12 +244,96 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof IndexRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/_authed': {
+      id: '/_authed'
+      path: ''
+      fullPath: '/'
+      preLoaderRoute: typeof AuthedRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/sign-in': {
+      id: '/sign-in'
+      path: '/sign-in'
+      fullPath: '/sign-in'
+      preLoaderRoute: typeof SignInRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/$': {
       id: '/api/$'
       path: '/api/$'
       fullPath: '/api/$'
       preLoaderRoute: typeof ApiSplatRouteImport
       parentRoute: typeof rootRouteImport
+    }
+    '/_authed/admin/': {
+      id: '/_authed/admin/'
+      path: '/admin'
+      fullPath: '/admin/'
+      preLoaderRoute: typeof AuthedAdminIndexRouteImport
+      parentRoute: typeof AuthedRoute
+    }
+    '/_authed/admin/audit-logs': {
+      id: '/_authed/admin/audit-logs'
+      path: '/admin/audit-logs'
+      fullPath: '/admin/audit-logs'
+      preLoaderRoute: typeof AuthedAdminAuditLogsRouteImport
+      parentRoute: typeof AuthedRoute
+    }
+    '/_authed/admin/campaigns': {
+      id: '/_authed/admin/campaigns'
+      path: '/admin/campaigns'
+      fullPath: '/admin/campaigns'
+      preLoaderRoute: typeof AuthedAdminCampaignsRouteImport
+      parentRoute: typeof AuthedRoute
+    }
+    '/_authed/admin/collections': {
+      id: '/_authed/admin/collections'
+      path: '/admin/collections'
+      fullPath: '/admin/collections'
+      preLoaderRoute: typeof AuthedAdminCollectionsRouteImport
+      parentRoute: typeof AuthedRoute
+    }
+    '/_authed/admin/customers': {
+      id: '/_authed/admin/customers'
+      path: '/admin/customers'
+      fullPath: '/admin/customers'
+      preLoaderRoute: typeof AuthedAdminCustomersRouteImport
+      parentRoute: typeof AuthedRoute
+    }
+    '/_authed/admin/discounts': {
+      id: '/_authed/admin/discounts'
+      path: '/admin/discounts'
+      fullPath: '/admin/discounts'
+      preLoaderRoute: typeof AuthedAdminDiscountsRouteImport
+      parentRoute: typeof AuthedRoute
+    }
+    '/_authed/admin/inventory': {
+      id: '/_authed/admin/inventory'
+      path: '/admin/inventory'
+      fullPath: '/admin/inventory'
+      preLoaderRoute: typeof AuthedAdminInventoryRouteImport
+      parentRoute: typeof AuthedRoute
+    }
+    '/_authed/admin/orders': {
+      id: '/_authed/admin/orders'
+      path: '/admin/orders'
+      fullPath: '/admin/orders'
+      preLoaderRoute: typeof AuthedAdminOrdersRouteImport
+      parentRoute: typeof AuthedRoute
+    }
+    '/_authed/admin/products': {
+      id: '/_authed/admin/products'
+      path: '/admin/products'
+      fullPath: '/admin/products'
+      preLoaderRoute: typeof AuthedAdminProductsRouteImport
+      parentRoute: typeof AuthedRoute
+    }
+    '/_authed/admin/settings': {
+      id: '/_authed/admin/settings'
+      path: '/admin/settings'
+      fullPath: '/admin/settings'
+      preLoaderRoute: typeof AuthedAdminSettingsRouteImport
+      parentRoute: typeof AuthedRoute
     }
     '/api/auth/$': {
       id: '/api/auth/$'
@@ -99,11 +349,51 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiRpcSplatRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/_authed/admin/products_/new': {
+      id: '/_authed/admin/products_/new'
+      path: '/admin/products/new'
+      fullPath: '/admin/products/new'
+      preLoaderRoute: typeof AuthedAdminProductsNewRouteImport
+      parentRoute: typeof AuthedRoute
+    }
   }
 }
 
+interface AuthedRouteChildren {
+  AuthedAdminAuditLogsRoute: typeof AuthedAdminAuditLogsRoute
+  AuthedAdminCampaignsRoute: typeof AuthedAdminCampaignsRoute
+  AuthedAdminCollectionsRoute: typeof AuthedAdminCollectionsRoute
+  AuthedAdminCustomersRoute: typeof AuthedAdminCustomersRoute
+  AuthedAdminDiscountsRoute: typeof AuthedAdminDiscountsRoute
+  AuthedAdminInventoryRoute: typeof AuthedAdminInventoryRoute
+  AuthedAdminOrdersRoute: typeof AuthedAdminOrdersRoute
+  AuthedAdminProductsRoute: typeof AuthedAdminProductsRoute
+  AuthedAdminSettingsRoute: typeof AuthedAdminSettingsRoute
+  AuthedAdminIndexRoute: typeof AuthedAdminIndexRoute
+  AuthedAdminProductsNewRoute: typeof AuthedAdminProductsNewRoute
+}
+
+const AuthedRouteChildren: AuthedRouteChildren = {
+  AuthedAdminAuditLogsRoute: AuthedAdminAuditLogsRoute,
+  AuthedAdminCampaignsRoute: AuthedAdminCampaignsRoute,
+  AuthedAdminCollectionsRoute: AuthedAdminCollectionsRoute,
+  AuthedAdminCustomersRoute: AuthedAdminCustomersRoute,
+  AuthedAdminDiscountsRoute: AuthedAdminDiscountsRoute,
+  AuthedAdminInventoryRoute: AuthedAdminInventoryRoute,
+  AuthedAdminOrdersRoute: AuthedAdminOrdersRoute,
+  AuthedAdminProductsRoute: AuthedAdminProductsRoute,
+  AuthedAdminSettingsRoute: AuthedAdminSettingsRoute,
+  AuthedAdminIndexRoute: AuthedAdminIndexRoute,
+  AuthedAdminProductsNewRoute: AuthedAdminProductsNewRoute,
+}
+
+const AuthedRouteWithChildren =
+  AuthedRoute._addFileChildren(AuthedRouteChildren)
+
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
+  AuthedRoute: AuthedRouteWithChildren,
+  SignInRoute: SignInRoute,
   ApiSplatRoute: ApiSplatRoute,
   ApiAuthSplatRoute: ApiAuthSplatRoute,
   ApiRpcSplatRoute: ApiRpcSplatRoute,

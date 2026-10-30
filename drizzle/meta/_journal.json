@@ -15,6 +15,27 @@
       "when": 1793270286706,
       "tag": "0001_opposite_captain_america",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1793275423205,
+      "tag": "0002_brief_garia",
+      "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "7",
+      "when": 1793277593371,
+      "tag": "0003_uneven_blazing_skull",
+      "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1793278700737,
+      "tag": "0004_safe_titania",
+      "breakpoints": true
     }
   ]
 }

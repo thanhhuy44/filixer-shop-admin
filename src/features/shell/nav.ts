@@ -12,12 +12,35 @@
  * fulfillment/marketing, partial settings tabs for manager) are a separate
  * concern and are NOT modelled here yet.
  */
+import type { ModuleId, StaffRole } from "@/orpc/rbac";
+import { STAFF_ROLES as RBAC_STAFF_ROLES, ROLE_MODULES } from "@/orpc/rbac";
 
-export type StaffRole = "owner" | "manager" | "fulfillment" | "marketing";
+export type { StaffRole };
+
+/**
+ * Role visibility is **not** encoded here: it comes from the canonical
+ * `ROLE_MODULES` map in `src/orpc/rbac.ts` (pure, zero imports), so the sidebar
+ * and the server guards read one source of truth.
+ */
+const rolesFor = (moduleId: ModuleId): readonly StaffRole[] =>
+  RBAC_STAFF_ROLES.filter((role) => ROLE_MODULES[role].includes(moduleId));
+
+/** Every module URL the sidebar can point at; keeps `<Link to>` type-safe. */
+export type NavPath =
+  | "/admin"
+  | "/admin/orders"
+  | "/admin/products"
+  | "/admin/collections"
+  | "/admin/inventory"
+  | "/admin/customers"
+  | "/admin/discounts"
+  | "/admin/campaigns"
+  | "/admin/settings"
+  | "/admin/audit-logs";
 
 export interface NavItem {
   readonly id: string;
-  readonly path: string;
+  readonly path: NavPath;
   /** i18n key, resolved by the shell; never a literal label here. */
   readonly labelKey: string;
   readonly roles: readonly StaffRole[];
@@ -29,16 +52,7 @@ export interface NavSection {
   readonly items: readonly NavItem[];
 }
 
-export const STAFF_ROLES: readonly StaffRole[] = [
-  "owner",
-  "manager",
-  "fulfillment",
-  "marketing",
-];
-
-const ADMIN_ONLY: readonly StaffRole[] = ["owner", "manager"];
-const STOCK: readonly StaffRole[] = ["owner", "manager", "fulfillment"];
-const GROWTH: readonly StaffRole[] = ["owner", "manager", "marketing"];
+export const STAFF_ROLES: readonly StaffRole[] = RBAC_STAFF_ROLES;
 
 export const NAV_SECTIONS: readonly NavSection[] = [
   {
@@ -49,7 +63,7 @@ export const NAV_SECTIONS: readonly NavSection[] = [
         id: "dashboard",
         path: "/admin",
         labelKey: "nav.dashboard",
-        roles: STAFF_ROLES,
+        roles: rolesFor("dashboard"),
       },
     ],
   },
@@ -61,31 +75,31 @@ export const NAV_SECTIONS: readonly NavSection[] = [
         id: "orders",
         path: "/admin/orders",
         labelKey: "nav.orders",
-        roles: ["owner", "manager", "fulfillment"],
+        roles: rolesFor("orders"),
       },
       {
         id: "products",
         path: "/admin/products",
         labelKey: "nav.products",
-        roles: STAFF_ROLES,
+        roles: rolesFor("products"),
       },
       {
         id: "collections",
         path: "/admin/collections",
         labelKey: "nav.collections",
-        roles: GROWTH,
+        roles: rolesFor("collections"),
       },
       {
         id: "inventory",
         path: "/admin/inventory",
         labelKey: "nav.inventory",
-        roles: STOCK,
+        roles: rolesFor("inventory"),
       },
       {
         id: "customers",
         path: "/admin/customers",
         labelKey: "nav.customers",
-        roles: GROWTH,
+        roles: rolesFor("customers"),
       },
     ],
   },
@@ -97,13 +111,13 @@ export const NAV_SECTIONS: readonly NavSection[] = [
         id: "discounts",
         path: "/admin/discounts",
         labelKey: "nav.discounts",
-        roles: GROWTH,
+        roles: rolesFor("discounts"),
       },
       {
         id: "campaigns",
         path: "/admin/campaigns",
         labelKey: "nav.campaigns",
-        roles: GROWTH,
+        roles: rolesFor("campaigns"),
       },
     ],
   },
@@ -115,13 +129,13 @@ export const NAV_SECTIONS: readonly NavSection[] = [
         id: "settings",
         path: "/admin/settings",
         labelKey: "nav.settings",
-        roles: ADMIN_ONLY,
+        roles: rolesFor("settings"),
       },
       {
         id: "audit_logs",
         path: "/admin/audit-logs",
         labelKey: "nav.audit_logs",
-        roles: ADMIN_ONLY,
+        roles: rolesFor("audit_logs"),
       },
     ],
   },
@@ -151,3 +165,31 @@ export const findNavItem = (path: string): NavItem | undefined =>
   ALL_ITEMS.find((item) => item.path === path);
 
 export const navModuleCount = (): number => ALL_ITEMS.length;
+
+/**
+ * A module is active when the current path is its own path or a descendant.
+ * `/admin` (dashboard) is exact-only, otherwise it would light up everywhere.
+ */
+export const isActivePath = (
+  itemPath: NavPath,
+  currentPath: string,
+): boolean =>
+  itemPath === "/admin"
+    ? currentPath === itemPath
+    : currentPath === itemPath || currentPath.startsWith(`${itemPath}/`);
+
+/** Deepest nav item matching a path (`/admin/products/42` -> `/admin/products`). */
+export const moduleForPath = (pathname: string): NavItem | undefined =>
+  [...ALL_ITEMS]
+    .sort((left, right) => right.path.length - left.path.length)
+    .find((item) => isActivePath(item.path, pathname));
+
+/**
+ * Whether a role may open a path. Paths outside the admin tree are not owned by
+ * the shell, so they are allowed here (their own route guards decide).
+ */
+export const canOpenPath = (role: StaffRole, pathname: string): boolean => {
+  const item = moduleForPath(pathname);
+
+  return item ? canSeeItem(item, role) : true;
+};

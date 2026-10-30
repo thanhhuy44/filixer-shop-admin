@@ -2,6 +2,16 @@ import "@testing-library/jest-dom/vitest";
 import { cleanup } from "@testing-library/react";
 import { afterEach } from "vitest";
 
+// Deterministic test environment: assigned unconditionally, never read from a
+// developer's `.env.local`, so a test run cannot depend on whatever env a
+// machine happens to have. Note this also means the fail-fast contract in
+// `src/env/server.ts` is not exercised here — proving it needs a child process
+// launched with these variables stripped.
+process.env.DATABASE_URL = "postgresql://postgres:postgres@localhost:5432/test";
+process.env.BETTER_AUTH_SECRET =
+  "unit-test-better-auth-secret-key-min-32-characters";
+process.env.BETTER_AUTH_URL = "http://localhost:3000";
+
 // Automatically clean up after each test
 afterEach(() => {
   cleanup();

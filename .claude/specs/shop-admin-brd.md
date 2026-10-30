@@ -63,7 +63,7 @@ This Business Requirements Document (BRD) formalizes the end-to-end specificatio
 - `product_option_values`: `id` (UUID), `option_id` (FK -> product_options.id, CASCADE), `value` (text).
 - `product_variants`: `id` (UUID), `product_id` (FK -> products.id, CASCADE), `title` (text, e.g. "Red / XL"), `sku` (text, unique), `barcode` (text), `price` (numeric(12,2), not null), `compare_at_price` (numeric(12,2)), `cost_price` (numeric(12,2)), `weight` (numeric(8,2)), `created_at`.
 - `product_media`: `id` (UUID), `product_id` (FK -> products.id, CASCADE), `variant_id` (FK -> product_variants.id, SET NULL), `url` (text, not null), `alt_text` (text), `position` (int), `media_type` (`image`, `video`). Storage is backed by AWS S3 (or S3-compatible R2/MinIO) via client-side direct PUT using presigned URLs. Client-side compression is applied before upload; background worker image resizing is deferred to Phase 2+.
-- **Integrity Rule**: A product in `active` status MUST have at least one variant with a price >= 0. SKU must be strictly unique across all active variants. A single product is capped at a maximum of **100 variants** to maintain performance and avoid unbounded Cartesian explosions.
+- **Integrity Rule**: A product in `active` status MUST have at least one variant with a price >= 0. SKU must be strictly unique across the entire catalog, including variants of archived products; no two coexisting variants can share a SKU (case-insensitive). Editing a variant's SKU is fully permitted (e.g. correcting a typo), which releases the old SKU value. A single product is capped at a maximum of **100 variants** to maintain performance and avoid unbounded Cartesian explosions.
 
 ### 2. Collections & Categorization
 
@@ -583,11 +583,11 @@ All user-facing text strings are managed through a structured dot-notation dicti
 | `nav.dashboard`              | Dashboard                         | Bảng điều khiển                     |
 | `nav.orders`                 | Orders                            | Đơn hàng                            |
 | `nav.products`               | Products                          | Sản phẩm                            |
-| `nav.collections`            | Collections                       | Danh mục                            |
+| `nav.collections`            | Collections                       | Danh mục sản phẩm                   |
 | `nav.inventory`              | Inventory                         | Tồn kho                             |
 | `nav.customers`              | Customers                         | Khách hàng                          |
-| `nav.discounts`              | Discounts                         | Khuyến mãi                          |
-| `nav.campaigns`              | Campaigns                         | Chiến dịch                          |
+| `nav.discounts`              | Discounts                         | Khuyến mãi & voucher                |
+| `nav.campaigns`              | Campaigns                         | Chiến dịch & banner                 |
 | `nav.settings`               | Settings                          | Cài đặt                             |
 | `nav.audit_logs`             | Audit Logs                        | Nhật ký hệ thống                    |
 | `nav.sub_general`            | General                           | Cài đặt chung                       |

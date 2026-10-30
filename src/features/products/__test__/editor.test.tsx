@@ -1,0 +1,431 @@
+import {
+  createMemoryHistory,
+  createRootRoute,
+  createRouter,
+  RouterProvider,
+} from "@tanstack/react-router";
+import { fireEvent, render, screen, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { describe, expect, it, vi } from "vitest";
+
+import { LocaleProvider } from "@/i18n/context";
+import { translate } from "@/i18n/dictionaries";
+import { DEFAULT_LOCALE } from "@/i18n/locale";
+
+import { ProductEditor } from "../components/form/editor";
+import { GeneralSection } from "../components/form/general-section";
+import { MediaUploader } from "../components/form/media-uploader";
+import { OptionsSection } from "../components/form/options-section";
+import { VariantMatrix } from "../components/form/variant-matrix";
+import type { OptionDraft, VariantDraft } from "../editor-model";
+import {
+  buildVariantMatrix,
+  combinations,
+  isAcceptedImage,
+  MAX_VARIANTS,
+  planCompression,
+  skuFor,
+  slugify,
+  validateVariants,
+} from "../editor-model";
+
+const t = (key: string): string => key;
+const label = (key: string): string => translate(DEFAULT_LOCALE, key);
+
+const OPTIONS: readonly OptionDraft[] = [
+  { id: "option-1", name: "Size", values: ["S", "M", "L"] },
+  { id: "option-2", name: "Color", values: ["Đỏ", "Xanh"] },
+];
+
+const VARIANTS: readonly VariantDraft[] = [
+  {
+    key: "s / đỏ",
+    sku: "AT-S-DO",
+    price: "150000",
+    compareAtPrice: "",
+    cost: "",
+    barcode: "",
+    inventory: "10",
+  },
+  {
+    key: "m / xanh",
+    sku: "",
+    price: "-1",
+    compareAtPrice: "",
+    cost: "",
+    barcode: "",
+    inventory: "0",
+  },
+];
+
+describe("editor model", () => {
+  it("slugifies Vietnamese titles and derives handles", () => {
+    expect(slugify("Áo Thun Đen")).toBe("ao-thun-den");
+    expect(slugify("  Túi Tote / Mini  ")).toBe("tui-tote-mini");
+  });
+
+  it("builds SKUs as BASE-VALUE1-VALUE2 in upper case", () => {
+    expect(skuFor("at", ["s", "đỏ"])).toBe("AT-S-DO");
+  });
+
+  it("computes the cartesian product of option values", () => {
+    expect(combinations(OPTIONS)).toHaveLength(6);
+    expect(combinations([{ id: "o", name: "Empty", values: [] }])).toHaveLength(
+      0,
+    );
+  });
+
+  it("caps the matrix at 100 variants and reports the real total", () => {
+    const big: readonly OptionDraft[] = [
+      {
+        id: "o1",
+        name: "A",
+        values: Array.from({ length: 10 }, (_, i) => `a${i}`),
+      },
+      {
+        id: "o2",
+        name: "B",
+        values: Array.from({ length: 10 }, (_, i) => `b${i}`),
+      },
+      { id: "o3", name: "C", values: ["x", "y"] },
+    ];
+
+    const matrix = buildVariantMatrix("BASE", big);
+
+    expect(matrix.variants).toHaveLength(MAX_VARIANTS);
+    expect(matrix.capped).toBe(true);
+    expect(matrix.total).toBe(200);
+  });
+
+  it("preserves typed values for combinations that still exist", () => {
+    const first = buildVariantMatrix("AT", OPTIONS);
+    const edited = first.variants.map((variant) =>
+      variant.key === "s / đỏ" ? { ...variant, price: "199000" } : variant,
+    );
+
+    const rebuilt = buildVariantMatrix("AT", OPTIONS, edited);
+
+    expect(rebuilt.variants.find((v) => v.key === "s / đỏ")?.price).toBe(
+      "199000",
+    );
+  });
+
+  it("rejects empty SKUs and negative prices per row", () => {
+    const errors = validateVariants(VARIANTS);
+
+    expect(errors["m / xanh"]?.sku).toBe("products.error_sku_required");
+    expect(errors["m / xanh"]?.price).toBe("products.error_price_negative");
+    expect(errors["s / đỏ"]).toBeUndefined();
+  });
+
+  it("downscales only images above the 2000px limit", () => {
+    expect(planCompression(4000, 2000)).toEqual({
+      width: 2000,
+      height: 1000,
+      scale: 0.5,
+    });
+    expect(planCompression(800, 600)).toEqual({
+      width: 800,
+      height: 600,
+      scale: 1,
+    });
+  });
+
+  it("accepts only jpeg/png/webp up to 10MB", () => {
+    expect(isAcceptedImage("image/webp", 1024)).toBe(true);
+    expect(isAcceptedImage("image/gif", 1024)).toBe(false);
+    expect(isAcceptedImage("image/png", 11 * 1024 * 1024)).toBe(false);
+  });
+});
+
+describe("VariantMatrix", () => {
+  it("renders 40px rows with inline inputs and row-level errors", () => {
+    render(
+      <VariantMatrix
+        variants={VARIANTS}
+        errors={validateVariants(VARIANTS)}
+        t={t}
+        onChange={() => {}}
+      />,
+    );
+
+    const rows = within(screen.getByTestId("variant-matrix")).getAllByRole(
+      "row",
+    );
+
+    for (const row of rows.slice(1)) {
+      expect(row).toHaveClass("h-10");
+      for (const cell of within(row).getAllByRole("cell")) {
+        expect(cell).toHaveClass("py-0");
+      }
+    }
+
+    expect(screen.getByLabelText("products.variant_sku 2")).toHaveAttribute(
+      "aria-invalid",
+      "true",
+    );
+    expect(screen.getAllByRole("alert")).toHaveLength(2);
+    expect(screen.getByDisplayValue("AT-S-DO")).toHaveClass("font-mono");
+  });
+
+  it("reports edits for a single row", async () => {
+    const onChange = vi.fn();
+
+    render(
+      <VariantMatrix
+        variants={VARIANTS}
+        errors={{}}
+        t={t}
+        onChange={onChange}
+      />,
+    );
+
+    await userEvent.type(
+      screen.getByLabelText("products.variant_price 1"),
+      "5",
+    );
+
+    expect(onChange).toHaveBeenCalledWith("s / đỏ", { price: "1500005" });
+  });
+});
+
+describe("OptionsSection", () => {
+  it("adds an option and shows the capped warning", async () => {
+    const onChange = vi.fn();
+
+    render(
+      <OptionsSection
+        options={OPTIONS}
+        totalVariants={6}
+        capped={false}
+        t={t}
+        onChange={onChange}
+      />,
+    );
+
+    await userEvent.click(
+      screen.getByRole("button", { name: "products.options_add" }),
+    );
+
+    expect(onChange).toHaveBeenCalledWith([
+      ...OPTIONS,
+      { id: "option-3", name: "", values: [] },
+    ]);
+  });
+
+  it("warns when the matrix was capped", () => {
+    render(
+      <OptionsSection
+        options={OPTIONS}
+        totalVariants={200}
+        capped
+        t={t}
+        onChange={() => {}}
+      />,
+    );
+
+    expect(screen.getByRole("alert")).toHaveTextContent(
+      "products.variants_capped",
+    );
+    expect(screen.getByText("products.variants_count")).toBeInTheDocument();
+  });
+});
+
+describe("GeneralSection", () => {
+  it("derives the handle from the title until the handle is edited", async () => {
+    const onHandleChange = vi.fn();
+    const onTitleChange = vi.fn();
+
+    render(
+      <GeneralSection
+        title=""
+        handle=""
+        description=""
+        handleTouched={false}
+        t={t}
+        onTitleChange={onTitleChange}
+        onHandleChange={onHandleChange}
+        onDescriptionChange={() => {}}
+      />,
+    );
+
+    fireEvent.change(screen.getByLabelText("products.field_title"), {
+      target: { value: "Áo" },
+    });
+
+    expect(onTitleChange).toHaveBeenCalledWith("Áo");
+    expect(onHandleChange).toHaveBeenCalledWith("ao");
+  });
+});
+
+describe("ProductEditor", () => {
+  /**
+   * The editor uses `useBlocker` for the dirty-state guard, so it must render
+   * inside a router; a single root route is enough for these assertions.
+   */
+  const renderEditor = async (): Promise<void> => {
+    const rootRoute = createRootRoute({
+      component: () => (
+        <LocaleProvider>
+          <ProductEditor categories={["Apparel"]} />
+        </LocaleProvider>
+      ),
+    });
+    const router = createRouter({
+      routeTree: rootRoute,
+      context: {},
+      history: createMemoryHistory({ initialEntries: ["/admin/products/new"] }),
+    });
+
+    await router.load();
+    render(<RouterProvider router={router} />);
+  };
+
+  it("renders the two-column editor with the sticky action bar", async () => {
+    await renderEditor();
+
+    expect(screen.getByTestId("product-editor")).toBeInTheDocument();
+    expect(screen.getByTestId("general-section")).toBeInTheDocument();
+    expect(screen.getByTestId("sidebar-cards")).toBeInTheDocument();
+    expect(screen.getByTestId("product-editor-actions")).toBeInTheDocument();
+    expect(screen.getByTestId("variant-matrix-empty")).toBeInTheDocument();
+  });
+
+  it("generates variant rows from options and flags an invalid price", async () => {
+    await renderEditor();
+
+    await userEvent.click(
+      screen.getByRole("button", { name: label("products.options_add") }),
+    );
+    fireEvent.change(screen.getByLabelText(label("products.option_values")), {
+      target: { value: "S,M" },
+    });
+
+    const matrix = screen.getByTestId("variant-matrix");
+
+    expect(matrix).toBeInTheDocument();
+    // header row + one row per generated combination
+    expect(within(matrix).getAllByRole("row")).toHaveLength(3);
+
+    // Generated SKUs are valid, so the bar reports dirty state and offers save.
+    expect(
+      screen.getByText(label("products.editor_dirty")),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole("button", { name: label("products.editor_save") }),
+    ).toBeEnabled();
+
+    // A negative price is the validation case: the row input gets flagged.
+    fireEvent.change(screen.getByLabelText("Giá 1"), {
+      target: { value: "-5" },
+    });
+
+    expect(screen.getByLabelText("Giá 1")).toHaveAttribute(
+      "aria-invalid",
+      "true",
+    );
+  });
+});
+
+describe("MediaUploader", () => {
+  const IMAGES = [
+    { id: "a", url: "blob:a", primary: true },
+    { id: "b", url: "blob:b", primary: false },
+  ];
+
+  it("reorders with the keyboard buttons", async () => {
+    const onMove = vi.fn();
+
+    render(
+      <MediaUploader
+        items={IMAGES}
+        t={t}
+        onFiles={() => {}}
+        onRemove={() => {}}
+        onMakePrimary={() => {}}
+        onMove={onMove}
+      />,
+    );
+
+    await userEvent.click(
+      screen.getByRole("button", { name: "products.media_move_left 2" }),
+    );
+
+    expect(onMove).toHaveBeenCalledWith("b", "a");
+  });
+
+  it("compresses and hands the file to onUpload when an upload exists", async () => {
+    const onUpload = vi.fn(async () => "https://cdn.example/a.webp");
+
+    render(
+      <MediaUploader
+        items={[]}
+        t={t}
+        onFiles={() => {}}
+        onRemove={() => {}}
+        onMakePrimary={() => {}}
+        onUpload={onUpload}
+      />,
+    );
+
+    const file = new File(["x"], "a.png", { type: "image/png" });
+
+    fireEvent.change(screen.getByLabelText("products.media_input"), {
+      target: { files: [file] },
+    });
+
+    expect(onUpload).toHaveBeenCalledWith(file);
+  });
+
+  it("says upload is not wired when no upload handler is provided", () => {
+    render(
+      <MediaUploader
+        items={[]}
+        t={t}
+        onFiles={() => {}}
+        onRemove={() => {}}
+        onMakePrimary={() => {}}
+      />,
+    );
+
+    expect(screen.getByRole("status")).toHaveTextContent(
+      "products.media_upload_pending",
+    );
+  });
+});
+
+describe("dirty exit guard", () => {
+  const renderInRouter = async (): Promise<void> => {
+    const rootRoute = createRootRoute({
+      component: () => (
+        <LocaleProvider>
+          <ProductEditor />
+        </LocaleProvider>
+      ),
+    });
+    const router = createRouter({
+      routeTree: rootRoute,
+      context: {},
+      history: createMemoryHistory({ initialEntries: ["/admin/products/new"] }),
+    });
+
+    await router.load();
+    render(<RouterProvider router={router} />);
+  };
+
+  it("does not block a clean draft, but blocks once it is dirty", async () => {
+    await renderInRouter();
+
+    const cleanEvent = new Event("beforeunload", { cancelable: true });
+    window.dispatchEvent(cleanEvent);
+    expect(cleanEvent.defaultPrevented).toBe(false);
+
+    fireEvent.change(screen.getByLabelText(label("products.field_title")), {
+      target: { value: "Áo" },
+    });
+
+    const dirtyEvent = new Event("beforeunload", { cancelable: true });
+    window.dispatchEvent(dirtyEvent);
+    expect(dirtyEvent.defaultPrevented).toBe(true);
+  });
+});

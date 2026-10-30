@@ -30,6 +30,7 @@
 - **Component Declaration Order**: Top-to-bottom layout: Imports -> Constants outside -> Component signature (arrow function) -> useState -> Custom hooks -> Derived/useMemo -> useQuery/useMutation -> Event handlers -> useEffect (if non-derivable) -> JSX return.
 - **ES6 Arrow Functions Only**: No `function` declarations for components, hooks, or handlers.
 - **Internationalization (i18n)**: All user-facing strings must have matching `en` and `vi` key pairs.
+- **SKU Permanence & Uniqueness**: SKUs are permanent, immutable identifiers across the entire catalog (including archived products). SKU recycling is strictly forbidden to preserve historical audit integrity for orders, shipments, and inventory logs. Enforced database-wide via global case-insensitive unique index `lower("sku")` on `product_variants`.
 
 ---
 
@@ -62,6 +63,7 @@ The Shop Admin application empowers store operators, inventory clerks, fulfillme
 - **Identifier Convention (Strict)**: All primary keys (PK) and foreign keys (FK) must strictly be UUIDs (`uuid("id").primaryKey().defaultRandom()`). Auto-incrementing `serial()` integer IDs are strictly forbidden across all domain, utility, and auth tables.
 - **Auth & Database Adapter**: `src/lib/auth.ts` connects to Drizzle via `drizzleAdapter(db, { provider: "pg" })`, wired to `serverEnv.DATABASE_URL`, `BETTER_AUTH_SECRET`, and `BETTER_AUTH_URL`. Better-auth core tables (`user`, `session`, `account`, `verification`) are generated directly into `src/db/schema.ts` via `bunx @better-auth/cli generate --config src/lib/auth.ts`.
 - **Schema Location**: All entities defined in `src/db/schema.ts` (or modular schema directory if split in Phase 0).
+- **SKU Uniqueness Invariant**: `product_variants` enforces global case-insensitive uniqueness across the entire store via `uniqueIndex("product_variants_sku_lower_unique").on(sql\`lower("sku")\`)`. Archived products retain their SKUs permanently; recycling is rejected with `CONFLICT`.
 - **Naming Conventions**: `snake_case` for database table and column names; `camelCase` for TypeScript schema exports.
 - **Integrity**: Enforce foreign keys with `onDelete: 'cascade'` or `onDelete: 'restrict'` explicitly; index all foreign keys and search query columns (`status`, `created_at`, `sku`, `email`, `code`).
 
@@ -126,16 +128,16 @@ The Shop Admin application empowers store operators, inventory clerks, fulfillme
   - Baseline migration & seed script for store initialization.
 - **Gate Criteria**: `bun run verify` exits with code 0; `git status` clean. Passed.
 
-### Phase 1: Store Setup, RBAC & Admin Layout Shell
+### Phase 1: Store Setup, RBAC & Admin Layout Shell [COMPLETED 2026-10-29]
 
 - **Objective**: Configure store metadata, better-auth session integration, role-based access control, responsive layout shell (collapsible sidebar with rail icons, header with search trigger and staff dropdown, breadcrumbs trail, 403 Forbidden card, 10 admin route stubs).
 - **Prerequisites**: Phase 0 completed.
 - **Deliverables**:
-  - Drizzle schema & migration `drizzle/0002_store_rbac.sql` for `store_settings`, `staff_members`, and `audit_logs` (following `0000` todos and `0001` auth schema), wired with better-auth `drizzleAdapter(db, { provider: "pg" })`.
+  - Drizzle schema & migration `drizzle/0002_brief_garia.sql` for `stores` and `staff_members` (following `0000_flaky_rhodey.sql` todos and `0001_opposite_captain_america.sql` auth schema), wired with better-auth `drizzleAdapter(db, { provider: "pg" })`.
   - oRPC router for store settings and staff management adhering to `StaffMeOutputSchema` with server-side RBAC procedure middlewares (`FORBIDDEN` for marketing on settings/audit_logs, read-only catalog and order-scoped customers for fulfillment).
   - Shell layout components: `Sidebar` (shadcn registry with Lucide module icons), `Header` (`SidebarTrigger` on mobile, breadcrumbs, Cmd+K search trigger, language switcher, staff avatar dropdown), `Breadcrumbs`, `ForbiddenCard` (403).
   - Route guard `src/routes/_authed.tsx` enforcing session authentication, inspecting `staff.me.accessibleModules`, and rendering 10 thin route stubs under `/admin/*`.
-- **Gate Criteria**: `bun run verify` exits with code 0; unit tests for layout, i18n symmetry, and auth guards pass.
+- **Gate Criteria**: `bun run verify` exits with code 0 (11 files / 70 tests passed); unit tests for layout, i18n symmetry, and auth guards pass. Passed.
 
 ### Phase 2: Catalog Management (Products, Options, Variants, SKUs, Media)
 
