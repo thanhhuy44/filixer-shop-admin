@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { ReactNode } from "react";
 
 import { PlusIcon, SearchIcon } from "lucide-react";
@@ -21,6 +21,16 @@ import type { CollectionStatusFilter, CollectionTypeFilter } from "../model";
  * (`?q=`), the type tabs bind `?type=` and the status select binds `?status=`,
  * so a filtered view is shareable and reloadable. Counts come from the caller
  * and are computed over the unfiltered set.
+ *
+ * The input keeps a local draft for responsiveness, but the URL stays the
+ * source of truth:
+ * - the timer lives in a ref and is cleared on every keystroke and on unmount,
+ *   so one burst of typing produces exactly one navigation;
+ * - `onQueryChange` is read through a ref, so an inline arrow from the route
+ *   cannot re-trigger the debounce on every parent render;
+ * - when `query` changes from outside (clear-filters, back/forward), the draft
+ *   follows it and any pending push is dropped — otherwise "clear filters"
+ *   would resurrect `?q=` a moment later.
  */
 
 const SEARCH_DEBOUNCE_MS = 200;
@@ -51,12 +61,46 @@ export const CollectionsFilterBar = ({
   onCreate,
 }: CollectionsFilterBarProps): ReactNode => {
   const [draft, setDraft] = useState(query);
+  const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const pushed = useRef(query);
+  const onQueryChangeRef = useRef(onQueryChange);
 
   useEffect(() => {
-    const timer = setTimeout(() => onQueryChange(draft), SEARCH_DEBOUNCE_MS);
+    onQueryChangeRef.current = onQueryChange;
+  }, [onQueryChange]);
 
-    return () => clearTimeout(timer);
-  }, [draft, onQueryChange]);
+  useEffect(() => {
+    if (query === pushed.current) return;
+
+    // External change (clear filters, history navigation): adopt it and cancel
+    // the pending push so the old text cannot come back.
+    pushed.current = query;
+    setDraft(query);
+
+    if (timer.current) {
+      clearTimeout(timer.current);
+      timer.current = null;
+    }
+  }, [query]);
+
+  useEffect(
+    () => () => {
+      if (timer.current) clearTimeout(timer.current);
+    },
+    [],
+  );
+
+  const changeQuery = (value: string): void => {
+    setDraft(value);
+
+    if (timer.current) clearTimeout(timer.current);
+
+    timer.current = setTimeout(() => {
+      timer.current = null;
+      pushed.current = value;
+      onQueryChangeRef.current(value);
+    }, SEARCH_DEBOUNCE_MS);
+  };
 
   return (
     <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
@@ -68,7 +112,7 @@ export const CollectionsFilterBar = ({
           />
           <Input
             value={draft}
-            onChange={(event) => setDraft(event.target.value)}
+            onChange={(event) => changeQuery(event.target.value)}
             placeholder={t("collections.search_placeholder")}
             aria-label={t("collections.search_placeholder")}
             className="h-9 pl-8"

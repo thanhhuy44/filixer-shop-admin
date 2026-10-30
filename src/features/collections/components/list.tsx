@@ -34,6 +34,7 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
+import type { Locale } from "@/i18n/locale";
 
 import type { Collection } from "../model";
 import { formatUpdatedAt, STATUS_TONE, statusOf, TYPE_TONE } from "../model";
@@ -67,6 +68,7 @@ export interface CollectionsListProps {
   readonly collections: readonly Collection[];
   readonly canWrite: boolean;
   readonly loading?: boolean;
+  readonly locale: Locale;
   readonly hasFilters: boolean;
   readonly t: (key: string) => string;
   readonly onEdit: (id: string) => void;
@@ -79,6 +81,7 @@ export const CollectionsList = ({
   collections,
   canWrite,
   loading = false,
+  locale,
   hasFilters,
   t,
   onEdit,
@@ -202,7 +205,7 @@ export const CollectionsList = ({
               </Badge>
             </TableCell>
             <TableCell className="py-0 font-mono text-xs text-fg-secondary">
-              {formatUpdatedAt(collection.updatedAt)}
+              {formatUpdatedAt(collection.updatedAt, locale)}
             </TableCell>
             <TableCell className="py-0">
               {canWrite ? (

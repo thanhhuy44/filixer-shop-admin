@@ -143,7 +143,17 @@ describe("formatUpdatedAt", () => {
     );
   });
 
+  it("formats in the UI locale, not only Vietnamese", () => {
+    expect(formatUpdatedAt("2026-10-29T10:00:00.000Z", "en")).toBe(
+      "29/10/2026, 17:00",
+    );
+    expect(formatUpdatedAt("2026-10-29T10:00:00.000Z", "vi")).toBe(
+      "17:00 29/10/2026",
+    );
+  });
+
   it("shows a dash for an unparseable timestamp", () => {
     expect(formatUpdatedAt("not-a-date")).toBe("—");
+    expect(formatUpdatedAt("not-a-date", "en")).toBe("—");
   });
 });

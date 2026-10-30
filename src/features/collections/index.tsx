@@ -38,22 +38,20 @@ export interface CollectionsPageProps {
   readonly onRemove: (id: string) => void;
 }
 
-interface SurfaceProps extends CollectionsPageProps {
-  readonly t: (key: string) => string;
-}
+type SurfaceProps = CollectionsPageProps;
 
 const CollectionsSurface = ({
   query,
   type,
   status,
   loading = false,
-  t,
   onQueryChange,
   onTypeChange,
   onStatusChange,
   onCreate,
   onEdit,
 }: SurfaceProps): ReactNode => {
+  const { t, locale } = useLocale();
   const { collections, canWrite, removeCollection } = useCollections();
   const [pendingDelete, setPendingDelete] = useState<Collection | null>(null);
 
@@ -86,6 +84,7 @@ const CollectionsSurface = ({
         collections={visible}
         canWrite={canWrite}
         loading={loading}
+        locale={locale}
         hasFilters={hasFilters}
         t={t}
         onEdit={onEdit}
@@ -116,16 +115,12 @@ const CollectionsSurface = ({
   );
 };
 
-export const CollectionsPage = (props: CollectionsPageProps): ReactNode => {
-  const { t } = useLocale();
-
-  return (
-    <CollectionsProvider
-      collections={props.collections}
-      canWrite={props.canWrite}
-      removeCollection={props.onRemove}
-    >
-      <CollectionsSurface {...props} t={t} />
-    </CollectionsProvider>
-  );
-};
+export const CollectionsPage = (props: CollectionsPageProps): ReactNode => (
+  <CollectionsProvider
+    collections={props.collections}
+    canWrite={props.canWrite}
+    removeCollection={props.onRemove}
+  >
+    <CollectionsSurface {...props} />
+  </CollectionsProvider>
+);

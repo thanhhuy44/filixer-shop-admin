@@ -6,6 +6,7 @@
  * Copy and tones follow spec §4.9 (Screen 9) and the token rule: semantic
  * classes only, the same shape as `products/model.ts` `STATUS_TONE`.
  */
+import type { Locale } from "@/i18n/locale";
 
 export const COLLECTION_TYPES = ["manual", "smart"] as const;
 
@@ -118,18 +119,35 @@ export const slugify = (title: string): string =>
     .replace(/[^a-z0-9]+/g, "-")
     .replace(/^-+|-+$/g, "");
 
-const UPDATED_FORMAT = new Intl.DateTimeFormat("vi-VN", {
-  timeZone: "Asia/Ho_Chi_Minh",
-  day: "2-digit",
-  month: "2-digit",
-  year: "numeric",
-  hour: "2-digit",
-  minute: "2-digit",
-});
+const UPDATED_FORMATS: Readonly<Record<Locale, Intl.DateTimeFormat>> = {
+  vi: new Intl.DateTimeFormat("vi-VN", {
+    timeZone: "Asia/Ho_Chi_Minh",
+    day: "2-digit",
+    month: "2-digit",
+    year: "numeric",
+    hour: "2-digit",
+    minute: "2-digit",
+  }),
+  en: new Intl.DateTimeFormat("en-GB", {
+    timeZone: "Asia/Ho_Chi_Minh",
+    day: "2-digit",
+    month: "2-digit",
+    year: "numeric",
+    hour: "2-digit",
+    minute: "2-digit",
+    hour12: false,
+  }),
+};
 
-/** Store-local timestamp; fixed timezone so server and browser agree. */
-export const formatUpdatedAt = (iso: string): string => {
+/**
+ * Store-local timestamp in the UI locale, with a fixed timezone so the server
+ * render and the browser agree. Formatters are module-level: `Intl` objects are
+ * expensive to build and the set of locales is closed.
+ */
+export const formatUpdatedAt = (iso: string, locale: Locale = "vi"): string => {
   const date = new Date(iso);
 
-  return Number.isNaN(date.getTime()) ? "—" : UPDATED_FORMAT.format(date);
+  return Number.isNaN(date.getTime())
+    ? "—"
+    : UPDATED_FORMATS[locale].format(date);
 };

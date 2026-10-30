@@ -52,6 +52,73 @@ describe("CollectionsFilterBar", () => {
     expect(onTypeChange).toHaveBeenCalledWith("smart");
   });
 
+  it("adopts an external query change and drops the pending push", async () => {
+    const onQueryChange = vi.fn();
+    const { rerender } = render(
+      <CollectionsFilterBar
+        {...baseProps}
+        query="ao"
+        onQueryChange={onQueryChange}
+      />,
+    );
+
+    // Typing starts a debounced push...
+    await userEvent.type(screen.getByTestId("collections-search"), "x");
+
+    // ...then the URL is cleared from outside (the "clear filters" button).
+    rerender(
+      <CollectionsFilterBar
+        {...baseProps}
+        query=""
+        onQueryChange={onQueryChange}
+      />,
+    );
+
+    expect(screen.getByTestId("collections-search")).toHaveValue("");
+
+    await new Promise((resolve) => setTimeout(resolve, 300));
+
+    expect(onQueryChange).not.toHaveBeenCalled();
+  });
+
+  it("follows an external query change even without pending typing", () => {
+    const { rerender } = render(
+      <CollectionsFilterBar {...baseProps} query="ao" />,
+    );
+
+    expect(screen.getByTestId("collections-search")).toHaveValue("ao");
+
+    rerender(<CollectionsFilterBar {...baseProps} query="hang" />);
+
+    expect(screen.getByTestId("collections-search")).toHaveValue("hang");
+  });
+
+  it("emits one navigation per burst even when the parent re-renders", async () => {
+    const onQueryChange = vi.fn();
+    const { rerender } = render(
+      <CollectionsFilterBar {...baseProps} onQueryChange={onQueryChange} />,
+    );
+
+    await userEvent.type(screen.getByTestId("collections-search"), "ao");
+
+    // A route passes an inline arrow, so its identity changes on every render;
+    // that must not restart the timer or fire the callback again.
+    rerender(
+      <CollectionsFilterBar
+        {...baseProps}
+        onQueryChange={(value) => onQueryChange(value)}
+      />,
+    );
+
+    await waitFor(() => {
+      expect(onQueryChange).toHaveBeenCalledWith("ao");
+    });
+
+    await new Promise((resolve) => setTimeout(resolve, 400));
+
+    expect(onQueryChange).toHaveBeenCalledTimes(1);
+  });
+
   it("offers create only to a role that may write", () => {
     const { unmount } = render(<CollectionsFilterBar {...baseProps} />);
 

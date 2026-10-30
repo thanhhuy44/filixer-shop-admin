@@ -28,6 +28,7 @@ const SMART: Collection = {
 
 const baseProps = {
   canWrite: true,
+  locale: "vi" as const,
   hasFilters: false,
   t,
   onEdit: vi.fn(),

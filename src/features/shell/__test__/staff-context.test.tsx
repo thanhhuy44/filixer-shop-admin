@@ -37,4 +37,18 @@ describe("staff context", () => {
     ).toBe(false);
     expect(can({ permissions: [] }, "collections:write")).toBe(false);
   });
+
+  it("grants everything to the owner wildcard", () => {
+    // `ROLE_PERMISSIONS.owner` is `["*"]`; without this the owner — the role
+    // used for design review and the store's main admin — was read-only.
+    expect(can({ permissions: ["*"] }, "collections:write")).toBe(true);
+    expect(can({ permissions: ["*"] }, "settings:full")).toBe(true);
+  });
+
+  it("does not treat a partial or unrelated wildcard as a grant", () => {
+    expect(can({ permissions: ["collections:*"] }, "collections:write")).toBe(
+      false,
+    );
+    expect(can({ permissions: ["*:read"] }, "collections:write")).toBe(false);
+  });
 });

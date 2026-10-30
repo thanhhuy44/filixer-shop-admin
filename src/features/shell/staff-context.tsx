@@ -46,8 +46,18 @@ export const useStaff = (): StaffContextValue => {
   return value;
 };
 
-/** Capability check; a missing session or an unknown permission is "no". */
+/**
+ * Owner holds the `*` wildcard (see `ROLE_PERMISSIONS` in `src/orpc/rbac.ts`),
+ * so a plain `includes(permission)` would answer "no" to every capability the
+ * owner has — and the owner is the role the whole screen is reviewed with.
+ * Both the wildcard and the explicit string count as a grant; anything else,
+ * including a missing session, is "no".
+ */
+export const PERMISSION_WILDCARD = "*";
+
 export const can = (
   staff: Pick<StaffContextValue, "permissions">,
   permission: string,
-): boolean => staff.permissions.includes(permission);
+): boolean =>
+  staff.permissions.includes(PERMISSION_WILDCARD) ||
+  staff.permissions.includes(permission);
