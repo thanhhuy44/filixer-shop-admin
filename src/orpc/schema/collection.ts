@@ -59,13 +59,13 @@ export const CollectionRuleInputSchema = z
       if (
         trimmed === "" ||
         Number.isNaN(num) ||
-        num < 0 ||
+        num <= 0 ||
         !Number.isFinite(num)
       ) {
         ctx.addIssue({
           code: z.ZodIssueCode.custom,
           path: ["condition"],
-          message: "Price condition must be a non-negative number",
+          message: "Price condition must be a positive number",
         });
       }
     }

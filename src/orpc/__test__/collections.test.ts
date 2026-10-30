@@ -137,6 +137,13 @@ describe("Collection Schemas Validation (TASK-3.1)", () => {
     });
     expect(invalidNegative.success).toBe(false);
 
+    const invalidZero = CollectionRuleInputSchema.safeParse({
+      column: "price",
+      relation: "greater_than",
+      condition: "0",
+    });
+    expect(invalidZero.success).toBe(false);
+
     const invalidEmpty = CollectionRuleInputSchema.safeParse({
       column: "price",
       relation: "equals",
@@ -308,41 +315,25 @@ describe("Pure Rule Engine (TASK-3.1)", () => {
     expect(queryLt.params).toEqual([200000]);
   });
 
-  it("evaluates multi-variant product: min 100k, max 900k does NOT match >500k, but DOES match <200k", () => {
-    // Product with multiple variants: min 100,000 and max 900,000
-    const variants = [
-      { id: "v1", sku: "SKU-1", price: "100000" },
-      { id: "v2", sku: "SKU-2", price: "500000" },
-      { id: "v3", sku: "SKU-3", price: "900000" },
-    ];
-
-    const prices = variants.map((v) => Number(v.price));
-    const minPrice = Math.min(...prices); // 100,000
-    expect(minPrice).toBe(100000);
-
-    // Rule: price greater_than 500k -> requires minPrice > 500,000
-    const thresholdGt = 500000;
-    const matchesGt = minPrice > thresholdGt;
-    expect(matchesGt).toBe(false); // 100k > 500k is false! (Does NOT match)
-
-    // Rule: price less_than 200k -> requires minPrice < 200,000
-    const thresholdLt = 200000;
-    const matchesLt = minPrice < thresholdLt;
-    expect(matchesLt).toBe(true); // 100k < 200k is true! (DOES match)
-  });
-
   it("combines rules with AND (rulesMatchPolicy = all) and strictly enforces status = active", () => {
+    const pgDialect = new PgDialect();
     const where = buildSmartCollectionWhereClause(
       [
         { column: "title", relation: "contains", condition: "Shirt" },
-        { column: "tag", relation: "equals", condition: "summer" },
+        { column: "price", relation: "greater_than", condition: "500000" },
       ],
       "all",
     );
-    expect(where).toBeDefined();
+    const query = pgDialect.sqlToQuery(where);
+    expect(query.sql).toContain('"products"."status" = $1');
+    expect(query.sql).toContain("LIKE lower($2) ESCAPE '\\'");
+    expect(query.sql).toContain("SELECT MIN(pv.price::numeric)");
+    expect(query.sql).toContain("and");
+    expect(query.params).toEqual(["active", "%Shirt%", 500000]);
   });
 
   it("combines rules with OR (rulesMatchPolicy = any) and strictly enforces status = active", () => {
+    const pgDialect = new PgDialect();
     const where = buildSmartCollectionWhereClause(
       [
         { column: "vendor", relation: "equals", condition: "Nike" },
@@ -350,12 +341,18 @@ describe("Pure Rule Engine (TASK-3.1)", () => {
       ],
       "any",
     );
-    expect(where).toBeDefined();
+    const query = pgDialect.sqlToQuery(where);
+    expect(query.sql).toContain('"products"."status" = $1');
+    expect(query.sql).toContain("or");
+    expect(query.params).toEqual(["active", "Nike", "Adidas"]);
   });
 
   it("returns 1=0 (matches nothing) when smart collection rules array is empty", () => {
+    const pgDialect = new PgDialect();
     const where = buildSmartCollectionWhereClause([], "all");
-    expect(where).toBeDefined();
+    const query = pgDialect.sqlToQuery(where);
+    expect(query.sql).toBe("1 = 0");
+    expect(query.params).toEqual([]);
   });
 });
 
@@ -907,9 +904,13 @@ describe("Collection CRUD Operations via Mocks", () => {
       .spyOn(db.query.collections, "findMany")
       .mockResolvedValueOnce(mockCollections);
 
-    const executeSpy = vi
-      .spyOn(db, "execute")
-      .mockResolvedValueOnce([{ c_0: 42, c_1: 7 }] as any);
+    const executeSpy = vi.spyOn(db, "execute").mockResolvedValueOnce({
+      rows: [{ c_0: 42, c_1: 7 }],
+      command: "SELECT",
+      rowCount: 1,
+      oid: 0,
+      fields: [],
+    });
 
     const res = await client({});
     expect(res.items).toHaveLength(2);

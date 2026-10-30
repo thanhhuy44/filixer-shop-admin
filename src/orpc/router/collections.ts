@@ -214,12 +214,18 @@ export const listCollections = requireModule("collections")
         return sql`count(*) FILTER (WHERE ${smartWhere})::int AS ${sql.identifier(`c_${idx}`)}`;
       });
 
-      const countsResult = await db.execute<{ [key: string]: number }>(
+      const countsResult = await db.execute<Record<string, number>>(
         sql`SELECT ${sql.join(countFields, sql`, `)} FROM ${products}`,
       );
 
-      const row =
-        (countsResult as unknown as Array<Record<string, number>>)[0] ?? {};
+      // node-postgres returns QueryResult with .rows array
+      const rows =
+        "rows" in countsResult && Array.isArray(countsResult.rows)
+          ? countsResult.rows
+          : Array.isArray(countsResult)
+            ? countsResult
+            : [];
+      const row = (rows[0] as Record<string, number> | undefined) ?? {};
       smartCols.forEach((col, idx) => {
         smartCountsMap.set(col.id, Number(row[`c_${idx}`] ?? 0));
       });
