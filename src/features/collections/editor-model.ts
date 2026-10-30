@@ -14,8 +14,11 @@ import { SLUG_PATTERN, slugify } from "./model";
  * test that compares these arrays with the zod `.options`, so the two cannot
  * drift silently.
  *
- * Spec §4.10 fixes which relation belongs to which column; the editor offers
- * only those pairs instead of letting a user build `price contains "abc"`.
+ * The column x relation matrix below is the same one the server enforces in
+ * `CollectionRuleInputSchema` (PR #45): the editor offers only those pairs, so
+ * a user cannot build `price contains "abc"` or `title greater_than "A"` and
+ * then get a validation error from the API. `tag` accepts `contains` because
+ * the rule engine matches it over `unnest(products.tags)`.
  */
 
 export const RULE_COLUMNS = ["title", "price", "tag", "vendor"] as const;
@@ -37,7 +40,7 @@ export const RELATIONS_BY_COLUMN: Readonly<
 > = {
   title: ["contains", "equals"],
   price: ["greater_than", "less_than", "equals"],
-  tag: ["equals"],
+  tag: ["equals", "contains"],
   vendor: ["equals", "contains"],
 };
 

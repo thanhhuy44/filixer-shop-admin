@@ -33,8 +33,14 @@ describe("rule relations per column", () => {
       "less_than",
       "equals",
     ]);
-    expect(relationsFor("tag")).toEqual(["equals"]);
+    expect(relationsFor("tag")).toEqual(["equals", "contains"]);
     expect(relationsFor("vendor")).toEqual(["equals", "contains"]);
+  });
+
+  it("keeps the default relation stable when a column gains one", () => {
+    // `equals` stays first for tag, so an existing row does not silently change
+    // meaning when `contains` is added to the allowed set.
+    expect(relationsFor("tag")[0]).toBe("equals");
   });
 
   it("never offers a numeric relation on a text column", () => {
