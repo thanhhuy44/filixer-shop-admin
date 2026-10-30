@@ -94,12 +94,6 @@ export const buildRuleCondition = (rule: CollectionRuleInput): SQL => {
       if (rule.relation === "equals") {
         return sql`lower(${products.title}) = lower(${cond})`;
       }
-      if (rule.relation === "greater_than") {
-        return sql`lower(${products.title}) > lower(${cond})`;
-      }
-      if (rule.relation === "less_than") {
-        return sql`lower(${products.title}) < lower(${cond})`;
-      }
       const pattern = `%${escapeLikePattern(cond)}%`;
       return sql`lower(${products.title}) LIKE lower(${pattern}) ESCAPE '\\'`;
     }
@@ -108,12 +102,6 @@ export const buildRuleCondition = (rule: CollectionRuleInput): SQL => {
       if (rule.relation === "equals") {
         return sql`lower(${products.vendor}) = lower(${cond})`;
       }
-      if (rule.relation === "greater_than") {
-        return sql`lower(${products.vendor}) > lower(${cond})`;
-      }
-      if (rule.relation === "less_than") {
-        return sql`lower(${products.vendor}) < lower(${cond})`;
-      }
       const pattern = `%${escapeLikePattern(cond)}%`;
       return sql`lower(${products.vendor}) LIKE lower(${pattern}) ESCAPE '\\'`;
     }
@@ -121,12 +109,6 @@ export const buildRuleCondition = (rule: CollectionRuleInput): SQL => {
     case "tag": {
       if (rule.relation === "equals") {
         return sql`EXISTS (SELECT 1 FROM unnest(${products.tags}) AS t WHERE lower(t) = lower(${cond}))`;
-      }
-      if (rule.relation === "greater_than") {
-        return sql`EXISTS (SELECT 1 FROM unnest(${products.tags}) AS t WHERE lower(t) > lower(${cond}))`;
-      }
-      if (rule.relation === "less_than") {
-        return sql`EXISTS (SELECT 1 FROM unnest(${products.tags}) AS t WHERE lower(t) < lower(${cond}))`;
       }
       const pattern = `%${escapeLikePattern(cond)}%`;
       return sql`EXISTS (SELECT 1 FROM unnest(${products.tags}) AS t WHERE lower(t) LIKE lower(${pattern}) ESCAPE '\\')`;
@@ -144,10 +126,6 @@ export const buildRuleCondition = (rule: CollectionRuleInput): SQL => {
       }
       if (rule.relation === "less_than") {
         return sql`${minPriceSubquery} < ${numericPrice}::numeric`;
-      }
-      if (rule.relation === "contains") {
-        const pattern = `%${escapeLikePattern(cond)}%`;
-        return sql`${minPriceSubquery}::text LIKE ${pattern} ESCAPE '\\'`;
       }
       return sql`${minPriceSubquery} = ${numericPrice}::numeric`;
     }

@@ -26,6 +26,16 @@ export type CollectionRuleRelation = z.infer<
   typeof CollectionRuleRelationSchema
 >;
 
+export const VALID_RELATIONS_BY_COLUMN: Record<
+  CollectionRuleColumn,
+  readonly CollectionRuleRelation[]
+> = {
+  title: ["equals", "contains"],
+  vendor: ["equals", "contains"],
+  tag: ["equals", "contains"],
+  price: ["equals", "greater_than", "less_than"],
+};
+
 export const CollectionRuleInputSchema = z
   .object({
     id: z.string().uuid().optional(),
@@ -34,6 +44,15 @@ export const CollectionRuleInputSchema = z
     condition: z.string().min(1, "Condition is required"),
   })
   .superRefine((val, ctx) => {
+    const allowedRelations = VALID_RELATIONS_BY_COLUMN[val.column];
+    if (!allowedRelations.includes(val.relation)) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ["relation"],
+        message: `Relation "${val.relation}" is not supported for column "${val.column}". Allowed: ${allowedRelations.join(", ")}`,
+      });
+    }
+
     if (val.column === "price") {
       const trimmed = val.condition.trim();
       const num = Number(trimmed);

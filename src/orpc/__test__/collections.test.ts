@@ -151,6 +151,98 @@ describe("Collection Schemas Validation (TASK-3.1)", () => {
     });
     expect(validNumber.success).toBe(true);
   });
+
+  it("enforces column × relation matrix (§4.10) in CollectionRuleInputSchema", () => {
+    // Unsupported pairs must fail validation
+    expect(
+      CollectionRuleInputSchema.safeParse({
+        column: "title",
+        relation: "greater_than",
+        condition: "A",
+      }).success,
+    ).toBe(false);
+
+    expect(
+      CollectionRuleInputSchema.safeParse({
+        column: "tag",
+        relation: "less_than",
+        condition: "Z",
+      }).success,
+    ).toBe(false);
+
+    expect(
+      CollectionRuleInputSchema.safeParse({
+        column: "price",
+        relation: "contains",
+        condition: "500",
+      }).success,
+    ).toBe(false);
+
+    expect(
+      CollectionRuleInputSchema.safeParse({
+        column: "vendor",
+        relation: "less_than",
+        condition: "Nike",
+      }).success,
+    ).toBe(false);
+
+    // Supported pairs must pass validation
+    expect(
+      CollectionRuleInputSchema.safeParse({
+        column: "title",
+        relation: "contains",
+        condition: "Shirt",
+      }).success,
+    ).toBe(true);
+
+    expect(
+      CollectionRuleInputSchema.safeParse({
+        column: "vendor",
+        relation: "equals",
+        condition: "Nike",
+      }).success,
+    ).toBe(true);
+
+    expect(
+      CollectionRuleInputSchema.safeParse({
+        column: "tag",
+        relation: "equals",
+        condition: "summer",
+      }).success,
+    ).toBe(true);
+
+    expect(
+      CollectionRuleInputSchema.safeParse({
+        column: "tag",
+        relation: "contains",
+        condition: "sum",
+      }).success,
+    ).toBe(true);
+
+    expect(
+      CollectionRuleInputSchema.safeParse({
+        column: "price",
+        relation: "greater_than",
+        condition: "100000",
+      }).success,
+    ).toBe(true);
+
+    expect(
+      CollectionRuleInputSchema.safeParse({
+        column: "price",
+        relation: "less_than",
+        condition: "200000",
+      }).success,
+    ).toBe(true);
+
+    expect(
+      CollectionRuleInputSchema.safeParse({
+        column: "price",
+        relation: "equals",
+        condition: "150000",
+      }).success,
+    ).toBe(true);
+  });
 });
 
 describe("Pure Rule Engine (TASK-3.1)", () => {
