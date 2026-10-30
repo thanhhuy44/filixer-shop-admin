@@ -281,6 +281,14 @@
     "preview_suffix": "active products match this rule set.",
     "preview_pending": "Counting matching products…",
     "preview_blocked": "Add a valid condition to see how many products match.",
-    "preview_only_active": "Rules only count products in the Active state."
+    "preview_only_active": "Rules only count products in the Active state.",
+    "picker_title": "Add products",
+    "picker_body": "Search the catalog and pick the products this collection curates by hand.",
+    "picker_search": "Search by name or SKU",
+    "picker_selected_prefix": "Selected:",
+    "picker_add": "Add to collection",
+    "picker_cancel": "Cancel",
+    "picker_empty": "No product matches this search.",
+    "picker_already_added": "Already in this collection"
   }
 }

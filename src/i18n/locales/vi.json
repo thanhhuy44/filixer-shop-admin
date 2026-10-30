@@ -281,6 +281,14 @@
     "preview_suffix": "sản phẩm đang hoạt động khớp với tập quy tắc này.",
     "preview_pending": "Đang đếm sản phẩm khớp…",
     "preview_blocked": "Thêm điều kiện hợp lệ để xem có bao nhiêu sản phẩm khớp.",
-    "preview_only_active": "Quy tắc chỉ áp dụng cho sản phẩm ở trạng thái Đang hoạt động."
+    "preview_only_active": "Quy tắc chỉ áp dụng cho sản phẩm ở trạng thái Đang hoạt động.",
+    "picker_title": "Chọn sản phẩm",
+    "picker_body": "Tìm trong danh mục và chọn những sản phẩm danh mục này trưng bày thủ công.",
+    "picker_search": "Tìm theo tên hoặc SKU",
+    "picker_selected_prefix": "Đã chọn:",
+    "picker_add": "Thêm vào danh mục",
+    "picker_cancel": "Huỷ",
+    "picker_empty": "Không có sản phẩm nào khớp tìm kiếm.",
+    "picker_already_added": "Đã có trong danh mục này"
   }
 }
