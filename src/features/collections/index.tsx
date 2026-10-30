@@ -12,7 +12,7 @@ import type {
   CollectionStatusFilter,
   CollectionTypeFilter,
 } from "./model";
-import { countByType, filterCollections } from "./model";
+import { filterCollections } from "./model";
 
 /**
  * Collections list page — TASK-3.2 / spec §4.9 (Screen 9).
@@ -30,6 +30,7 @@ export interface CollectionsPageProps {
   readonly status: CollectionStatusFilter;
   readonly canWrite: boolean;
   readonly loading?: boolean;
+  readonly total?: number;
   readonly onQueryChange: (value: string) => void;
   readonly onTypeChange: (value: CollectionTypeFilter) => void;
   readonly onStatusChange: (value: CollectionStatusFilter) => void;
@@ -45,6 +46,7 @@ const CollectionsSurface = ({
   type,
   status,
   loading = false,
+  total,
   onQueryChange,
   onTypeChange,
   onStatusChange,
@@ -64,14 +66,20 @@ const CollectionsSurface = ({
         <h1 className="text-xl font-semibold text-foreground">
           {t("collections.title")}
         </h1>
-        <p className="text-sm text-fg-secondary">{t("collections.subtitle")}</p>
+        <p className="text-sm text-fg-secondary">
+          {t("collections.subtitle")}
+          {typeof total === "number" ? (
+            <span className="ml-2 font-mono text-xs">
+              {total} {t("collections.total_suffix")}
+            </span>
+          ) : null}
+        </p>
       </header>
 
       <CollectionsFilterBar
         query={query}
         type={type}
         status={status}
-        typeCounts={countByType(collections)}
         canWrite={canWrite}
         t={t}
         onQueryChange={onQueryChange}

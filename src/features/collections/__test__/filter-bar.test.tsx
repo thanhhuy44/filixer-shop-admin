@@ -10,7 +10,6 @@ const baseProps = {
   query: "",
   type: "all" as const,
   status: "all" as const,
-  typeCounts: { all: 7, manual: 4, smart: 3 },
   canWrite: true,
   t,
   onQueryChange: vi.fn(),
@@ -33,14 +32,15 @@ describe("CollectionsFilterBar", () => {
     });
   });
 
-  it("shows the count per type on the tabs", () => {
+  it("labels the type tabs without counts, which would lie under a filter", () => {
     render(<CollectionsFilterBar {...baseProps} />);
 
-    expect(screen.getByTestId("collections-type-all")).toHaveTextContent("7");
-    expect(screen.getByTestId("collections-type-manual")).toHaveTextContent(
-      "4",
+    expect(screen.getByTestId("collections-type-all")).toHaveTextContent(
+      "collections.type_all",
     );
-    expect(screen.getByTestId("collections-type-smart")).toHaveTextContent("3");
+    expect(screen.getByTestId("collections-type-smart")).toHaveTextContent(
+      "collections.type_smart",
+    );
   });
 
   it("reports the chosen type", async () => {

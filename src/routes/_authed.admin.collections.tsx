@@ -1,27 +1,31 @@
 import type { ReactNode } from "react";
 
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 
 import { CollectionsPage } from "@/features/collections";
+import { toCollectionRows } from "@/features/collections/adapters";
 import type {
-  Collection,
   CollectionStatusFilter,
   CollectionTypeFilter,
 } from "@/features/collections/model";
+import { BackendErrorCard } from "@/features/shell/components/backend-error-card";
 import { can, useStaff } from "@/features/shell/staff-context";
+import { useLocale } from "@/i18n/context";
+import { orpc } from "@/orpc/client";
 
 /**
- * `/admin/collections` — spec §4.9 (Screen 9). Filters are URL state (`?q=`,
- * `?type=`, `?status=`) so a filtered view stays shareable and reloadable.
+ * `/admin/collections` — spec §4.9 (Screen 9), backed by `listCollections`
+ * (TASK-3.1). Filters are URL state (`?q=`, `?type=`, `?status=`) so the query
+ * input is derived from them and the cache key stays aligned with the URL.
  *
- * Rows are an empty list until TASK-3.1's `listCollections` lands: the page, the
- * table, the filters and the empty states are real, the data source is not
- * invented. `canWrite` comes from `staff.me.permissions`, not from a role name,
- * so Marketing sees this screen read-only exactly as the BRD matrix says.
+ * `retry: false`: a 401/403 does not become a 200 on the third attempt, so the
+ * default retries only delay the correct screen.
  */
 
 const COLLECTION_TYPES = ["all", "manual", "smart"] as const;
 const COLLECTION_STATUSES = ["all", "published", "draft"] as const;
+const PAGE_SIZE = 50;
 
 const isTypeFilter = (value: unknown): value is CollectionTypeFilter =>
   typeof value === "string" &&
@@ -41,6 +45,40 @@ const Page = (): ReactNode => {
   const search = Route.useSearch();
   const navigate = useNavigate();
   const staff = useStaff();
+  const { t } = useLocale();
+  const queryClient = useQueryClient();
+
+  const list = useQuery({
+    ...orpc.collections.listCollections.queryOptions({
+      input: {
+        page: 1,
+        limit: PAGE_SIZE,
+        type: search.type,
+        status: search.status,
+        q: search.q,
+      },
+    }),
+    retry: false,
+  });
+
+  const remove = useMutation({
+    ...orpc.collections.deleteCollection.mutationOptions(),
+    onSuccess: () => {
+      // The current view is the one the user is looking at, so invalidate
+      // exactly its key instead of the whole cache.
+      void queryClient.invalidateQueries({
+        queryKey: orpc.collections.listCollections.queryKey({
+          input: {
+            page: 1,
+            limit: PAGE_SIZE,
+            type: search.type,
+            status: search.status,
+            q: search.q,
+          },
+        }),
+      });
+    },
+  });
 
   const setFilters = (next: Partial<CollectionsSearch>): void => {
     void navigate({
@@ -50,12 +88,30 @@ const Page = (): ReactNode => {
     });
   };
 
+  // A failed list must not look like an empty catalog: "no collections yet"
+  // with a create CTA is a lie when the API is down.
+  if (list.isError) {
+    return (
+      <main className="p-6">
+        <BackendErrorCard
+          t={t}
+          isRetrying={list.isFetching}
+          onRetry={() => {
+            void list.refetch();
+          }}
+        />
+      </main>
+    );
+  }
+
   return (
     <CollectionsPage
-      collections={[] satisfies readonly Collection[]}
+      collections={toCollectionRows(list.data?.items ?? [])}
       query={search.q}
       type={search.type}
       status={search.status}
+      loading={list.isPending}
+      total={list.data?.total}
       canWrite={can(staff, "collections:write")}
       onQueryChange={(q) => setFilters({ q })}
       onTypeChange={(type) => setFilters({ type })}
@@ -69,10 +125,7 @@ const Page = (): ReactNode => {
           params: { collectionId },
         });
       }}
-      onRemove={() => {
-        // Wired to `deleteCollection` in the follow-up PR: that procedure does
-        // not exist yet, and a local-only removal would lie about persistence.
-      }}
+      onRemove={(collectionId) => remove.mutate({ id: collectionId })}
     />
   );
 };

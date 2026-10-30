@@ -19,8 +19,9 @@ import type { CollectionStatusFilter, CollectionTypeFilter } from "../model";
 /**
  * Filter bar — spec §4.9. Search is debounced 200ms before it reaches the URL
  * (`?q=`), the type tabs bind `?type=` and the status select binds `?status=`,
- * so a filtered view is shareable and reloadable. Counts come from the caller
- * and are computed over the unfiltered set.
+ * so a filtered view is shareable and reloadable. The tabs carry no counts on
+ * purpose: the list is server-filtered and paginated, so a count derived from
+ * the current page would be wrong for every filter except "all".
  *
  * The input keeps a local draft for responsiveness, but the URL stays the
  * source of truth:
@@ -39,7 +40,6 @@ export interface CollectionsFilterBarProps {
   readonly query: string;
   readonly type: CollectionTypeFilter;
   readonly status: CollectionStatusFilter;
-  readonly typeCounts: Readonly<Record<CollectionTypeFilter, number>>;
   readonly canWrite: boolean;
   readonly t: (key: string) => string;
   readonly onQueryChange: (value: string) => void;
@@ -52,7 +52,6 @@ export const CollectionsFilterBar = ({
   query,
   type,
   status,
-  typeCounts,
   canWrite,
   t,
   onQueryChange,
@@ -126,13 +125,13 @@ export const CollectionsFilterBar = ({
         >
           <TabsList>
             <TabsTrigger value="all" data-testid="collections-type-all">
-              {t("collections.type_all")} ({typeCounts.all})
+              {t("collections.type_all")}
             </TabsTrigger>
             <TabsTrigger value="manual" data-testid="collections-type-manual">
-              {t("collections.type_manual")} ({typeCounts.manual})
+              {t("collections.type_manual")}
             </TabsTrigger>
             <TabsTrigger value="smart" data-testid="collections-type-smart">
-              {t("collections.type_smart")} ({typeCounts.smart})
+              {t("collections.type_smart")}
             </TabsTrigger>
           </TabsList>
         </Tabs>

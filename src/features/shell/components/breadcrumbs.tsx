@@ -26,7 +26,7 @@ export interface BreadcrumbsProps {
 }
 
 const labelOf = (crumb: BreadcrumbData, t: (key: string) => string): string =>
-  crumb.kind === "module" ? t(crumb.labelKey) : crumb.segment;
+  crumb.kind === "segment" ? crumb.segment : t(crumb.labelKey);
 
 export const Breadcrumbs = ({
   crumbs,

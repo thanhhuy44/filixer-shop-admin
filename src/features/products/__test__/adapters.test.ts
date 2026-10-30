@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import { toCreateProductInput, toProductRows } from "../adapters";
 import type { EditorDraft } from "../components/form/editor";
+import { MAX_TAGS, normalizeTags } from "../model";
 
 const ROW = {
   id: "11111111-1111-4111-8111-111111111111",
@@ -133,5 +134,39 @@ describe("toCreateProductInput", () => {
         variantId: null,
       },
     ]);
+  });
+});
+
+describe("normalizeTags", () => {
+  it("trims, drops blanks and keeps the typed order", () => {
+    expect(normalizeTags(" summer , , sale ")).toEqual(["summer", "sale"]);
+  });
+
+  it("de-duplicates case-insensitively, keeping the first spelling", () => {
+    expect(normalizeTags("Sale, sale, SALE")).toEqual(["Sale"]);
+    expect(normalizeTags("sale,sale")).toEqual(["sale"]);
+  });
+
+  it("caps the list at the server limit instead of failing later", () => {
+    const raw = Array.from({ length: MAX_TAGS + 5 }, (_, i) => `tag-${i}`).join(
+      ",",
+    );
+
+    expect(normalizeTags(raw)).toHaveLength(MAX_TAGS);
+  });
+
+  it("keeps an over-long tag so the server rejects it visibly", () => {
+    const long = "x".repeat(65);
+
+    expect(normalizeTags(long)).toEqual([long]);
+  });
+
+  it("sends the normalised tags with the create input", () => {
+    const input = toCreateProductInput({
+      ...DRAFT,
+      tags: "Sale, sale, summer",
+    });
+
+    expect(input.tags).toEqual(["Sale", "summer"]);
   });
 });
