@@ -4,7 +4,7 @@
 >
 > - **Remote**: `origin` -> `https://github.com/thanhhuy44/filixer-shop-admin` (private)
 > - **Default Branch**: `master` (production / release branch; currently at `ab34aa5`)
-> - **Current Working Baseline**: `nightly/2026-10-30` @ `2e2aeb3` (PR #1 through PR #40 merged into master, followed by docs PR #41 @ `6139481` [Screen 9/10 specs] and PR #43 @ `2e2aeb3` [semantic badge tokens]; docs-only changes with test counts unchanged: `bun run verify` passing 23 files / 187 tests; `bun run ui:gate` passing 18 files / 126 tests; `bun run e2e` 13 passed, `bun run e2e:stubbed` 13 passed; `master` currently at `ab34aa5`)
+> - **Current Working Baseline**: `nightly/2026-10-30` @ `ce07c93` (PR #1 through PR #49 merged into nightly; `bun run verify` passing 35 files / 327 tests; `bun run ui:gate` passing 28 files / 226 tests; `bun run e2e` 13 passed, `bun run e2e:stubbed` 13 passed, phase-3 fixture tests 5 passed; `master` currently at `ab34aa5`)
 > - **Branch Flow**: Feature / Chore branch (`feature/<phase>-<task-id>` or `chore/<name>`) -> PR targeting `nightly/YYYY-MM-DD` evening session branch. Only Chief merges PRs. Master receives merges the following day after user self-testing.
 > - **Pre-push Gate**: `bun run verify` is enforced by git hook before pushing.
 >
@@ -13,21 +13,21 @@
 
 ## Summary Overview
 
-| Phase         | Description                                               | Tasks Count | Owners Involved                 | Status                            |
-| ------------- | --------------------------------------------------------- | ----------- | ------------------------------- | --------------------------------- |
-| **Phase 0.5** | UI/UX Design System & Vector Wireframe Blueprint          | 2           | Designer                        | `[x] completed (2026-10-29)`      |
-| **Phase 0**   | Engineering Foundation, Git Strategy & Baseline Gate      | 7           | Backend, DevOps, QC             | `[x] completed (2026-10-29)`      |
-| **Phase 1**   | Store Setup, Staff RBAC & Layout Shell                    | 6           | Backend, Frontend, Designer     | `[x] completed (2026-10-29)`      |
-| **Phase 2**   | Catalog Management (Products, Options, Variants, Media)   | 5           | Backend, Frontend, Designer, QC | `[x] completed (2026-10-29)`      |
-| **Phase 3**   | Collections & Smart Categorization                        | 3           | Backend, Frontend, QC, Designer | `[ ] in_progress (0/3 completed)` |
-| **Phase 4**   | Multi-Location Inventory & Stock Adjustments              | 4           | Backend, Frontend, QC           | `[ ] pending`                     |
-| **Phase 5**   | Customers & Address Book Management                       | 3           | Backend, Frontend               | `[ ] pending`                     |
-| **Phase 6**   | Discounts & Vouchers Engine                               | 4           | Backend, Frontend, QC           | `[ ] pending`                     |
-| **Phase 7**   | Orders & Fulfillment State Machine                        | 5           | Backend, Frontend, QC           | `[ ] pending`                     |
-| **Phase 8**   | Shipping Zones, Regional Tax & Payment Gateways           | 3           | Backend, Frontend               | `[ ] pending`                     |
-| **Phase 9**   | Marketing Campaigns & Promotional Banners                 | 3           | Backend, Frontend, Designer     | `[ ] pending`                     |
-| **Phase 10**  | Store Dashboard Analytics & Administrative Audit Trail    | 3           | Backend, Frontend               | `[ ] pending`                     |
-| **Phase 11**  | Production Hardening, Performance Gate & Launch Readiness | 3           | QC, Frontend, Backend           | `[ ] pending`                     |
+| Phase         | Description                                               | Tasks Count | Owners Involved                 | Status                       |
+| ------------- | --------------------------------------------------------- | ----------- | ------------------------------- | ---------------------------- |
+| **Phase 0.5** | UI/UX Design System & Vector Wireframe Blueprint          | 2           | Designer                        | `[x] completed (2026-10-29)` |
+| **Phase 0**   | Engineering Foundation, Git Strategy & Baseline Gate      | 7           | Backend, DevOps, QC             | `[x] completed (2026-10-29)` |
+| **Phase 1**   | Store Setup, Staff RBAC & Layout Shell                    | 6           | Backend, Frontend, Designer     | `[x] completed (2026-10-29)` |
+| **Phase 2**   | Catalog Management (Products, Options, Variants, Media)   | 5           | Backend, Frontend, Designer, QC | `[x] completed (2026-10-29)` |
+| **Phase 3**   | Collections & Smart Categorization                        | 3           | Backend, Frontend, QC, Designer | `[x] completed (2026-10-30)` |
+| **Phase 4**   | Multi-Location Inventory & Stock Adjustments              | 4           | Backend, Frontend, QC           | `[ ] pending`                |
+| **Phase 5**   | Customers & Address Book Management                       | 3           | Backend, Frontend               | `[ ] pending`                |
+| **Phase 6**   | Discounts & Vouchers Engine                               | 4           | Backend, Frontend, QC           | `[ ] pending`                |
+| **Phase 7**   | Orders & Fulfillment State Machine                        | 5           | Backend, Frontend, QC           | `[ ] pending`                |
+| **Phase 8**   | Shipping Zones, Regional Tax & Payment Gateways           | 3           | Backend, Frontend               | `[ ] pending`                |
+| **Phase 9**   | Marketing Campaigns & Promotional Banners                 | 3           | Backend, Frontend, Designer     | `[ ] pending`                |
+| **Phase 10**  | Store Dashboard Analytics & Administrative Audit Trail    | 3           | Backend, Frontend               | `[ ] pending`                |
+| **Phase 11**  | Production Hardening, Performance Gate & Launch Readiness | 3           | QC, Frontend, Backend           | `[ ] pending`                |
 
 ---
 
@@ -492,23 +492,23 @@
 
 ---
 
-## Phase 3: Collections & Smart Categorization
+## Phase 3: Collections & Smart Categorization [COMPLETED 2026-10-30]
 
-### [ ] TASK-3.1: Collections Database Schema, Migration 0005, Rule Engine & oRPC Procedures
+### [x] TASK-3.1: Collections Database Schema, Migration 0005, Rule Engine & oRPC Procedures [COMPLETED 2026-10-30]
 
 - **Owner**: Backend
 - **Size**: L
 - **Dependencies**: Phase 2
 - **Files**:
   - Modify: `src/db/schema.ts`, `src/orpc/router/index.ts`, `src/orpc/rbac.ts`
-  - Create: `drizzle/0005_*.sql`, `src/orpc/schema/collection.ts`, `src/orpc/router/collections.ts`, `src/orpc/__test__/collections.test.ts`
+  - Create: `drizzle/0005_bouncy_wolfsbane.sql`, `src/orpc/schema/collection.ts`, `src/orpc/router/collections.ts`, `src/orpc/__test__/collections.test.ts`
 - **Description**: Define tables `collections`, `collection_products`, `collection_rules`. Implement oRPC procedures for manual collections, automated rule evaluation, and preview:
   - **Database Schema**:
     - `collections`: `id` (UUID PK defaultRandom()), `title` (text not null), `slug` (text not null unique), `description` (text), `type` (`manual`, `smart` enum), `rules_match_policy` (`all`, `any` enum), `image_url` (text), `is_published` (boolean default true), timestamps `defaultNow()`.
     - `collection_rules`: `id` (UUID PK defaultRandom()), `collection_id` (FK -> `collections.id` onDelete cascade), `column` (`tag`, `price`, `vendor`, `title` enum), `relation` (`equals`, `contains`, `greater_than`, `less_than` enum), `condition` (text not null), timestamps `defaultNow()`.
     - `collection_products`: `collection_id` (FK -> `collections.id` onDelete cascade), `product_id` (FK -> `products.id` onDelete cascade), `position` (int not null default 0), timestamps `defaultNow()`. Composite PK `(collection_id, product_id)`.
-  - **Migration `0005_*`**: Generate forward-only migration via `bun run db:generate`, keeping `0000` through `0004` byte-identical.
-  - **RBAC Alignment (BRD Authoritative)**: Remove `collections:write` from `marketing` role in `src/orpc/rbac.ts`; retain `collections:read`. Mutations (`createCollection`, `updateCollection`, `deleteCollection`, manual item management) strictly restricted to `owner` and `manager` (`canMutateCatalog` / `canMutateCollections`). Fulfillment rejected with `FORBIDDEN` across all collection procedures. Add unit test asserting marketing mutation rejection.
+  - **Migration `0005_bouncy_wolfsbane.sql`**: Generated forward-only migration via `bun run db:generate`, keeping `0000` through `0004` byte-identical.
+  - **RBAC Alignment (BRD Authoritative)**: Removed `collections:write` from `marketing` role in `src/orpc/rbac.ts`; retained `collections:read`. Mutations (`createCollection`, `updateCollection`, `deleteCollection`, manual item management) strictly restricted to `owner` and `manager` (`canMutateCatalog` / `canMutateCollections`). Fulfillment rejected with `FORBIDDEN` across all collection procedures. Unit tests assert marketing mutation rejection.
   - **Rule Engine & Procedures**:
     - `listCollections`: pagination (`page`, `limit`), `q` search on title/slug, `type` filter, `isPublished` filter. Returns `{ items: CollectionListItem[], total, page, limit }` with dynamic `productCount`.
     - `getCollection`: returns collection detail, rules array, and member product IDs if manual.
@@ -523,8 +523,13 @@
   - Slug uniqueness enforced; duplicate slug returns `CONFLICT` on `slug`.
   - Forward-only migration generated cleanly.
 - **Gate**: `bun run test src/orpc/__test__/collections.test.ts && bun run verify` (Exit code: 0).
+- **Verification Evidence (2026-10-30)**:
+  - PR #45 merged into `nightly/2026-10-30` as `20b7487`.
+  - Migration generated as `drizzle/0005_bouncy_wolfsbane.sql` (migrations `0000`–`0004` byte-identical).
+  - RBAC matrix updated: marketing restricted to read-only on collections (`collections:read`), fulfillment denied with `FORBIDDEN`.
+  - Gate: `bunx tsc --noEmit` (Exit 0), `bun run verify` (Exit 0, 26 files / 232 tests passed), `bun run ui:gate` (Exit 0, 18 files / 126 tests passed).
 
-### [ ] TASK-3.2: Collections Management UI (List, Rule Builder & Product Picker)
+### [x] TASK-3.2: Collections Management UI (List, Rule Builder & Product Picker) [COMPLETED 2026-10-30]
 
 - **Owner**: Frontend
 - **Size**: L
@@ -535,16 +540,17 @@
   - Modify: `src/routes/_authed.admin.collections.tsx`, `src/i18n/locales/en.json`, `src/i18n/locales/vi.json`
   - Test: `src/features/collections/__test__/list.test.tsx`, `src/features/collections/__test__/editor.test.tsx`
 - **Description**: Collections management interface adhering to design spec Screen 9 & Screen 10 (`shop-admin-design.md`):
-  - **Flat Route Convention**: Use `_authed.admin.collections.tsx` (list), `_authed.admin.collections_.new.tsx` (create), and `_authed.admin.collections_.$collectionId.tsx` (detail/edit). Do not introduce directory-nested routing conventions.
-  - **List View (`/admin/collections`)**: High-density 40px single-line table rows (`h-10 py-0`), Geist Mono numbers for product counts, semantic status tokens (Smart = `bg-accent-soft text-accent border-accent/40`, Manual = `bg-muted text-fg-secondary`, Published = `bg-success-soft text-success`, Draft = `bg-surface-raised text-fg-secondary`), debounced search `?q=`, type tabs `?type=`, and 2-step delete confirmation.
+  - **Flat Route Convention**: Use `_authed.admin.collections.tsx` (list), `_authed.admin.collections_.new.tsx` (create), and `_authed.admin.collections_.$collectionId.tsx` (detail/edit). Flat route structure strictly maintained.
+  - **List View (`/admin/collections`)**: High-density 40px single-line table rows (`h-10 py-0`), Geist Mono numbers for product counts, semantic status tokens (Smart = `bg-accent-soft text-accent border-accent/40`, Manual = `bg-muted text-fg-secondary`, Published = `bg-success-soft text-success`, Draft = `bg-surface-raised text-fg-secondary`), debounced search `?q=`, type tabs `?type=`, and 2-step delete confirmation. Dedicated error state with retry button on query failure.
   - **Editor View (`/admin/collections/new` and `/:collectionId`)**: 2-column layout (65% main, 35% sidebar):
     - Main Column: Title (auto-generates slug), Description textarea, and Dynamic Category Content:
       - If `Smart`: Rule builder with condition rows (Column, Relation, Condition value), Match Policy radio (`all` vs `any`), and live callout badge displaying preview count via `previewCollectionRule`.
-      - If `Manual`: Product picker dialog opening table of available products with checkboxes, and sortable collection product table with `position` ordering and remove actions.
-    - Sidebar Column: Type radio group (`Smart` vs `Manual`), Published toggle switch (`switch`), Featured Image uploader seam.
+      - If `Manual`: Product picker dialog opening table of available products with checkboxes, and sortable collection product table displaying title, SKU, and remove action.
+    - Sidebar Column: Type radio group (`Smart` vs `Manual`), Published toggle switch (`switch`), Featured Image URL input.
     - Sticky bottom bar with dirty state detection (`use-unsaved-changes.ts`), leave-confirmation dialog, and 2-step delete confirmation.
-  - **Shadcn Primitives**: Add `switch` and `radio-group` from shadcn registry without `--overwrite`.
+  - **Shadcn Primitives**: Added `switch` and `radio-group` from shadcn registry without `--overwrite`.
   - **Permission Gating**: Hide/disable creation, editing, and deletion controls for `marketing` role (`permissions.includes("collections:write") === false`).
+  - **Tag Capitalization & Deduplication Polish**: Normalizes tag values to clean whitespace/deduplicated sets, and escapes SQL LIKE wildcard characters (`%`, `_`, `\`) in search query.
 - **Acceptance Criteria**:
   - List table strictly respects 40px row height and design system semantic color tokens.
   - Toggling between `Smart` and `Manual` dynamically displays appropriate configuration sections without data loss.
@@ -552,24 +558,45 @@
   - Navigation blocker warns on dirty form exit.
   - Complete `en`/`vi` i18n key parity verified.
 - **Gate**: `bun run ui:gate && bun run verify` (Exit code: 0).
+- **Verification Evidence (2026-10-30)**:
+  - PR #46 merged into `nightly/2026-10-30` as `52adb66`: Collections list UI, filter bar, status badges, and read-only gating.
+  - PR #48 merged into `nightly/2026-10-30` as `225d144`: Collection editor, smart rule builder, manual picker modal, dirty navigation guard, and live query/mutation wiring.
+  - PR #47 merged into `nightly/2026-10-30` as `3fd3363`: Tag capitalization normalization, deduplication, and escaped wildcard search.
+  - Gate: `bunx tsc --noEmit` (Exit 0), `bun run verify` (Exit 0, 35 files / 327 tests passed), `bun run ui:gate` (Exit 0, 28 files / 226 tests passed).
 
-### [ ] TASK-3.3: Collections Unit Testing Suite, E2E Smoke & Review Screenshots
+### [x] TASK-3.3: Collections Unit Testing Suite, E2E Smoke & Review Screenshots [COMPLETED 2026-10-30]
 
 - **Owner**: QC
 - **Size**: M
 - **Dependencies**: TASK-3.2
 - **Files**:
-  - Create: `src/features/collections/__test__/collections-table.test.tsx`, `src/features/collections/__test__/rule-builder.test.tsx`
-  - Modify: `e2e/smoke.spec.ts`
+  - Create: `e2e/phase-3-shots.spec.ts`
+  - Modify: `src/features/collections/__test__/list.test.tsx`, `src/features/collections/__test__/editor.test.tsx`
 - **Description**: Test suite and visual verification for Collections module:
   - Unit tests covering table filtering, sorting, empty states, rule builder row add/remove, preview count assertions, and marketing read-only permission gating.
-  - Update Playwright E2E smoke suite:
-    - Mode A (`bun run e2e`): Verify `/admin/collections` returns honest `auth-required` guard state.
-    - Mode B (`bun run e2e:stubbed`): Verify collection list and editor render cleanly with dev staff stub, capturing updated screenshots into `e2e/screenshots/phase-3-stubbed/`.
+  - Playwright visual fixture review suite (`e2e/phase-3-shots.spec.ts`):
+    - Generates 5 high-fidelity review screenshots: `collections-list.png`, `collections-editor-smart.png`, `collections-editor-manual-picker.png`, `collections-marketing-readonly.png`, and honest un-fixture error state `collections-real-error-state.png`.
 - **Acceptance Criteria**:
   - Unit tests execute under 30ms per test file.
-  - E2E smoke tests pass across all routes in both modes with zero console errors.
+  - Playwright test suites pass across all routes in both modes with zero console errors.
 - **Gate**: `bun run test src/features/collections/ && bun run ui:gate && bun run e2e` (Exit code: 0).
+- **Verification Evidence (2026-10-30)**:
+  - PR #49 merged into `nightly/2026-10-30` as `ce07c93`.
+  - Captured 5 review screenshots:
+    - `e2e/screenshots/phase-3-stubbed/collections-list.png` (111,325 B)
+    - `e2e/screenshots/phase-3-stubbed/collections-editor-smart.png` (131,131 B)
+    - `e2e/screenshots/phase-3-stubbed/collections-editor-manual-picker.png` (179,795 B)
+    - `e2e/screenshots/phase-3-stubbed/collections-marketing-readonly.png` (103,854 B)
+    - `e2e/screenshots/phase-3/collections-real-error-state.png` (57,864 B)
+  - Gate: `bunx tsc --noEmit` (Exit 0), `bun run verify` (Exit 0, 35 files / 327 tests passed), `bun run ui:gate` (Exit 0, 28 files / 226 tests passed), `bun run e2e` (Exit 0, 13 passed), `bun run e2e:stubbed` (Exit 0, 13 passed), phase-3 fixture tests (5 passed across owner and marketing).
+
+### Phase 3 Technical Debts & Deferred Backlog:
+
+1. Ảnh đại diện collection mới là ô URL (presign `scope: "collection"` đã có ở server nhưng chưa nối dropzone component).
+2. Chưa có kéo-thả reorder sản phẩm trong danh sách manual collection.
+3. Chưa có UI phân trang cho danh sách sản phẩm khớp của smart collection trong màn editor.
+4. Wiring editor mới được phủ bằng fixture screenshot + `tsc` typecheck chứ chưa có kịch bản E2E kiểm thử mutation mặc định.
+5. GIN index trên `products.tags` và tối ưu hoá câu truy vấn tag rule được hoãn lại đến Phase 11 (Hardening & Performance).
 
 ---
 

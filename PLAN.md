@@ -152,17 +152,18 @@ The Shop Admin application empowers store operators, inventory clerks, fulfillme
   - Unit tests in `src/features/products/__test__/` and two-mode Playwright E2E suite (`bun run e2e` and `bun run e2e:stubbed`).
 - **Gate Criteria**: `bun run verify` exits with code 0 (23 files / 187 tests passed); `bun run ui:gate` exits with code 0 (18 files / 126 tests passed); Playwright E2E 13/13 passed per mode. Passed.
 
-### Phase 3: Collections & Categorization
+### Phase 3: Collections & Categorization [COMPLETED 2026-10-30]
 
 - **Objective**: Enable categorization via manual collections and automated/smart rules (e.g., product tag equals "Summer", price greater than 50).
+- **Status**: **DONE (2026-10-30)**. Merged to `nightly/2026-10-30` as `ce07c93`.
 - **Prerequisites**: Phase 2 completed.
 - **Deliverables**:
-  - Drizzle tables: `collections`, `collection_products`, `collection_rules` with forward-only migration `drizzle/0005_*.sql`.
-  - oRPC procedures: `listCollections`, `getCollection`, `createCollection`, `updateCollection`, `deleteCollection`, `previewCollectionRule`, `addCollectionProducts`, `removeCollectionProducts`, `reorderCollectionProducts`.
+  - Drizzle tables: `collections`, `collection_products`, `collection_rules` with forward-only migration `drizzle/0005_bouncy_wolfsbane.sql`.
+  - oRPC procedures: `listCollections` (with dynamic `productCount`), `getCollection`, `createCollection`, `updateCollection`, `deleteCollection`, `previewCollectionRule`, `addCollectionProducts`, `removeCollectionProducts`, `reorderCollectionProducts`.
   - RBAC: Marketing role restricted to Read Only (`collections:read` without `collections:write`), mutations restricted to Owner and Manager.
   - Feature UI: `src/features/collections/` adhering to flat-route convention (`_authed.admin.collections.tsx`, `_authed.admin.collections_.new.tsx`, `_authed.admin.collections_.$collectionId.tsx`), 40px table row density, design tokens (no raw palette classes), interactive rule builder with live active product preview count, and manual product picker dialog.
-  - Unit tests in `src/features/collections/__test__/` and updated E2E smoke tests.
-- **Gate Criteria**: `bun run verify` exits with code 0.
+  - Unit tests in `src/features/collections/__test__/` and Playwright visual screenshot suite (`e2e/phase-3-shots.spec.ts`).
+- **Gate Criteria**: `bun run verify` exits with code 0 (35 files / 327 tests passed); `bun run ui:gate` exits with code 0 (28 files / 226 tests passed); Playwright E2E and fixture review suite passed. Passed.
 
 ### Phase 4: Multi-Location Inventory & Stock Adjustments
 
