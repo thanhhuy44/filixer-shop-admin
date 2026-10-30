@@ -13,6 +13,8 @@ export interface BuildUploadPolicyOptions {
   filename: string;
   contentType: string;
   productId?: string;
+  scope?: "product" | "collection";
+  entityId?: string;
   maxSizeBytes?: number;
 }
 
@@ -20,12 +22,18 @@ export const buildUploadPolicy = ({
   filename,
   contentType,
   productId = "general",
+  scope = "product",
+  entityId,
   maxSizeBytes = 10485760, // 10MB
 }: BuildUploadPolicyOptions) => {
   const sanitizedFilename = filename
     .replace(/\.\.+/g, "_")
     .replace(/[^a-zA-Z0-9._-]/g, "_");
-  const key = `products/${productId}/${crypto.randomUUID()}-${sanitizedFilename}`;
+  const folder = scope === "collection" ? "collections" : "products";
+  const rawTargetId =
+    entityId ?? (scope === "collection" ? "general" : productId);
+  const safeTargetId = rawTargetId.replace(/[^a-zA-Z0-9_-]/g, "_");
+  const key = `${folder}/${safeTargetId}/${crypto.randomUUID()}-${sanitizedFilename}`;
 
   return {
     Key: key,
@@ -63,6 +71,8 @@ export const generateMediaPresignedUrl = requireCatalogWrite
       const policy = buildUploadPolicy({
         filename: input.filename,
         contentType: input.contentType,
+        scope: input.scope,
+        entityId: input.entityId,
       });
       const expiresInSeconds = 300;
 

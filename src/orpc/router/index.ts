@@ -1,3 +1,15 @@
+import {
+  addCollectionProducts,
+  collectionsRouter,
+  createCollection,
+  deleteCollection,
+  getCollection,
+  listCollections,
+  previewCollectionRule,
+  removeCollectionProducts,
+  reorderCollectionProducts,
+  updateCollection,
+} from "./collections.ts";
 import { generateMediaPresignedUrl, mediaRouter } from "./media.ts";
 import {
   archiveProduct,
@@ -18,6 +30,7 @@ export default {
   staff: staffRouter,
   products: productsRouter,
   media: mediaRouter,
+  collections: collectionsRouter,
   listProducts,
   getProduct,
   createProduct,
@@ -26,4 +39,13 @@ export default {
   deleteProduct,
   generateVariantCombinations,
   generateMediaPresignedUrl,
+  listCollections,
+  getCollection,
+  createCollection,
+  updateCollection,
+  deleteCollection,
+  addCollectionProducts,
+  removeCollectionProducts,
+  reorderCollectionProducts,
+  previewCollectionRule,
 };

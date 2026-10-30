@@ -6,6 +6,7 @@ import {
   numeric,
   pgEnum,
   pgTable,
+  primaryKey,
   text,
   timestamp,
   unique,
@@ -35,6 +36,30 @@ export const productStatusEnum = pgEnum("product_status", [
 export const productMediaTypeEnum = pgEnum("product_media_type", [
   "image",
   "video",
+]);
+
+export const collectionTypeEnum = pgEnum("collection_type", [
+  "manual",
+  "smart",
+]);
+
+export const collectionRulesMatchPolicyEnum = pgEnum(
+  "collection_rules_match_policy",
+  ["all", "any"],
+);
+
+export const collectionRuleColumnEnum = pgEnum("collection_rule_column", [
+  "tag",
+  "price",
+  "vendor",
+  "title",
+]);
+
+export const collectionRuleRelationEnum = pgEnum("collection_rule_relation", [
+  "equals",
+  "contains",
+  "greater_than",
+  "less_than",
 ]);
 
 /**
@@ -225,6 +250,10 @@ export const products = pgTable(
     description: text("description"),
     vendor: text("vendor"),
     productType: text("product_type"),
+    tags: text("tags")
+      .array()
+      .default(sql`'{}'::text[]`)
+      .notNull(),
     status: productStatusEnum("status").default("draft").notNull(),
     createdAt: timestamp("created_at").defaultNow().notNull(),
     updatedAt: timestamp("updated_at")
@@ -341,6 +370,7 @@ export const productsRelations = relations(products, ({ many }) => ({
   options: many(productOptions),
   variants: many(productVariants),
   media: many(productMedia),
+  collectionProducts: many(collectionProducts),
 }));
 
 export const productOptionsRelations = relations(
@@ -396,3 +426,107 @@ export type ProductVariant = typeof productVariants.$inferSelect;
 export type NewProductVariant = typeof productVariants.$inferInsert;
 export type ProductMedia = typeof productMedia.$inferSelect;
 export type NewProductMedia = typeof productMedia.$inferInsert;
+
+export const collections = pgTable(
+  "collections",
+  {
+    id: uuid("id")
+      .default(sql`pg_catalog.gen_random_uuid()`)
+      .primaryKey(),
+    title: text("title").notNull(),
+    slug: text("slug").notNull().unique(),
+    description: text("description"),
+    type: collectionTypeEnum("type").default("manual").notNull(),
+    rulesMatchPolicy: collectionRulesMatchPolicyEnum("rules_match_policy")
+      .default("all")
+      .notNull(),
+    imageUrl: text("image_url"),
+    isPublished: boolean("is_published").default(true).notNull(),
+    createdAt: timestamp("created_at").defaultNow().notNull(),
+    updatedAt: timestamp("updated_at")
+      .defaultNow()
+      .$onUpdate(() => new Date())
+      .notNull(),
+  },
+  (table) => [
+    index("collections_type_idx").on(table.type),
+    index("collections_is_published_idx").on(table.isPublished),
+  ],
+);
+
+export const collectionRules = pgTable(
+  "collection_rules",
+  {
+    id: uuid("id")
+      .default(sql`pg_catalog.gen_random_uuid()`)
+      .primaryKey(),
+    collectionId: uuid("collection_id")
+      .notNull()
+      .references(() => collections.id, { onDelete: "cascade" }),
+    column: collectionRuleColumnEnum("column").notNull(),
+    relation: collectionRuleRelationEnum("relation").notNull(),
+    condition: text("condition").notNull(),
+    createdAt: timestamp("created_at").defaultNow().notNull(),
+  },
+  (table) => [
+    index("collection_rules_collection_id_idx").on(table.collectionId),
+  ],
+);
+
+export const collectionProducts = pgTable(
+  "collection_products",
+  {
+    collectionId: uuid("collection_id")
+      .notNull()
+      .references(() => collections.id, { onDelete: "cascade" }),
+    productId: uuid("product_id")
+      .notNull()
+      .references(() => products.id, { onDelete: "cascade" }),
+    position: integer("position").default(0).notNull(),
+    createdAt: timestamp("created_at").defaultNow().notNull(),
+  },
+  (table) => [
+    primaryKey({
+      name: "collection_products_collection_id_product_id_pk",
+      columns: [table.collectionId, table.productId],
+    }),
+    index("collection_products_collection_id_idx").on(table.collectionId),
+    index("collection_products_product_id_idx").on(table.productId),
+  ],
+);
+
+export const collectionsRelations = relations(collections, ({ many }) => ({
+  rules: many(collectionRules),
+  products: many(collectionProducts),
+}));
+
+export const collectionRulesRelations = relations(
+  collectionRules,
+  ({ one }) => ({
+    collection: one(collections, {
+      fields: [collectionRules.collectionId],
+      references: [collections.id],
+    }),
+  }),
+);
+
+export const collectionProductsRelations = relations(
+  collectionProducts,
+  ({ one }) => ({
+    collection: one(collections, {
+      fields: [collectionProducts.collectionId],
+      references: [collections.id],
+    }),
+    product: one(products, {
+      fields: [collectionProducts.productId],
+      references: [products.id],
+    }),
+  }),
+);
+
+export type Collection = typeof collections.$inferSelect;
+export type NewCollection = typeof collections.$inferInsert;
+export type CollectionRule = typeof collectionRules.$inferSelect;
+export type NewCollectionRule = typeof collectionRules.$inferInsert;
+export type CollectionProduct = typeof collectionProducts.$inferSelect;
+export type NewCollectionProduct = typeof collectionProducts.$inferInsert;

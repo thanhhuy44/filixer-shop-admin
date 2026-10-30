@@ -39,3 +39,4 @@ export const StaffMeOutputSchema = z.object({
 export type StaffMeOutput = z.infer<typeof StaffMeOutputSchema>;
 
 export * from "./schema/product.ts";
+export * from "./schema/collection.ts";
