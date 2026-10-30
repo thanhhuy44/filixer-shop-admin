@@ -250,6 +250,8 @@ export const GeneratePresignedUrlInputSchema = z.object({
     .number()
     .int()
     .max(10 * 1024 * 1024, "Max image size is 10MB"),
+  scope: z.enum(["product", "collection"]).default("product"),
+  entityId: z.string().optional(),
 });
 export type GeneratePresignedUrlInput = z.infer<
   typeof GeneratePresignedUrlInputSchema

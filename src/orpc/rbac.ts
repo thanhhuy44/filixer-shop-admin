@@ -75,7 +75,6 @@ export const ROLE_PERMISSIONS: Record<StaffRole, readonly string[]> = {
     "dashboard:read",
     "products:read",
     "collections:read",
-    "collections:write",
     "customers:read",
     "customers:write",
     "discounts:read",

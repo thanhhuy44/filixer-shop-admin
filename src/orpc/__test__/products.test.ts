@@ -761,6 +761,7 @@ describe("Database Operation & Conflict Mapping via Mocks", () => {
       description: "Description",
       vendor: "Vendor",
       productType: "Category",
+      tags: [],
       status: "draft" as const,
       createdAt: new Date("2026-10-29T10:00:00Z"),
       updatedAt: new Date("2026-10-29T11:00:00Z"),
@@ -860,6 +861,20 @@ describe("Media Presigned POST Policy (buildUploadPolicy)", () => {
     expect(policy.Key).toMatch(
       /^products\/general\/[0-9a-f-]+-____malicious_cmd\.jpg$/,
     );
+  });
+
+  it("targets collections directory when scope is collection", () => {
+    const policy = buildUploadPolicy({
+      filename: "banner.webp",
+      contentType: "image/webp",
+      scope: "collection",
+      entityId: "col-456",
+    });
+
+    expect(policy.Key).toMatch(
+      /^collections\/col-456\/[0-9a-f-]+-banner\.webp$/,
+    );
+    expect(policy.Fields["Content-Type"]).toBe("image/webp");
   });
 });
 
