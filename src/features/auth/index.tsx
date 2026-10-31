@@ -10,7 +10,7 @@ import {
 } from "@/components/ui/card";
 import { useLocale } from "@/i18n/context";
 
-import { SignInForm } from "./sign-in-form";
+import { SignInForm } from "./components/sign-in-form";
 
 /**
  * Sign-in surface — the "no session" state of the app.
