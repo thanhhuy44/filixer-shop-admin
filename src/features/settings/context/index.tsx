@@ -3,9 +3,9 @@ import type { ReactNode } from "react";
 
 import type { StaffRole } from "@/features/shell/nav";
 
-import type { InviteValues } from "../components/invite-dialog";
 import type { SortDirection, StaffMember, StaffSortKey } from "../model";
 import { nextDirection } from "../model";
+import type { InviteValues } from "../schema";
 
 /**
  * Settings feature state. The staff list is **local state** on purpose: the

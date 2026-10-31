@@ -2,7 +2,6 @@ import type { ReactNode } from "react";
 import { useForm } from "react-hook-form";
 
 import { zodResolver } from "@hookform/resolvers/zod";
-import { z } from "zod";
 
 import { Button } from "@/components/ui/button";
 import {
@@ -35,19 +34,14 @@ import {
   ROLE_CAPABILITY_KEY,
   ROLE_LABEL_KEY,
 } from "../model";
+import { inviteSchema } from "../schema";
+import type { InviteValues } from "../schema";
 
 /**
  * Invite dialog — spec §3.2: email + role select whose options carry an inline
  * capability line, so the inviter sees what the role can do before sending.
  * Validation is `react-hook-form` + `zod`, per the task contract.
  */
-
-const inviteSchema = z.object({
-  email: z.email(),
-  role: z.enum(["manager", "fulfillment", "marketing"]),
-});
-
-export type InviteValues = z.infer<typeof inviteSchema>;
 
 export interface InviteDialogProps {
   readonly open: boolean;

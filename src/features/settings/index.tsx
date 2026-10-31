@@ -13,10 +13,10 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useLocale } from "@/i18n/context";
 
 import { InviteDialog } from "./components/invite-dialog";
-import type { InviteValues } from "./components/invite-dialog";
 import { StaffTable } from "./components/staff-table";
 import { useSettings } from "./context";
 import type { StaffMember } from "./model";
+import type { InviteValues } from "./schema";
 
 /**
  * Store settings — spec §3.2. Horizontal sub-tabs; the Staff tab is the only one
