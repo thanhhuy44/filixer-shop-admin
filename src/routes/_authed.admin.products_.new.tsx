@@ -4,8 +4,8 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 
 import { toCreateProductInput } from "@/features/products/adapters";
-import { ProductEditor } from "@/features/products/components/form/editor";
-import type { EditorDraft } from "@/features/products/components/form/editor";
+import { ProductEditor } from "@/features/products/editor";
+import type { EditorDraft } from "@/features/products/editor";
 import { uploadProductMedia } from "@/features/products/upload";
 import { client, orpc } from "@/orpc/client";
 

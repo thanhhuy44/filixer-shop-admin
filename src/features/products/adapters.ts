@@ -4,7 +4,7 @@ import type {
   ProductVariantInput,
 } from "@/orpc/schema/product";
 
-import type { EditorDraft } from "./components/form/editor";
+import type { EditorDraft } from "./editor";
 import type { Product } from "./model";
 import { normalizeTags } from "./model";
 

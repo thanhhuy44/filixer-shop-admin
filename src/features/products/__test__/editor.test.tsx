@@ -12,11 +12,11 @@ import { LocaleProvider } from "@/i18n/context";
 import { translate } from "@/i18n/dictionaries";
 import { DEFAULT_LOCALE } from "@/i18n/locale";
 
-import { ProductEditor } from "../components/form/editor";
 import { GeneralSection } from "../components/form/general-section";
 import { MediaUploader } from "../components/form/media-uploader";
 import { OptionsSection } from "../components/form/options-section";
 import { VariantMatrix } from "../components/form/variant-matrix";
+import { ProductEditor } from "../editor";
 import type { OptionDraft, VariantDraft } from "../editor-model";
 import {
   buildVariantMatrix,

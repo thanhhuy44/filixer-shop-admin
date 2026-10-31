@@ -12,18 +12,18 @@ import {
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
+import { useUnsavedChanges } from "@/hooks/use-unsaved-changes";
 import { useLocale } from "@/i18n/context";
 
-import { buildVariantMatrix, validateVariants } from "../../editor-model";
-import type { OptionDraft, VariantDraft } from "../../editor-model";
-import { useUnsavedChanges } from "../../hooks/use-unsaved-changes";
-import type { ProductStatus } from "../../model";
-import { GeneralSection } from "./general-section";
-import type { MediaItem } from "./media-uploader";
-import { MediaUploader } from "./media-uploader";
-import { OptionsSection } from "./options-section";
-import { SidebarCards } from "./sidebar-cards";
-import { VariantMatrix } from "./variant-matrix";
+import { GeneralSection } from "./components/form/general-section";
+import type { MediaItem } from "./components/form/media-uploader";
+import { MediaUploader } from "./components/form/media-uploader";
+import { OptionsSection } from "./components/form/options-section";
+import { SidebarCards } from "./components/form/sidebar-cards";
+import { VariantMatrix } from "./components/form/variant-matrix";
+import { buildVariantMatrix, validateVariants } from "./editor-model";
+import type { OptionDraft, VariantDraft } from "./editor-model";
+import type { ProductStatus } from "./model";
 
 /**
  * Product editor — TASK-2.4. Two-column layout (main ≈65%, sidebar ≈35%,

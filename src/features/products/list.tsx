@@ -29,8 +29,8 @@ import {
   TableRow,
 } from "@/components/ui/table";
 
-import type { Product } from "../model";
-import { formatPriceRange, isLowStock, STATUS_TONE } from "../model";
+import type { Product } from "./model";
+import { formatPriceRange, isLowStock, STATUS_TONE } from "./model";
 
 /**
  * Product table — TASK-2.3 / wireframe `03-product-list.svg`.
