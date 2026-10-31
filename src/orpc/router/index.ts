@@ -1,3 +1,4 @@
+import { addExample, listExamples } from "./example.ts";
 import { generateMediaPresignedUrl, mediaRouter } from "./media.ts";
 import {
   archiveProduct,
@@ -26,4 +27,7 @@ export default {
   deleteProduct,
   generateVariantCombinations,
   generateMediaPresignedUrl,
+  // example
+  addExample,
+  listExamples,
 };
