@@ -408,6 +408,107 @@ The sidebar operates on a 240px fixed width desktop shell (`lg:w-60`), collapsib
 - **Khu vực thao tác nguy hiểm (Destructive Zone - chỉ khi chỉnh sửa danh mục đã có):**
   - Nút "Xoá danh mục này" mở `AlertDialog` xác nhận 2 bước để đảm bảo tính an toàn thao tác.
 
+### 4.11 Screen 11: Multi-Location Inventory Overview (`/admin/inventory`)
+
+- **Purpose**: Lưới tác vụ quản lý và điều phối tồn kho đa điểm (Multi-Location Inventory Grid) theo từng biến thể sản phẩm (SKU) và từng kho hàng vật lý. Hỗ trợ tra cứu nhanh, kiểm soát số lượng khả dụng / cam kết, cảnh báo kho thấp / hết hàng / âm tồn kho, và kích hoạt điều chỉnh số lượng.
+- **Header**:
+  - Title: "Quản lý tồn kho" (`Inventory`).
+  - Subtitle: "Theo dõi và điều chỉnh mức tồn kho theo từng kho hàng và biến thể sản phẩm."
+  - Action Buttons:
+    - Secondary: "Chuyển kho" (`Transfer Stock` - kích hoạt modal chuyển kho giữa 2 chi nhánh).
+    - Primary: "+ Điều chỉnh tồn kho" (`+ Adjust Stock` - mở dialog điều chỉnh nhanh).
+    - _RBAC Guard_: Quyền `inventory:read` và `inventory:write` cấp cho `Owner`, `Manager`, và `Fulfillment`. Vai trò `Marketing` bị ẩn khỏi navigation và chặn 403 nếu truy cập trực tiếp.
+- **Location Selector & Filter Bar (URL Search Params driven: `?locationId=&q=&stockStatus=&page=&pageSize=`):**
+  - **Location Tabs / Selector**:
+    - Danh sách kho hàng vật lý lấy động từ query `locations`: `Tất cả kho (All Locations)` | `Kho Quận 1 (Mặc định)` | `Kho Miền Bắc`...
+    - Đồng bộ `locationId` lên search params. Khi chọn 1 kho cụ thể, bảng hiển thị tồn kho thực tế tại kho đó; khi chọn "Tất cả kho", bảng hiển thị tổng khả dụng (`Total Available`) trên toàn hệ thống.
+  - **Search Input (`q`)**:
+    - Ô tìm kiếm với icon Search: Lọc theo Tên sản phẩm, Tên biến thể (e.g. `Đen / L`), Mã SKU (`font-mono`), hoặc Mã vạch Barcode.
+  - **Stock Status Filter Tabs**:
+    - `All` (`Tất cả`): Hiển thị toàn bộ biến thể đang theo dõi tồn kho.
+    - `Low Stock` (`Sắp hết hàng`): Các biến thể có số tồn khả dụng $\le$ ngưỡng cảnh báo (`low_stock_threshold`, mặc định $\le 5$).
+    - `Out of Stock` (`Hết hàng`): Các biến thể có số tồn khả dụng $= 0$.
+    - `In Stock` (`Còn hàng`): Các biến thể có số tồn khả dụng $> 5$.
+- **Table Structure (Standard 40px row height: `h-10 py-0`):**
+  - **Col 1 (Sản phẩm & Biến thể)**:
+    - Thumbnail: 32x32px (`rounded-md object-cover bg-muted border border-border/40` hoặc icon `Package` fallback).
+    - Tên sản phẩm: `text-sm font-semibold text-foreground truncate max-w-[240px]`.
+    - Tên biến thể (nếu có option): Badge `bg-muted text-fg-secondary text-xs px-1.5 py-0.5 rounded font-normal` (e.g. `Đen / L`).
+  - **Col 2 (Mã SKU & Barcode)**:
+    - SKU: `font-mono text-xs font-medium text-foreground` (e.g. `HOODIE-BLK-L`).
+    - Barcode (nếu có): `font-mono text-xs text-muted-foreground`.
+  - **Col 3 (Kho hàng - Location)**:
+    - Badge tên kho: `text-xs text-fg-secondary bg-surface-raised border border-border rounded px-2 py-0.5 font-medium` (hoặc badge "Đa kho" khi xem All Locations).
+  - **Col 4 (Đã cam kết - Committed)**:
+    - Số lượng sản phẩm nằm trong đơn hàng đã đặt nhưng chưa hoàn tất đóng gói: `font-mono text-xs text-fg-secondary text-right pr-4` (e.g. `2`).
+  - **Col 5 (Tồn khả dụng - Available Stock)**:
+    - Cột số liệu quan trọng nhất (F-pattern scan): căn phải, font monospace, cỡ chữ `text-sm font-semibold`.
+    - Phân cấp Semantic Tokens theo mức tồn:
+      - Tồn bình thường ($> 5$): `text-foreground`.
+      - Tồn kho thấp ($1 \le \text{qty} \le 5$): Badge Warning chuẩn token (`border-warning/40 bg-warning-soft text-warning font-mono text-xs px-2 py-0.5 rounded-full font-semibold`) kèm icon `AlertTriangle` 12px.
+      - Hết hàng ($= 0$): Badge Destructive chuẩn token (`border-destructive/40 bg-destructive-soft text-destructive font-mono text-xs px-2 py-0.5 rounded-full font-semibold`).
+      - Âm tồn kho ($< 0$ - lỗi lệch kho hoặc xuất âm): Badge khẩn cấp (`bg-destructive text-destructive-foreground font-mono text-xs px-2 py-0.5 rounded-full font-bold`).
+  - **Col 6 (Thao tác nhanh Inline)**:
+    - Ô nhập số tồn kho trực tiếp có nút +/- stepper hoặc click vào số tồn để kích hoạt Popover/Dialog điều chỉnh nhanh.
+    - _Nguyên tắc kiểm soát_: Bất kỳ thay đổi tồn kho nào đều phải ghi nhận Sổ cái (Ledger) kèm mã lý do (Reason code), không cho phép cập nhật ngầm mà không có audit trail.
+  - **Col 7 (Thao tác - Actions)**:
+    - DropdownMenu `...`:
+      - `Điều chỉnh tồn kho` -> Mở Dialog điều chỉnh chi tiết cho biến thể này.
+      - `Xem lịch sử thẻ kho (Ledger)` -> Mở Sheet xem nhật ký biến động kho của SKU tại kho đã chọn.
+      - `Chuyển kho` -> Mở Modal chuyển kho với SKU này được điền sẵn.
+- **Empty States**:
+  - Khi chưa có dữ liệu tồn kho: Biểu tượng `Boxes` / `Warehouse` trong vòng tròn `bg-muted/60`, tiêu đề "Chưa có dữ liệu tồn kho", phụ đề "Thiết lập sản phẩm và vị trí kho hàng để bắt đầu theo dõi tồn kho.", nút CTA `+ Tạo sản phẩm` hoặc `Cấu hình kho hàng`.
+  - Khi tìm kiếm/lọc không có kết quả: "Không tìm thấy mặt hàng phù hợp" kèm nút "Xoá bộ lọc".
+
+### 4.12 Screen 12: Inventory Adjustment Dialog (`Adjustment Dialog & Transfer Modal`)
+
+- **Purpose**: Cửa sổ thao tác ghi nhận biến động tồn kho (Inventory Ledger Transactions) tuân thủ bảo toàn dữ liệu (ACID transaction với `SELECT ... FOR UPDATE`), bắt buộc gắn mã lý do kiểm kê, và ghi nhận audit stamp nhân viên thực hiện.
+- **1. Single Variant Adjustment Dialog (`<Dialog>` modal)**:
+  - **Kích hoạt (Trigger)**: Nhấp nút "+ Điều chỉnh tồn kho" tại Header hoặc "Điều chỉnh" tại từng dòng trong bảng.
+  - **Header Dialog**:
+    - Tiêu đề: "Điều chỉnh số lượng tồn kho" (`Adjust Inventory Stock`).
+    - Phụ đề ngữ cảnh: Hiển thị rõ mặt hàng và kho đang thao tác (e.g. `Oversized Hoodie - Đen / L` · SKU: `HOODIE-BLK-L` · Kho: `Kho Quận 1`).
+  - **Form cấu hình (React Hook Form + Zod)**:
+    - **Kho hàng áp dụng (Location Select)**:
+      - Dropdown chọn kho hàng vật lý (nếu chưa cố định từ dòng đang chọn).
+    - **Chế độ điều chỉnh (Adjustment Mode - RadioGroup Segmented)**:
+      1. `Cộng / Trừ số lượng (Delta ±)`: Nhập số lượng tăng (+) hoặc giảm (-). Thích hợp khi nhập hàng lẻ hoặc xuất huỷ.
+      2. `Đặt số lượng chính xác (= Set Exact)`: Nhập số lượng thực tế đếm được sau khi kiểm kê.
+    - **Khung tính toán tồn kho động (Dynamic Calculation Preview)**:
+      - Tồn hiện tại (`Current Available`): Hiển thị số tĩnh, e.g. `15` (`font-mono text-muted-foreground text-sm`).
+      - Ô nhập liệu: `Input type="number"` (`font-mono text-base font-semibold w-full text-center h-10`).
+      - Tồn mới dự kiến (`New Resulting Stock`):
+        - Hiển thị công thức trực quan: `15 + (-3) = 12` (`font-mono text-sm font-semibold text-foreground`).
+        - _Validation bảo vệ_: Nếu số tồn mới dự kiến $< 0$, báo lỗi trực tiếp `text-destructive text-xs mt-1`: "Số lượng tồn kho không thể âm. Vui lòng kiểm tra lại số liệu." và disable nút Lưu.
+    - **Mã lý do điều chỉnh (Reason Code Select - Bắt buộc / Mandatory)**:
+      - Select dropdown chuẩn hoá theo nghiệp vụ thương mại điện tử:
+        - `received_supplier`: Nhập hàng từ nhà cung cấp
+        - `inventory_count_audit`: Kiểm kê định kỳ / Cân đối kho
+        - `damaged_goods`: Hàng hư hỏng / Lỗi vải / Hết hạn
+        - `customer_return`: Khách hàng hoàn hàng / Đổi trả
+        - `promotion_sample`: Xuất hàng mẫu / Quà tặng sự kiện
+        - `internal_transfer`: Điều chuyển nội bộ
+        - `other`: Khác (yêu cầu ghi chú chi tiết)
+    - **Ghi chú nội bộ (Internal Note)**:
+      - `Textarea` tùy chọn (tối đa 255 ký tự): Điền số hoá đơn nhập hàng, mã biên bản kiểm kê, hoặc giải trình nguyên nhân.
+  - **Thông tin dấu vết kiểm toán (Audit Stamp Banner)**:
+    - Thanh thông báo nhỏ `bg-muted/50 border border-border/60 rounded p-2 text-xs text-muted-foreground flex items-center gap-2`:
+      - Icon `ShieldCheck` 14px.
+      - Nội dung: "Biến động sẽ được ghi vào Sổ cái tồn kho bởi: **{staff_name} ({role})**."
+  - **Footer Actions**:
+    - Nút `Huỷ bỏ` (`variant="outline"`).
+    - Nút `Lưu điều chỉnh` (`variant="default"`): Gọi procedure oRPC `adjustInventory` có concurrency lock (`FOR UPDATE`). Nút hiển thị trạng thái loading spinner khi mutation đang thực thi.
+- **2. Location Transfer Modal (`Modal Chuyển kho`)**:
+  - **Mục đích**: Điều chuyển số lượng biến thể giữa 2 kho hàng trong cùng 1 transaction nguyên tử (atomic transaction).
+  - **Trường nhập liệu**:
+    - Biến thể sản phẩm (SKU): Combobox tìm kiếm và chọn biến thể.
+    - Kho xuất (`Source Location`): Dropdown chọn kho xuất hàng (hiển thị số tồn khả dụng hiện tại: `Kho Quận 1 (Còn 15)`).
+    - Kho nhập (`Destination Location`): Dropdown chọn kho nhận hàng (tự động loại bỏ kho xuất khỏi danh sách options).
+    - Số lượng chuyển (`Transfer Quantity`): Input số nguyên dương $> 0$, validate $\le$ số tồn khả dụng tại kho xuất.
+    - Ghi chú điều chuyển (`Transfer Note`): Nhập mã phiếu vận chuyển nội bộ hoặc lý do.
+  - **Thực thi**:
+    - Procedure xử lý tự động tạo 2 dòng nhật ký Sổ cái đối ứng: 1 dòng trừ ở kho xuất (`reason: internal_transfer`) và 1 dòng cộng ở kho nhập (`reason: internal_transfer`), đảm bảo tổng tồn toàn hệ thống không bị thất thoát.
+
 ---
 
 ## 5. Interaction Patterns & Reusable UI Specs
