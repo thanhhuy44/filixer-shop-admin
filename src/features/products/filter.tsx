@@ -21,6 +21,13 @@ import type { StatusFilter } from "./model";
  * Filter bar — spec §3.2 / TASK-2.3. Search is debounced 200ms before it is
  * pushed into the URL (`?q=`), status tabs bind `?status=`, and the category
  * select is a local value until the category procedure exists.
+ *
+ * The category select is **controlled and starts empty** on purpose. It used to
+ * take `defaultValue={categories[0]}`: uncontrolled, seeded from data that
+ * arrives after mount, so Base UI warned about changing an uncontrolled
+ * default — and on first paint the trigger named a category while the list
+ * showed every product. A control must not claim a filter that is not applied;
+ * it says "all categories" until `ListProductsInputSchema` learns `category`.
  */
 
 const SEARCH_DEBOUNCE_MS = 200;
@@ -47,6 +54,7 @@ export const FilterBar = ({
   onCreate,
 }: FilterBarProps): ReactNode => {
   const [draft, setDraft] = useState(query);
+  const [category, setCategory] = useState<string>("");
 
   // Debounce is a timer, not derived state: it exists to keep the URL quiet
   // while the user types.
@@ -91,14 +99,17 @@ export const FilterBar = ({
       </Tabs>
 
       <div className="md:ml-auto">
-        <Select defaultValue={categories[0] ?? ""}>
+        <Select
+          value={category}
+          onValueChange={(value) => setCategory(value ?? "")}
+        >
           <SelectTrigger className="w-44" aria-label={t("products.category")}>
             <SelectValue placeholder={t("products.category_all")} />
           </SelectTrigger>
           <SelectContent>
-            {categories.map((category) => (
-              <SelectItem key={category} value={category}>
-                {category}
+            {categories.map((option) => (
+              <SelectItem key={option} value={option}>
+                {option}
               </SelectItem>
             ))}
           </SelectContent>

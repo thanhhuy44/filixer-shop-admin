@@ -199,6 +199,29 @@ describe("FilterBar", () => {
     expect(onQueryChange).toHaveBeenCalledWith("ao");
   });
 
+  it('says "all categories" instead of naming the first one', () => {
+    render(
+      <FilterBar
+        query=""
+        status="all"
+        counts={{ all: 0, active: 0, draft: 0, archived: 0 }}
+        categories={["Apparel", "Homeware"]}
+        t={t}
+        onQueryChange={() => {}}
+        onStatusChange={() => {}}
+      />,
+    );
+
+    // `defaultValue={categories[0]}` made the trigger read "Apparel" on first
+    // paint while every product was listed - a filter label for a filter that
+    // was never applied. It also made the select uncontrolled with a
+    // data-dependent default, which Base UI warns about when the categories
+    // load after mount.
+    const trigger = screen.getByLabelText("products.category");
+    expect(trigger).toHaveTextContent("products.category_all");
+    expect(trigger).not.toHaveTextContent("Apparel");
+  });
+
   it("binds the status tabs to the filter", async () => {
     const onStatusChange = vi.fn();
 
