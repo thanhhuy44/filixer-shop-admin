@@ -508,6 +508,97 @@ The sidebar operates on a 240px fixed width desktop shell (`lg:w-60`), collapsib
   - **Thực thi**:
     - Procedure xử lý tự động tạo 2 dòng nhật ký Sổ cái đối ứng: 1 dòng trừ ở kho xuất (`reason: "transfer"`) và 1 dòng cộng ở kho nhập (`reason: "transfer"`), cùng mã `reference_id` đảm bảo tổng tồn toàn hệ thống không bị thất thoát.
 
+### 4.13 Screen 13: Customer Directory & List (`/admin/customers`)
+
+- **Purpose**: Danh bạ khách hàng tập trung (Customer Directory), phục vụ tra cứu thông tin liên hệ, phân loại bằng nhãn (tags), quản lý sổ địa chỉ, và theo dõi giá trị vòng đời khách hàng (Customer Lifetime Value).
+- **Header**:
+  - Title: "Khách hàng" (`Customers`).
+  - Subtitle: "Quản lý hồ sơ khách hàng, địa chỉ giao nhận và dòng thời gian ghi chú chăm sóc khách hàng."
+  - Action Buttons:
+    - Primary: `+ Thêm khách hàng` (`+ Add customer`) -> điều hướng đến `/admin/customers/new`.
+    - _RBAC Guard_:
+      - `Owner`, `Manager`, `Marketing`: Có quyền xem và chỉnh sửa khách hàng (`customers:read`, `customers:write`).
+      - `Fulfillment`: **Không có quyền truy cập Danh bạ** (BRD dòng 525: nhân viên đóng gói chỉ xem thông tin khách hàng trong ngữ cảnh đơn hàng - Order Context Only). Ẩn mục Khách hàng khỏi thanh điều hướng; nếu truy cập trực tiếp `/admin/customers`, chặn bằng view `403 Forbidden`.
+- **Search & Filter Bar (URL Search Params driven: `?q=&tag=&page=&pageSize=`):**
+  - **Search Input (`q`)**: Ô tìm kiếm nhanh với debounce: Tìm kiếm theo Tên (`firstName`, `lastName`), Email, hoặc Số điện thoại (`phone`).
+  - **Tag Filter (`tag`)**: Lọc theo nhãn phân khúc khách hàng (e.g. `VIP`, `Khách sỉ`, `Thân thiết`).
+  - **Phân trang (`page`, `pageSize`)**: Các mức 20/50/100 bản ghi mỗi trang, mặc định 50 bản ghi.
+- **Table Structure (Standard 40px row height: `h-10 py-0`):**
+  - **Col 1 (Họ tên & Avatar Initials)**:
+    - Avatar tròn 28px (`rounded-full bg-muted border border-border/40 font-semibold text-xs flex items-center justify-center text-foreground`), hiển thị 2 ký tự đầu của tên.
+    - Tên đầy đủ: `text-sm font-semibold text-foreground hover:underline cursor-pointer` (ghép `firstName` + `lastName`, hoặc "Chưa đặt tên" nếu để trống).
+  - **Col 2 (Email)**:
+    - Email liên hệ: `font-mono text-xs text-muted-foreground` (hoặc `—` nếu không có email).
+  - **Col 3 (Số điện thoại - Phone)**:
+    - Số điện thoại: `font-mono text-xs text-foreground` (hoặc `—` nếu không có).
+  - **Col 4 (Địa chỉ chính - Default Location)**:
+    - Tỉnh / Thành phố từ `defaultAddress`: `text-xs text-fg-secondary truncate max-w-[140px]` (e.g. `Hà Nội`, `Hồ Chí Minh`).
+  - **Col 5 (Nhãn phân loại - Tags)**:
+    - Hiển thị tối đa 2 tag đầu tiên: Badge nhỏ `text-xs bg-muted text-fg-secondary border border-border px-1.5 py-0.5 rounded font-normal` kèm badge đếm `+N` nếu có nhiều tag.
+  - **Col 6 (Số đơn hàng - Orders)**:
+    - Cột số liệu căn phải: `font-mono text-xs text-fg-secondary text-right pr-4`.
+    - Trong MVP (Phase 5): Hiển thị `0` (Chức năng đơn hàng và đồng bộ số đơn sẽ kích hoạt ở Phase 7).
+  - **Col 7 (Tổng chi tiêu - Total Spent)**:
+    - Cột tiền tệ căn phải: `font-mono text-xs font-semibold text-foreground text-right pr-4`.
+    - Trong MVP: Hiển thị `0 ₫` (Tính toán tự động từ đơn hàng hoàn tất ở Phase 7).
+  - **Col 8 (Thao tác - Actions)**:
+    - DropdownMenu `...`:
+      - `Xem chi tiết hồ sơ` -> Điều hướng đến `/admin/customers/$customerId`.
+      - `Thêm địa chỉ giao hàng` -> Mở dialog thêm địa chỉ.
+      - `Ghi chú nội bộ` -> Mở form ghi chú.
+- **Empty States**:
+  - Khi chưa có khách hàng: Icon `Users` trong vòng tròn `bg-muted/60`, tiêu đề "Chưa có khách hàng nào", phụ đề "Khách hàng sẽ xuất hiện ở đây khi họ tạo tài khoản hoặc được thêm thủ công.", nút CTA `+ Thêm khách hàng đầu tiên`.
+  - Khi tìm kiếm/lọc không có kết quả: "Không tìm thấy khách hàng phù hợp" kèm nút "Xoá bộ lọc".
+
+### 4.14 Screen 14: Customer Detail, Address Book & Activity Timeline (`/admin/customers/$customerId`, `/admin/customers/new`)
+
+- **Purpose**: Hồ sơ khách hàng chi tiết 360 độ (Customer 360 View), quản lý danh sách địa chỉ giao nhận (Address Book), và dòng thời gian ghi chú nội bộ (Staff Notes Timeline).
+- **Layout Shell**: 2 cột bất đối xứng (2/3 Cột chính bên trái, 1/3 Sidebar bên phải), tuân thủ chặt chẽ pattern của Product & Collection Editor.
+- **Header**:
+  - Breadcrumbs: `Trang chủ > Khách hàng > {Tên khách hàng | Thêm khách hàng mới}`.
+  - Back Button: Mũi tên quay lại `/admin/customers`.
+  - Header Title: Tên đầy đủ của khách hàng kèm ID rút gọn monospace (`#cust-...`).
+- **Cột chính (Trái - 2/3):**
+  - **Card 1: Thông tin liên hệ cơ bản (General Contact Information)**:
+    - Họ & Tên đệm (`firstName`) và Tên (`lastName`): 2 ô input song song (`grid grid-cols-2 gap-4`).
+    - Email liên hệ (`email`): `Input type="email"` (validate định dạng, partial unique không trùng lặp khi có giá trị).
+    - Số điện thoại (`phone`): `Input type="tel"` (hỗ trợ định dạng số điện thoại Việt Nam).
+    - Thẻ phân loại (`tags`): Ô nhập nhãn với phím Enter để thêm tag (lưu dưới dạng mảng JSON).
+  - **Card 2: Sổ địa chỉ giao hàng (Address Book Card)**:
+    - Header Card: Tiêu đề "Sổ địa chỉ giao hàng" kèm nút `+ Thêm địa chỉ mới` (`variant="outline" size="sm"`).
+    - Danh sách địa chỉ (`addresses`):
+      - Mỗi địa chỉ là một khối thẻ con (`border rounded-md p-3.5 space-y-1.5 bg-surface`):
+        - Hàng trên: Họ tên người nhận, Công ty (nếu có), Badge `Mặc định` bằng token Accent (`border-accent/40 bg-accent-soft text-accent text-xs font-semibold px-2 py-0.5 rounded`).
+        - Dòng địa chỉ chi tiết: `addressLine1` (Địa chỉ nhà, số đường), `addressLine2` (Toà nhà, tầng nếu có).
+        - Khu vực hành chính: `city` (Tỉnh / Thành phố), `province` (Quận / Huyện), `country` (mặc định `VN`), mã bưu chính `postalCode`.
+        - Số điện thoại nhận hàng: `font-mono text-xs text-fg-secondary`.
+    - **Dialog thêm địa chỉ mới (`Add Address Dialog`)**:
+      - Form gồm: Họ tên người nhận, Tên công ty (tùy chọn), Địa chỉ dòng 1 (bắt buộc), Dòng 2, Tỉnh/Thành phố (bắt buộc), Quận/Huyện, Quốc gia (mặc định VN), Số điện thoại.
+      - Checkbox `Đặt làm địa chỉ mặc định (isDefault)` (Hệ thống tự động hoán đổi cờ mặc định thông qua partial unique index).
+  - **Card 3: Dòng thời gian ghi chú & Chăm sóc khách hàng (Notes Activity Timeline)**:
+    - Header Card: Tiêu đề "Ghi chú nội bộ & Chăm sóc khách hàng" (`Staff Notes Timeline`).
+    - **Khung tạo ghi chú mới (`New Note Input`)**:
+      - `Textarea` nhập nội dung (tối đa 2.000 ký tự), placeholder: "Để lại ghi chú nội bộ về khách hàng (thói quen mua sắm, lưu ý vận chuyển, phản hồi CSKH)...".
+      - Nút `Lưu ghi chú` (`variant="default" size="sm"`): Gọi procedure `customers.addNote`.
+    - **Dòng thời gian dọc (Vertical Activity Timeline)**:
+      - Đường line dọc nối các ghi chú `border-l-2 border-border ml-3 space-y-4 pl-4 mt-4`:
+      - Mỗi mục ghi chú gồm:
+        - Điểm mốc tròn nhỏ trên đường kẻ (`size-2.5 rounded-full bg-primary -left-[21px] relative`).
+        - Header: Tên nhân viên tạo ghi chú `font-semibold text-xs text-foreground` (`staffName`), kèm timestamp ngày giờ (`text-xs text-muted-foreground font-mono`).
+        - Nội dung ghi chú (`body`): `text-sm text-foreground whitespace-pre-wrap leading-relaxed bg-muted/40 p-3 rounded-md border border-border/50 mt-1`.
+- **Sidebar (Phải - 1/3):**
+  - **Card 1: Tổng quan chỉ số khách hàng (Customer Metrics Card)**:
+    - Số đơn hàng đã đặt: Hiển thị `0` (`font-mono text-base font-semibold`).
+    - Tổng chi tiêu tích luỹ: Hiển thị `0 ₫` (`font-mono text-base font-semibold text-foreground`).
+    - Ngày tạo tài khoản / Tham gia: Định dạng ngày tháng (`text-xs font-mono text-muted-foreground`).
+  - **Card 2: Ghi chú ban đầu (Initial Note - chỉ hiển thị ở màn `/new`)**:
+    - Trường `note` cho phép nhập ngay ghi chú đầu tiên khi tạo mới khách hàng trong cùng transaction nguyên tử (`createCustomer`).
+- **Thanh thao tác gắn đáy (Sticky Bottom Form Footer)**:
+  - Cố định ở đáy màn hình khi form khách hàng có thay đổi chưa lưu (`dirty state`):
+    `[Có thay đổi chưa lưu] ---------------------- [ Huỷ bỏ ] [ Lưu hồ sơ khách hàng ]`
+- **Màn hình tạo mới khách hàng (`/admin/customers/new`)**:
+  - Dùng chung layout form, cho phép nhập kết hợp: Thông tin liên hệ + Địa chỉ ban đầu + Ghi chú đầu tiên để tạo hồ sơ trọn vẹn trong một lượt submit.
+
 ---
 
 ## 5. Interaction Patterns & Reusable UI Specs
