@@ -42,3 +42,41 @@ export const STOCK_LEVEL_TONE: Readonly<Record<StockLevel, string | null>> = {
   out: "border-destructive/40 bg-destructive-soft text-destructive",
   negative: "bg-destructive text-destructive-foreground",
 };
+
+/**
+ * Reasons a human may attach to a manual adjustment. `fulfillment` and
+ * `transfer` are assigned by the order pipeline and the transfer modal; letting
+ * someone file a manual adjustment under them would corrupt the only query that
+ * answers "how much moved between these two warehouses". The full server enum is
+ * `INVENTORY_REASONS` (6 values) — `__test__/model.test.ts` asserts this list is
+ * the remainder of it, so a new enum value cannot be silently forgotten.
+ */
+export const MANUAL_ADJUSTMENT_REASONS = [
+  "received",
+  "inventory_count",
+  "damaged",
+  "correction",
+] as const;
+
+export type AdjustmentReason = (typeof MANUAL_ADJUSTMENT_REASONS)[number];
+
+/**
+ * Turns a failed inventory mutation into a message key.
+ *
+ * The procedures throw `ORPCError("BAD_REQUEST", { data: { code:
+ * "INSUFFICIENT_STOCK" } })` (src/orpc/router/inventory.ts), so the code lives in
+ * `data.code`, not in `error.message` — a raw Postgres message must never reach
+ * the screen. Two people editing the same row is the everyday way to hit this,
+ * and a Save button that appears to do nothing is the one outcome we cannot ship.
+ */
+export const inventoryErrorKey = (error: unknown): string => {
+  if (typeof error === "object" && error !== null && "data" in error) {
+    const data = (error as { data?: { code?: unknown } }).data;
+
+    if (data?.code === "INSUFFICIENT_STOCK") {
+      return "inventory.error_insufficient";
+    }
+  }
+
+  return "inventory.error_generic";
+};

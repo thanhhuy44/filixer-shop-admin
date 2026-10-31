@@ -3,9 +3,12 @@ import type { ReactNode } from "react";
 import { Button } from "@/components/ui/button";
 import type { InventoryLevelItem } from "@/orpc/schema/inventory";
 
+import { AdjustmentDialog } from "./components/adjustment-dialog";
+import { TransferDialog } from "./components/transfer-dialog";
 import type { LocationOption } from "./filter";
 import { InventoryFilter } from "./filter";
 import { InventoryList } from "./list";
+import type { AdjustmentReason } from "./model";
 import type { InventorySearch, InventoryStockStatus } from "./schema";
 
 /**
@@ -31,6 +34,28 @@ export interface InventoryPageProps {
   readonly onStockStatusChange: (value: InventoryStockStatus) => void;
   readonly onPageChange: (page: number) => void;
   readonly onClearFilters: () => void;
+  readonly role: string;
+  readonly saving?: boolean;
+  readonly adjustError?: string | null;
+  readonly transferError?: string | null;
+  /** Row the adjustment dialog is open for; the route owns this state because
+   *  it owns the mutation and must close the dialog on success. */
+  readonly adjusting: InventoryLevelItem | null;
+  readonly transferring: InventoryLevelItem | null;
+  readonly onOpenAdjust: (item: InventoryLevelItem) => void;
+  readonly onOpenTransfer: (item: InventoryLevelItem) => void;
+  readonly onCloseAdjust: () => void;
+  readonly onCloseTransfer: () => void;
+  readonly onAdjust: (input: {
+    delta: number;
+    reason: AdjustmentReason;
+    note?: string;
+  }) => void;
+  readonly onTransfer: (input: {
+    toLocationId: string;
+    quantity: number;
+    note?: string;
+  }) => void;
 }
 
 export const InventoryPage = ({
@@ -47,6 +72,18 @@ export const InventoryPage = ({
   onStockStatusChange,
   onPageChange,
   onClearFilters,
+  role,
+  saving = false,
+  adjustError = null,
+  transferError = null,
+  adjusting,
+  transferring,
+  onOpenAdjust,
+  onOpenTransfer,
+  onCloseAdjust,
+  onCloseTransfer,
+  onAdjust,
+  onTransfer,
 }: InventoryPageProps): ReactNode => {
   const hasFilters =
     search.q !== "" ||
@@ -81,6 +118,8 @@ export const InventoryPage = ({
           hasFilters={hasFilters}
           t={t}
           onClearFilters={onClearFilters}
+          onAdjust={onOpenAdjust}
+          onTransfer={onOpenTransfer}
         />
       </div>
 
@@ -112,6 +151,29 @@ export const InventoryPage = ({
           </div>
         </div>
       ) : null}
+
+      <AdjustmentDialog
+        item={adjusting}
+        role={role}
+        locationName={
+          adjusting ? (locationLabels[adjusting.locationId] ?? "") : ""
+        }
+        t={t}
+        saving={saving}
+        error={adjustError}
+        onClose={onCloseAdjust}
+        onSave={onAdjust}
+      />
+
+      <TransferDialog
+        item={transferring}
+        locations={locations}
+        t={t}
+        saving={saving}
+        error={transferError}
+        onClose={onCloseTransfer}
+        onSave={onTransfer}
+      />
     </main>
   );
 };

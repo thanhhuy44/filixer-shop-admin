@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
+import { useState } from "react";
 
-import { useQuery } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   createFileRoute,
   stripSearchParams,
@@ -8,15 +9,22 @@ import {
 } from "@tanstack/react-router";
 
 import { InventoryPage } from "@/features/inventory";
-import { inventoryListQueryOptions } from "@/features/inventory/query";
+import type { AdjustmentReason } from "@/features/inventory/model";
+import { inventoryErrorKey } from "@/features/inventory/model";
+import {
+  inventoryListQueryKey,
+  inventoryListQueryOptions,
+} from "@/features/inventory/query";
 import type { InventorySearch } from "@/features/inventory/schema";
 import {
   INVENTORY_SEARCH_DEFAULTS,
   inventorySearchFrom,
 } from "@/features/inventory/schema";
 import { BackendErrorCard } from "@/features/shell/components/backend-error-card";
+import { useStaff } from "@/features/shell/context";
 import { useLocale } from "@/i18n/context";
 import { orpc } from "@/orpc/client";
+import type { InventoryLevelItem as InventoryItem } from "@/orpc/schema/inventory";
 
 /**
  * `/admin/inventory` — Screen 11 (spec §4.11). Thin: the URL contract lives in
@@ -33,8 +41,70 @@ const Page = (): ReactNode => {
   const navigate = useNavigate();
   const { t } = useLocale();
 
+  const staff = useStaff();
+  const queryClient = useQueryClient();
+  const [adjusting, setAdjusting] = useState<InventoryItem | null>(null);
+  const [transferring, setTransferring] = useState<InventoryItem | null>(null);
+
   const list = useQuery(inventoryListQueryOptions(search));
   const locations = useQuery(orpc.inventory.listLocations.queryOptions());
+
+  // One invalidation for both mutations: the grid is the only view of the
+  // ledger, so refreshing the visible page's key is enough to show the new
+  // quantity without refetching the whole cache.
+  const invalidateList = (): void => {
+    void queryClient.invalidateQueries({
+      queryKey: inventoryListQueryKey(search),
+    });
+  };
+
+  const adjust = useMutation({
+    ...orpc.inventory.adjustLevel.mutationOptions(),
+    onSuccess: () => {
+      invalidateList();
+      setAdjusting(null);
+    },
+  });
+
+  const transfer = useMutation({
+    ...orpc.inventory.transferStock.mutationOptions(),
+    onSuccess: () => {
+      invalidateList();
+      setTransferring(null);
+    },
+  });
+
+  const saveAdjustment = (input: {
+    delta: number;
+    reason: AdjustmentReason;
+    note?: string;
+  }): void => {
+    if (!adjusting) return;
+
+    adjust.mutate({
+      variantId: adjusting.variantId,
+      locationId: adjusting.locationId,
+      delta: input.delta,
+      reason: input.reason,
+      note: input.note,
+    });
+  };
+
+  const saveTransfer = (input: {
+    toLocationId: string;
+    quantity: number;
+    note?: string;
+  }): void => {
+    if (!transferring) return;
+
+    transfer.mutate({
+      variantId: transferring.variantId,
+      fromLocationId: transferring.locationId,
+      toLocationId: input.toLocationId,
+      quantity: input.quantity,
+      note: input.note,
+    });
+  };
 
   const setSearch = (patch: Partial<InventorySearch>): void => {
     const next: Record<string, unknown> = { ...search, ...patch };
@@ -82,6 +152,20 @@ const Page = (): ReactNode => {
       onLocationChange={(locationId) => setSearch({ locationId, page: 1 })}
       onStockStatusChange={(stockStatus) => setSearch({ stockStatus, page: 1 })}
       onPageChange={(page) => setSearch({ page })}
+      role={staff.role}
+      saving={adjust.isPending || transfer.isPending}
+      adjusting={adjusting}
+      transferring={transferring}
+      onOpenAdjust={setAdjusting}
+      onOpenTransfer={setTransferring}
+      onCloseAdjust={() => setAdjusting(null)}
+      onCloseTransfer={() => setTransferring(null)}
+      adjustError={adjust.error ? t(inventoryErrorKey(adjust.error)) : null}
+      transferError={
+        transfer.error ? t(inventoryErrorKey(transfer.error)) : null
+      }
+      onAdjust={saveAdjustment}
+      onTransfer={saveTransfer}
       onClearFilters={() =>
         setSearch({
           q: INVENTORY_SEARCH_DEFAULTS.q,

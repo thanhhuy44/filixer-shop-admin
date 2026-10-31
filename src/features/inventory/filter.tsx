@@ -96,6 +96,16 @@ export const InventoryFilter = ({
             value === ALL_LOCATIONS ? undefined : (value ?? undefined),
           )
         }
+        // Base UI renders `Select.Value` as the raw value unless it knows the
+        // labels, which is why the closed trigger showed `__all__` instead of
+        // "All locations". `items` is that knowledge (@base-ui/react 1.9.0,
+        // select/root/SelectRoot.d.ts:114).
+        items={{
+          [ALL_LOCATIONS]: t("inventory.location_all"),
+          ...Object.fromEntries(
+            locations.map((location) => [location.id, location.name]),
+          ),
+        }}
       >
         <SelectTrigger
           className="w-48"
