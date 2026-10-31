@@ -50,6 +50,13 @@
       "when": 1793465834318,
       "tag": "0006_silent_puff_adder",
       "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "7",
+      "when": 1793473876884,
+      "tag": "0007_youthful_tana_nile",
+      "breakpoints": true
     }
   ]
 }

@@ -11,6 +11,15 @@ import {
   updateCollection,
 } from "./collections.ts";
 import {
+  addCustomerAddress,
+  addCustomerNote,
+  createCustomer,
+  customersRouter,
+  getCustomerDetail,
+  listCustomers,
+  updateCustomer,
+} from "./customers.ts";
+import {
   adjustLevel,
   createLocation,
   inventoryRouter,
@@ -41,6 +50,7 @@ export default {
   media: mediaRouter,
   collections: collectionsRouter,
   inventory: inventoryRouter,
+  customers: customersRouter,
   listProducts,
   getProduct,
   createProduct,
@@ -64,4 +74,10 @@ export default {
   listAdjustments,
   listLocations,
   createLocation,
+  listCustomers,
+  getCustomerDetail,
+  createCustomer,
+  updateCustomer,
+  addCustomerAddress,
+  addCustomerNote,
 };
