@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { toCreateProductInput, toProductRows } from "../adapters";
-import type { EditorDraft } from "../components/form/editor";
+import type { EditorDraft } from "../editor";
 import { MAX_TAGS, normalizeTags } from "../model";
 
 const ROW = {

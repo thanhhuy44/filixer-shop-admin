@@ -6,11 +6,11 @@ import { LocaleProvider } from "@/i18n/context";
 import { translate } from "@/i18n/dictionaries";
 import { DEFAULT_LOCALE } from "@/i18n/locale";
 
-import { BatchActions } from "../components/batch-actions";
-import { FilterBar } from "../components/filter-bar";
-import { ProductList } from "../components/list";
+import { BatchActions } from "../batch-actions";
 import { ProductsProvider } from "../context";
+import { FilterBar } from "../filter";
 import { ProductsPage } from "../index";
+import { ProductList } from "../list";
 import type { Product } from "../model";
 import {
   countByStatus,

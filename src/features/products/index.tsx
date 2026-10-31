@@ -4,10 +4,10 @@ import type { ReactNode } from "react";
 import { DestructiveConfirm } from "@/components/destructive-confirm";
 import { useLocale } from "@/i18n/context";
 
-import { BatchActions } from "./components/batch-actions";
-import { FilterBar } from "./components/filter-bar";
-import { ProductList } from "./components/list";
+import { BatchActions } from "./batch-actions";
 import { useProducts } from "./context";
+import { FilterBar } from "./filter";
+import { ProductList } from "./list";
 import type { StatusFilter } from "./model";
 import { countByStatus } from "./model";
 
