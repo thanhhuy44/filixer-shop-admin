@@ -165,6 +165,19 @@ The Shop Admin application empowers store operators, inventory clerks, fulfillme
   - Unit tests in `src/features/collections/__test__/` and Playwright visual screenshot suite (`e2e/phase-3-shots.spec.ts`).
 - **Gate Criteria**: `bun run verify` exits with code 0 (35 files / 327 tests passed); `bun run ui:gate` exits with code 0 (28 files / 226 tests passed); Playwright E2E and fixture review suite passed. Passed.
 
+### Codebase Consolidation & Canonical Feature Refactor [COMPLETED 2026-10-31]
+
+- **Objective**: Standardize feature directory layouts across all implemented modules (`settings`, `shell`, `collections`, `products`, `auth`), extract single-source-of-truth URL search schemas (`schema.ts`) and query options factories (`query.ts`), slim down TanStack Router route files, drop legacy template code, and harden E2E testing suites without altering application behavior.
+- **Status**: **DONE (2026-10-31)**. Delivered on `nightly/2026-10-31` @ `fb2858c` via 15 verified PRs (#52 through #66).
+- **Deliverables**:
+  - Feature layout normalization: Page views relocated to feature roots (`filter.tsx`, `list.tsx`), sub-views grouped into `components/`, shared hook `use-unsaved-changes.ts` elevated to `src/hooks/`.
+  - Contract extractions: `src/features/collections/schema.ts` + `query.ts`, `src/features/products/schema.ts` + `query.ts`, `src/features/settings/schema.ts`, `src/features/auth/schema.ts`.
+  - Route slimming: `_authed.admin.products.tsx` and `_authed.admin.collections.tsx` stripped of raw oRPC calls and procedural query building; validation driven directly by feature search schemas.
+  - Fixes: RPC header forwarding for session resolution (PR #55), auth form native GET submission prevention (PR #56), category select controlled state fix (PR #64), idempotent test fixture seeding (PR #61).
+  - Codebase cleanup: Dropped template feature `src/features/sample/` and 3 associated test files (PR #66).
+  - E2E expansion: Added opt-in real-data and backend-error Playwright test suites (PR #58).
+- **Gate Criteria**: `bun run verify` exits with code 0 (33 files / 327 tests passed); `bun run ui:gate` exits with code 0 (25 files / 223 tests passed); all rename operations verified bit-identical via `rename-audit` tool; zero pixel regressions on real-data screenshots. Passed.
+
 ### Phase 4: Multi-Location Inventory & Stock Adjustments
 
 - **Objective**: Support multi-warehouse/location stock tracking, inventory adjustments with audit reasons (received, damaged, inventory count), and low stock alert thresholds.
