@@ -1,7 +1,7 @@
 import { createContext, useContext } from "react";
 import type { ReactNode } from "react";
 
-import type { StaffRole } from "./nav";
+import type { StaffRole } from "../nav";
 
 /**
  * The signed-in staff member, for screens that need a capability rather than a

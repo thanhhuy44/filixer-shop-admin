@@ -10,7 +10,7 @@ import type {
   CollectionTypeFilter,
 } from "@/features/collections/model";
 import { BackendErrorCard } from "@/features/shell/components/backend-error-card";
-import { can, useStaff } from "@/features/shell/staff-context";
+import { can, useStaff } from "@/features/shell/context";
 import { useLocale } from "@/i18n/context";
 import { orpc } from "@/orpc/client";
 
