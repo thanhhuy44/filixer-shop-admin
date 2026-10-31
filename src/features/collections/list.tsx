@@ -36,8 +36,8 @@ import {
 } from "@/components/ui/table";
 import type { Locale } from "@/i18n/locale";
 
-import type { Collection } from "../model";
-import { formatUpdatedAt, STATUS_TONE, statusOf, TYPE_TONE } from "../model";
+import type { Collection } from "./model";
+import { formatUpdatedAt, STATUS_TONE, statusOf, TYPE_TONE } from "./model";
 
 /**
  * Collections table — spec §4.9 (Screen 9).

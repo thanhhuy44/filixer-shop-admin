@@ -21,8 +21,8 @@ import type {
   RuleColumn,
   RuleDraft,
   RulesMatchPolicy,
-} from "../editor-model";
-import { isNumericColumn, relationsFor } from "../editor-model";
+} from "./editor-model";
+import { isNumericColumn, relationsFor } from "./editor-model";
 
 /**
  * Smart-collection rule builder — spec §4.10, card 3A.

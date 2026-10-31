@@ -14,7 +14,7 @@ import {
 } from "@/components/ui/select";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 
-import type { CollectionStatusFilter, CollectionTypeFilter } from "../model";
+import type { CollectionStatusFilter, CollectionTypeFilter } from "./model";
 
 /**
  * Filter bar — spec §4.9. Search is debounced 200ms before it reaches the URL

@@ -4,9 +4,9 @@ import type { ReactNode } from "react";
 import { DestructiveConfirm } from "@/components/destructive-confirm";
 import { useLocale } from "@/i18n/context";
 
-import { CollectionsFilterBar } from "./components/filter-bar";
-import { CollectionsList } from "./components/list";
 import { CollectionsProvider, useCollections } from "./context";
+import { CollectionsFilterBar } from "./filter";
+import { CollectionsList } from "./list";
 import type {
   Collection,
   CollectionStatusFilter,

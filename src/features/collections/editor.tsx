@@ -21,8 +21,7 @@ import { useLocale } from "@/i18n/context";
 import { orpc } from "@/orpc/client";
 import type { CollectionDetail } from "@/orpc/schema/collection";
 
-import { CollectionEditor } from "./components/form/editor";
-import type { PickerProduct } from "./components/product-picker";
+import { CollectionEditor } from "./editor-form";
 import type { CollectionDraft } from "./editor-model";
 import {
   canPreview,
@@ -32,6 +31,7 @@ import {
   toMutationInput,
   validateDraft,
 } from "./editor-model";
+import type { PickerProduct } from "./product-picker";
 
 /**
  * Editor container — owns the draft, the picker query, the debounced rule
