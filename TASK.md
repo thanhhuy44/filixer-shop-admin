@@ -654,58 +654,83 @@
 
 ## Phase 4: Multi-Location Inventory & Stock Adjustments
 
-### [ ] TASK-4.1: Inventory Schema & Transactional Adjustments
+### [ ] TASK-4.1: Inventory Schema, Constraints, Migration 0006 & Transactional Procedures
 
 - **Owner**: Backend
-- **Size**: M
+- **Size**: L
 - **Dependencies**: Phase 2
 - **Files**:
-  - Modify: `src/db/schema.ts`
-  - Create: `src/orpc/router/inventory.ts`
-- **Description**: Define tables: `locations`, `inventory_levels`, `inventory_logs`. Implement procedures: `listInventoryLevels`, `adjustInventoryQuantity`, `transferInventory`. Contract matches BRD `AdjustInventoryInputSchema`.
+  - Modify: `src/db/schema.ts`, `src/orpc/router/index.ts`
+  - Create: `drizzle/0006_*.sql`, `src/orpc/schema/inventory.ts`, `src/orpc/router/inventory.ts`, `src/orpc/__test__/inventory.test.ts`
+- **Description**: Define tables: `locations`, `inventory_levels`, `inventory_adjustments`. Implement oRPC procedures for stock levels, atomic adjustments, and transfers:
+  - **Database Schema & Constraints**:
+    - `locations`: `id` (UUID PK defaultRandom()), `name` (text not null), `address_line1` (text), `city` (text), `country` (text), `is_active` (boolean default true), `is_fulfillment_origin` (boolean default false), timestamps `defaultNow()`.
+    - `inventory_levels`: `id` (UUID PK defaultRandom()), `variant_id` (FK -> `product_variants.id` onDelete cascade), `location_id` (FK -> `locations.id` onDelete restrict), `quantity` (int not null default 0), timestamps `defaultNow()`. Unique constraint `(variant_id, location_id)` and database check constraint `check (quantity >= 0)` (Postgres error `23514`).
+    - `inventory_adjustments`: `id` (UUID PK defaultRandom()), `variant_id` (FK -> `product_variants.id` onDelete cascade), `location_id` (FK -> `locations.id` onDelete restrict), `delta` (int not null), `reason` (`received`, `damaged`, `inventory_count`, `fulfillment`, `correction`, `transfer` enum), `note` (text), `reference_id` (text), `created_at` `defaultNow()`.
+  - **Migration `0006_*`**: Generate forward-only migration via `bun run db:generate`, keeping `0000` through `0005` byte-identical.
+  - **Enum Parity Contract**: Export `INVENTORY_REASONS = ["received", "damaged", "inventory_count", "fulfillment", "correction", "transfer"] as const` matching Zod schema, database enum, and i18n keys bi-directionally.
+  - **Transactional Procedures**:
+    - `inventory.listLevels({ productId?, locationId?, page, limit })`: returns `{ items: [{ variantId, locationId, sku, title, quantity, updatedAt }], total }`.
+    - `inventory.adjustLevel({ variantId, locationId, delta, reason, note? })`: executes atomic adjustment using `SELECT ... FOR UPDATE` or atomic update within a transaction, logs adjustment record, returns `{ quantity, adjustmentId }`.
+    - `inventory.transferStock({ variantId, fromLocationId, toLocationId, quantity, note? })`: transfers stock within a single transaction (source delta negative, destination delta positive), writes 2 adjustment ledger entries sharing the same `reference_id`, returns `{ from, to, referenceId }`.
+    - `inventory.listAdjustments({ variantId?, locationId?, page, limit })`: queries ledger entries ordered newest first.
 - **Acceptance Criteria**:
-  - Inventory adjustment uses database transaction and logs `reason` (`received`, `damaged`, `inventory_count`, `fulfillment`).
-  - Cannot adjust below 0 if `allow_backorder` is false; rejects with error code `INSUFFICIENT_STOCK`.
-- **Gate**: `bun run verify` (Exit code: 0).
+  - Quantity balance can never be negative; attempting to adjust below 0 rejects with `INSUFFICIENT_STOCK` (or Postgres check violation `23514`).
+  - Cross-location transfers execute atomically within a single SQL transaction.
+  - Enum parity unit test asserts `INVENTORY_REASONS` matches `en` and `vi` i18n keys exactly.
+- **Gate**: `bun run test src/orpc/__test__/inventory.test.ts && bun run verify` (Exit code: 0).
 
-### [ ] TASK-4.2: Bulk Inventory Management UI
+### [ ] TASK-4.2: Bulk Inventory Management UI (Canonical Feature Architecture)
+
+- **Owner**: Frontend
+- **Size**: L
+- **Dependencies**: TASK-4.1
+- **Files**:
+  - Create: `src/features/inventory/schema.ts`, `src/features/inventory/query.ts`, `src/features/inventory/index.tsx`, `src/features/inventory/list.tsx`, `src/features/inventory/filter.tsx`, `src/features/inventory/components/adjustment-dialog.tsx`
+  - Modify: `src/routes/_authed.admin.inventory.tsx`, `src/i18n/locales/en.json`, `src/i18n/locales/vi.json`
+  - Test: `src/features/inventory/__test__/list.test.tsx`, `src/features/inventory/__test__/filter.test.tsx`
+- **Description**: Inventory management interface adhering strictly to canonical feature architecture (§4.11/4.12 spec):
+  - **Flat Route Convention**: Thin route `src/routes/_authed.admin.inventory.tsx` with `validateSearch` bound to `src/features/inventory/schema.ts` and `useQuery` consuming `src/features/inventory/query.ts`.
+  - **List View (`/admin/inventory`)**: High-density 40px single-line table rows (`h-10 py-0`), Geist Mono numbers for SKUs and stock counts, multi-location selector dropdown, low-stock warning indicators (amber badge), quick inline adjustment button opening `AdjustmentDialog`.
+  - **Adjustment Dialog**: Modal to adjust stock (delta input, reason select with 6 supported reasons, optional note textarea).
+- **Acceptance Criteria**:
+  - Table respects 40px row height and design system tokens.
+  - Multi-location dropdown and search query synchronize with URL parameters without full page reload.
+  - Complete `en`/`vi` i18n key parity verified across all 6 inventory reasons.
+- **Gate**: `bun run ui:gate && bun run verify` (Exit code: 0).
+
+### [ ] TASK-4.3: Stock Transfer Between Locations Dialog & Mutation
 
 - **Owner**: Frontend
 - **Size**: M
-- **Dependencies**: TASK-4.1
-- **Files**:
-  - Create: `src/features/inventory/index.tsx`, `src/features/inventory/context/index.tsx`, `src/features/inventory/components/table.tsx`, `src/features/inventory/components/adjustment-modal.tsx`
-  - Create: `src/routes/_authed/inventory/index.tsx`
-- **Description**: Grid table showing available, committed, on-hand stock per variant and location. Inline or modal quick-adjust stock action.
-- **Acceptance Criteria**:
-  - Visual badge for low-stock items (< threshold).
-  - Multi-location dropdown filter.
-- **Gate**: `bun run ui:gate && bun run verify` (Exit code: 0).
-
-### [ ] TASK-4.3: Stock Transfer Between Locations Procedure & UI
-
-- **Owner**: Backend & Frontend
-- **Size**: M
 - **Dependencies**: TASK-4.2
 - **Files**:
-  - Modify: `src/orpc/router/inventory.ts`
-  - Create: `src/features/inventory/components/transfer-modal.tsx`
-- **Description**: Implement stock transfer workflow: select source location, destination location, items, and quantities.
+  - Create: `src/features/inventory/components/transfer-dialog.tsx`
+  - Test: `src/features/inventory/__test__/transfer-dialog.test.tsx`
+- **Description**: Cross-location stock transfer workflow modal:
+  - Source location select, Destination location select (must differ from source), Variant selector, Transfer quantity input (validated against available source quantity), Note input.
+  - Calls `inventory.transferStock` mutation and invalidates inventory levels query.
 - **Acceptance Criteria**:
-  - Origin quantity decreases and destination quantity increases atomically within a single SQL transaction.
-- **Gate**: `bun run verify` (Exit code: 0).
+  - Form validation prevents selecting identical source and destination locations.
+  - Submitting transfer updates both origin and destination balances atomically.
+- **Gate**: `bun run ui:gate && bun run verify` (Exit code: 0).
 
-### [ ] TASK-4.4: Inventory Unit Tests & Concurrency Verification
+### [ ] TASK-4.4: Inventory Unit Tests, Concurrency Verification & E2E Suite
 
 - **Owner**: QC
-- **Size**: S
+- **Size**: M
 - **Dependencies**: TASK-4.3
 - **Files**:
-  - Create: `src/features/inventory/__test__/inventory.test.tsx`
-- **Description**: Test suite validating negative stock prevention, adjustment modal triggers, and transfer calculations.
+  - Create: `src/features/inventory/__test__/inventory-concurrency.test.ts`
+  - Modify: `e2e/smoke.spec.ts`
+- **Description**: Comprehensive quality assurance suite for Phase 4:
+  - Parallel concurrency harness testing concurrent `inventory.adjustLevel` calls to prove zero lost updates under race conditions.
+  - Negative inventory boundary testing.
+  - E2E smoke tests verifying `/admin/inventory` route in both real-data and stubbed modes.
 - **Acceptance Criteria**:
-  - Tests verify zero regression in stock calculations.
-- **Gate**: `bun run test src/features/inventory/` (Exit code: 0).
+  - Concurrency harness passes 100% of parallel transaction batches without data corruption.
+  - Full test suite passes under 30ms per test file.
+- **Gate**: `bun run test src/features/inventory/ && bun run ui:gate && bun run verify` (Exit code: 0).
 
 ---
 

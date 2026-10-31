@@ -180,14 +180,15 @@ The Shop Admin application empowers store operators, inventory clerks, fulfillme
 
 ### Phase 4: Multi-Location Inventory & Stock Adjustments
 
-- **Objective**: Support multi-warehouse/location stock tracking, inventory adjustments with audit reasons (received, damaged, inventory count), and low stock alert thresholds.
+- **Objective**: Support multi-location stock tracking, atomic transactional stock adjustments with immutable audit reasons, and cross-location stock transfers.
 - **Prerequisites**: Phase 2 completed.
 - **Deliverables**:
-  - Drizzle tables: `locations`, `inventory_levels`, `inventory_transfers`, `inventory_adjustment_logs`.
-  - oRPC procedures: `listInventory`, `updateStockLevel`, `transferStock`, `listLocations`.
-  - Feature UI: `src/features/inventory/` with bulk stock editor and adjustment dialogs.
-  - Unit tests in `src/features/inventory/__test__/`.
-- **Gate Criteria**: `bun run verify` exits with code 0; stock balances never become negative unless backordering is explicitly enabled.
+  - Drizzle tables: `locations`, `inventory_levels`, `inventory_adjustments` with forward-only migration `drizzle/0006_*.sql` and `check (quantity >= 0)` constraint.
+  - oRPC procedures: `inventory.listLevels`, `inventory.adjustLevel`, `inventory.transferStock`, `inventory.listAdjustments`.
+  - Reason enum (6 strict values): `received`, `damaged`, `inventory_count`, `fulfillment`, `correction`, `transfer`.
+  - Feature UI: `src/features/inventory/` adhering to canonical feature layout (`schema.ts`, `query.ts`, `index.tsx`, `list.tsx`, `filter.tsx`, `components/`), 40px table row density, multi-location filter, inline stock adjustment dialog, and cross-location transfer dialog.
+  - Unit tests in `src/features/inventory/__test__/` and concurrency harness verifying zero lost updates during parallel adjustments.
+- **Gate Criteria**: `bun run verify` exits with code 0; stock balances never become negative (`check (quantity >= 0)`).
 
 ### Phase 5: Customers & Address Management
 
