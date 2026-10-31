@@ -680,3 +680,124 @@ export type InventoryLevel = typeof inventoryLevels.$inferSelect;
 export type NewInventoryLevel = typeof inventoryLevels.$inferInsert;
 export type InventoryAdjustment = typeof inventoryAdjustments.$inferSelect;
 export type NewInventoryAdjustment = typeof inventoryAdjustments.$inferInsert;
+
+export const customers = pgTable(
+  "customers",
+  {
+    id: uuid("id")
+      .default(sql`pg_catalog.gen_random_uuid()`)
+      .primaryKey(),
+    firstName: text("first_name"),
+    lastName: text("last_name"),
+    email: text("email"),
+    phone: text("phone"),
+    tags: text("tags")
+      .array()
+      .default(sql`'{}'::text[]`)
+      .notNull(),
+    createdAt: timestamp("created_at").defaultNow().notNull(),
+    updatedAt: timestamp("updated_at")
+      .defaultNow()
+      .$onUpdate(() => new Date())
+      .notNull(),
+  },
+  (table) => [
+    uniqueIndex("customers_email_lower_unique")
+      .on(sql`lower(${table.email})`)
+      .where(sql`${table.email} is not null`),
+    index("customers_phone_idx").on(table.phone),
+    index("customers_created_at_idx").on(table.createdAt),
+  ],
+);
+
+export const customerAddresses = pgTable(
+  "customer_addresses",
+  {
+    id: uuid("id")
+      .default(sql`pg_catalog.gen_random_uuid()`)
+      .primaryKey(),
+    customerId: uuid("customer_id")
+      .notNull()
+      .references(() => customers.id, { onDelete: "cascade" }),
+    firstName: text("first_name"),
+    lastName: text("last_name"),
+    company: text("company"),
+    addressLine1: text("address_line1").notNull(),
+    addressLine2: text("address_line2"),
+    city: text("city").notNull(),
+    province: text("province"),
+    country: text("country").default("VN").notNull(),
+    postalCode: text("postal_code"),
+    phone: text("phone"),
+    isDefault: boolean("is_default").default(false).notNull(),
+    createdAt: timestamp("created_at").defaultNow().notNull(),
+    updatedAt: timestamp("updated_at")
+      .defaultNow()
+      .$onUpdate(() => new Date())
+      .notNull(),
+  },
+  (table) => [
+    index("customer_addresses_customer_id_idx").on(table.customerId),
+    uniqueIndex("customer_addresses_customer_id_default_unique")
+      .on(table.customerId)
+      .where(sql`${table.isDefault} = true`),
+  ],
+);
+
+export const customerNotes = pgTable(
+  "customer_notes",
+  {
+    id: uuid("id")
+      .default(sql`pg_catalog.gen_random_uuid()`)
+      .primaryKey(),
+    customerId: uuid("customer_id")
+      .notNull()
+      .references(() => customers.id, { onDelete: "cascade" }),
+    staffId: uuid("staff_id").references(() => user.id, {
+      onDelete: "set null",
+    }),
+    body: text("body").notNull(),
+    createdAt: timestamp("created_at").defaultNow().notNull(),
+    updatedAt: timestamp("updated_at")
+      .defaultNow()
+      .$onUpdate(() => new Date())
+      .notNull(),
+  },
+  (table) => [
+    index("customer_notes_customer_id_idx").on(table.customerId),
+    index("customer_notes_created_at_idx").on(table.createdAt),
+  ],
+);
+
+export const customersRelations = relations(customers, ({ many }) => ({
+  addresses: many(customerAddresses),
+  notes: many(customerNotes),
+}));
+
+export const customerAddressesRelations = relations(
+  customerAddresses,
+  ({ one }) => ({
+    customer: one(customers, {
+      fields: [customerAddresses.customerId],
+      references: [customers.id],
+    }),
+  }),
+);
+
+export const customerNotesRelations = relations(customerNotes, ({ one }) => ({
+  customer: one(customers, {
+    fields: [customerNotes.customerId],
+    references: [customers.id],
+  }),
+  staff: one(user, {
+    fields: [customerNotes.staffId],
+    references: [user.id],
+  }),
+}));
+
+export type Customer = typeof customers.$inferSelect;
+export type NewCustomer = typeof customers.$inferInsert;
+export type CustomerAddress = typeof customerAddresses.$inferSelect;
+export type NewCustomerAddress = typeof customerAddresses.$inferInsert;
+export type CustomerNote = typeof customerNotes.$inferSelect;
+export type NewCustomerNote = typeof customerNotes.$inferInsert;
