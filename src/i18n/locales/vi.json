@@ -329,5 +329,38 @@
     "fulfillment": "Xuất đơn hàng",
     "correction": "Điều chỉnh tay",
     "transfer": "Chuyển kho"
+  },
+  "inventory": {
+    "title": "Quản lý tồn kho",
+    "subtitle": "Theo dõi và điều chỉnh mức tồn kho theo từng kho hàng và biến thể sản phẩm.",
+    "search_label": "Tìm tồn kho",
+    "search_placeholder": "Tìm theo tên sản phẩm, SKU hoặc barcode",
+    "location_label": "Kho hàng",
+    "location_all": "Tất cả kho",
+    "multi_location": "Đa kho",
+    "stock_filter": {
+      "all": "Tất cả",
+      "low": "Sắp hết hàng",
+      "out": "Hết hàng",
+      "in": "Còn hàng"
+    },
+    "stock_level": {
+      "low": "Sắp hết",
+      "out": "Hết hàng",
+      "negative": "Âm kho"
+    },
+    "col_product": "Sản phẩm & Biến thể",
+    "col_sku": "Mã SKU & Barcode",
+    "col_location": "Kho hàng",
+    "col_committed": "Đã cam kết",
+    "col_available": "Tồn khả dụng",
+    "empty_title": "Chưa có dữ liệu tồn kho",
+    "empty_body": "Thiết lập sản phẩm và vị trí kho hàng để bắt đầu theo dõi tồn kho.",
+    "no_results_title": "Không tìm thấy mặt hàng phù hợp",
+    "no_results_body": "Thử từ khoá khác hoặc xoá bộ lọc.",
+    "clear_filters": "Xoá bộ lọc",
+    "total_rows": "Tổng số dòng",
+    "prev_page": "Trước",
+    "next_page": "Sau"
   }
 }

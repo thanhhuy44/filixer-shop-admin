@@ -1,22 +1,98 @@
 import type { ReactNode } from "react";
 
-import { createFileRoute, stripSearchParams } from "@tanstack/react-router";
+import { useQuery } from "@tanstack/react-query";
+import {
+  createFileRoute,
+  stripSearchParams,
+  useNavigate,
+} from "@tanstack/react-router";
 
+import { InventoryPage } from "@/features/inventory";
+import { inventoryListQueryOptions } from "@/features/inventory/query";
+import type { InventorySearch } from "@/features/inventory/schema";
 import {
   INVENTORY_SEARCH_DEFAULTS,
   inventorySearchFrom,
 } from "@/features/inventory/schema";
-import { ModulePage } from "@/features/shell/components/module-page";
+import { BackendErrorCard } from "@/features/shell/components/backend-error-card";
+import { useLocale } from "@/i18n/context";
+import { orpc } from "@/orpc/client";
 
 /**
- * `/admin/inventory` — the overview lands with TASK-4.2 (grid: variant ×
- * location, inline adjust, low-stock badge). What is settled here is the URL
- * contract, so the table PR adds `query.ts` and the views without touching this
- * file again. The body stays the module placeholder until then: a table with no
- * procedure behind it would be a fake screen.
+ * `/admin/inventory` — Screen 11 (spec §4.11). Thin: the URL contract lives in
+ * `schema.ts`, the query options in `query.ts`, the screens in the feature root.
+ *
+ * Two queries, deliberately different shapes: `listLevels` is paginated
+ * (`{ items, total, totalPages }`) because the grid is; `listLocations` returns
+ * a bare array because the set of physical locations is small and never
+ * paginated (Chief's ruling, 2026-11-01).
  */
 
-const Page = (): ReactNode => <ModulePage path="/admin/inventory" />;
+const Page = (): ReactNode => {
+  const search = Route.useSearch();
+  const navigate = useNavigate();
+  const { t } = useLocale();
+
+  const list = useQuery(inventoryListQueryOptions(search));
+  const locations = useQuery(orpc.inventory.listLocations.queryOptions());
+
+  const setSearch = (patch: Partial<InventorySearch>): void => {
+    const next: Record<string, unknown> = { ...search, ...patch };
+
+    // An absent `locationId` means "all locations", so the key must leave the
+    // URL entirely instead of becoming `locationId=undefined`.
+    if (next.locationId === undefined) delete next.locationId;
+
+    void navigate({
+      to: "/admin/inventory",
+      search: next as InventorySearch,
+      replace: true,
+    });
+  };
+
+  const locationLabels = Object.fromEntries(
+    (locations.data ?? []).map((location) => [location.id, location.name]),
+  );
+
+  if (list.isError) {
+    return (
+      <main className="p-6">
+        <BackendErrorCard
+          t={t}
+          isRetrying={list.isFetching}
+          onRetry={() => {
+            void list.refetch();
+          }}
+        />
+      </main>
+    );
+  }
+
+  return (
+    <InventoryPage
+      search={search}
+      items={list.data?.items ?? []}
+      locations={locations.data ?? []}
+      locationLabels={locationLabels}
+      total={list.data?.total ?? 0}
+      totalPages={list.data?.totalPages ?? 1}
+      loading={list.isPending}
+      t={t}
+      onSearchChange={(q) => setSearch({ q, page: 1 })}
+      onLocationChange={(locationId) => setSearch({ locationId, page: 1 })}
+      onStockStatusChange={(stockStatus) => setSearch({ stockStatus, page: 1 })}
+      onPageChange={(page) => setSearch({ page })}
+      onClearFilters={() =>
+        setSearch({
+          q: INVENTORY_SEARCH_DEFAULTS.q,
+          stockStatus: INVENTORY_SEARCH_DEFAULTS.stockStatus,
+          page: 1,
+          locationId: undefined,
+        })
+      }
+    />
+  );
+};
 
 export const Route = createFileRoute("/_authed/admin/inventory")({
   validateSearch: inventorySearchFrom,
