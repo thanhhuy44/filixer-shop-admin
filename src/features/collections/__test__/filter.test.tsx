@@ -2,7 +2,7 @@ import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 
-import { CollectionsFilterBar } from "../components/filter-bar";
+import { CollectionsFilterBar } from "../filter";
 
 const t = (key: string): string => key;
 

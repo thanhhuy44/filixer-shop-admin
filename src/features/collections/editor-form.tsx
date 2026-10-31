@@ -18,7 +18,7 @@ import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
 import { useLocale } from "@/i18n/context";
 
-import type { CollectionDraft, DraftErrors } from "../../editor-model";
+import type { CollectionDraft, DraftErrors } from "./editor-model";
 import {
   addRule,
   canPreview,
@@ -27,10 +27,10 @@ import {
   updateRule,
   withSlug,
   withTitle,
-} from "../../editor-model";
-import { ProductPicker } from "../product-picker";
-import type { PickerProduct } from "../product-picker";
-import { RuleBuilder } from "../rule-builder";
+} from "./editor-model";
+import { ProductPicker } from "./product-picker";
+import type { PickerProduct } from "./product-picker";
+import { RuleBuilder } from "./rule-builder";
 
 /**
  * Collection editor body — spec §4.10 (Screen 10).

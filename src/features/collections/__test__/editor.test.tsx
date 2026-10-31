@@ -4,7 +4,7 @@ import { describe, expect, it, vi } from "vitest";
 
 import { LocaleProvider } from "@/i18n/context";
 
-import { CollectionEditor } from "../components/form/editor";
+import { CollectionEditor } from "../editor-form";
 import type { CollectionDraft } from "../editor-model";
 import { emptyCollectionDraft, makeRule, withTitle } from "../editor-model";
 
