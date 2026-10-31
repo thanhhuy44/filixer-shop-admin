@@ -136,7 +136,7 @@ const Page = (): ReactNode => {
       <AddressDialog
         // Remount per target and per open, so the form never carries one
         // customer's draft into another's dialog.
-        key={addressTarget?.id ?? "closed"}
+        key={`address-${addressTarget?.id ?? "closed"}`}
         open={addressTarget !== null}
         saving={addAddress.isPending}
         error={addAddress.error ? t(customerErrorKey(addAddress.error)) : null}
@@ -149,7 +149,7 @@ const Page = (): ReactNode => {
       />
 
       <NoteDialog
-        key={noteTarget?.id ?? "closed"}
+        key={`note-${noteTarget?.id ?? "closed"}`}
         open={noteTarget !== null}
         customerName={noteTarget ? fullNameOf(noteTarget) : ""}
         saving={addNote.isPending}
