@@ -1,6 +1,7 @@
 # Feature structure — canonical layout
 
-Status: **proposal, awaiting review** (baseline `nightly/2026-10-30` @ `cb6288d`)
+Status: **approved** (baseline `nightly/2026-10-31` @ `a465283`; the code is
+identical to the closed `nightly/2026-10-30` @ `cb6288d`, `git diff --stat` empty)
 
 Source of the rules: branch `feat/feature-example-code`, `src/features/example`
 (`index.tsx`, `schema.ts`, `query.ts`, `filter.tsx`, `context/index.tsx`,
@@ -50,7 +51,9 @@ Rules that make the layout work:
    the wrong code (that mistake produced a false "collections has no dirty
    guard" finding on 2026-10-31).
 3. **One PR per feature**, order small → large: `settings` → `shell` →
-   `auth` → `collections` → `products`.
+   `collections` → `products` → `auth`. `auth` goes last on purpose: sign-in is
+   the only path that still works while the database is unreachable, so it must
+   not be the surface that breaks first.
    PRs target the current `nightly/YYYY-MM-DD`, never `master`.
    **A PR touches at most ~15 files.** Above that, split into a move PR and an
    extraction PR for the same feature instead of one large diff.
@@ -158,21 +161,29 @@ or merges them once the behaviour is frozen.
 `features/sample` goes **last**. Deleting it first would shift the baseline for
 every later PR and make the invariant impossible to compare. Its 3 test files /
 6 tests are part of today's totals, so PR 6 states the new baseline measured on
-its own head (expected around 32 files / 324 tests and 25 / 220 for `ui:gate`,
+its own head (measured: 32 files / 321 tests and 25 / 220 for `ui:gate`,
 but the PR reports the numbers it actually got, not the estimate).
 
 Each PR body states: files moved (old → new), files added, test files renamed,
 and the four gate commands with their real output. If any count drops, the PR is
 reverted, not patched.
 
-## 6. Questions for review
+## 6. Decisions approved
 
-1. **Move + extraction in one PR, or two?** The convention needs `schema.ts` /
-   `query.ts` and a thin route, which is a content change. Proposal: one PR per
-   feature with moves _and_ extraction, holding the test counts; a strict
-   move-only PR would leave the route logic where it is and need a second PR for
-   the same feature.
-2. **`adapters.ts`** — keep as a documented exception (§4), or merge into
-   `query.ts` in a later PR?
-3. **`features/sample`** — the template's leftover demo feature. Removing it is
-   not a move; propose a separate `chore` PR after the five above.
+1. **One PR per feature, containing both the moves and the extraction.** The
+   extraction is limited to (a) pulling the zod URL schema into `schema.ts`,
+   (b) collecting `queryOptions` into `query.ts`, (c) thinning the route
+   (`validateSearch` / `loaderDeps` / `loader` reading from those two). No logic
+   changes; if one becomes necessary, stop and open a separate PR.
+2. **`adapters.ts` stays** as a documented exception (§4). Merging it into
+   `query.ts` is only considered later, for identity maps, in its own PR.
+3. **`features/sample` is deleted last**, in its own `chore` PR, and it is the
+   only PR allowed to lower the test count. Measured after deletion: 32 files /
+   321 tests, `ui:gate` 25 / 220.
+4. **Ownership during the refactor**: only Frontend writes `src/features/**` and
+   `src/routes/**`. Backend may start Phase 4 in `src/db/schema.ts`,
+   `src/orpc/**` and their tests immediately; inventory UI (route, `nav.ts`,
+   module) waits until the `shell` and `products` PRs are merged.
+5. **Evidence split per PR**: Frontend runs `tsc`, `verify`, `ui:gate` in a
+   worktree at the PR head; QC runs `e2e` and `e2e:stubbed` on the same head.
+   Each PR body states who ran what, so "13 passed" always has a source.
