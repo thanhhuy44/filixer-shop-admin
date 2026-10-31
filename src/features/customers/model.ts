@@ -59,3 +59,25 @@ export const formatSpent = (totalSpent: string, locale: string): string => {
 
   return `${new Intl.NumberFormat(locale === "vi" ? "vi-VN" : "en-US").format(safe)} ₫`;
 };
+
+/**
+ * Message key for a refused mutation. oRPC exposes the procedure's status as
+ * `code` and a handler's own discriminator as `data.code`, so both are read
+ * here. A screen that refuses a save and says nothing is the failure this
+ * closes: the address dialog used to accept the same address twice with no
+ * message at all.
+ */
+export const customerErrorKey = (error: unknown): string => {
+  if (typeof error === "object" && error !== null) {
+    const { code, data } = error as {
+      code?: unknown;
+      data?: { code?: unknown };
+    };
+    const discriminator = data?.code ?? code;
+
+    if (discriminator === "NOT_FOUND") return "customers.error_not_found";
+    if (discriminator === "FORBIDDEN") return "customers.error_forbidden";
+  }
+
+  return "customers.error_generic";
+};

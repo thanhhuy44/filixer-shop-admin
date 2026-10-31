@@ -5,6 +5,7 @@ import { createFileRoute } from "@tanstack/react-router";
 
 import type { AddressDraft } from "@/features/customers/components/address-dialog";
 import { CustomerDetailPage } from "@/features/customers/detail";
+import { customerErrorKey } from "@/features/customers/model";
 import {
   customerDetailQueryKey,
   customerDetailQueryOptions,
@@ -75,12 +76,14 @@ const Page = (): ReactNode => {
       customer={detail.data}
       locale={locale}
       saving={addNote.isPending || addAddress.isPending}
-      noteError={addNote.error ? t("customers.error_generic") : null}
-      addressError={addAddress.error ? t("customers.error_generic") : null}
+      noteError={addNote.error ? t(customerErrorKey(addNote.error)) : null}
+      addressError={
+        addAddress.error ? t(customerErrorKey(addAddress.error)) : null
+      }
       t={t}
       onAddNote={(body) => addNote.mutate({ customerId, body })}
       onAddAddress={(draft: AddressDraft) =>
-        addAddress.mutate({ customerId, ...draft })
+        addAddress.mutateAsync({ customerId, ...draft })
       }
     />
   );

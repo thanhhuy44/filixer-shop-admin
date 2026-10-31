@@ -28,7 +28,7 @@ export interface CustomerDetailPageProps {
   readonly addressError?: string | null;
   readonly t: (key: string) => string;
   readonly onAddNote: (body: string) => void;
-  readonly onAddAddress: (draft: AddressDraft) => void;
+  readonly onAddAddress: (draft: AddressDraft) => Promise<unknown>;
 }
 
 export const CustomerDetailPage = ({
@@ -43,6 +43,23 @@ export const CustomerDetailPage = ({
 }: CustomerDetailPageProps): ReactNode => {
   const [addressOpen, setAddressOpen] = useState(false);
   const name = fullNameOf(customer);
+
+  /**
+   * One save, one address. The dialog used to stay open with its form intact
+   * after a successful write, so a second click inserted the same address again
+   * — the server demoted the first row to non-default and nothing on screen
+   * said so. Closing only after the write resolves keeps a refused save visible
+   * with the message the route hands down through `addressError`.
+   */
+  const submitAddress = async (draft: AddressDraft): Promise<void> => {
+    try {
+      await onAddAddress(draft);
+      setAddressOpen(false);
+    } catch {
+      // The rejection is already rendered: the route owns the mutation and
+      // passes its error down as `addressError`, so the dialog stays open.
+    }
+  };
 
   return (
     <main data-testid="customer-detail" className="flex flex-col gap-4 p-6">
@@ -201,12 +218,16 @@ export const CustomerDetailPage = ({
       </div>
 
       <AddressDialog
+        // Remounting on open is React's documented way to reset a form
+        // (react.dev "Resetting a form with a key"): a reopened dialog starts
+        // empty instead of re-offering the address just saved.
+        key={addressOpen ? "open" : "closed"}
         open={addressOpen}
         saving={saving}
         error={addressError}
         t={t}
         onClose={() => setAddressOpen(false)}
-        onSave={onAddAddress}
+        onSave={submitAddress}
       />
     </main>
   );

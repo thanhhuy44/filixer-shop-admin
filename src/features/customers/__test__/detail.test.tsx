@@ -1,8 +1,10 @@
-import { render, screen } from "@testing-library/react";
+import { render, screen, waitFor } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 
 import type { CustomerDetail } from "@/orpc/schema/customer";
 
+import type { AddressDraft } from "../components/address-dialog";
 import { CustomerDetailPage } from "../detail";
 
 const t = (key: string): string => key;
@@ -50,14 +52,18 @@ const detail: CustomerDetail = {
   ],
 };
 
-const renderPage = (overrides: Partial<CustomerDetail> = {}) =>
+const renderPage = (
+  overrides: Partial<CustomerDetail> = {},
+  onAddAddress: (draft: AddressDraft) => Promise<unknown> = () =>
+    Promise.resolve(),
+) =>
   render(
     <CustomerDetailPage
       customer={{ ...detail, ...overrides }}
       locale="vi"
       t={t}
       onAddNote={vi.fn()}
-      onAddAddress={vi.fn()}
+      onAddAddress={onAddAddress}
     />,
   );
 
@@ -93,5 +99,61 @@ describe("CustomerDetailPage", () => {
     renderPage({ firstName: null, lastName: null });
 
     expect(screen.getByText("customers.unnamed")).toBeInTheDocument();
+  });
+
+  it("closes the address dialog after one save, so it cannot be saved twice", async () => {
+    const onAddAddress = vi.fn(() => Promise.resolve());
+
+    renderPage({}, onAddAddress);
+
+    await userEvent.click(screen.getByTestId("address-open"));
+    await userEvent.type(screen.getByTestId("address-line1"), "12 Lê Lợi");
+    await userEvent.type(screen.getByTestId("address-city"), "HCM");
+    await userEvent.click(screen.getByTestId("address-save"));
+
+    await waitFor(() => {
+      expect(screen.queryByTestId("address-dialog")).not.toBeInTheDocument();
+    });
+    expect(onAddAddress).toHaveBeenCalledTimes(1);
+
+    // Reopening starts empty: the address just saved is not offered again.
+    await userEvent.click(screen.getByTestId("address-open"));
+    expect(screen.getByTestId("address-line1")).toHaveValue("");
+    expect(screen.getByTestId("address-city")).toHaveValue("");
+  });
+
+  it("keeps the dialog open when the save is refused", async () => {
+    const onAddAddress = vi.fn(() => Promise.reject(new Error("refused")));
+
+    renderPage({}, onAddAddress);
+
+    await userEvent.click(screen.getByTestId("address-open"));
+    await userEvent.type(screen.getByTestId("address-line1"), "12 Lê Lợi");
+    await userEvent.type(screen.getByTestId("address-city"), "HCM");
+    await userEvent.click(screen.getByTestId("address-save"));
+
+    await waitFor(() => {
+      expect(onAddAddress).toHaveBeenCalledTimes(1);
+    });
+    expect(screen.getByTestId("address-dialog")).toBeInTheDocument();
+  });
+
+  it("renders the refusal instead of failing silently", async () => {
+    render(
+      <CustomerDetailPage
+        customer={detail}
+        locale="vi"
+        addressError="customers.error_forbidden"
+        t={t}
+        onAddNote={vi.fn()}
+        onAddAddress={() => Promise.resolve()}
+      />,
+    );
+
+    await userEvent.click(screen.getByTestId("address-open"));
+
+    expect(screen.getByTestId("address-error")).toHaveTextContent(
+      "customers.error_forbidden",
+    );
   });
 });

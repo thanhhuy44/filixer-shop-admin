@@ -1,6 +1,12 @@
 import { describe, expect, it } from "vitest";
 
-import { formatSpent, fullNameOf, initialsOf, tagPreviewOf } from "../model";
+import {
+  customerErrorKey,
+  formatSpent,
+  fullNameOf,
+  initialsOf,
+  tagPreviewOf,
+} from "../model";
 
 describe("customer model", () => {
   it("joins the name parts and tolerates missing ones", () => {
@@ -33,5 +39,21 @@ describe("customer model", () => {
     expect(formatSpent("0.00", "vi")).toBe("0 ₫");
     expect(formatSpent("1250000.00", "vi")).toBe("1.250.000 ₫");
     expect(formatSpent("not-a-number", "vi")).toBe("0 ₫");
+  });
+
+  it("names the refusal instead of showing one generic sentence", () => {
+    // oRPC puts the status in `code` and a handler's own discriminator in
+    // `data.code`; both shapes reach the screen.
+    expect(customerErrorKey({ code: "NOT_FOUND" })).toBe(
+      "customers.error_not_found",
+    );
+    expect(customerErrorKey({ data: { code: "FORBIDDEN" } })).toBe(
+      "customers.error_forbidden",
+    );
+    expect(customerErrorKey({ code: "BAD_REQUEST" })).toBe(
+      "customers.error_generic",
+    );
+    expect(customerErrorKey(new Error("boom"))).toBe("customers.error_generic");
+    expect(customerErrorKey(null)).toBe("customers.error_generic");
   });
 });

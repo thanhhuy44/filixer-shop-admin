@@ -440,6 +440,8 @@
     "since": "Khách từ",
     "loading": "Đang tải hồ sơ khách hàng…",
     "error_generic": "Thay đổi bị từ chối. Chưa có gì được lưu — thử lại.",
+    "error_not_found": "Không còn khách hàng này. Tải lại danh sách khách hàng.",
+    "error_forbidden": "Vai trò của bạn không được sửa hồ sơ khách hàng.",
     "cancel": "Huỷ bỏ"
   }
 }

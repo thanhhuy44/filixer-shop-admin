@@ -440,6 +440,8 @@
     "since": "Customer since",
     "loading": "Loading customer…",
     "error_generic": "The change was refused. Nothing was saved — try again.",
+    "error_not_found": "This customer no longer exists. Reload the directory.",
+    "error_forbidden": "Your role cannot change customer records.",
     "cancel": "Cancel"
   }
 }
