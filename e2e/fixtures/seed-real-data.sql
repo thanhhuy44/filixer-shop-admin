@@ -40,9 +40,16 @@ INSERT INTO collections (id, title, slug, description, type, rules_match_policy,
  ('50000000-0000-4000-a000-000000000602','Bộ sưu tập Thu Đông','bo-suu-tap-thu-dong','Tuyển chọn thủ công cho mùa Thu Đông.','manual','all',true)
 ON CONFLICT (id) DO NOTHING;
 
-INSERT INTO collection_rules (collection_id, "column", relation, condition) VALUES
- ('50000000-0000-4000-a000-000000000601','price','greater_than','500000')
-ON CONFLICT DO NOTHING;
+-- `collection_rules` has no unique constraint, so `ON CONFLICT DO NOTHING`
+-- cannot protect this row: re-running the seed would add a duplicate rule and
+-- the editor would render the same condition twice. Guard it explicitly so the
+-- fixture stays idempotent.
+INSERT INTO collection_rules (collection_id, "column", relation, condition)
+SELECT '50000000-0000-4000-a000-000000000601','price','greater_than','500000'
+WHERE NOT EXISTS (
+  SELECT 1 FROM collection_rules
+  WHERE collection_id = '50000000-0000-4000-a000-000000000601'
+);
 
 INSERT INTO collection_products (collection_id, product_id, position) VALUES
  ('50000000-0000-4000-a000-000000000602','50000000-0000-4000-a000-000000000502',0),
