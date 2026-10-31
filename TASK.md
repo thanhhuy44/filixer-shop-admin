@@ -608,7 +608,7 @@
 ### [x] TASK-REFACTOR-1: Settings & Shell Architecture Alignment [COMPLETED 2026-10-31]
 
 - **Deliverables**:
-  - PR #52 (`15b00fc`): Authored canonical feature structure specification (`docs/structure.md`).
+  - PR #52 (`15b00fc`): Authored canonical feature structure specification (`docs/feature-structure.md`).
   - PR #53 (`38efc59`): Extracted `inviteStaffSchema` and `InviteStaffInput` into `src/features/settings/schema.ts`.
   - PR #54 (`8768834`): Reorganized staff context into `src/features/shell/context/index.tsx`.
 - **Gate**: `bun run verify` (Exit 0, 36 files / 332 tests passed), `bun run ui:gate` (Exit 0, 28 files / 228 tests passed).
