@@ -47,10 +47,13 @@ export interface ProductListProps {
   readonly t: (key: string) => string;
   readonly onToggle: (id: string) => void;
   readonly onToggleAll: () => void;
-  readonly onEdit?: (product: Product) => void;
-  readonly onDuplicate?: (product: Product) => void;
-  readonly onArchive?: (product: Product) => void;
-  readonly onDelete?: (product: Product) => void;
+  /**
+   * Required on purpose: optional props let `ProductsPage` forget to pass them
+   * and the menu items silently did nothing (they also used `onSelect`, which
+   * Base UI 1.9.0 `Menu.Item` does not have).
+   */
+  readonly onArchive: (product: Product) => void;
+  readonly onDelete: (product: Product) => void;
   readonly onCreate?: () => void;
 }
 
@@ -63,8 +66,6 @@ export const ProductList = ({
   t,
   onToggle,
   onToggleAll,
-  onEdit,
-  onDuplicate,
   onArchive,
   onDelete,
   onCreate,
@@ -216,17 +217,11 @@ export const ProductList = ({
                     <MoreHorizontalIcon aria-hidden="true" />
                   </DropdownMenuTrigger>
                   <DropdownMenuContent align="end" className="w-48">
-                    <DropdownMenuItem onSelect={() => onEdit?.(product)}>
-                      {t("products.action_edit")}
-                    </DropdownMenuItem>
-                    <DropdownMenuItem onSelect={() => onDuplicate?.(product)}>
-                      {t("products.action_duplicate")}
-                    </DropdownMenuItem>
-                    <DropdownMenuItem onSelect={() => onArchive?.(product)}>
+                    <DropdownMenuItem onClick={() => onArchive(product)}>
                       {t("products.action_archive")}
                     </DropdownMenuItem>
                     <DropdownMenuSeparator />
-                    <DropdownMenuItem onSelect={() => onDelete?.(product)}>
+                    <DropdownMenuItem onClick={() => onDelete(product)}>
                       {t("products.action_delete")}
                     </DropdownMenuItem>
                   </DropdownMenuContent>

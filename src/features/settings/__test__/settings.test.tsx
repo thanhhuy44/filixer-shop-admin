@@ -239,3 +239,37 @@ describe("SettingsPage", () => {
     expect(await screen.findByText("new@example.com")).toBeInTheDocument();
   });
 });
+
+describe("StaffTable row menu", () => {
+  it("changes the role on a real click", async () => {
+    const onChangeRole = vi.fn();
+
+    render(<StaffTable members={MEMBERS} t={t} onChangeRole={onChangeRole} />);
+
+    // Scoped to the member's own row: the table sorts, so "first row" is not
+    // "first fixture entry".
+    const row = screen.getByText("Linh Tran").closest("tr");
+    await userEvent.click(
+      within(row as HTMLElement).getByLabelText("settings.actions_for"),
+    );
+    const menu = await screen.findByRole("menu");
+    await userEvent.click(within(menu).getByText("shell.role.fulfillment"));
+
+    expect(onChangeRole).toHaveBeenCalledWith(MEMBERS[0], "fulfillment");
+  });
+
+  it("asks to remove the member on a real click", async () => {
+    const onRemove = vi.fn();
+
+    render(<StaffTable members={MEMBERS} t={t} onRemove={onRemove} />);
+
+    const row = screen.getByText("Linh Tran").closest("tr");
+    await userEvent.click(
+      within(row as HTMLElement).getByLabelText("settings.actions_for"),
+    );
+    const menu = await screen.findByRole("menu");
+    await userEvent.click(within(menu).getByText("settings.remove_member"));
+
+    expect(onRemove).toHaveBeenCalledWith(MEMBERS[0]);
+  });
+});

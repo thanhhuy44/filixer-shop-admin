@@ -95,6 +95,8 @@ describe("ProductList", () => {
         t={t}
         onToggle={() => {}}
         onToggleAll={() => {}}
+        onArchive={() => {}}
+        onDelete={() => {}}
       />,
     );
 
@@ -121,6 +123,8 @@ describe("ProductList", () => {
         t={t}
         onToggle={() => {}}
         onToggleAll={() => {}}
+        onArchive={() => {}}
+        onDelete={() => {}}
       />,
     );
 
@@ -141,6 +145,8 @@ describe("ProductList", () => {
         t={t}
         onToggle={() => {}}
         onToggleAll={() => {}}
+        onArchive={() => {}}
+        onDelete={() => {}}
       />,
     );
 
@@ -158,6 +164,8 @@ describe("ProductList", () => {
         t={t}
         onToggle={() => {}}
         onToggleAll={() => {}}
+        onArchive={() => {}}
+        onDelete={() => {}}
         onCreate={() => {}}
       />,
     );
@@ -289,6 +297,8 @@ describe("ProductsPage", () => {
             status="all"
             onQueryChange={() => {}}
             onStatusChange={() => {}}
+            onArchive={() => {}}
+            onDelete={() => {}}
           />
         </ProductsProvider>
       </LocaleProvider>,
@@ -333,5 +343,37 @@ describe("ProductsPage", () => {
 
     expect(screen.queryByText("Áo thun cotton")).not.toBeInTheDocument();
     expect(screen.getByText("Túi tote")).toBeInTheDocument();
+  });
+});
+
+describe("ProductList row menu", () => {
+  it("runs the row action on a real click", async () => {
+    const onArchive = vi.fn();
+
+    render(
+      <ProductList
+        products={PRODUCTS}
+        selection={[]}
+        t={t}
+        onToggle={() => {}}
+        onToggleAll={() => {}}
+        onArchive={onArchive}
+        onDelete={() => {}}
+      />,
+    );
+
+    const row = screen.getByText("AT-001").closest("tr");
+    await userEvent.click(
+      within(row as HTMLElement).getByLabelText("products.actions_for"),
+    );
+    // Base UI 1.9.0 `Menu.Item` only fires `onClick`; `onSelect` is not a prop
+    // of it (node_modules/@base-ui/react/menu/item/MenuItem.d.ts), which is how
+    // these menus were dead before this fix.
+    const menu = await screen.findByRole("menu");
+    await userEvent.click(within(menu).getByText("products.action_archive"));
+
+    expect(onArchive).toHaveBeenCalledWith(
+      expect.objectContaining({ sku: "AT-001" }),
+    );
   });
 });
