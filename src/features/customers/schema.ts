@@ -26,7 +26,7 @@ export const customerSearchSchema = z.object({
     .refine((value) => CUSTOMER_PAGE_SIZES.includes(value as 20 | 50 | 100), {
       message: "pageSize must be 20, 50 or 100",
     })
-    .catch(20),
+    .catch(50),
 });
 
 export type CustomerSearch = z.infer<typeof customerSearchSchema>;
@@ -40,7 +40,9 @@ export const CUSTOMER_SEARCH_DEFAULTS = {
   q: "",
   tag: "",
   page: 1,
-  pageSize: 20,
+  // Screen 13 §4.13: "20/50/100 bản ghi mỗi trang, mặc định 50" — which also
+  // matches the contract's own default limit.
+  pageSize: 50,
 } as const satisfies CustomerSearch;
 
 export const customerSearchFrom = (
