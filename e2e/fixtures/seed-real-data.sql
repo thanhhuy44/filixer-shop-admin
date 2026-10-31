@@ -9,9 +9,15 @@
 --
 -- The ids are fixed so the spec can deep-link into the smart collection.
 
+-- `stores` has a primary key and nothing else: no unique constraint on `name`
+-- (two stores may legitimately share a display name later), so `ON CONFLICT DO
+-- NOTHING` can never fire and a second run of this seed would insert a second
+-- store - and then a second staff row for it, because the `staff_members` join
+-- below matches every store with that name. Guard it explicitly, the same way
+-- `collection_rules` is guarded further down.
 INSERT INTO stores (name, currency, locale, timezone)
-VALUES ('Filixer Test Store', 'VND', 'vi-VN', 'Asia/Ho_Chi_Minh')
-ON CONFLICT DO NOTHING;
+SELECT 'Filixer Test Store', 'VND', 'vi-VN', 'Asia/Ho_Chi_Minh'
+WHERE NOT EXISTS (SELECT 1 FROM stores WHERE name = 'Filixer Test Store');
 
 INSERT INTO staff_members (user_id, store_id, role, status)
 SELECT u.id, s.id, 'owner', 'active'
