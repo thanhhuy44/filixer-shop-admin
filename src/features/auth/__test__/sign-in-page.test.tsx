@@ -5,7 +5,7 @@ import { describe, expect, it, vi } from "vitest";
 
 import { LocaleProvider } from "@/i18n/context";
 
-import { SignInPage } from "../components/sign-in-page";
+import { SignInPage } from "..";
 
 vi.mock("@tanstack/react-router", () => ({
   useNavigate: () => vi.fn(),
