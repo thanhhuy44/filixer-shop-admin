@@ -182,7 +182,7 @@ The sidebar operates on a 240px fixed width desktop shell (`lg:w-60`), collapsib
     1. _Gross Sales_: Value (`128,450,000 ₫`), delta badge (`+14.2% vs last period`, green).
     2. _Total Orders_: Count (`342`), delta badge (`+8.1%`).
     3. _Average Order Value (AOV)_: (`375,500 ₫`).
-    4. _Unfulfilled Orders_: Count (`18` orders requiring warehouse action, amber alert).
+    4. _Unfulfilled Orders_: Count (`18` orders requiring warehouse action, warning alert).
   - **Row 3 (Telemetry Split 2:1)**:
     - _Left (2/3)_: Sales trend bar/line chart with dual comparison series.
     - _Right (1/3)_: Low-Stock Critical Attention List (Items $\le$ low-stock threshold with direct 1-click "Adjust" trigger).
@@ -234,7 +234,7 @@ The sidebar operates on a 240px fixed width desktop shell (`lg:w-60`), collapsib
   - SKU (`HOODIE-BLK-M`, monospace).
   - Committed / Reserved Count (`2 units committed to pending orders`).
   - Available Stock Level: Quick adjustment input (`[ - ] [ 14 ] [ + ]`).
-  - Status Indicator: Normal (`> 10`), Low Stock Alert (`<= 5`, amber badge), Out of Stock (`0`, red badge).
+  - Status Indicator: Normal (`> 10`), Low Stock Alert (`<= 5`, warning badge), Out of Stock (`0`, destructive badge).
 - **Quick Adjustment Drawer / Modal**:
   - Selecting an item opens the adjustment drawer:
   - Shows current available per location.
@@ -719,7 +719,7 @@ _All 3 architectural design questions have been officially resolved and approved
 2. **Variant Matrix Upper Bound — Option 2a (Hard Cap = 100 Variants/Product)**:
    - _Status_: **RESOLVED**
    - _Rule_: Hard limit of **100 variants per product** (benchmarked against Shopify). Enforced consistently across all layers:
-     - Frontend UI guard: Disables combination generation and displays an amber warning badge when Cartesian product > 100.
+     - Frontend UI guard: Disables combination generation and displays a warning badge when Cartesian product > 100.
      - API & Zod validation: Schema applies `.max(100)` to the variants array.
      - Database guard: Prevents variant explosion and protects browser DOM rendering performance.
 3. **Media Storage & Image Optimization — Option 3c + 3a (S3 Presigned URL + Client-Side Canvas Compression)**:
