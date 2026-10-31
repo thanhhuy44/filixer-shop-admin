@@ -62,6 +62,11 @@ test.beforeEach(async () => {
       "delete from customer_addresses where address_line1 like $1",
       [`${SEEDED_PREFIX}%`],
     );
+    // Rows created by the create-screen test; the FK cascade takes their
+    // addresses and notes with them.
+    await sql.query("delete from customers where email like $1", [
+      "qc-new-%@example.test",
+    ]);
   } finally {
     await sql.end();
   }
@@ -408,6 +413,107 @@ test("a refused address keeps the dialog open and explains why", async ({
   );
   await expect(page.getByTestId("address-dialog")).toBeVisible();
   await expect(page.getByTestId("address-item")).toHaveCount(0);
+});
+
+test("the create screen writes contact, first address and first note in one submit", async ({
+  page,
+}) => {
+  await signIn(page);
+  const stamp = Date.now();
+  const email = `qc-new-${stamp}@example.test`;
+
+  await page.goto("/admin/customers");
+  await page.waitForSelector('[data-testid="customers-table"]');
+  await page.getByTestId("customers-create").click();
+  await expect(page).toHaveURL(/\/admin\/customers\/new$/);
+  await page.waitForSelector('[data-testid="customer-new"]');
+
+  // One submit must be one create call: the procedure already writes the
+  // customer, the first address and the first note in a single transaction.
+  const creates: string[] = [];
+  page.on("request", (request) => {
+    if (request.url().includes("/api/rpc/customers/create")) {
+      creates.push(request.url());
+    }
+  });
+
+  await page.getByTestId("customer-first-name").fill("QC");
+  await page.getByTestId("customer-last-name").fill(`New ${stamp}`);
+  await page.getByTestId("customer-email").fill(email);
+  // The first address is opt-in on this screen: the section only renders after
+  // the switch is on.
+  await page.getByTestId("customer-address-toggle").click();
+  await page
+    .getByTestId("customer-address-line1")
+    .fill(`${SEEDED_PREFIX} 12 Trần Phú`);
+  await page.getByTestId("customer-address-city").fill("Huế");
+  await page
+    .getByTestId("customer-note")
+    .fill(`${SEEDED_PREFIX} note on create`);
+  await page.getByTestId("customer-save").click();
+
+  await expect(page).toHaveURL(/\/admin\/customers\/[0-9a-f-]{36}$/);
+  await page.waitForSelector('[data-testid="customer-detail"]');
+  await expect(page.getByTestId("customer-detail")).toContainText(email);
+  expect(creates, "one submit = one create call").toHaveLength(1);
+
+  const sql = new Client({ connectionString: DATABASE_URL });
+  await sql.connect();
+  const rows = await sql.query(
+    `select
+       (select count(*) from customers where lower(email) = lower($1)) as customers,
+       (select count(*) from customer_addresses a
+          join customers c on c.id = a.customer_id
+         where lower(c.email) = lower($1)) as addresses,
+       (select count(*) from customer_notes n
+          join customers c on c.id = n.customer_id
+         where lower(c.email) = lower($1)) as notes`,
+    [email],
+  );
+  await sql.end();
+
+  expect(Number(rows.rows[0].customers), "one customer").toBe(1);
+  expect(Number(rows.rows[0].addresses), "one address").toBe(1);
+  expect(Number(rows.rows[0].notes), "one note").toBe(1);
+});
+
+test("the row menu writes a note from the directory without leaving the page", async ({
+  page,
+}) => {
+  await signIn(page);
+  const seeded = await seededCustomers(page);
+  const customer = seeded.find((item) => item.email !== null)!;
+
+  await page.goto("/admin/customers");
+  await page.waitForSelector('[data-testid="customers-table"]');
+
+  const row = page
+    .getByTestId("customer-row")
+    .filter({ hasText: customer.email! });
+  await row
+    .getByRole("button", { name: "Thao tác với khách hàng này" })
+    .click();
+  await page.getByRole("menuitem", { name: "Ghi chú nội bộ" }).click();
+
+  await expect(page.getByTestId("note-dialog")).toBeVisible();
+  const body = `${SEEDED_PREFIX} row note ${Date.now()}`;
+  await page.getByTestId("note-dialog-body").fill(body);
+  await page.getByTestId("note-dialog-save").click();
+
+  // The dialog closes only after the write resolves, and the URL does not move.
+  await expect(page.getByTestId("note-dialog")).toHaveCount(0);
+  expect(new URL(page.url()).pathname).toBe("/admin/customers");
+
+  const sql = new Client({ connectionString: DATABASE_URL });
+  await sql.connect();
+  const rows = await sql.query(
+    `select count(*)::int as written from customer_notes
+      where customer_id = $1 and body = $2`,
+    [customer.id, body],
+  );
+  await sql.end();
+
+  expect(rows.rows[0].written, "the note is in the database").toBe(1);
 });
 
 test("screenshots: customers directory and detail", async ({ page }) => {
