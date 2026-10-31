@@ -4,7 +4,6 @@ import { useForm } from "react-hook-form";
 
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useNavigate } from "@tanstack/react-router";
-import { z } from "zod";
 
 import { Button } from "@/components/ui/button";
 import {
@@ -15,6 +14,8 @@ import {
 } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { mapSignInErrorKey } from "@/features/auth/model";
+import { signInSchema } from "@/features/auth/schema";
+import type { SignInValues } from "@/features/auth/schema";
 import type { Translate } from "@/i18n/context";
 import { authClient } from "@/lib/auth-client";
 
@@ -45,13 +46,6 @@ const useHydrated = (): boolean =>
     getClientSnapshot,
     getServerSnapshot,
   );
-
-const signInSchema = z.object({
-  email: z.email(),
-  password: z.string().min(8).max(128),
-});
-
-export type SignInValues = z.infer<typeof signInSchema>;
 
 export interface SignInFormProps {
   readonly t: Translate;
