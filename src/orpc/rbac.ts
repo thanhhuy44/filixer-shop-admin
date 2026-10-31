@@ -90,6 +90,9 @@ export const canAccessModule = (role: StaffRole, module: ModuleId): boolean =>
 export const canMutateCatalog = (role: StaffRole): boolean =>
   role === "owner" || role === "manager";
 
+export const canMutateInventory = (role: StaffRole): boolean =>
+  role === "owner" || role === "manager" || role === "fulfillment";
+
 export const canAccessCustomerDirectory = (role: StaffRole): boolean =>
   role === "owner" || role === "manager" || role === "marketing";
 

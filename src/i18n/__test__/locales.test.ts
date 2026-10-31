@@ -2,6 +2,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 
+import { INVENTORY_REASONS } from "@/db/schema";
 import { NAV_SECTIONS, STAFF_ROLES } from "@/features/shell/nav";
 
 type Bundle = Record<string, unknown>;
@@ -79,5 +80,19 @@ describe("i18n locale bundles", () => {
       expect(typeof lookup(en, `role.${role}`)).toBe("string");
       expect(typeof lookup(vi, `role.${role}`)).toBe("string");
     }
+  });
+
+  it("enforces bidirectional 100% parity between INVENTORY_REASONS enum and inventory_reasons i18n keys", () => {
+    const enReasons = Object.keys(
+      en["inventory_reasons"] as Record<string, string>,
+    ).sort();
+    const viReasons = Object.keys(
+      vi["inventory_reasons"] as Record<string, string>,
+    ).sort();
+    const schemaReasons = [...INVENTORY_REASONS].sort();
+
+    // Two-way exact match: no missing, no extra keys
+    expect(enReasons).toEqual(schemaReasons);
+    expect(viReasons).toEqual(schemaReasons);
   });
 });

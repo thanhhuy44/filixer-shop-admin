@@ -43,6 +43,13 @@
       "when": 1793364532772,
       "tag": "0005_dizzy_iron_lad",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1793465834318,
+      "tag": "0006_silent_puff_adder",
+      "breakpoints": true
     }
   ]
 }

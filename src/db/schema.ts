@@ -1,6 +1,7 @@
 import { relations, sql } from "drizzle-orm";
 import {
   boolean,
+  check,
   index,
   integer,
   numeric,
@@ -402,6 +403,8 @@ export const productVariantsRelations = relations(
       references: [products.id],
     }),
     media: many(productMedia),
+    inventoryLevels: many(inventoryLevels),
+    adjustments: many(inventoryAdjustments),
   }),
 );
 
@@ -530,3 +533,150 @@ export type CollectionRule = typeof collectionRules.$inferSelect;
 export type NewCollectionRule = typeof collectionRules.$inferInsert;
 export type CollectionProduct = typeof collectionProducts.$inferSelect;
 export type NewCollectionProduct = typeof collectionProducts.$inferInsert;
+
+export const INVENTORY_REASONS = [
+  "received",
+  "damaged",
+  "inventory_count",
+  "fulfillment",
+  "correction",
+  "transfer",
+] as const;
+export type InventoryReason = (typeof INVENTORY_REASONS)[number];
+
+export const inventoryAdjustmentReasonEnum = pgEnum(
+  "inventory_adjustment_reason",
+  INVENTORY_REASONS,
+);
+
+export const locations = pgTable(
+  "locations",
+  {
+    id: uuid("id")
+      .default(sql`pg_catalog.gen_random_uuid()`)
+      .primaryKey(),
+    name: text("name").notNull(),
+    addressLine1: text("address_line1"),
+    addressLine2: text("address_line2"),
+    city: text("city"),
+    country: text("country").default("VN").notNull(),
+    isActive: boolean("is_active").default(true).notNull(),
+    isFulfillmentOrigin: boolean("is_fulfillment_origin")
+      .default(true)
+      .notNull(),
+    createdAt: timestamp("created_at").defaultNow().notNull(),
+    updatedAt: timestamp("updated_at")
+      .defaultNow()
+      .$onUpdate(() => new Date())
+      .notNull(),
+  },
+  (table) => [index("locations_is_active_idx").on(table.isActive)],
+);
+
+export const inventoryLevels = pgTable(
+  "inventory_levels",
+  {
+    id: uuid("id")
+      .default(sql`pg_catalog.gen_random_uuid()`)
+      .primaryKey(),
+    variantId: uuid("variant_id")
+      .notNull()
+      .references(() => productVariants.id, { onDelete: "cascade" }),
+    locationId: uuid("location_id")
+      .notNull()
+      .references(() => locations.id, { onDelete: "restrict" }),
+    quantity: integer("quantity").default(0).notNull(),
+    updatedAt: timestamp("updated_at")
+      .defaultNow()
+      .$onUpdate(() => new Date())
+      .notNull(),
+  },
+  (table) => [
+    unique("inventory_levels_variant_id_location_id_unique").on(
+      table.variantId,
+      table.locationId,
+    ),
+    check(
+      "inventory_levels_quantity_non_negative",
+      sql`${table.quantity} >= 0`,
+    ),
+    index("inventory_levels_variant_id_idx").on(table.variantId),
+    index("inventory_levels_location_id_idx").on(table.locationId),
+  ],
+);
+
+export const inventoryAdjustments = pgTable(
+  "inventory_adjustments",
+  {
+    id: uuid("id")
+      .default(sql`pg_catalog.gen_random_uuid()`)
+      .primaryKey(),
+    variantId: uuid("variant_id")
+      .notNull()
+      .references(() => productVariants.id, { onDelete: "cascade" }),
+    locationId: uuid("location_id")
+      .notNull()
+      .references(() => locations.id, { onDelete: "restrict" }),
+    staffId: uuid("staff_id").references(() => staffMembers.id, {
+      onDelete: "set null",
+    }),
+    delta: integer("delta").notNull(),
+    reason: inventoryAdjustmentReasonEnum("reason").notNull(),
+    note: text("note"),
+    referenceId: uuid("reference_id"),
+    previousQuantity: integer("previous_quantity").notNull(),
+    newQuantity: integer("new_quantity").notNull(),
+    createdAt: timestamp("created_at").defaultNow().notNull(),
+  },
+  (table) => [
+    check("inventory_adjustments_delta_non_zero", sql`${table.delta} != 0`),
+    index("inventory_adjustments_variant_id_idx").on(table.variantId),
+    index("inventory_adjustments_location_id_idx").on(table.locationId),
+    index("inventory_adjustments_reference_id_idx").on(table.referenceId),
+    index("inventory_adjustments_created_at_idx").on(table.createdAt),
+  ],
+);
+
+export const locationsRelations = relations(locations, ({ many }) => ({
+  inventoryLevels: many(inventoryLevels),
+  adjustments: many(inventoryAdjustments),
+}));
+
+export const inventoryLevelsRelations = relations(
+  inventoryLevels,
+  ({ one }) => ({
+    variant: one(productVariants, {
+      fields: [inventoryLevels.variantId],
+      references: [productVariants.id],
+    }),
+    location: one(locations, {
+      fields: [inventoryLevels.locationId],
+      references: [locations.id],
+    }),
+  }),
+);
+
+export const inventoryAdjustmentsRelations = relations(
+  inventoryAdjustments,
+  ({ one }) => ({
+    variant: one(productVariants, {
+      fields: [inventoryAdjustments.variantId],
+      references: [productVariants.id],
+    }),
+    location: one(locations, {
+      fields: [inventoryAdjustments.locationId],
+      references: [locations.id],
+    }),
+    staff: one(staffMembers, {
+      fields: [inventoryAdjustments.staffId],
+      references: [staffMembers.id],
+    }),
+  }),
+);
+
+export type Location = typeof locations.$inferSelect;
+export type NewLocation = typeof locations.$inferInsert;
+export type InventoryLevel = typeof inventoryLevels.$inferSelect;
+export type NewInventoryLevel = typeof inventoryLevels.$inferInsert;
+export type InventoryAdjustment = typeof inventoryAdjustments.$inferSelect;
+export type NewInventoryAdjustment = typeof inventoryAdjustments.$inferInsert;
