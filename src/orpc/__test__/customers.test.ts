@@ -82,6 +82,20 @@ describe("Customer Schemas Validation (TASK-5.1)", () => {
     });
     expect(withoutEmail.success).toBe(true);
   });
+
+  it("validates UpdateCustomerInputSchema requires uuid id", () => {
+    const invalidId = UpdateCustomerInputSchema.safeParse({
+      id: "not-a-uuid",
+      firstName: "Updated",
+    });
+    expect(invalidId.success).toBe(false);
+
+    const valid = UpdateCustomerInputSchema.safeParse({
+      id: "70000000-0000-4000-a000-000000000001",
+      firstName: "Updated",
+    });
+    expect(valid.success).toBe(true);
+  });
 });
 
 describe("RBAC Permissions on Customer Procedures (TASK-5.1)", () => {

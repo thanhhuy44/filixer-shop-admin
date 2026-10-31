@@ -1,13 +1,8 @@
 import { ORPCError } from "@orpc/server";
-import { and, asc, count, desc, eq, ilike, or, sql } from "drizzle-orm";
+import { and, count, desc, eq, ilike, or, sql } from "drizzle-orm";
 
 import { db } from "@/db/index.ts";
-import {
-  customerAddresses,
-  customerNotes,
-  customers,
-  user,
-} from "@/db/schema.ts";
+import { customerAddresses, customerNotes, customers } from "@/db/schema.ts";
 import { requireCustomerDirectory } from "@/orpc/procedure.ts";
 import {
   AddCustomerAddressInputSchema,
