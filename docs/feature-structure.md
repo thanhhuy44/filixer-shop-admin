@@ -45,9 +45,15 @@ Rules that make the layout work:
    `bun run ui:gate` → **28 files / 226 tests**, `bunx tsc --noEmit` → 0,
    `bun run e2e` and `bun run e2e:stubbed` → **13 passed** each.
    Tests may be moved, never deleted. A lower count is a rollback.
+   The invariant is measured in a **dedicated worktree checked out at the PR
+   head** — never in the main tree, which sits on `master` and would report on
+   the wrong code (that mistake produced a false "collections has no dirty
+   guard" finding on 2026-10-31).
 3. **One PR per feature**, order small → large: `settings` → `shell` →
-   `collections` → `products` (and `auth` with `settings`).
+   `auth` → `collections` → `products`.
    PRs target the current `nightly/YYYY-MM-DD`, never `master`.
+   **A PR touches at most ~15 files.** Above that, split into a move PR and an
+   extraction PR for the same feature instead of one large diff.
 4. Do not copy file contents from the sample branch.
 5. This document is reviewed before any move PR is opened.
 
@@ -140,13 +146,20 @@ or merges them once the behaviour is frozen.
 
 ## 5. PR plan
 
-| #   | feature       | content                                                                              | invariant check                  |
-| --- | ------------- | ------------------------------------------------------------------------------------ | -------------------------------- |
-| 1   | `settings`    | add `schema.ts`, move nothing                                                        | 35/327, 28/226, tsc 0, e2e 13+13 |
-| 2   | `shell`       | `staff-context.tsx` → `context/index.tsx`                                            | same                             |
-| 3   | `auth`        | `index.tsx` page, `schema.ts`, form stays                                            | same                             |
-| 4   | `collections` | moves + `schema.ts` + `query.ts` + thin route                                        | same                             |
-| 5   | `products`    | moves + `schema.ts` + `query.ts` + `use-unsaved-changes` → `src/hooks/` + thin route | same                             |
+| #   | feature       | content                                                                              | invariant check                        |
+| --- | ------------- | ------------------------------------------------------------------------------------ | -------------------------------------- |
+| 1   | `settings`    | add `schema.ts`, move nothing                                                        | 35/327, 28/226, tsc 0, e2e 13+13       |
+| 2   | `shell`       | `staff-context.tsx` → `context/index.tsx`                                            | same                                   |
+| 3   | `auth`        | `index.tsx` page, `schema.ts`, form stays                                            | same                                   |
+| 4   | `collections` | moves + `schema.ts` + `query.ts` + thin route                                        | same                                   |
+| 5   | `products`    | moves + `schema.ts` + `query.ts` + `use-unsaved-changes` → `src/hooks/` + thin route | same                                   |
+| 6   | `sample`      | `chore`: delete the template's demo feature                                          | **only PR allowed to lower the count** |
+
+`features/sample` goes **last**. Deleting it first would shift the baseline for
+every later PR and make the invariant impossible to compare. Its 3 test files /
+6 tests are part of today's totals, so PR 6 states the new baseline measured on
+its own head (expected around 32 files / 324 tests and 25 / 220 for `ui:gate`,
+but the PR reports the numbers it actually got, not the estimate).
 
 Each PR body states: files moved (old → new), files added, test files renamed,
 and the four gate commands with their real output. If any count drops, the PR is
