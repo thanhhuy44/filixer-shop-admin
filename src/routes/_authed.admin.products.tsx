@@ -7,32 +7,25 @@ import { ProductsPage } from "@/features/products";
 import { toProductRows } from "@/features/products/adapters";
 import { ProductsProvider } from "@/features/products/context";
 import type { StatusFilter } from "@/features/products/model";
-import { PRODUCT_STATUSES } from "@/features/products/model";
-import { orpc } from "@/orpc/client";
+import { productsListQueryOptions } from "@/features/products/query";
+import { productsSearchFrom } from "@/features/products/schema";
 
 /**
  * `/admin/products` — list view backed by `listProducts` (TASK-2.2). Filters are
- * URL state (`?q=`, `?status=`) so the view stays shareable; the query input is
- * derived from them, which keeps the cache key aligned with the URL.
+ * URL state (`?q=`, `?status=`) so the view stays shareable. Thin on purpose:
+ * the URL contract lives in `schema.ts`, the query in `query.ts`.
+ *
+ * `useQuery` stays here rather than moving into `products/context`: sharing the
+ * factory is what keeps the key aligned, and a provider would be a structural
+ * change in a refactor that is not allowed to change behaviour. No `loader`
+ * prefetch yet — that changes *when* data is fetched and needs its own PR.
  */
-
-const isStatusFilter = (value: unknown): value is StatusFilter =>
-  value === "all" ||
-  (typeof value === "string" &&
-    PRODUCT_STATUSES.includes(value as (typeof PRODUCT_STATUSES)[number]));
 
 const Page = (): ReactNode => {
   const search = Route.useSearch();
   const navigate = useNavigate();
 
-  // `retry: false`: a 401/403 will not turn into a 200 on the third attempt,
-  // so the default retries only delay the empty state the user ends up seeing.
-  const list = useQuery({
-    ...orpc.products.listProducts.queryOptions({
-      input: { page: 1, limit: 50, status: search.status, q: search.q },
-    }),
-    retry: false,
-  });
+  const list = useQuery(productsListQueryOptions(search));
 
   const setQuery = (query: string): void => {
     void navigate({
@@ -69,11 +62,6 @@ const Page = (): ReactNode => {
 };
 
 export const Route = createFileRoute("/_authed/admin/products")({
-  validateSearch: (
-    search: Record<string, unknown>,
-  ): { q: string; status: StatusFilter } => ({
-    q: typeof search.q === "string" ? search.q : "",
-    status: isStatusFilter(search.status) ? search.status : "all",
-  }),
+  validateSearch: productsSearchFrom,
   component: Page,
 });
