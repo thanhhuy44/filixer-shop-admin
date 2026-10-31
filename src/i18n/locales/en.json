@@ -392,5 +392,29 @@
     "transfer_save": "Transfer",
     "error_insufficient": "Not enough stock for this change. Adjust the quantity and try again.",
     "error_generic": "The change was refused. Nothing was saved — reload and try again."
+  },
+  "customers": {
+    "title": "Customers",
+    "subtitle": "Manage customer profiles, shipping addresses and care notes.",
+    "search_label": "Search customers",
+    "search_placeholder": "Search by name, email or phone",
+    "tag_label": "Filter by tag",
+    "tag_placeholder": "Tag",
+    "col_name": "Customer",
+    "col_email": "Email",
+    "col_phone": "Phone",
+    "col_city": "City",
+    "col_tags": "Tags",
+    "col_orders": "Orders",
+    "col_spent": "Total spent",
+    "unnamed": "Unnamed customer",
+    "empty_title": "No customers yet",
+    "empty_body": "Customers appear here when they sign up or are added manually.",
+    "no_results_title": "No matching customers",
+    "no_results_body": "Try another search or clear the filters.",
+    "clear_filters": "Clear filters",
+    "total_rows": "Rows",
+    "prev_page": "Previous",
+    "next_page": "Next"
   }
 }

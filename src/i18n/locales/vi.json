@@ -392,5 +392,29 @@
     "transfer_save": "Chuyển kho",
     "error_insufficient": "Không đủ tồn kho cho thay đổi này. Sửa lại số lượng rồi thử tiếp.",
     "error_generic": "Thay đổi bị từ chối. Chưa có gì được lưu — tải lại và thử tiếp."
+  },
+  "customers": {
+    "title": "Khách hàng",
+    "subtitle": "Quản lý hồ sơ khách hàng, địa chỉ giao nhận và dòng thời gian ghi chú chăm sóc khách hàng.",
+    "search_label": "Tìm khách hàng",
+    "search_placeholder": "Tìm theo tên, email hoặc số điện thoại",
+    "tag_label": "Lọc theo nhãn",
+    "tag_placeholder": "Nhãn",
+    "col_name": "Khách hàng",
+    "col_email": "Email",
+    "col_phone": "Số điện thoại",
+    "col_city": "Thành phố",
+    "col_tags": "Nhãn",
+    "col_orders": "Số đơn",
+    "col_spent": "Tổng chi tiêu",
+    "unnamed": "Khách chưa đặt tên",
+    "empty_title": "Chưa có khách hàng nào",
+    "empty_body": "Khách hàng sẽ xuất hiện ở đây khi họ tạo tài khoản hoặc được thêm thủ công.",
+    "no_results_title": "Không tìm thấy khách hàng phù hợp",
+    "no_results_body": "Thử từ khoá khác hoặc xoá bộ lọc.",
+    "clear_filters": "Xoá bộ lọc",
+    "total_rows": "Tổng số dòng",
+    "prev_page": "Trước",
+    "next_page": "Sau"
   }
 }
