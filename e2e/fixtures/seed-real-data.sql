@@ -1,0 +1,51 @@
+-- Minimal dataset for e2e/real-data.spec.ts.
+--
+-- Prerequisite: migrations 0000..0005 applied, and one staff user created via
+-- `POST /api/auth/sign-up/email` (better-auth owns the password hash):
+--   email qc-review@filixer.test / password QcReview-2026!
+--
+-- Then:
+--   psql "$DATABASE_URL" -f e2e/fixtures/seed-real-data.sql
+--
+-- The ids are fixed so the spec can deep-link into the smart collection.
+
+INSERT INTO stores (name, currency, locale, timezone)
+VALUES ('Filixer Test Store', 'VND', 'vi-VN', 'Asia/Ho_Chi_Minh')
+ON CONFLICT DO NOTHING;
+
+INSERT INTO staff_members (user_id, store_id, role, status)
+SELECT u.id, s.id, 'owner', 'active'
+FROM "user" u, stores s
+WHERE u.email = 'qc-review@filixer.test'
+  AND s.name = 'Filixer Test Store'
+ON CONFLICT DO NOTHING;
+
+INSERT INTO products (id, title, slug, status, tags, vendor) VALUES
+ ('50000000-0000-4000-a000-000000000501','Áo thun Cotton','ao-thun-cotton','active','{cotton,sale}','Filixer'),
+ ('50000000-0000-4000-a000-000000000502','Quần Jean Slim','quan-jean-slim','active','{denim}','Filixer'),
+ ('50000000-0000-4000-a000-000000000503','Áo khoác Gió','ao-khoac-gio','active','{outerwear}','Filixer'),
+ ('50000000-0000-4000-a000-000000000504','Mũ Beanie','mu-beanie','active','{accessory}','Filixer')
+ON CONFLICT (id) DO NOTHING;
+
+INSERT INTO product_variants (product_id, title, sku, price) VALUES
+ ('50000000-0000-4000-a000-000000000501','S','AT-001-S',550000),
+ ('50000000-0000-4000-a000-000000000501','M','AT-001-M',620000),
+ ('50000000-0000-4000-a000-000000000502','30','QJ-002-30',720000),
+ ('50000000-0000-4000-a000-000000000503','L','AK-101-L',890000),
+ ('50000000-0000-4000-a000-000000000504','Free','MB-103-F',180000)
+ON CONFLICT DO NOTHING;
+
+INSERT INTO collections (id, title, slug, description, type, rules_match_policy, is_published) VALUES
+ ('50000000-0000-4000-a000-000000000601','Hàng mới về','hang-moi-ve','Sản phẩm mới trong 30 ngày, giá từ 500.000đ.','smart','all',true),
+ ('50000000-0000-4000-a000-000000000602','Bộ sưu tập Thu Đông','bo-suu-tap-thu-dong','Tuyển chọn thủ công cho mùa Thu Đông.','manual','all',true)
+ON CONFLICT (id) DO NOTHING;
+
+INSERT INTO collection_rules (collection_id, "column", relation, condition) VALUES
+ ('50000000-0000-4000-a000-000000000601','price','greater_than','500000')
+ON CONFLICT DO NOTHING;
+
+INSERT INTO collection_products (collection_id, product_id, position) VALUES
+ ('50000000-0000-4000-a000-000000000602','50000000-0000-4000-a000-000000000502',0),
+ ('50000000-0000-4000-a000-000000000602','50000000-0000-4000-a000-000000000503',1),
+ ('50000000-0000-4000-a000-000000000602','50000000-0000-4000-a000-000000000504',2)
+ON CONFLICT DO NOTHING;
