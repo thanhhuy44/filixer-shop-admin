@@ -8,7 +8,7 @@ describe("customerSearchFrom", () => {
       q: "",
       tag: "",
       page: 1,
-      pageSize: 20,
+      pageSize: 50,
     });
   });
 
@@ -36,6 +36,6 @@ describe("customerSearchFrom", () => {
     expect(search.q).toBe("");
     expect(search.tag).toBe("");
     expect(search.page).toBe(1);
-    expect(search.pageSize).toBe(20);
+    expect(search.pageSize).toBe(50);
   });
 });
