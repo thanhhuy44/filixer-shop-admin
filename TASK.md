@@ -3,8 +3,8 @@
 > **Repository & Branch Strategy**:
 >
 > - **Remote**: `origin` -> `https://github.com/thanhhuy44/filixer-shop-admin` (private)
-> - **Default Branch**: `master` (production / release branch; currently at `ab34aa5`)
-> - **Current Working Baseline**: `nightly/2026-10-30` @ `ce07c93` (PR #1 through PR #49 merged into nightly; `bun run verify` passing 35 files / 327 tests; `bun run ui:gate` passing 28 files / 226 tests; `bun run e2e` 13 passed, `bun run e2e:stubbed` 13 passed, phase-3 fixture tests 5 passed; `master` currently at `ab34aa5`)
+> - **Default Branch**: `master` (production / release branch; currently at `a465283`)
+> - **Current Working Baseline**: `nightly/2026-10-31` @ `fb2858c` (PR #52 through PR #66 merged into nightly; `bun run verify` passing 33 files / 327 tests; `bun run ui:gate` passing 25 files / 223 tests; `bun run e2e` 13 passed + 7 skipped, `bun run e2e:stubbed` 13 passed + 7 skipped; `master` currently at `a465283`)
 > - **Branch Flow**: Feature / Chore branch (`feature/<phase>-<task-id>` or `chore/<name>`) -> PR targeting `nightly/YYYY-MM-DD` evening session branch. Only Chief merges PRs. Master receives merges the following day after user self-testing.
 > - **Pre-push Gate**: `bun run verify` is enforced by git hook before pushing.
 >
@@ -590,13 +590,65 @@
     - `e2e/screenshots/phase-3/collections-real-error-state.png` (57,864 B)
   - Gate: `bunx tsc --noEmit` (Exit 0), `bun run verify` (Exit 0, 35 files / 327 tests passed), `bun run ui:gate` (Exit 0, 28 files / 226 tests passed), `bun run e2e` (Exit 0, 13 passed), `bun run e2e:stubbed` (Exit 0, 13 passed), phase-3 fixture tests (5 passed across owner and marketing).
 
-### Phase 3 Technical Debts & Deferred Backlog:
+### Technical Debts & Deferred Backlog Registry (Post-Phase 3 Refactor):
 
-1. Ảnh đại diện collection mới là ô URL (presign `scope: "collection"` đã có ở server nhưng chưa nối dropzone component).
-2. Chưa có kéo-thả reorder sản phẩm trong danh sách manual collection.
-3. Chưa có UI phân trang cho danh sách sản phẩm khớp của smart collection trong màn editor.
-4. Wiring editor mới được phủ bằng fixture screenshot + `tsc` typecheck chứ chưa có kịch bản E2E kiểm thử mutation mặc định.
-5. GIN index trên `products.tags` và tối ưu hoá câu truy vấn tag rule được hoãn lại đến Phase 11 (Hardening & Performance).
+1. **Category Filter Query Binding**: `ListProductsInputSchema` chưa có trường `category` và câu truy vấn SQL chưa có điều kiện lọc theo category (cần Backend bổ sung vào Zod input schema + procedure trước khi Frontend bind URL param `?category=`). Hiện tại Select category ở `src/features/products/filter.tsx` đã được chuyển sang controlled component với giá trị rỗng mặc định để triệt tiêu cảnh báo Base UI và tránh nhãn hiển thị sai lệch.
+2. **Collection Featured Image Dropzone Seam**: Ảnh đại diện collection ở `src/features/collections/editor-form.tsx` hiện là ô nhập URL thuần (procedure presigned POST S3 với `scope: "collection"` đã sẵn sàng ở server nhưng chưa nối dropzone component ở client).
+3. **Manual Collection Reordering**: Chưa có thao tác kéo-thả sắp xếp vị trí (`position`) sản phẩm trực tiếp trong danh sách manual collection.
+4. **Smart Collection Matching Products Pagination**: Chưa có UI phân trang cho danh sách sản phẩm khớp điều kiện của smart collection trong màn editor (hiện tại hiển thị đếm số lượng qua `previewCollectionRule`).
+5. **Database GIN Index trên `products.tags`**: Chưa đánh GIN index trên cột `tags` của bảng `products` để tối ưu câu truy vấn tag rule của smart collections (hoãn lại đến Phase 11 Hardening & Performance).
+6. **Loader SSR Prefetch Strategy**: Chưa cấu hình `loader` prefetch qua `queryClient.ensureQueryData` trong các route mỏng (hiện tại các route fetch lúc mount client-side qua `useQuery`, prefetch lúc SSR cần kịch bản E2E kiểm chứng hydration riêng để tránh thay đổi hành vi ngoài ý muốn).
+
+---
+
+## Session 2026-10-31: Codebase Consolidation & Feature Architecture Refactor [COMPLETED 2026-10-31]
+
+> Refactor sprint executed on `nightly/2026-10-31` to consolidate architecture across all modules before Phase 4. Zero logic/behavioral regressions: 15 PRs (#52 through #66), all rename operations verified bit-identical via `rename-audit`, and real-data browser screenshots verified byte-identical.
+
+### [x] TASK-REFACTOR-1: Settings & Shell Architecture Alignment [COMPLETED 2026-10-31]
+
+- **Deliverables**:
+  - PR #52 (`15b00fc`): Authored canonical feature structure specification (`docs/feature-structure.md`).
+  - PR #53 (`38efc59`): Extracted `inviteStaffSchema` and `InviteStaffInput` into `src/features/settings/schema.ts`.
+  - PR #54 (`8768834`): Reorganized staff context into `src/features/shell/context/index.tsx`.
+- **Gate**: `bun run verify` (Exit 0, 36 files / 332 tests passed), `bun run ui:gate` (Exit 0, 28 files / 228 tests passed).
+
+### [x] TASK-REFACTOR-2: RPC Context Headers & Auth Native Submit Fixes [COMPLETED 2026-10-31]
+
+- **Deliverables**:
+  - PR #55 (`4b1fa6e`): Forwarded incoming request headers and cookies into oRPC context handler in `src/routes/api.rpc.$.ts`, resolving 401 Unauthorized errors on authenticated procedure calls.
+  - PR #56 (`a9b08e9`): Fixed native HTML form GET submission during pre-hydration phase on `SignInForm`.
+- **Gate**: `bun run verify` (Exit 0, 36 files / 332 tests passed), `bun run ui:gate` (Exit 0, 28 files / 228 tests passed).
+
+### [x] TASK-REFACTOR-3: Collections Feature Consolidation [COMPLETED 2026-10-31]
+
+- **Deliverables**:
+  - PR #57 (`659a095`): Relocated page views to feature root (`filter.tsx`, `list.tsx`, `rule-builder.tsx`, `product-picker.tsx`, `editor-form.tsx`). Verified via `rename-audit` (6/6 renames bit-identical, 0 lines outside imports modified).
+  - PR #59 (`a15fcbd`): Extracted `collectionsSearchFrom` into `schema.ts`, `collectionsListQueryOptions` into `query.ts`, and converted `src/routes/_authed.admin.collections.tsx` to thin route.
+- **Gate**: `bun run verify` (Exit 0, 36 files / 332 tests passed), `bun run ui:gate` (Exit 0, 28 files / 228 tests passed). 4 real-data screenshots byte-identical.
+
+### [x] TASK-REFACTOR-4: Products Feature Consolidation & Select Fix [COMPLETED 2026-10-31]
+
+- **Deliverables**:
+  - PR #60 (`c63c61f`): Relocated product page views to feature root (`list.tsx`, `filter.tsx`, `batch-actions.tsx`, `editor.tsx`), elevated `use-unsaved-changes.ts` to `src/hooks/`. Verified via `rename-audit` (5/5 renames bit-identical).
+  - PR #62 (`45ce6fc`): Extracted `productsSearchFrom` into `schema.ts`, `productsListQueryOptions` into `query.ts`, and eliminated raw `orpc` imports from product route.
+  - PR #64 (`534210d`): Converted category select in `src/features/products/filter.tsx` to controlled component with empty default value, eliminating Base UI console warning and preventing misleading filter labels. Added unit test.
+- **Gate**: `bun run verify` (Exit 0, 36 files / 333 tests passed), `bun run ui:gate` (Exit 0, 28 files / 229 tests passed).
+
+### [x] TASK-REFACTOR-5: Auth Module Consolidation [COMPLETED 2026-10-31]
+
+- **Deliverables**:
+  - PR #63 (`43dcaef`): Extracted `signInSchema` and `SignInValues` into `src/features/auth/schema.ts`.
+  - PR #65 (`fb2145c`): Replaced `components/sign-in-page.tsx` and export-only barrel `index.ts` with canonical feature root `src/features/auth/index.tsx`.
+- **Gate**: `bun run verify` (Exit 0, 36 files / 332 tests passed), `bun run ui:gate` (Exit 0, 28 files / 228 tests passed).
+
+### [x] TASK-REFACTOR-6: Test Harness Hardening & Sample Cleanup [COMPLETED 2026-10-31]
+
+- **Deliverables**:
+  - PR #58 (`eb62282`): Added opt-in Playwright E2E suites for real database testing (`e2e/real-data.spec.ts`) and backend error state assertions (`e2e/backend-error.spec.ts`) without requiring live DB for default test runs.
+  - PR #61 (`38f8483`): Hardened E2E test fixture seeder with `WHERE NOT EXISTS` on `collection_rules` to ensure strict execution idempotency.
+  - PR #66 (`fb2858c`): Completely removed dead template feature `src/features/sample/` (4 components + 3 test files), cleanly reducing baseline test suite count by 6 tests.
+- **Gate**: `bun run verify` (Exit 0, 33 files / 327 tests passed), `bun run ui:gate` (Exit 0, 25 files / 223 tests passed), `bun run e2e` (Exit 0, 13 passed + 7 skipped).
 
 ---
 
