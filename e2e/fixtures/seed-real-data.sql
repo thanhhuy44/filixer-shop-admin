@@ -89,3 +89,39 @@ FROM (VALUES ('AT-001-S', 'Kho HCM', 62), ('AT-001-S', 'Kho Hà Nội', 3),
 JOIN product_variants v ON v.sku = seeded.sku
 JOIN locations l ON l.name = seeded.location_name
 ON CONFLICT (variant_id, location_id) DO NOTHING;
+
+-- ---------------------------------------------------------------------------
+-- Phase 5 (customers). Three directory rows so e2e/customers.spec.ts can assert
+-- shapes the screen has to handle: a four-tag customer (preview + "+2" badge), a
+-- single-tag customer in another city, and a bare record with no email, no phone
+-- and no address (the em dash columns).
+--
+-- `customers` has no unique constraint on `email` (it is a partial unique index
+-- on `lower(email)`), so the guard is explicit; `customer_addresses` has a
+-- partial unique on the default row per customer, which is why the default
+-- address is inserted with a guard of its own.
+-- ---------------------------------------------------------------------------
+INSERT INTO customers (id, first_name, last_name, email, phone, tags)
+SELECT seeded.id::uuid, seeded.first_name, seeded.last_name, seeded.email,
+       seeded.phone, seeded.tags
+FROM (VALUES
+  ('70000000-0000-4000-a000-000000000701', 'An', 'Phạm',
+   'an.pham@example.test', '0901234567',
+   ARRAY['VIP','wholesale','HCM','loyal']::text[]),
+  ('70000000-0000-4000-a000-000000000702', 'Bảo', 'Lê',
+   'bao.le@example.test', '0902345678', ARRAY['retail']::text[]),
+  ('70000000-0000-4000-a000-000000000703', 'Chi', 'Trần',
+   NULL, NULL, ARRAY[]::text[])
+) AS seeded(id, first_name, last_name, email, phone, tags)
+WHERE NOT EXISTS (SELECT 1 FROM customers c WHERE c.id = seeded.id::uuid);
+
+INSERT INTO customer_addresses (id, customer_id, address_line1, city, is_default)
+SELECT seeded.id::uuid, seeded.customer_id::uuid, seeded.address_line1,
+       seeded.city, true
+FROM (VALUES
+  ('71000000-0000-4000-a000-000000000701', '70000000-0000-4000-a000-000000000701',
+   '12 Nguyễn Huệ', 'HCM'),
+  ('71000000-0000-4000-a000-000000000702', '70000000-0000-4000-a000-000000000702',
+   '45 Hàng Bài', 'Hà Nội')
+) AS seeded(id, customer_id, address_line1, city)
+WHERE NOT EXISTS (SELECT 1 FROM customer_addresses a WHERE a.id = seeded.id::uuid);
