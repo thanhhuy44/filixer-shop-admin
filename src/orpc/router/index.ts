@@ -20,6 +20,15 @@ import {
   updateCustomer,
 } from "./customers.ts";
 import {
+  createDiscount,
+  deleteDiscount,
+  discountsRouter,
+  getDiscount,
+  listDiscounts,
+  updateDiscount,
+  validateCouponCode,
+} from "./discounts.ts";
+import {
   adjustLevel,
   createLocation,
   inventoryRouter,
@@ -51,6 +60,7 @@ export default {
   collections: collectionsRouter,
   inventory: inventoryRouter,
   customers: customersRouter,
+  discounts: discountsRouter,
   listProducts,
   getProduct,
   createProduct,
@@ -80,4 +90,10 @@ export default {
   updateCustomer,
   addCustomerAddress,
   addCustomerNote,
+  listDiscounts,
+  getDiscount,
+  createDiscount,
+  updateDiscount,
+  deleteDiscount,
+  validateCouponCode,
 };
