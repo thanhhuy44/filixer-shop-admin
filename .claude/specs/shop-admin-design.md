@@ -163,10 +163,10 @@ The sidebar operates on a 240px fixed width desktop shell (`lg:w-60`), collapsib
   - **Staff Profile & Session Menu**:
     - Trigger: Avatar (32px circular, high-contrast border) showing user image or two-letter uppercase initials.
     - Dropdown Header: Name (`text-sm font-semibold`), Email (`text-xs text-muted-foreground font-mono`), and Role Badge with semantic color tokens:
-      - `Owner`: Slate / Violet (`bg-slate-900 text-white dark:bg-slate-100 dark:text-slate-900 border-transparent font-semibold`).
-      - `Manager`: Blue (`bg-blue-50 text-blue-700 border-blue-200 dark:bg-blue-950/60 dark:text-blue-300 dark:border-blue-800`).
-      - `Fulfillment`: Amber (`bg-amber-50 text-amber-800 border-amber-200 dark:bg-amber-950/60 dark:text-amber-300 dark:border-amber-800`).
-      - `Marketing`: Emerald (`bg-emerald-50 text-emerald-800 border-emerald-200 dark:bg-emerald-950/60 dark:text-emerald-300 dark:border-emerald-800`).
+      - `Owner`: Slate (`bg-primary text-primary-foreground border-transparent font-semibold`).
+      - `Manager`: Accent (`border-accent/40 bg-accent-soft text-accent`).
+      - `Fulfillment`: Warning (`border-warning/40 bg-warning-soft text-warning`).
+      - `Marketing`: Success (`border-success/40 bg-success-soft text-success`).
     - Menu Items: "Hồ sơ của tôi", "Cài đặt cửa hàng" (chỉ hiện khi có quyền `settings`), Separator, "Đăng xuất" (`text-destructive focus:bg-destructive/10 focus:text-destructive`).
 
 ---
@@ -300,7 +300,7 @@ The sidebar operates on a 240px fixed width desktop shell (`lg:w-60`), collapsib
   - Table of active staff members (40px standard row height):
     - Col 1: Avatar + Tên + Email (`font-mono text-xs text-muted-foreground`).
     - Col 2: Role Badge (`Owner`: Slate, `Manager`: Blue, `Fulfillment`: Amber, `Marketing`: Emerald).
-    - Col 3: Status Badge (`Active`: emerald badge `bg-emerald-50 text-emerald-700 border-emerald-200`, `Invited`: amber badge, `Suspended`: slate badge).
+    - Col 3: Status Badge (`Active`: `border-success/40 bg-success-soft text-success`, `Invited`: `border-warning/40 bg-warning-soft text-warning`, `Suspended`: `border-border bg-muted text-muted-foreground`).
     - Col 4: Two-Factor (2FA) status indicator.
     - Col 5: Last active timestamp.
     - Col 6: Thao tác dropdown `...` ("Chỉnh sửa vai trò", "Tạm khoá tài khoản", "Xoá nhân sự" - mở AlertDialog xác nhận 2 bước).
@@ -558,7 +558,7 @@ export const productSearchSchema = z.object({
    - Subtitle: "Mô-đun này đã được định tuyến sẵn và sẽ khả dụng trong phiên bản tiếp theo."
 4. **403 Forbidden View (`_authed.tsx` guard fallback)**:
    - Centered card (`max-w-md w-full mx-auto my-16 p-8 border rounded-lg bg-card text-center shadow-xs`).
-   - Icon: `ShieldAlert` or `Lock` (`size-12 mx-auto text-amber-600 bg-amber-50 dark:bg-amber-950/40 p-2.5 rounded-full border border-amber-200 dark:border-amber-800`).
+   - Icon: `ShieldAlert` or `Lock` (`size-12 mx-auto text-warning bg-warning-soft p-2.5 rounded-full border border-warning/40`).
    - Headline: "Không có quyền truy cập" (`text-lg font-bold tracking-tight text-foreground mt-4`).
    - Explanation: "Tài khoản của bạn thuộc vai trò **{role}** và không có quyền truy cập vào mô-đun này. Vui lòng liên hệ Chủ cửa hàng (Owner) nếu cần cấp thêm quyền."
    - Action: Primary button `<Button asChild variant="default"><Link to="/admin">Quay về Bảng điều khiển</Link></Button>`.
