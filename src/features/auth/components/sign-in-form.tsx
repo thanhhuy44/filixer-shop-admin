@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { useState } from "react";
+import { useState, useSyncExternalStore } from "react";
 import { useForm } from "react-hook-form";
 
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -27,6 +27,25 @@ import { authClient } from "@/lib/auth-client";
  * form itself.
  */
 
+/**
+ * `false` while the markup is still the server-rendered HTML (and during the
+ * hydration pass), `true` once React owns the page.
+ *
+ * The submit control must not accept a click before that: an un-hydrated click
+ * is a *native* submit, which bypasses `onSubmit` entirely. `method="post"` on
+ * the form is the fallback for that race, this flag removes it.
+ */
+const subscribeToNothing = (): (() => void) => () => {};
+const getClientSnapshot = (): boolean => true;
+const getServerSnapshot = (): boolean => false;
+
+const useHydrated = (): boolean =>
+  useSyncExternalStore(
+    subscribeToNothing,
+    getClientSnapshot,
+    getServerSnapshot,
+  );
+
 const signInSchema = z.object({
   email: z.email(),
   password: z.string().min(8).max(128),
@@ -39,6 +58,7 @@ export interface SignInFormProps {
 }
 
 export const SignInForm = ({ t }: SignInFormProps): ReactNode => {
+  const hydrated = useHydrated();
   const [errorKey, setErrorKey] = useState<string | null>(null);
   const navigate = useNavigate();
   const form = useForm<SignInValues>({
@@ -70,7 +90,13 @@ export const SignInForm = ({ t }: SignInFormProps): ReactNode => {
   });
 
   return (
-    <form onSubmit={submit} noValidate>
+    // `method="post"` is load-bearing, not dead markup: if a click still lands
+    // before hydration (disabled button, stale tab, automation), the browser
+    // submits natively, and a GET submit serialises the fields into the URL —
+    // which puts the password in browser history and the access log (measured
+    // on a slow first paint, 2026-10-31). POST keeps it out of the URL; the
+    // disabled state above is what keeps the fallback from being the main path.
+    <form method="post" onSubmit={submit} noValidate>
       <FieldGroup>
         <Field data-invalid={Boolean(form.formState.errors.email)}>
           <FieldLabel htmlFor="sign-in-email">{t("auth.email")}</FieldLabel>
@@ -118,7 +144,7 @@ export const SignInForm = ({ t }: SignInFormProps): ReactNode => {
         <Button
           type="submit"
           className="h-11 w-full"
-          disabled={form.formState.isSubmitting}
+          disabled={!hydrated || form.formState.isSubmitting}
           data-testid="sign-in-submit"
         >
           {form.formState.isSubmitting
