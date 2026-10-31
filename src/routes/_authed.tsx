@@ -11,9 +11,9 @@ import {
 import { AdminShell } from "@/features/shell/components/admin-shell";
 import { BackendErrorCard } from "@/features/shell/components/backend-error-card";
 import { ShellSkeleton } from "@/features/shell/components/shell-skeleton";
+import { StaffProvider } from "@/features/shell/context";
 import { resolveGuardState } from "@/features/shell/guard-state";
 import type { StaffRole } from "@/features/shell/nav";
-import { StaffProvider } from "@/features/shell/staff-context";
 import { readStaffStubRole } from "@/features/shell/staff-stub";
 import { LocaleProvider, useLocale } from "@/i18n/context";
 import { orpc } from "@/orpc/client";

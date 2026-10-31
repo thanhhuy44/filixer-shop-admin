@@ -1,7 +1,7 @@
 import { render, screen } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 
-import { can, StaffProvider, useStaff } from "../staff-context";
+import { can, StaffProvider, useStaff } from "../context";
 
 const Consumer = (): string => {
   const staff = useStaff();

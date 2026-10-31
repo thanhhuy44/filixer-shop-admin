@@ -16,7 +16,7 @@ import {
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
 import { useUnsavedChanges } from "@/features/products/hooks/use-unsaved-changes";
-import { can, useStaff } from "@/features/shell/staff-context";
+import { can, useStaff } from "@/features/shell/context";
 import { useLocale } from "@/i18n/context";
 import { orpc } from "@/orpc/client";
 import type { CollectionDetail } from "@/orpc/schema/collection";
