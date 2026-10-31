@@ -53,24 +53,30 @@ const handler = new OpenAPIHandler(router, {
   ],
 });
 
-async function handle({ request }: { request: Request }) {
+export const handleApiRequest = async ({
+  request,
+}: {
+  request: Request;
+}): Promise<Response> => {
   const { response } = await handler.handle(request, {
     prefix: "/api",
-    context: {},
+    context: {
+      headers: request.headers,
+    },
   });
 
   return response ?? new Response("Not Found", { status: 404 });
-}
+};
 
 export const Route = createFileRoute("/api/$")({
   server: {
     handlers: {
-      HEAD: handle,
-      GET: handle,
-      POST: handle,
-      PUT: handle,
-      PATCH: handle,
-      DELETE: handle,
+      HEAD: handleApiRequest,
+      GET: handleApiRequest,
+      POST: handleApiRequest,
+      PUT: handleApiRequest,
+      PATCH: handleApiRequest,
+      DELETE: handleApiRequest,
     },
   },
 });
