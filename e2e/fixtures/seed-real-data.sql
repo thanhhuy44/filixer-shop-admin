@@ -62,3 +62,30 @@ INSERT INTO collection_products (collection_id, product_id, position) VALUES
  ('50000000-0000-4000-a000-000000000602','50000000-0000-4000-a000-000000000503',1),
  ('50000000-0000-4000-a000-000000000602','50000000-0000-4000-a000-000000000504',2)
 ON CONFLICT DO NOTHING;
+
+-- ---------------------------------------------------------------------------
+-- Phase 4 (inventory). Two locations and four stock rows so e2e/inventory.spec.ts
+-- can assert a fixed grid: two variants x two locations, one of them low.
+--
+-- `locations` has no unique constraint on `name` for the same reason `stores`
+-- does not, so the guard is explicit again. `inventory_levels` DOES have
+-- `unique(variant_id, location_id)`, so there `ON CONFLICT DO NOTHING` is
+-- correct — but it must still be idempotent, because the seed is run twice in
+-- CI to prove exactly that.
+-- ---------------------------------------------------------------------------
+INSERT INTO locations (name, city, country, is_active, is_fulfillment_origin)
+SELECT 'Kho HCM', 'HCM', 'VN', true, true
+WHERE NOT EXISTS (SELECT 1 FROM locations WHERE name = 'Kho HCM');
+
+INSERT INTO locations (name, city, country, is_active, is_fulfillment_origin)
+SELECT 'Kho Hà Nội', 'Hà Nội', 'VN', true, true
+WHERE NOT EXISTS (SELECT 1 FROM locations WHERE name = 'Kho Hà Nội');
+
+INSERT INTO inventory_levels (variant_id, location_id, quantity)
+SELECT v.id, l.id, seeded.quantity
+FROM (VALUES ('AT-001-S', 'Kho HCM', 62), ('AT-001-S', 'Kho Hà Nội', 3),
+             ('AT-001-M', 'Kho HCM', 16), ('AT-001-M', 'Kho Hà Nội', 54))
+     AS seeded(sku, location_name, quantity)
+JOIN product_variants v ON v.sku = seeded.sku
+JOIN locations l ON l.name = seeded.location_name
+ON CONFLICT (variant_id, location_id) DO NOTHING;
