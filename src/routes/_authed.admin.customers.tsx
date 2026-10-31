@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
+import { useState } from "react";
 
-import { useQuery } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   createFileRoute,
   stripSearchParams,
@@ -8,6 +9,10 @@ import {
 } from "@tanstack/react-router";
 
 import { CustomersPage } from "@/features/customers";
+import type { AddressDraft } from "@/features/customers/components/address-dialog";
+import { AddressDialog } from "@/features/customers/components/address-dialog";
+import { NoteDialog } from "@/features/customers/components/note-dialog";
+import { customerErrorKey, fullNameOf } from "@/features/customers/model";
 import { customersListQueryOptions } from "@/features/customers/query";
 import type { CustomerSearch } from "@/features/customers/schema";
 import {
@@ -16,6 +21,8 @@ import {
 } from "@/features/customers/schema";
 import { BackendErrorCard } from "@/features/shell/components/backend-error-card";
 import { useLocale } from "@/i18n/context";
+import { orpc } from "@/orpc/client";
+import type { CustomerItem } from "@/orpc/schema/customer";
 
 /**
  * `/admin/customers` — Screen 13 (spec §4.13). Thin: URL contract in
@@ -25,14 +32,45 @@ import { useLocale } from "@/i18n/context";
  * city column. `fulfillment` never reaches this route (nav hides it and the
  * server answers FORBIDDEN on all six procedures), so the page does not need a
  * read-only variant of itself.
+ *
+ * The row menu's two dialogs live here: the route owns navigation, the target
+ * customer and the mutations, and closes a dialog only after its write resolves
+ * — the address bug from #85 was a dialog that stayed open after a success.
  */
 
 const Page = (): ReactNode => {
   const search = Route.useSearch();
   const navigate = useNavigate();
+  const queryClient = useQueryClient();
   const { t, locale } = useLocale();
 
+  const [addressTarget, setAddressTarget] = useState<CustomerItem | null>(null);
+  const [noteTarget, setNoteTarget] = useState<CustomerItem | null>(null);
+
   const list = useQuery(customersListQueryOptions(search));
+
+  const invalidateList = (): void => {
+    // Key without `input` is a prefix of every filtered list variant.
+    void queryClient.invalidateQueries({
+      queryKey: orpc.customers.list.key(),
+    });
+  };
+
+  const addAddress = useMutation({
+    ...orpc.customers.addAddress.mutationOptions(),
+    onSuccess: () => {
+      invalidateList();
+      setAddressTarget(null);
+    },
+  });
+
+  const addNote = useMutation({
+    ...orpc.customers.addNote.mutationOptions(),
+    onSuccess: () => {
+      invalidateList();
+      setNoteTarget(null);
+    },
+  });
 
   const setSearch = (patch: Partial<CustomerSearch>): void => {
     void navigate({
@@ -57,25 +95,73 @@ const Page = (): ReactNode => {
   }
 
   return (
-    <CustomersPage
-      search={search}
-      customers={list.data?.items ?? []}
-      locale={locale}
-      total={list.data?.total ?? 0}
-      totalPages={list.data?.totalPages ?? 1}
-      loading={list.isPending}
-      t={t}
-      onSearchChange={(q) => setSearch({ q, page: 1 })}
-      onTagChange={(tag) => setSearch({ tag, page: 1 })}
-      onPageChange={(page) => setSearch({ page })}
-      onClearFilters={() =>
-        setSearch({
-          q: CUSTOMER_SEARCH_DEFAULTS.q,
-          tag: CUSTOMER_SEARCH_DEFAULTS.tag,
-          page: 1,
-        })
-      }
-    />
+    <>
+      <CustomersPage
+        search={search}
+        customers={list.data?.items ?? []}
+        locale={locale}
+        total={list.data?.total ?? 0}
+        totalPages={list.data?.totalPages ?? 1}
+        loading={list.isPending}
+        t={t}
+        onSearchChange={(q) => setSearch({ q, page: 1 })}
+        onTagChange={(tag) => setSearch({ tag, page: 1 })}
+        onPageChange={(page) => setSearch({ page })}
+        onClearFilters={() =>
+          setSearch({
+            q: CUSTOMER_SEARCH_DEFAULTS.q,
+            tag: CUSTOMER_SEARCH_DEFAULTS.tag,
+            page: 1,
+          })
+        }
+        onCreate={() => {
+          void navigate({ to: "/admin/customers/new" });
+        }}
+        onView={(customer) => {
+          void navigate({
+            to: "/admin/customers/$customerId",
+            params: { customerId: customer.id },
+          });
+        }}
+        onAddAddress={(customer) => {
+          addAddress.reset();
+          setAddressTarget(customer);
+        }}
+        onAddNote={(customer) => {
+          addNote.reset();
+          setNoteTarget(customer);
+        }}
+      />
+
+      <AddressDialog
+        // Remount per target and per open, so the form never carries one
+        // customer's draft into another's dialog.
+        key={addressTarget?.id ?? "closed"}
+        open={addressTarget !== null}
+        saving={addAddress.isPending}
+        error={addAddress.error ? t(customerErrorKey(addAddress.error)) : null}
+        t={t}
+        onClose={() => setAddressTarget(null)}
+        onSave={(draft: AddressDraft) => {
+          if (!addressTarget) return;
+          addAddress.mutate({ customerId: addressTarget.id, ...draft });
+        }}
+      />
+
+      <NoteDialog
+        key={noteTarget?.id ?? "closed"}
+        open={noteTarget !== null}
+        customerName={noteTarget ? fullNameOf(noteTarget) : ""}
+        saving={addNote.isPending}
+        error={addNote.error ? t(customerErrorKey(addNote.error)) : null}
+        t={t}
+        onClose={() => setNoteTarget(null)}
+        onSave={(body) => {
+          if (!noteTarget) return;
+          addNote.mutate({ customerId: noteTarget.id, body });
+        }}
+      />
+    </>
   );
 };
 

@@ -1,9 +1,15 @@
 import type { ReactNode } from "react";
 
-import { UsersIcon } from "lucide-react";
+import { MoreHorizontalIcon, UsersIcon } from "lucide-react";
 
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 import {
   Empty,
   EmptyDescription,
@@ -42,6 +48,10 @@ export interface CustomerListProps {
   readonly hasFilters?: boolean;
   readonly t: (key: string) => string;
   readonly onClearFilters?: () => void;
+  /** Row menu (spec §4.13 col 8). The route owns navigation and the dialogs. */
+  readonly onView?: (customer: CustomerItem) => void;
+  readonly onAddAddress?: (customer: CustomerItem) => void;
+  readonly onAddNote?: (customer: CustomerItem) => void;
 }
 
 const SKELETON_ROWS = 5;
@@ -53,6 +63,9 @@ export const CustomerList = ({
   hasFilters = false,
   t,
   onClearFilters,
+  onView,
+  onAddAddress,
+  onAddNote,
 }: CustomerListProps): ReactNode => {
   if (loading) {
     return (
@@ -107,6 +120,9 @@ export const CustomerList = ({
           </TableHead>
           <TableHead className="py-0 pr-4 text-right">
             {t("customers.col_spent")}
+          </TableHead>
+          <TableHead className="w-10 py-0">
+            <span className="sr-only">{t("customers.actions_for")}</span>
           </TableHead>
         </TableRow>
       </TableHeader>
@@ -169,6 +185,32 @@ export const CustomerList = ({
               </TableCell>
               <TableCell className="py-0 pr-4 text-right font-mono text-xs font-semibold text-foreground">
                 {formatSpent(customer.totalSpent, locale)}
+              </TableCell>
+              <TableCell className="py-0">
+                <DropdownMenu>
+                  <DropdownMenuTrigger
+                    render={
+                      <Button
+                        variant="ghost"
+                        size="icon"
+                        aria-label={t("customers.actions_for")}
+                      />
+                    }
+                  >
+                    <MoreHorizontalIcon aria-hidden="true" />
+                  </DropdownMenuTrigger>
+                  <DropdownMenuContent align="end" className="w-56">
+                    <DropdownMenuItem onClick={() => onView?.(customer)}>
+                      {t("customers.action_view")}
+                    </DropdownMenuItem>
+                    <DropdownMenuItem onClick={() => onAddAddress?.(customer)}>
+                      {t("customers.action_add_address")}
+                    </DropdownMenuItem>
+                    <DropdownMenuItem onClick={() => onAddNote?.(customer)}>
+                      {t("customers.action_add_note")}
+                    </DropdownMenuItem>
+                  </DropdownMenuContent>
+                </DropdownMenu>
               </TableCell>
             </TableRow>
           );

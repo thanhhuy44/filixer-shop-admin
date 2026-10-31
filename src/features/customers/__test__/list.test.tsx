@@ -1,4 +1,5 @@
 import { render, screen } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 
 import type { CustomerItem } from "@/orpc/schema/customer";
@@ -98,6 +99,34 @@ describe("CustomerList", () => {
     render(<CustomerList customers={[]} locale="vi" t={t} />);
 
     expect(screen.getByText("customers.empty_title")).toBeInTheDocument();
+  });
+
+  it("offers the three row actions from the menu", async () => {
+    const onView = vi.fn();
+    const onAddAddress = vi.fn();
+    const onAddNote = vi.fn();
+    const row = customer();
+
+    render(
+      <CustomerList
+        customers={[row]}
+        locale="vi"
+        t={t}
+        onView={onView}
+        onAddAddress={onAddAddress}
+        onAddNote={onAddNote}
+      />,
+    );
+
+    await userEvent.click(screen.getByLabelText("customers.actions_for"));
+    // Base UI 1.9.0 `Menu.Item` fires `onClick`, not `onSelect` — verified
+    // against `node_modules/@base-ui/react/menu/item/MenuItem.d.ts`.
+    await userEvent.click(
+      await screen.findByText("customers.action_add_address"),
+    );
+
+    expect(onAddAddress).toHaveBeenCalledWith(row);
+    expect(onView).not.toHaveBeenCalled();
   });
 
   it("shows skeletons while loading instead of an empty state", () => {
