@@ -17,6 +17,7 @@ import {
   ForbiddenError,
   MODULE_IDS,
   ROLE_MODULES,
+  ROLE_PERMISSIONS,
   STAFF_ROLES,
 } from "@/orpc/rbac.ts";
 import { me } from "@/orpc/router/staff.ts";
@@ -108,6 +109,10 @@ describe("canonical RBAC model (src/orpc/rbac.ts)", () => {
     expect(canMutateCatalog("manager")).toBe(true);
     expect(canMutateCatalog("fulfillment")).toBe(false);
     expect(canMutateCatalog("marketing")).toBe(false);
+
+    // Marketing permissions: collections:read is granted, collections:write is strictly denied (BRD §Role-to-Module)
+    expect(ROLE_PERMISSIONS.marketing).toContain("collections:read");
+    expect(ROLE_PERMISSIONS.marketing).not.toContain("collections:write");
 
     // Discounts write: owner, manager, marketing
     expect(canMutateDiscounts("owner")).toBe(true);

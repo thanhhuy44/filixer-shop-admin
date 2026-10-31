@@ -139,27 +139,31 @@ The Shop Admin application empowers store operators, inventory clerks, fulfillme
   - Route guard `src/routes/_authed.tsx` enforcing session authentication, inspecting `staff.me.accessibleModules`, and rendering 10 thin route stubs under `/admin/*`.
 - **Gate Criteria**: `bun run verify` exits with code 0 (11 files / 70 tests passed); unit tests for layout, i18n symmetry, and auth guards pass. Passed.
 
-### Phase 2: Catalog Management (Products, Options, Variants, SKUs, Media)
+### Phase 2: Catalog Management (Products, Options, Variants, SKUs, Media) [COMPLETED 2026-10-29]
 
 - **Objective**: Implement comprehensive product catalog supporting multiple options (e.g. Size, Color), matrix variant generation, barcode/SKU tracking, pricing, and media asset associations.
+- **Status**: **DONE (2026-10-29)**. Merged to `master` via PR #40 as `ab34aa5`.
 - **Prerequisites**: Phase 1 completed.
 - **Deliverables**:
   - Drizzle tables: `products`, `product_options`, `product_option_values`, `product_variants`, `product_media`.
-  - oRPC procedures: `listProducts`, `getProduct`, `createProduct`, `updateProduct`, `deleteProduct`, `generateVariantsMatrix`.
-  - Feature UI: `src/features/products/` with TanStack Table list, URL-based filtering, multi-step create/edit product form, variant matrix generator.
-  - Unit tests in `src/features/products/__test__/`.
-- **Gate Criteria**: `bun run verify` exits with code 0; variant permutation logic passes all edge cases.
+  - Forward-only migration `drizzle/0004_safe_titania.sql` enforcing case-insensitive unique index `lower("sku")` across coexisting variants while permitting SKU edits (releasing previous SKU strings).
+  - oRPC procedures: `listProducts`, `getProduct`, `createProduct`, `updateProduct`, `archiveProduct`, `deleteProduct` (drafts only; active/archived rejected with `FORBIDDEN`), `generateVariantCombinations`, and `generateMediaPresignedUrl` (S3 presigned POST with exact policy conditions).
+  - Feature UI: `src/features/products/` with 40px single-line row table, debounced search, status tabs, batch action floating pill, 65/35 two-column product editor, 40px variant matrix table, client-side WebP downscale, accessible drag-and-drop media reorder, and dirty-exit navigation blocker (`useBlocker` + `beforeunload`).
+  - Unit tests in `src/features/products/__test__/` and two-mode Playwright E2E suite (`bun run e2e` and `bun run e2e:stubbed`).
+- **Gate Criteria**: `bun run verify` exits with code 0 (23 files / 187 tests passed); `bun run ui:gate` exits with code 0 (18 files / 126 tests passed); Playwright E2E 13/13 passed per mode. Passed.
 
-### Phase 3: Collections & Categorization
+### Phase 3: Collections & Categorization [COMPLETED 2026-10-30]
 
 - **Objective**: Enable categorization via manual collections and automated/smart rules (e.g., product tag equals "Summer", price greater than 50).
+- **Status**: **DONE (2026-10-30)**. Merged to `nightly/2026-10-30` as `ce07c93`.
 - **Prerequisites**: Phase 2 completed.
 - **Deliverables**:
-  - Drizzle tables: `collections`, `collection_products`, `collection_rules`.
-  - oRPC procedures: `listCollections`, `getCollection`, `createCollection`, `updateCollection`, `deleteCollection`.
-  - Feature UI: `src/features/collections/` supporting manual product pickers and dynamic rule builders.
-  - Unit tests in `src/features/collections/__test__/`.
-- **Gate Criteria**: `bun run verify` exits with code 0.
+  - Drizzle tables: `collections`, `collection_products`, `collection_rules` with forward-only migration `drizzle/0005_dizzy_iron_lad.sql`.
+  - oRPC procedures: `listCollections` (with dynamic `productCount`), `getCollection`, `createCollection`, `updateCollection`, `deleteCollection`, `previewCollectionRule`, `addCollectionProducts`, `removeCollectionProducts`, `reorderCollectionProducts`.
+  - RBAC: Marketing role restricted to Read Only (`collections:read` without `collections:write`), mutations restricted to Owner and Manager.
+  - Feature UI: `src/features/collections/` adhering to flat-route convention (`_authed.admin.collections.tsx`, `_authed.admin.collections_.new.tsx`, `_authed.admin.collections_.$collectionId.tsx`), 40px table row density, design tokens (no raw palette classes), interactive rule builder with live active product preview count, and manual product picker dialog.
+  - Unit tests in `src/features/collections/__test__/` and Playwright visual screenshot suite (`e2e/phase-3-shots.spec.ts`).
+- **Gate Criteria**: `bun run verify` exits with code 0 (35 files / 327 tests passed); `bun run ui:gate` exits with code 0 (28 files / 226 tests passed); Playwright E2E and fixture review suite passed. Passed.
 
 ### Phase 4: Multi-Location Inventory & Stock Adjustments
 

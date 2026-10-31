@@ -315,6 +315,99 @@ The sidebar operates on a 240px fixed width desktop shell (`lg:w-60`), collapsib
   - Multi-location warehouse registry.
   - Add Location dialog (Name, Physical Address, Fulfillment Origin toggle, Default Location flag).
 
+### 4.9 Screen 9: Collection Catalog List (`/admin/collections`)
+
+- **Purpose**: Manage merchandise collections (Manual curation & Smart automated rule-based groups).
+- **Header**:
+  - Title: "Danh mục sản phẩm" (`Collections`).
+  - Subtitle: "Nhóm sản phẩm để tối ưu hoá điều hướng khách hàng và chiến dịch khuyến mãi."
+  - Primary Action: `+ Tạo danh mục` (`+ Create Collection`) button (`/admin/collections/new`).
+    - _RBAC Guard_: Chỉ hiển thị/kích hoạt với vai trò có quyền `collections:write` (`Owner`, `Manager`). Ẩn hoặc disable với `Marketing` (Read Only) và `Fulfillment` (Hidden).
+- **Search & Filter Bar (URL Search Params driven: `?q=&type=&status=`):**
+  - Search Input: Tìm kiếm theo tiêu đề (`title`) hoặc đường dẫn (`slug`).
+  - Collection Type Filter: Tabs hoặc Select (`All` | `Manual` / `Thủ công` | `Smart` / `Tự động`).
+  - Status Filter: `All` | `Published` | `Draft`.
+- **Table Structure (Standard 40px row height: `h-10 py-0`):**
+  - Col 1 (Thumbnail): Ảnh đại diện 32x32px (`rounded-md object-cover bg-muted border border-border/40` hoặc icon `FolderTree` khi chưa có ảnh).
+  - Col 2 (Tiêu đề & Slug):
+    - Tên danh mục: `text-sm font-semibold text-foreground hover:underline`.
+    - Slug: `text-xs text-muted-foreground font-mono` (`/collections/{slug}`).
+  - Col 3 (Loại danh mục):
+    - `Smart`: Badge token chuẩn Accent (`border-accent/40 bg-accent-soft text-accent font-medium text-xs`) kèm icon `Sparkles` 12px.
+    - `Manual`: Badge token chuẩn Muted (`border-border bg-muted text-fg-secondary font-medium text-xs`) kèm icon `Layers` 12px.
+  - Col 4 (Số lượng sản phẩm):
+    - Badge/Text đếm số sản phẩm gán vào danh mục (`font-mono text-xs text-foreground font-medium`, ví dụ `24 sản phẩm`).
+  - Col 5 (Trạng thái phát hành):
+    - `Published`: Badge token Success (`border-success/40 bg-success-soft text-success`).
+    - `Draft`: Badge token Draft (`border-border bg-surface-raised text-fg-secondary`).
+  - Col 6 (Cập nhật lần cuối): Timestamp định dạng ngày giờ (`text-xs text-muted-foreground font-mono`).
+  - Col 7 (Thao tác): Nút `...` (DropdownMenu):
+    - `Chỉnh sửa` -> điều hướng đến `/admin/collections/$collectionId`.
+    - `Xoá danh mục` -> Kích hoạt `AlertDialog` xác nhận 2 bước:
+      - Cảnh báo: "Xoá danh mục {title} sẽ không xoá các sản phẩm bên trong cửa hàng. Thao tác này không thể hoàn tác."
+      - Nút huỷ và nút xác nhận màu đỏ: `Xoá danh mục`.
+- **Empty States**:
+  - Khi chưa có danh mục: Biểu tượng `FolderTree` tinh gọn trong vòng tròn `bg-muted/60`, tiêu đề "Chưa có danh mục nào", dòng phụ "Tạo danh mục để phân loại sản phẩm và áp dụng mã giảm giá.", nút `+ Tạo danh mục đầu tiên`.
+  - Khi không khớp bộ lọc: "Không tìm thấy danh mục phù hợp" kèm nút "Xoá bộ lọc".
+
+### 4.10 Screen 10: Collection Detail & Rule Editor (`/admin/collections/new`, `/admin/collections/:collectionId`)
+
+- **Purpose**: Tạo mới hoặc chỉnh sửa danh mục sản phẩm, cấu hình bộ quy tắc tự động (Smart Rule Engine) hoặc gán sản phẩm thủ công (Manual Picker).
+- **Layout Shell**: 2 cột bất đối xứng (2/3 Cột chính bên trái, 1/3 Sidebar bên phải), tuân thủ chặt chẽ pattern của Product Editor.
+- **Header**:
+  - Breadcrumbs: `Trang chủ > Danh mục > {Tạo danh mục mới | Tên danh mục}`.
+  - Back Button: Mũi tên quay lại `/admin/collections`.
+  - Status Indicator: Badge `Đang hiển thị (Published)` hoặc `Bản nháp (Draft)`.
+- **Cột chính (Trái - 2/3):**
+  - **Card 1: Thông tin chung (General Information)**:
+    - Tiêu đề (`Title`): Ô nhập liệu bắt buộc. Tự động sinh `slug` khi người dùng nhập tiêu đề (nếu slug chưa bị ghi đè thủ công).
+    - Đường dẫn (`Slug`): Input có tiền tố `/collections/`, validate định dạng slug chuẩn (`^[a-z0-9]+(?:-[a-z0-9]+)*$`).
+    - Mô tả (`Description`): `Textarea` tối thiểu 3 dòng, hỗ trợ nhập mô tả danh mục phục vụ SEO và hiển thị trang storefront.
+  - **Card 2: Loại danh mục (Collection Type)**:
+    - Điều khiển `RadioGroup`:
+      1. `Thủ công (Manual)`: "Chọn và thêm từng sản phẩm vào danh mục này theo nhu cầu."
+      2. `Tự động (Smart)`: "Tự động gom các sản phẩm thoả mãn tập quy tắc điều kiện."
+  - **Card 3A (Nếu chọn Tự động - Smart Collection): Bộ dựng quy tắc (Rule Builder Card)**:
+    - **Điều kiện khớp (Match Policy)**:
+      - `RadioGroup` hoặc `Segmented`:
+        - `all`: "Tất cả điều kiện (AND - sản phẩm phải thoả mãn toàn bộ quy tắc)"
+        - `any`: "Bất kỳ điều kiện nào (OR - sản phẩm chỉ cần thoả mãn ít nhất một quy tắc)"
+    - **Danh sách dòng quy tắc (Rule Rows List)**:
+      - Mỗi dòng quy tắc gồm:
+        - `Cột (Field)` Select:
+          - `Tiêu đề sản phẩm` (`title`)
+          - `Giá bán` (`price`)
+          - `Thẻ (Tag)` (`tag`)
+          - `Nhà cung cấp` (`vendor`)
+        - `Toán tử (Relation)` Select:
+          - Nếu `title`: `chứa` (`contains`), `bằng` (`equals`)
+          - Nếu `price`: `lớn hơn` (`greater_than`), `nhỏ hơn` (`less_than`), `bằng` (`equals`)
+          - Nếu `tag`: `bằng` (`equals`)
+          - Nếu `vendor`: `bằng` (`equals`), `chứa` (`contains`)
+        - `Giá trị (Condition)` Input: Text hoặc Number tùy theo trường được chọn.
+        - `Nút xoá dòng` (Icon thùng rác, disable nếu chỉ còn đúng 1 dòng quy tắc).
+      - Action: `+ Thêm điều kiện` (Nút phụ viền nét đứt hoặc outline).
+    - **Thanh xem trước kết quả trực tiếp (Live Match Preview)**:
+      - Callout box nhỏ hiển thị số sản phẩm khớp:
+        - "Ước tính: **{count} sản phẩm đang hoạt động (Active)** khớp với tập quy tắc này." (Gọi procedure `previewCollectionRule`).
+        - Chú thích: Quy tắc chỉ áp dụng cho sản phẩm ở trạng thái Active.
+  - **Card 3B (Nếu chọn Thủ công - Manual Collection): Danh sách sản phẩm được chọn**:
+    - Action bar: `+ Chọn sản phẩm` (Nút kích hoạt `ProductPickerModal`).
+    - Bảng sản phẩm đã chọn (Thumbnail, Tên sản phẩm, Giá, Trạng thái, Thao tác gỡ bỏ `Remove`).
+    - Hỗ trợ sắp xếp vị trí hiển thị sản phẩm (`position`).
+- **Sidebar (Phải - 1/3):**
+  - **Card 1: Trạng thái phát hành (Publishing Status)**:
+    - `Switch` component: Bật / Tắt `is_published`.
+    - Chú thích rõ: "Khi bật, danh mục này sẽ xuất hiện trên thanh điều hướng và bộ lọc của cửa hàng."
+  - **Card 2: Ảnh đại diện danh mục (Featured Image)**:
+    - Khung tải ảnh đơn (Single image dropzone) tương tự Media Manager.
+    - Nút `Thay ảnh` hoặc `Gỡ bỏ`.
+- **Thanh thao tác gắn đáy (Sticky Bottom Form Footer):**
+  - Cố định ở đáy màn hình khi có thay đổi chưa lưu (`dirty state`):
+    `[Có thay đổi chưa lưu] ---------------------- [ Huỷ bỏ ] [ Lưu danh mục ]`
+- **Khu vực thao tác nguy hiểm (Destructive Zone - chỉ khi chỉnh sửa danh mục đã có):**
+  - Nút "Xoá danh mục này" mở `AlertDialog` xác nhận 2 bước để đảm bảo tính an toàn thao tác.
+
 ---
 
 ## 5. Interaction Patterns & Reusable UI Specs

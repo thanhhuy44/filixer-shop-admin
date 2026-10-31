@@ -147,6 +147,7 @@ export const listProducts = staffProcedure
         category: item.productType || "General",
         vendor: item.vendor ?? null,
         productType: item.productType ?? null,
+        tags: item.tags,
         thumbnailUrl,
         updatedAt: item.updatedAt.toISOString(),
         createdAt: item.createdAt.toISOString(),
@@ -200,6 +201,7 @@ export const getProduct = staffProcedure
       description: productRecord.description ?? null,
       vendor: productRecord.vendor ?? null,
       productType: productRecord.productType ?? null,
+      tags: productRecord.tags,
       status: productRecord.status,
       createdAt: productRecord.createdAt.toISOString(),
       updatedAt: productRecord.updatedAt.toISOString(),
@@ -282,6 +284,7 @@ export const createProduct = requireCatalogWrite
             vendor: input.vendor ?? null,
             productType: input.productType ?? null,
             status: input.status,
+            tags: input.tags ?? [],
           })
           .returning();
 
@@ -420,6 +423,7 @@ export const updateProduct = requireCatalogWrite
         if (input.productType !== undefined)
           updateValues.productType = input.productType;
         if (input.status !== undefined) updateValues.status = input.status;
+        if (input.tags !== undefined) updateValues.tags = input.tags;
 
         const updatedList = await tx
           .update(products)
