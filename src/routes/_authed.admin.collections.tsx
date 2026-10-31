@@ -5,10 +5,12 @@ import { createFileRoute, useNavigate } from "@tanstack/react-router";
 
 import { CollectionsPage } from "@/features/collections";
 import { toCollectionRows } from "@/features/collections/adapters";
-import type {
-  CollectionStatusFilter,
-  CollectionTypeFilter,
-} from "@/features/collections/model";
+import {
+  collectionsListQueryKey,
+  collectionsListQueryOptions,
+} from "@/features/collections/query";
+import { collectionsSearchFrom } from "@/features/collections/schema";
+import type { CollectionsSearch } from "@/features/collections/schema";
 import { BackendErrorCard } from "@/features/shell/components/backend-error-card";
 import { can, useStaff } from "@/features/shell/context";
 import { useLocale } from "@/i18n/context";
@@ -16,30 +18,16 @@ import { orpc } from "@/orpc/client";
 
 /**
  * `/admin/collections` — spec §4.9 (Screen 9), backed by `listCollections`
- * (TASK-3.1). Filters are URL state (`?q=`, `?type=`, `?status=`) so the query
- * input is derived from them and the cache key stays aligned with the URL.
+ * (TASK-3.1). Thin on purpose: the URL contract lives in `schema.ts`, the query
+ * options and its key in `query.ts`, the screens in the feature root.
  *
- * `retry: false`: a 401/403 does not become a 200 on the third attempt, so the
- * default retries only delay the correct screen.
+ * `useQuery` stays here rather than moving into `collections/context`: sharing
+ * the factory is what keeps the key aligned, and a provider would be a
+ * structural change in a refactor that is not allowed to change behaviour.
+ * There is deliberately no `loader` prefetch yet — adding one changes when the
+ * data is fetched (SSR instead of client), which needs its own PR and e2e
+ * proof, not a rename.
  */
-
-const COLLECTION_TYPES = ["all", "manual", "smart"] as const;
-const COLLECTION_STATUSES = ["all", "published", "draft"] as const;
-const PAGE_SIZE = 50;
-
-const isTypeFilter = (value: unknown): value is CollectionTypeFilter =>
-  typeof value === "string" &&
-  COLLECTION_TYPES.includes(value as CollectionTypeFilter);
-
-const isStatusFilter = (value: unknown): value is CollectionStatusFilter =>
-  typeof value === "string" &&
-  COLLECTION_STATUSES.includes(value as CollectionStatusFilter);
-
-interface CollectionsSearch {
-  readonly q: string;
-  readonly type: CollectionTypeFilter;
-  readonly status: CollectionStatusFilter;
-}
 
 const Page = (): ReactNode => {
   const search = Route.useSearch();
@@ -48,18 +36,7 @@ const Page = (): ReactNode => {
   const { t } = useLocale();
   const queryClient = useQueryClient();
 
-  const list = useQuery({
-    ...orpc.collections.listCollections.queryOptions({
-      input: {
-        page: 1,
-        limit: PAGE_SIZE,
-        type: search.type,
-        status: search.status,
-        q: search.q,
-      },
-    }),
-    retry: false,
-  });
+  const list = useQuery(collectionsListQueryOptions(search));
 
   const remove = useMutation({
     ...orpc.collections.deleteCollection.mutationOptions(),
@@ -67,15 +44,7 @@ const Page = (): ReactNode => {
       // The current view is the one the user is looking at, so invalidate
       // exactly its key instead of the whole cache.
       void queryClient.invalidateQueries({
-        queryKey: orpc.collections.listCollections.queryKey({
-          input: {
-            page: 1,
-            limit: PAGE_SIZE,
-            type: search.type,
-            status: search.status,
-            q: search.q,
-          },
-        }),
+        queryKey: collectionsListQueryKey(search),
       });
     },
   });
@@ -131,10 +100,6 @@ const Page = (): ReactNode => {
 };
 
 export const Route = createFileRoute("/_authed/admin/collections")({
-  validateSearch: (search: Record<string, unknown>): CollectionsSearch => ({
-    q: typeof search.q === "string" ? search.q : "",
-    type: isTypeFilter(search.type) ? search.type : "all",
-    status: isStatusFilter(search.status) ? search.status : "all",
-  }),
+  validateSearch: collectionsSearchFrom,
   component: Page,
 });
