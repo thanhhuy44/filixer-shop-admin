@@ -59,3 +59,24 @@ export const MANUAL_ADJUSTMENT_REASONS = [
 ] as const;
 
 export type AdjustmentReason = (typeof MANUAL_ADJUSTMENT_REASONS)[number];
+
+/**
+ * Turns a failed inventory mutation into a message key.
+ *
+ * The procedures throw `ORPCError("BAD_REQUEST", { data: { code:
+ * "INSUFFICIENT_STOCK" } })` (src/orpc/router/inventory.ts), so the code lives in
+ * `data.code`, not in `error.message` — a raw Postgres message must never reach
+ * the screen. Two people editing the same row is the everyday way to hit this,
+ * and a Save button that appears to do nothing is the one outcome we cannot ship.
+ */
+export const inventoryErrorKey = (error: unknown): string => {
+  if (typeof error === "object" && error !== null && "data" in error) {
+    const data = (error as { data?: { code?: unknown } }).data;
+
+    if (data?.code === "INSUFFICIENT_STOCK") {
+      return "inventory.error_insufficient";
+    }
+  }
+
+  return "inventory.error_generic";
+};

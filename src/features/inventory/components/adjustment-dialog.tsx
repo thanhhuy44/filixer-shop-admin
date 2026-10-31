@@ -46,6 +46,8 @@ export interface AdjustmentDialogProps {
   readonly role: string;
   readonly t: (key: string) => string;
   readonly saving?: boolean;
+  /** Message shown when the server refused the change; the dialog stays open. */
+  readonly error?: string | null;
   readonly onClose: () => void;
   readonly onSave: (input: {
     readonly delta: number;
@@ -64,6 +66,7 @@ export const AdjustmentDialog = ({
   role,
   t,
   saving = false,
+  error = null,
   onClose,
   onSave,
 }: AdjustmentDialogProps): ReactNode => {
@@ -175,6 +178,16 @@ export const AdjustmentDialog = ({
               className="text-xs text-destructive"
             >
               {t("inventory.adjust_no_change")}
+            </p>
+          ) : null}
+
+          {error ? (
+            <p
+              role="alert"
+              data-testid="adjustment-error"
+              className="text-xs text-destructive"
+            >
+              {error}
             </p>
           ) : null}
 

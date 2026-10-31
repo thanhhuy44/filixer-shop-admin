@@ -4,6 +4,7 @@ import { INVENTORY_REASONS } from "@/db/schema";
 import { LOW_STOCK_THRESHOLD as SERVER_THRESHOLD } from "@/orpc/schema/inventory";
 
 import {
+  inventoryErrorKey,
   LOW_STOCK_THRESHOLD,
   MANUAL_ADJUSTMENT_REASONS,
   stockLevelOf,
@@ -45,5 +46,28 @@ describe("manual adjustment reasons", () => {
     );
 
     expect([...MANUAL_ADJUSTMENT_REASONS].sort()).toEqual([...expected].sort());
+  });
+});
+
+describe("inventoryErrorKey", () => {
+  it("maps the procedure's INSUFFICIENT_STOCK code, which lives in data.code", () => {
+    // src/orpc/router/inventory.ts throws ORPCError("BAD_REQUEST", { data: {
+    // code: "INSUFFICIENT_STOCK" } }); the raw message must never reach the UI.
+    expect(
+      inventoryErrorKey({
+        message: "quantity would go negative",
+        data: { code: "INSUFFICIENT_STOCK" },
+      }),
+    ).toBe("inventory.error_insufficient");
+  });
+
+  it("falls back to a generic message instead of showing a Postgres string", () => {
+    expect(inventoryErrorKey(new Error("23514 check violation"))).toBe(
+      "inventory.error_generic",
+    );
+    expect(inventoryErrorKey({ data: { code: "OTHER" } })).toBe(
+      "inventory.error_generic",
+    );
+    expect(inventoryErrorKey(null)).toBe("inventory.error_generic");
   });
 });

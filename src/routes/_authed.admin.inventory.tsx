@@ -10,6 +10,7 @@ import {
 
 import { InventoryPage } from "@/features/inventory";
 import type { AdjustmentReason } from "@/features/inventory/model";
+import { inventoryErrorKey } from "@/features/inventory/model";
 import {
   inventoryListQueryKey,
   inventoryListQueryOptions,
@@ -159,6 +160,10 @@ const Page = (): ReactNode => {
       onOpenTransfer={setTransferring}
       onCloseAdjust={() => setAdjusting(null)}
       onCloseTransfer={() => setTransferring(null)}
+      adjustError={adjust.error ? t(inventoryErrorKey(adjust.error)) : null}
+      transferError={
+        transfer.error ? t(inventoryErrorKey(transfer.error)) : null
+      }
       onAdjust={saveAdjustment}
       onTransfer={saveTransfer}
       onClearFilters={() =>

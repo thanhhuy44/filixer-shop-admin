@@ -24,13 +24,14 @@ const item: InventoryLevelItem = {
   updatedAt: "2026-11-01T00:00:00.000Z",
 };
 
-const setup = (onSave = vi.fn()) => {
+const setup = (onSave = vi.fn(), error: string | null = null) => {
   render(
     <AdjustmentDialog
       item={item}
       locationName="Quận 1"
       role="owner"
       t={t}
+      error={error}
       onClose={() => {}}
       onSave={onSave}
     />,
@@ -97,6 +98,17 @@ describe("AdjustmentDialog", () => {
       reason: "received",
       note: undefined,
     });
+  });
+
+  it("shows a refused save and stays open so the number can be fixed", async () => {
+    const { amount } = setup(vi.fn(), "inventory.error_insufficient");
+
+    await userEvent.type(amount, "-3");
+
+    expect(screen.getByTestId("adjustment-error")).toHaveTextContent(
+      "inventory.error_insufficient",
+    );
+    expect(screen.getByTestId("adjustment-dialog")).toBeInTheDocument();
   });
 
   it("renders nothing while no row is selected", () => {

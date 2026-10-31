@@ -39,6 +39,8 @@ export interface TransferDialogProps {
   readonly locations: readonly LocationOption[];
   readonly t: (key: string) => string;
   readonly saving?: boolean;
+  /** Message shown when the server refused the change; the dialog stays open. */
+  readonly error?: string | null;
   readonly onClose: () => void;
   readonly onSave: (input: {
     readonly toLocationId: string;
@@ -52,6 +54,7 @@ export const TransferDialog = ({
   locations,
   t,
   saving = false,
+  error = null,
   onClose,
   onSave,
 }: TransferDialogProps): ReactNode => {
@@ -89,6 +92,16 @@ export const TransferDialog = ({
               {t("inventory.transfer_destination")}
             </span>
           </div>
+
+          {error ? (
+            <p
+              role="alert"
+              data-testid="transfer-error"
+              className="text-xs text-destructive"
+            >
+              {error}
+            </p>
+          ) : null}
 
           <Field>
             <FieldLabel htmlFor="transfer-destination">

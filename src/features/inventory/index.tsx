@@ -36,6 +36,8 @@ export interface InventoryPageProps {
   readonly onClearFilters: () => void;
   readonly role: string;
   readonly saving?: boolean;
+  readonly adjustError?: string | null;
+  readonly transferError?: string | null;
   /** Row the adjustment dialog is open for; the route owns this state because
    *  it owns the mutation and must close the dialog on success. */
   readonly adjusting: InventoryLevelItem | null;
@@ -72,6 +74,8 @@ export const InventoryPage = ({
   onClearFilters,
   role,
   saving = false,
+  adjustError = null,
+  transferError = null,
   adjusting,
   transferring,
   onOpenAdjust,
@@ -156,6 +160,7 @@ export const InventoryPage = ({
         }
         t={t}
         saving={saving}
+        error={adjustError}
         onClose={onCloseAdjust}
         onSave={onAdjust}
       />
@@ -165,6 +170,7 @@ export const InventoryPage = ({
         locations={locations}
         t={t}
         saving={saving}
+        error={transferError}
         onClose={onCloseTransfer}
         onSave={onTransfer}
       />

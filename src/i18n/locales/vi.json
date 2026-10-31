@@ -389,6 +389,8 @@
     "transfer_insufficient": "Vượt quá tồn khả dụng tại kho xuất.",
     "transfer_note": "Ghi chú điều chuyển",
     "transfer_note_placeholder": "Mã phiếu vận chuyển nội bộ hoặc lý do",
-    "transfer_save": "Chuyển kho"
+    "transfer_save": "Chuyển kho",
+    "error_insufficient": "Không đủ tồn kho cho thay đổi này. Sửa lại số lượng rồi thử tiếp.",
+    "error_generic": "Thay đổi bị từ chối. Chưa có gì được lưu — tải lại và thử tiếp."
   }
 }

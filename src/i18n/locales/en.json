@@ -389,6 +389,8 @@
     "transfer_insufficient": "More than the available stock at the source.",
     "transfer_note": "Transfer note",
     "transfer_note_placeholder": "Internal transfer slip or reason",
-    "transfer_save": "Transfer"
+    "transfer_save": "Transfer",
+    "error_insufficient": "Not enough stock for this change. Adjust the quantity and try again.",
+    "error_generic": "The change was refused. Nothing was saved — reload and try again."
   }
 }
