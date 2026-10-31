@@ -178,26 +178,30 @@ The Shop Admin application empowers store operators, inventory clerks, fulfillme
   - E2E expansion: Added opt-in real-data and backend-error Playwright test suites (PR #58).
 - **Gate Criteria**: `bun run verify` exits with code 0 (33 files / 327 tests passed); `bun run ui:gate` exits with code 0 (25 files / 223 tests passed); all rename operations verified bit-identical via `rename-audit` tool; zero pixel regressions on real-data screenshots. Passed.
 
-### Phase 4: Multi-Location Inventory & Stock Adjustments
+### Phase 4: Multi-Location Inventory & Stock Adjustments [COMPLETED 2026-10-31]
 
 - **Objective**: Support multi-location stock tracking, atomic transactional stock adjustments with immutable audit reasons, and cross-location stock transfers.
+- **Status**: **DONE (2026-10-31)**. Delivered on `nightly/2026-10-31` via PR #74, #76, #78, #79.
 - **Prerequisites**: Phase 2 completed.
 - **Deliverables**:
-  - Drizzle tables: `locations`, `inventory_levels`, `inventory_adjustments` with forward-only migration `drizzle/0006_*.sql` and `check (quantity >= 0)` constraint.
+  - Drizzle tables: `locations`, `inventory_levels`, `inventory_adjustments` with forward-only migration `drizzle/0006_silent_puff_adder.sql` and `check (quantity >= 0)` constraint.
   - oRPC procedures: `inventory.listLevels`, `inventory.adjustLevel`, `inventory.transferStock`, `inventory.listAdjustments`.
   - Reason enum (6 strict values): `received`, `damaged`, `inventory_count`, `fulfillment`, `correction`, `transfer`.
-  - Feature UI: `src/features/inventory/` adhering to canonical feature layout (`schema.ts`, `query.ts`, `index.tsx`, `list.tsx`, `filter.tsx`, `components/`), 40px table row density, multi-location filter, inline stock adjustment dialog, and cross-location transfer dialog.
-  - Unit tests in `src/features/inventory/__test__/` and concurrency harness verifying zero lost updates during parallel adjustments.
-- **Gate Criteria**: `bun run verify` exits with code 0; stock balances never become negative (`check (quantity >= 0)`).
+  - Feature UI: `src/features/inventory/` adhering to canonical feature layout (`schema.ts`, `query.ts`, `index.tsx`, `list.tsx`, `filter.tsx`, `components/`), 40px table row density, multi-location filter, inline stock adjustment dialog with real-time formula preview, and cross-location transfer dialog.
+  - Concurrency harness on live Postgres proving zero lost updates under 20 concurrent requests and ledger parity.
+- **Gate Criteria**: `bun run verify` exits with code 0 (40 files passed + 1 skipped / 375 passed + 4 skipped); `bun run ui:gate` exits with code 0 (30 files passed + 1 skipped / 251 passed + 4 skipped). Passed.
 
-### Phase 5: Customers & Address Management
+### Phase 5: Customers & Address Management [IN PROGRESS]
 
 - **Objective**: Manage customer directory, address books, purchase history aggregates, customer tags, and notes.
+- **Status**: **IN PROGRESS (2026-10-31)**. TASK-5.1 delivered on `nightly/2026-10-31` via PR #80 as `66c2ffa`.
 - **Prerequisites**: Phase 1 completed.
 - **Deliverables**:
-  - Drizzle tables: `customers`, `customer_addresses`, `customer_notes`.
-  - oRPC procedures: `listCustomers`, `getCustomer`, `createCustomer`, `updateCustomer`.
-  - Feature UI: `src/features/customers/` with customer detail drawer, timeline of orders, and search filters.
+  - Drizzle tables: `customers`, `customer_addresses`, `customer_notes` with migration `drizzle/0007_youthful_tana_nile.sql`.
+  - Partial unique indexes: `customers_email_lower_unique` on `lower(email) WHERE email IS NOT NULL`, and `customer_addresses_customer_id_default_unique` on `customer_id WHERE is_default = true`.
+  - oRPC procedures: `customers.list`, `customers.get`, `customers.create`, `customers.update`, `customers.addAddress`, `customers.addNote`.
+  - RBAC: Guarded by `requireCustomerDirectory` (Owner, Manager, Marketing permitted; Fulfillment strictly rejected with `FORBIDDEN` across all 6 procedures).
+  - Feature UI: `src/features/customers/` with customer detail drawer, timeline of orders, and search filters (TASK-5.2 in progress).
   - Unit tests in `src/features/customers/__test__/`.
 - **Gate Criteria**: `bun run verify` exits with code 0.
 

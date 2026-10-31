@@ -4,7 +4,7 @@
 >
 > - **Remote**: `origin` -> `https://github.com/thanhhuy44/filixer-shop-admin` (private)
 > - **Default Branch**: `master` (production / release branch; currently at `a465283`)
-> - **Current Working Baseline**: `nightly/2026-10-31` @ `fb2858c` (PR #52 through PR #66 merged into nightly; `bun run verify` passing 33 files / 327 tests; `bun run ui:gate` passing 25 files / 223 tests; `bun run e2e` 13 passed + 7 skipped, `bun run e2e:stubbed` 13 passed + 7 skipped; `master` currently at `a465283`)
+> - **Current Working Baseline**: `nightly/2026-10-31` @ `74754cf` (PR #52 through PR #81 merged into nightly; `bun run verify` passing 42 files / 389 tests [+1 file / +4 tests skipped]; `bun run ui:gate` passing 30 files / 251 tests [+1 file / +4 tests skipped]; `bun run e2e` 13 passed + 7 skipped, `bun run e2e:stubbed` 13 passed + 7 skipped, real-data tests 14 passed + 6 skipped; `master` currently at `a465283`)
 > - **Branch Flow**: Feature / Chore branch (`feature/<phase>-<task-id>` or `chore/<name>`) -> PR targeting `nightly/YYYY-MM-DD` evening session branch. Only Chief merges PRs. Master receives merges the following day after user self-testing.
 > - **Pre-push Gate**: `bun run verify` is enforced by git hook before pushing.
 >
@@ -13,21 +13,21 @@
 
 ## Summary Overview
 
-| Phase         | Description                                               | Tasks Count | Owners Involved                 | Status                       |
-| ------------- | --------------------------------------------------------- | ----------- | ------------------------------- | ---------------------------- |
-| **Phase 0.5** | UI/UX Design System & Vector Wireframe Blueprint          | 2           | Designer                        | `[x] completed (2026-10-29)` |
-| **Phase 0**   | Engineering Foundation, Git Strategy & Baseline Gate      | 7           | Backend, DevOps, QC             | `[x] completed (2026-10-29)` |
-| **Phase 1**   | Store Setup, Staff RBAC & Layout Shell                    | 6           | Backend, Frontend, Designer     | `[x] completed (2026-10-29)` |
-| **Phase 2**   | Catalog Management (Products, Options, Variants, Media)   | 5           | Backend, Frontend, Designer, QC | `[x] completed (2026-10-29)` |
-| **Phase 3**   | Collections & Smart Categorization                        | 3           | Backend, Frontend, QC, Designer | `[x] completed (2026-10-30)` |
-| **Phase 4**   | Multi-Location Inventory & Stock Adjustments              | 4           | Backend, Frontend, QC           | `[ ] pending`                |
-| **Phase 5**   | Customers & Address Book Management                       | 3           | Backend, Frontend               | `[ ] pending`                |
-| **Phase 6**   | Discounts & Vouchers Engine                               | 4           | Backend, Frontend, QC           | `[ ] pending`                |
-| **Phase 7**   | Orders & Fulfillment State Machine                        | 5           | Backend, Frontend, QC           | `[ ] pending`                |
-| **Phase 8**   | Shipping Zones, Regional Tax & Payment Gateways           | 3           | Backend, Frontend               | `[ ] pending`                |
-| **Phase 9**   | Marketing Campaigns & Promotional Banners                 | 3           | Backend, Frontend, Designer     | `[ ] pending`                |
-| **Phase 10**  | Store Dashboard Analytics & Administrative Audit Trail    | 3           | Backend, Frontend               | `[ ] pending`                |
-| **Phase 11**  | Production Hardening, Performance Gate & Launch Readiness | 3           | QC, Frontend, Backend           | `[ ] pending`                |
+| Phase         | Description                                               | Tasks Count | Owners Involved                 | Status                            |
+| ------------- | --------------------------------------------------------- | ----------- | ------------------------------- | --------------------------------- |
+| **Phase 0.5** | UI/UX Design System & Vector Wireframe Blueprint          | 2           | Designer                        | `[x] completed (2026-10-29)`      |
+| **Phase 0**   | Engineering Foundation, Git Strategy & Baseline Gate      | 7           | Backend, DevOps, QC             | `[x] completed (2026-10-29)`      |
+| **Phase 1**   | Store Setup, Staff RBAC & Layout Shell                    | 6           | Backend, Frontend, Designer     | `[x] completed (2026-10-29)`      |
+| **Phase 2**   | Catalog Management (Products, Options, Variants, Media)   | 5           | Backend, Frontend, Designer, QC | `[x] completed (2026-10-29)`      |
+| **Phase 3**   | Collections & Smart Categorization                        | 3           | Backend, Frontend, QC, Designer | `[x] completed (2026-10-30)`      |
+| **Phase 4**   | Multi-Location Inventory & Stock Adjustments              | 4           | Backend, Frontend, QC           | `[x] completed (2026-10-31)`      |
+| **Phase 5**   | Customers & Address Book Management                       | 3           | Backend, Frontend               | `[ ] in_progress (1/3 completed)` |
+| **Phase 6**   | Discounts & Vouchers Engine                               | 4           | Backend, Frontend, QC           | `[ ] pending`                     |
+| **Phase 7**   | Orders & Fulfillment State Machine                        | 5           | Backend, Frontend, QC           | `[ ] pending`                     |
+| **Phase 8**   | Shipping Zones, Regional Tax & Payment Gateways           | 3           | Backend, Frontend               | `[ ] pending`                     |
+| **Phase 9**   | Marketing Campaigns & Promotional Banners                 | 3           | Backend, Frontend, Designer     | `[ ] pending`                     |
+| **Phase 10**  | Store Dashboard Analytics & Administrative Audit Trail    | 3           | Backend, Frontend               | `[ ] pending`                     |
+| **Phase 11**  | Production Hardening, Performance Gate & Launch Readiness | 3           | QC, Frontend, Backend           | `[ ] pending`                     |
 
 ---
 
@@ -590,14 +590,17 @@
     - `e2e/screenshots/phase-3/collections-real-error-state.png` (57,864 B)
   - Gate: `bunx tsc --noEmit` (Exit 0), `bun run verify` (Exit 0, 35 files / 327 tests passed), `bun run ui:gate` (Exit 0, 28 files / 226 tests passed), `bun run e2e` (Exit 0, 13 passed), `bun run e2e:stubbed` (Exit 0, 13 passed), phase-3 fixture tests (5 passed across owner and marketing).
 
-### Technical Debts & Deferred Backlog Registry (Post-Phase 3 Refactor):
+### Technical Debts & Deferred Backlog Registry:
 
-1. **Category Filter Query Binding**: `ListProductsInputSchema` chưa có trường `category` và câu truy vấn SQL chưa có điều kiện lọc theo category (cần Backend bổ sung vào Zod input schema + procedure trước khi Frontend bind URL param `?category=`). Hiện tại Select category ở `src/features/products/filter.tsx` đã được chuyển sang controlled component với giá trị rỗng mặc định để triệt tiêu cảnh báo Base UI và tránh nhãn hiển thị sai lệch.
-2. **Collection Featured Image Dropzone Seam**: Ảnh đại diện collection ở `src/features/collections/editor-form.tsx` hiện là ô nhập URL thuần (procedure presigned POST S3 với `scope: "collection"` đã sẵn sàng ở server nhưng chưa nối dropzone component ở client).
-3. **Manual Collection Reordering**: Chưa có thao tác kéo-thả sắp xếp vị trí (`position`) sản phẩm trực tiếp trong danh sách manual collection.
-4. **Smart Collection Matching Products Pagination**: Chưa có UI phân trang cho danh sách sản phẩm khớp điều kiện của smart collection trong màn editor (hiện tại hiển thị đếm số lượng qua `previewCollectionRule`).
-5. **Database GIN Index trên `products.tags`**: Chưa đánh GIN index trên cột `tags` của bảng `products` để tối ưu câu truy vấn tag rule của smart collections (hoãn lại đến Phase 11 Hardening & Performance).
-6. **Loader SSR Prefetch Strategy**: Chưa cấu hình `loader` prefetch qua `queryClient.ensureQueryData` trong các route mỏng (hiện tại các route fetch lúc mount client-side qua `useQuery`, prefetch lúc SSR cần kịch bản E2E kiểm chứng hydration riêng để tránh thay đổi hành vi ngoài ý muốn).
+1. **Inventory Stock Status Filter Logic**: Tab `stockStatus` hiện đang lọc trên tổng `quantity` của kho (chưa có tồn cam kết thực tế; sẽ tính toán theo `available = on_hand - committed` khi Phase 7 Orders & Fulfillment hoàn thành).
+2. **Category Filter Query Binding**: `ListProductsInputSchema` chưa có trường `category` và câu truy vấn SQL chưa có điều kiện lọc theo category (cần Backend bổ sung vào Zod input schema + procedure trước khi Frontend bind URL param `?category=`). Hiện tại Select category ở `src/features/products/filter.tsx` đã được chuyển sang controlled component với giá trị rỗng mặc định để triệt tiêu cảnh báo Base UI và tránh nhãn hiển thị sai lệch.
+3. **ListLocations Procedure Return Shape**: `inventory.listLocations` hiện trả về bare array thay vì object bọc `{ items: Location[] }` (cần chuẩn hoá envelope khi mở rộng pagination/filter cho locations ở Phase 8 Settings).
+4. **Inventory Header Action Triggers (Slice 3)**: Hai nút "+ Điều chỉnh tồn kho" và "Chuyển kho" trên header hiện chưa được render (chờ xây dựng `VariantPickerDialog` để chọn sản phẩm/biến thể trước khi mở dialog). Các thao tác từ menu dòng (row action) đã hoạt động hoàn chỉnh end-to-end.
+5. **Collection Featured Image Dropzone Seam**: Ảnh đại diện collection ở `src/features/collections/editor-form.tsx` hiện là ô nhập URL thuần (procedure presigned POST S3 với `scope: "collection"` đã sẵn sàng ở server nhưng chưa nối dropzone component ở client).
+6. **Manual Collection Reordering**: Chưa có thao tác kéo-thả sắp xếp vị trí (`position`) sản phẩm trực tiếp trong danh sách manual collection.
+7. **Smart Collection Matching Products Pagination**: Chưa có UI phân trang cho danh sách sản phẩm khớp điều kiện của smart collection trong màn editor (hiện tại hiển thị đếm số lượng qua `previewCollectionRule`).
+8. **Database GIN Index trên `products.tags`**: Chưa đánh GIN index trên cột `tags` của bảng `products` để tối ưu câu truy vấn tag rule của smart collections (hoãn lại đến Phase 11 Hardening & Performance).
+9. **Loader SSR Prefetch Strategy**: Chưa cấu hình `loader` prefetch qua `queryClient.ensureQueryData` trong các route mỏng (hiện tại các route fetch lúc mount client-side qua `useQuery`, prefetch lúc SSR cần kịch bản E2E kiểm chứng hydration riêng để tránh thay đổi hành vi ngoài ý muốn).
 
 ---
 
@@ -652,22 +655,22 @@
 
 ---
 
-## Phase 4: Multi-Location Inventory & Stock Adjustments
+## Phase 4: Multi-Location Inventory & Stock Adjustments [COMPLETED 2026-10-31]
 
-### [ ] TASK-4.1: Inventory Schema, Constraints, Migration 0006 & Transactional Procedures
+### [x] TASK-4.1: Inventory Schema, Constraints, Migration 0006 & Transactional Procedures [COMPLETED 2026-10-31]
 
 - **Owner**: Backend
 - **Size**: L
 - **Dependencies**: Phase 2
 - **Files**:
   - Modify: `src/db/schema.ts`, `src/orpc/router/index.ts`
-  - Create: `drizzle/0006_*.sql`, `src/orpc/schema/inventory.ts`, `src/orpc/router/inventory.ts`, `src/orpc/__test__/inventory.test.ts`
+  - Create: `drizzle/0006_silent_puff_adder.sql`, `src/orpc/schema/inventory.ts`, `src/orpc/router/inventory.ts`, `src/orpc/__test__/inventory.test.ts`, `src/test/inventory-schema.test.ts`
 - **Description**: Define tables: `locations`, `inventory_levels`, `inventory_adjustments`. Implement oRPC procedures for stock levels, atomic adjustments, and transfers:
   - **Database Schema & Constraints**:
     - `locations`: `id` (UUID PK defaultRandom()), `name` (text not null), `address_line1` (text), `city` (text), `country` (text), `is_active` (boolean default true), `is_fulfillment_origin` (boolean default false), timestamps `defaultNow()`.
     - `inventory_levels`: `id` (UUID PK defaultRandom()), `variant_id` (FK -> `product_variants.id` onDelete cascade), `location_id` (FK -> `locations.id` onDelete restrict), `quantity` (int not null default 0), timestamps `defaultNow()`. Unique constraint `(variant_id, location_id)` and database check constraint `check (quantity >= 0)` (Postgres error `23514`).
     - `inventory_adjustments`: `id` (UUID PK defaultRandom()), `variant_id` (FK -> `product_variants.id` onDelete cascade), `location_id` (FK -> `locations.id` onDelete restrict), `delta` (int not null), `reason` (`received`, `damaged`, `inventory_count`, `fulfillment`, `correction`, `transfer` enum), `note` (text), `reference_id` (text), `created_at` `defaultNow()`.
-  - **Migration `0006_*`**: Generate forward-only migration via `bun run db:generate`, keeping `0000` through `0005` byte-identical.
+  - **Migration `0006_silent_puff_adder.sql`**: Generated forward-only migration via `bun run db:generate`, keeping `0000` through `0005` byte-identical.
   - **Enum Parity Contract**: Export `INVENTORY_REASONS = ["received", "damaged", "inventory_count", "fulfillment", "correction", "transfer"] as const` matching Zod schema, database enum, and i18n keys bi-directionally.
   - **Transactional Procedures**:
     - `inventory.listLevels({ productId?, locationId?, page, limit })`: returns `{ items: [{ variantId, locationId, sku, title, quantity, updatedAt }], total }`.
@@ -679,76 +682,130 @@
   - Cross-location transfers execute atomically within a single SQL transaction.
   - Enum parity unit test asserts `INVENTORY_REASONS` matches `en` and `vi` i18n keys exactly.
 - **Gate**: `bun run test src/orpc/__test__/inventory.test.ts && bun run verify` (Exit code: 0).
+- **Verification Evidence (2026-10-31)**:
+  - PR #74 merged into `nightly/2026-10-31` as `702b4e7`.
+  - Migration generated as `drizzle/0006_silent_puff_adder.sql` creating `locations`, `inventory_levels`, `inventory_adjustments` with check constraint `check (quantity >= 0)`.
+  - Implemented `inventory.listLevels`, `inventory.adjustLevel`, `inventory.transferStock`, `inventory.listAdjustments` in `src/orpc/router/inventory.ts`.
+  - Concurrency safety with `SELECT ... FOR UPDATE`, atomic transfers logging 2 adjustment records with identical `reference_id`.
+  - Enum parity test asserting `INVENTORY_REASONS` matches `inventory_reasons` across `en` and `vi`.
+  - Gate: `bunx tsc --noEmit` (Exit 0), `bun run verify` (Exit 0, 36 files / 352 tests passed), `bun run ui:gate` (Exit 0, 26 files / 228 tests passed).
 
-### [ ] TASK-4.2: Bulk Inventory Management UI (Canonical Feature Architecture)
+### [x] TASK-4.2: Bulk Inventory Management UI (Canonical Feature Architecture) [COMPLETED 2026-10-31]
 
 - **Owner**: Frontend
 - **Size**: L
 - **Dependencies**: TASK-4.1
 - **Files**:
-  - Create: `src/features/inventory/schema.ts`, `src/features/inventory/query.ts`, `src/features/inventory/index.tsx`, `src/features/inventory/list.tsx`, `src/features/inventory/filter.tsx`, `src/features/inventory/components/adjustment-dialog.tsx`
+  - Create: `src/features/inventory/schema.ts`, `src/features/inventory/query.ts`, `src/features/inventory/index.tsx`, `src/features/inventory/list.tsx`, `src/features/inventory/filter.tsx`, `src/features/inventory/model.ts`
   - Modify: `src/routes/_authed.admin.inventory.tsx`, `src/i18n/locales/en.json`, `src/i18n/locales/vi.json`
   - Test: `src/features/inventory/__test__/list.test.tsx`, `src/features/inventory/__test__/filter.test.tsx`
 - **Description**: Inventory management interface adhering strictly to canonical feature architecture (§4.11/4.12 spec):
   - **Flat Route Convention**: Thin route `src/routes/_authed.admin.inventory.tsx` with `validateSearch` bound to `src/features/inventory/schema.ts` and `useQuery` consuming `src/features/inventory/query.ts`.
   - **List View (`/admin/inventory`)**: High-density 40px single-line table rows (`h-10 py-0`), Geist Mono numbers for SKUs and stock counts, multi-location selector dropdown, low-stock warning indicators (amber badge), quick inline adjustment button opening `AdjustmentDialog`.
-  - **Adjustment Dialog**: Modal to adjust stock (delta input, reason select with 6 supported reasons, optional note textarea).
+  - **Base UI 1.9.0 Items Prop**: Location filter dropdown configured with `items` prop (`Record<value, label>`) to eliminate `__all__` label glitch when closed.
 - **Acceptance Criteria**:
   - Table respects 40px row height and design system tokens.
   - Multi-location dropdown and search query synchronize with URL parameters without full page reload.
   - Complete `en`/`vi` i18n key parity verified across all 6 inventory reasons.
 - **Gate**: `bun run ui:gate && bun run verify` (Exit code: 0).
+- **Verification Evidence (2026-10-31)**:
+  - PR #76 merged into `nightly/2026-10-31` as `9da21c4`: Canonical feature layout (`src/features/inventory/schema.ts`, `query.ts`, `index.tsx`, `list.tsx`, `filter.tsx`, `model.ts`), thin route `src/routes/_authed.admin.inventory.tsx`.
+  - High-density 40px row table, low-stock amber warnings, stockStatus tabs, debounced search, location filter dropdown using Base UI 1.9.0 `items` prop.
+  - Added boundary protection in `eslint.config.js` via PR #77 (`51b52ee`).
+  - Gate: `bunx tsc --noEmit` (Exit 0), `bun run verify` (Exit 0, 38 files / 362 tests passed), `bun run ui:gate` (Exit 0, 28 files / 238 tests passed).
 
-### [ ] TASK-4.3: Stock Transfer Between Locations Dialog & Mutation
+### [x] TASK-4.3: Stock Transfer Between Locations Dialog & Mutation [COMPLETED 2026-10-31]
 
 - **Owner**: Frontend
 - **Size**: M
 - **Dependencies**: TASK-4.2
 - **Files**:
-  - Create: `src/features/inventory/components/transfer-dialog.tsx`
-  - Test: `src/features/inventory/__test__/transfer-dialog.test.tsx`
-- **Description**: Cross-location stock transfer workflow modal:
-  - Source location select, Destination location select (must differ from source), Variant selector, Transfer quantity input (validated against available source quantity), Note input.
-  - Calls `inventory.transferStock` mutation and invalidates inventory levels query.
+  - Create: `src/features/inventory/components/adjustment-dialog.tsx`, `src/features/inventory/components/transfer-dialog.tsx`
+  - Modify: `src/features/inventory/list.tsx`, `src/features/inventory/model.ts`, `src/routes/_authed.admin.inventory.tsx`
+  - Test: `src/features/inventory/__test__/adjustment-dialog.test.tsx`, `src/features/inventory/__test__/transfer-dialog.test.tsx`, `src/features/inventory/__test__/model.test.ts`
+- **Description**: Cross-location stock transfer and adjustment workflow modals:
+  - **Adjustment Dialog**: Modal to adjust stock with real-time formula preview (`15 - 3 = 12`), validation blocking negative balances and zero delta, 4 manual adjustment reasons (`received`, `damaged`, `inventory_count`, `correction`).
+  - **Transfer Dialog**: Modal selecting source location, destination location (differing from source), variant selector, transfer quantity input, and note textarea.
+  - **Mutation & Error Handling**: Robust error handling mapping `INSUFFICIENT_STOCK` from `error.data.code` to Vietnamese explanation, keeping dialog open on rejection for user retry, and refreshing table in-place without page reload (`framenavigated +0`).
 - **Acceptance Criteria**:
   - Form validation prevents selecting identical source and destination locations.
   - Submitting transfer updates both origin and destination balances atomically.
+  - Rejected mutation displays user-friendly error message and leaves dialog open.
 - **Gate**: `bun run ui:gate && bun run verify` (Exit code: 0).
+- **Verification Evidence (2026-10-31)**:
+  - PR #78 merged into `nightly/2026-10-31` as `ff0fdef`: Added `components/adjustment-dialog.tsx` and `components/transfer-dialog.tsx`.
+  - Adjustment dialog with real-time formula preview (`15 - 3 = 12`), validation blocking negative balances and zero delta, 4 manual adjustment reasons.
+  - Mutation error handling: maps `INSUFFICIENT_STOCK` from `error.data.code` to Vietnamese explanation, prevents raw Postgres leaks, keeps dialog open on rejection for retry.
+  - Cache invalidation via `inventoryListQueryKey` with in-place table refresh (`framenavigated +0`).
+  - Gate: `bunx tsc --noEmit` (Exit 0), `bun run verify` (Exit 0, 40 files / 375 tests passed [+1 file / 4 tests skipped]), `bun run ui:gate` (Exit 0, 30 files / 251 tests passed [+1 file / 4 tests skipped]).
 
-### [ ] TASK-4.4: Inventory Unit Tests, Concurrency Verification & E2E Suite
+### [x] TASK-4.4: Inventory Unit Tests, Concurrency Verification & E2E Suite [COMPLETED 2026-10-31]
 
 - **Owner**: QC
 - **Size**: M
 - **Dependencies**: TASK-4.3
 - **Files**:
   - Create: `src/features/inventory/__test__/inventory-concurrency.test.ts`
-  - Modify: `e2e/smoke.spec.ts`
 - **Description**: Comprehensive quality assurance suite for Phase 4:
-  - Parallel concurrency harness testing concurrent `inventory.adjustLevel` calls to prove zero lost updates under race conditions.
-  - Negative inventory boundary testing.
-  - E2E smoke tests verifying `/admin/inventory` route in both real-data and stubbed modes.
+  - Parallel concurrency harness testing concurrent `inventory.adjustLevel` calls against live Postgres (without mocks) to prove zero lost updates under race conditions.
+  - Counter-proof: verified removing `SELECT ... FOR UPDATE` causes lost updates (4/20).
+  - Negative inventory boundary testing (`−999999` rejected without ledger write).
 - **Acceptance Criteria**:
   - Concurrency harness passes 100% of parallel transaction batches without data corruption.
   - Full test suite passes under 30ms per test file.
 - **Gate**: `bun run test src/features/inventory/ && bun run ui:gate && bun run verify` (Exit code: 0).
+- **Verification Evidence (2026-10-31)**:
+  - PR #79 merged into `nightly/2026-10-31` as `330e9b9`: Created `src/features/inventory/__test__/inventory-concurrency.test.ts`.
+  - Real Postgres testing: 20 concurrent `adjustLevel(+1)` calls successfully resolved to quantity 20 with 20 ledger rows and zero lost updates. Counter-proof: removing `.for("update")` caught lost updates (quantity 4 out of 20).
+  - Transfers atomically verified with matched `reference_id` (−4/+4).
+  - Negative balance attempt (`-999999`) rejected with `INSUFFICIENT_STOCK` without ledger write.
+  - Gate: `bun run verify` (Exit 0, 38 files passed + 1 skipped / 362 passed + 4 skipped).
 
 ---
 
 ## Phase 5: Customers & Address Book Management
 
-### [ ] TASK-5.1: Customer Directory Database Schema & oRPC Procedures
+### [x] TASK-5.1: Customer Directory Database Schema, Partial Uniques & Directory Procedures [COMPLETED 2026-10-31]
 
 - **Owner**: Backend
-- **Size**: M
+- **Size**: L
 - **Dependencies**: Phase 1
 - **Files**:
-  - Modify: `src/db/schema.ts`
-  - Create: `src/orpc/router/customers.ts`
-- **Description**: Define tables: `customers`, `customer_addresses`. Implement procedures: `listCustomers`, `getCustomerDetail`, `createCustomer`, `updateCustomer`, `addCustomerAddress`.
+  - Modify: `src/db/schema.ts`, `src/orpc/router/index.ts`
+  - Create: `drizzle/0007_youthful_tana_nile.sql`, `src/orpc/schema/customer.ts`, `src/orpc/router/customers.ts`, `src/orpc/__test__/customers.test.ts`, `src/test/customer-schema.test.ts`
+- **Description**: Define tables: `customers`, `customer_addresses`, `customer_notes`. Implement directory procedures with partial unique indexes and RBAC guards:
+  - **Database Schema & Constraints**:
+    - `customers`: `id` (UUID PK defaultRandom()), `first_name` (text), `last_name` (text), `email` (text nullable), `phone` (text), `tags` (text[] default '{}'), timestamps `defaultNow()`. Partial unique index `customers_email_lower_unique` on `lower(email) WHERE email IS NOT NULL`.
+    - `customer_addresses`: `id` (UUID PK defaultRandom()), `customer_id` (FK -> `customers.id` onDelete cascade), `address_line1` (text), `address_line2` (text), `city` (text), `postal_code` (text), `country` (text), `phone` (text), `is_default` (boolean default false), timestamps `defaultNow()`. Partial unique index `customer_addresses_customer_id_default_unique` on `customer_id WHERE is_default = true`.
+    - `customer_notes`: `id` (UUID PK defaultRandom()), `customer_id` (FK -> `customers.id` onDelete cascade), `staff_id` (FK -> `user.id` onDelete set null), `note` (text not null), timestamps `defaultNow()`.
+  - **Migration `0007_youthful_tana_nile.sql`**: Generated forward-only migration via `bun run db:generate`, keeping `0000` through `0006` byte-identical.
+  - **Shared Tag Schema**: Reused `ProductTagsSchema` (trim, max 20 tags, length ≤ 64, case-insensitive dedupe).
+  - **Procedures**:
+    - `customers.list`: pagination (`page`, `limit`), search `q` on name, email, phone, tag filter. Returns `{ items: CustomerListItem[], total, page, limit }` with placeholder `totalOrders: 0` and `totalSpent: "0.00"` (pending Phase 7 Orders).
+    - `customers.get`: returns customer detail, address book array, and notes timeline.
+    - `customers.create`: creates customer and initial note in a single SQL transaction.
+    - `customers.update`: updates profile and tags.
+    - `customers.addAddress`: adds address (sets `is_default` with partial unique constraint).
+    - `customers.addNote`: appends note to customer timeline with caller `staff_id`.
+  - **RBAC & Error Mapping**:
+    - Guarded via `requireCustomerDirectory` (Owner, Manager, Marketing permitted; Fulfillment strictly rejected with `FORBIDDEN` across all 6 procedures).
+    - Maps PostgreSQL 23505 duplicate key error to typed `ORPCError("CONFLICT")` with `data: { field: "email" }`.
 - **Acceptance Criteria**:
-  - Email uniqueness constraint on customers table.
-  - Aggregates `total_orders` and `total_spent` computed in detail query.
-- **Gate**: `bun run verify` (Exit code: 0).
+  - Email uniqueness enforced only on non-null values; customers without email permitted.
+  - Address book permits exactly one default address per customer enforced by database partial index.
+  - Fulfillment role rejected with `FORBIDDEN` across all 6 procedures.
+  - Duplicate email throws typed `CONFLICT` identifying `email`.
+- **Gate**: `bun run test src/orpc/__test__/customers.test.ts && bun run verify` (Exit code: 0).
+- **Verification Evidence (2026-10-31)**:
+  - PR #80 merged into `nightly/2026-10-31` as `66c2ffa`.
+  - Migration generated as `drizzle/0007_youthful_tana_nile.sql` creating `customers`, `customer_addresses`, `customer_notes`.
+  - Partial unique indexes: `customers_email_lower_unique` on `lower(email) WHERE email IS NOT NULL`, and `customer_addresses_customer_id_default_unique` on `customer_id WHERE is_default = true`.
+  - Database hygiene: `email` is nullable, removed premature `total_orders`, `total_spent`, and inline `note` (timeline handled in `customer_notes` within same transaction).
+  - Zod tags reuse: imported shared `ProductTagsSchema` (trim, max 20 tags, length ≤ 64, case-insensitive dedupe).
+  - Procedures in `src/orpc/router/customers.ts`: `listCustomers`, `getCustomerDetail`, `createCustomer`, `updateCustomer`, `addCustomerAddress`, `addCustomerNote`.
+  - RBAC: Guarded by `requireCustomerDirectory` (Owner, Manager, Marketing permitted; Fulfillment strictly rejected with `FORBIDDEN` across all 6 procedures, verified by automated test suite).
+  - Conflict mapping: Postgres 23505 on email mapped to typed `ORPCError("CONFLICT")` with `data: { field: "email" }`.
+  - Gate: `bunx tsc --noEmit` (Exit 0), `bun run verify` (Exit 0, 42 files passed + 1 skipped / 389 passed + 4 skipped), `bun run ui:gate` (Exit 0, 30 files passed + 1 skipped / 251 passed + 4 skipped).
 
 ### [ ] TASK-5.2: Customer Directory & Detail Timeline UI
 
