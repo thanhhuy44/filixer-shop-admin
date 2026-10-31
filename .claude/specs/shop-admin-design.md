@@ -264,24 +264,52 @@ The sidebar operates on a 240px fixed width desktop shell (`lg:w-60`), collapsib
 - **Customer Card (Sidebar)**:
   - Name, Email, Phone, Shipping Address, Billing Address, Customer Lifetime Value ($3,450,000 ₫ - 8 orders).
 
-### 4.6 Screen 6: Discount & Voucher Editor (`/admin/discounts/new`, `/:id`)
+### 4.6 Screen 6: Discount & Voucher Editor (`/admin/discounts/new`, `/admin/discounts/:discountId`)
 
-- **Top Card**: Voucher Code input with `[Generate Random Code]` button (e.g. `BLACKFRIDAY2026`), Title.
-- **Discount Type Selector**:
-  - Segmented control: `[ Percentage (%) ]` | `[ Fixed Amount (₫) ]` | `[ Free Shipping ]`.
-  - Discount Value input (e.g. `15%` or `50,000 ₫`).
-- **Applies To**:
-  - Radio options: `All Products`, `Specific Collections`, `Specific Products` (with search and pick modal).
-- **Minimum Requirements**:
-  - Radio options: `None`, `Minimum purchase amount (₫)`, `Minimum quantity of items`.
-- **Usage Limits**:
-  - Checkbox 1: `Limit number of times this discount can be used in total` (e.g. `100 uses`).
-  - Checkbox 2: `Limit to one use per customer` (enforces customer email check).
-- **Active Dates**:
-  - Start date & time (required).
-  - End date & time (optional checkbox).
-- **Real-time Summary Card (Right Column)**:
-  - Live preview widget showing exactly how the promotion behaves in prose: _"15% off all products • Minimum spend of 200,000 ₫ • 1 use per customer • Active from Oct 29, 2026"_.
+- **Purpose**: Tạo mới hoặc chỉnh sửa mã giảm giá / voucher khuyến mãi (Promotional Coupons & Automatic Discounts).
+- **Layout Shell**: 2 cột bất đối xứng (2/3 Cột chính bên trái, 1/3 Sidebar bên phải), theo đúng wireframe `07-discount-editor.svg` và chuẩn form editor của hệ thống.
+- **Header**:
+  - Breadcrumbs: `Trang chủ > Khuyến mãi > {Tạo mã giảm giá | Mã giảm giá}`.
+  - Back Button: Mũi tên quay lại `/admin/discounts`.
+  - Status Indicator: Badge trạng thái suy ra (`discountStatusOf`): `Active` (Success), `Scheduled` (Warning), `Expired` (Muted), `Disabled` (Surface Raised).
+- **Cột chính (Trái - 2/3):**
+  - **Card 1: Mã voucher & Tên chương trình (Voucher Code & Title)**:
+    - Tiêu đề chương trình (`Title`): Ô nhập bắt buộc (e.g. "Ưu đãi Flash Sale Tháng 11").
+    - Mã giảm giá (`Code`): Ô nhập chữ in hoa monospace (`font-mono uppercase`).
+      - Nút `Tạo mã ngẫu nhiên (Generate Random Code ↺)`: Sinh mã ngẫu nhiên dạng chữ và số viết hoa (e.g. `PROMO-8X9K2`, `SALE-4921`).
+      - Validation: Tự động chuẩn hoá `trim().toUpperCase()`. Backend kiểm tra unique case-insensitive `lower(code)` và map lỗi duplicate `23505` thành `CONFLICT` `data.field = "code"`.
+  - **Card 2: Loại & Giá trị giảm giá (Discount Type & Value)**:
+    - **Loại chiết khấu (Type Segmented Control)**:
+      1. `Phần trăm (%)` (`percentage`): Nhập số từ 1 - 100%.
+      2. `Số tiền cố định (₫)` (`fixed_amount`): Nhập số tiền VNĐ $> 0$.
+      3. `Miễn phí vận chuyển` (`free_shipping`): Miễn phí vận chuyển cho đơn hàng đạt điều kiện.
+    - **Phạm vi áp dụng (Applies to - RadioGroup)**:
+      - `all_products`: Toàn bộ sản phẩm trong cửa hàng.
+      - `specific_collections`: Áp dụng cho các danh mục được chọn (mở modal chọn danh mục).
+      - `specific_products`: Áp dụng cho các sản phẩm/biến thể cụ thể.
+  - **Card 3: Điều kiện áp dụng tối thiểu (Minimum Requirements)**:
+    - Radio options:
+      1. `Không có điều kiện tối thiểu` (`none`)
+      2. `Giá trị đơn hàng tối thiểu (₫)` (`minimum_amount`): Input số tiền (validate đơn hàng subtotal, nếu không đạt ném mã lỗi `MIN_SPEND_NOT_MET`).
+      3. `Số lượng sản phẩm tối thiểu` (`minimum_quantity`): Input số lượng item tối thiểu trong giỏ hàng.
+  - **Card 4: Giới hạn lượt sử dụng (Usage Limits & Restrictions)**:
+    - Checkbox 1: `Giới hạn tổng số lượt sử dụng mã này` (e.g. `100` lượt).
+      - _Kiểm soát sự thật_: Khi số lượt dùng đã ghi nhận trong bảng `discount_usage_records` đạt ngưỡng, hệ thống ném mã lỗi chính xác `VOUCHER_EXHAUSTED`.
+    - Checkbox 2: `Giới hạn 1 lượt dùng cho mỗi khách hàng` (`usage_limit_per_customer: 1`).
+- **Sidebar (Phải - 1/3):**
+  - **Card 1: Thời gian hiệu lực (Active Time Window)**:
+    - Ngày & Giờ bắt đầu (`start_date`): Bắt buộc (mặc định thời điểm hiện tại).
+    - Checkbox `Đặt ngày kết thúc (Set end date)`: Khi bật, hiển thị ô chọn Ngày & Giờ kết thúc (`end_date`). Validate bắt buộc `end_date > start_date`.
+  - **Card 2: Trạng thái kích hoạt (Active Toggle)**:
+    - `Switch` component: Bật / Tắt `is_active`.
+    - _Lưu ý kiến trúc cốt lõi_: Cơ sở dữ liệu chỉ lưu cờ `is_active` (boolean). Các trạng thái `Scheduled` (chưa đến `start_date`) và `Expired` (quá `end_date`) là **trạng thái được suy ra động** thông qua helper thuần `discountStatusOf({isActive, startDate, endDate}, now)` dùng chung giữa backend và frontend, tuyệt đối không lưu trạng thái tĩnh vào DB để tránh sai lệch thời gian.
+  - **Card 3: Tóm tắt hành vi thời gian thực (Real-time Summary Prose Card)**:
+    - Khối widget xem trước mô tả chi tiết bằng văn bản tự nhiên theo thời gian thực (giống `07-discount-editor.svg`):
+      `"Giảm 50.000 ₫ cho toàn bộ đơn hàng • Đơn tối thiểu từ 200.000 ₫ • Giới hạn 100 lượt dùng (1 lượt/khách) • Hiệu lực ngay khi lưu"`
+- **Thanh thao tác gắn đáy (Sticky Bottom Form Footer)**:
+  - Cố định ở đáy màn hình khi form có thay đổi chưa lưu (`dirty state`):
+    `[Có thay đổi chưa lưu] ---------------------- [ Huỷ bỏ ] [ Lưu khuyến mãi ]`
+- **Xoá khuyến mãi**: Nút "Xoá khuyến mãi này" mở `AlertDialog` xác nhận 2 bước.
 
 ### 4.7 Screen 7: Marketing Campaign & Promotional Banners (`/admin/campaigns`)
 
@@ -598,6 +626,53 @@ The sidebar operates on a 240px fixed width desktop shell (`lg:w-60`), collapsib
     `[Có thay đổi chưa lưu] ---------------------- [ Huỷ bỏ ] [ Lưu hồ sơ khách hàng ]`
 - **Màn hình tạo mới khách hàng (`/admin/customers/new`)**:
   - Dùng chung layout form, cho phép nhập kết hợp: Thông tin liên hệ + Địa chỉ ban đầu + Ghi chú đầu tiên để tạo hồ sơ trọn vẹn trong một lượt submit.
+
+### 4.15 Screen 15: Discount & Promotion Catalog List (`/admin/discounts`)
+
+- **Purpose**: Bảng điều khiển quản lý toàn bộ mã giảm giá và chương trình khuyến mãi của cửa hàng.
+- **Header**:
+  - Title: "Khuyến mãi & Mã giảm giá" (`Discounts & Vouchers`).
+  - Subtitle: "Tạo và quản lý các mã giảm giá, phiếu mua hàng và ưu đãi vận chuyển."
+  - Action Button:
+    - Primary: `+ Tạo mã giảm giá` (`+ Create discount`) -> điều hướng đến `/admin/discounts/new`.
+    - _RBAC Guard_: Quyền `discounts:read` và `discounts:write` cấp cho `Owner`, `Manager`, và `Marketing`. Nhân viên đóng gói `Fulfillment` bị ẩn mục này và chặn 403 Forbidden.
+- **Search & Filter Bar (URL Search Params driven: `?q=&type=&status=&page=&pageSize=`):**
+  - **Search Input (`q`)**: Lọc theo Mã giảm giá (`code`, case-insensitive) hoặc Tiêu đề chương trình (`title`).
+  - **Discount Type Tabs**: `All` | `Percentage` (`Phần trăm`) | `Fixed Amount` (`Số tiền`) | `Free Shipping` (`Miễn phí vận chuyển`).
+  - **Status Tabs**:
+    - `All` (`Tất cả`)
+    - `Active` (`Đang áp dụng`): Khuyến mãi đang bật và trong thời gian hiệu lực.
+    - `Scheduled` (`Đã lên lịch`): Khuyến mãi đang bật nhưng `now < start_date`.
+    - `Expired` (`Đã hết hạn`): `now > end_date`.
+    - `Disabled` (`Tạm tắt`): `is_active = false`.
+      _(Tất cả trạng thái được tính toán bằng helper thuần `discountStatusOf`, không đọc từ cột DB)_.
+- **Table Structure (Standard 40px row height: `h-10 py-0`):**
+  - **Col 1 (Mã giảm giá & Tiêu đề)**:
+    - Mã Code: `font-mono text-xs font-bold text-foreground bg-muted border border-border/60 px-2 py-0.5 rounded tracking-wider`.
+    - Tiêu đề: `text-sm font-semibold text-foreground hover:underline cursor-pointer truncate max-w-[200px]`.
+  - **Col 2 (Trạng thái - Status Badge)**:
+    - `Active`: Badge Success (`border-success/40 bg-success-soft text-success font-medium text-xs`).
+    - `Scheduled`: Badge Warning (`border-warning/40 bg-warning-soft text-warning font-medium text-xs`).
+    - `Expired`: Badge Muted (`border-border bg-muted text-muted-foreground font-medium text-xs`).
+    - `Disabled`: Badge Surface Raised (`border-border bg-surface-raised text-fg-secondary font-medium text-xs`).
+  - **Col 3 (Loại & Mức giảm)**:
+    - Hiển thị giá trị chiết khấu: `font-mono text-xs font-semibold text-foreground` (e.g. `15%`, `50.000 ₫`, `Free Shipping`).
+  - **Col 4 (Điều kiện tối thiểu)**:
+    - `text-xs text-fg-secondary`: "Đơn từ 200.000 ₫" hoặc "Từ 2 sản phẩm" hoặc "Không yêu cầu".
+  - **Col 5 (Số lượt đã dùng - Redemptions / Usage)**:
+    - Cột số liệu căn phải: `font-mono text-xs font-medium text-foreground text-right pr-4`.
+    - Hiển thị: `{timesUsed} / {usageLimit}` (e.g. `24 / 100` hoặc `24 / ∞` nếu không giới hạn).
+    - _Nguồn dữ liệu_: `timesUsed` là kết quả đếm trực tiếp (`count(*)`) từ bảng `discount_usage_records` qua index, không lưu bộ đếm độc lập để loại bỏ hoàn toàn rủi ro lệch số liệu.
+  - **Col 6 (Thời gian hiệu lực - Date Range)**:
+    - Khoảng thời gian: `font-mono text-xs text-muted-foreground` (e.g. `29/10/2026 - 15/11/2026` hoặc `Từ 29/10/2026`).
+  - **Col 7 (Thao tác - Actions)**:
+    - DropdownMenu `...`:
+      - `Chỉnh sửa` -> `/admin/discounts/$discountId`.
+      - `Bật / Tắt kích hoạt` (`Toggle Active`).
+      - `Xoá khuyến mãi` -> Mở `AlertDialog` xác nhận 2 bước.
+- **Empty States**:
+  - Khi chưa có khuyến mãi: Icon `TicketPercent` / `Tag` trong vòng tròn `bg-muted/60`, tiêu đề "Chưa có mã giảm giá nào", phụ đề "Tạo mã giảm giá để thúc đẩy doanh số và giữ chân khách hàng.", nút CTA `+ Tạo mã đầu tiên`.
+  - Khi tìm kiếm/lọc không có kết quả: "Không tìm thấy mã giảm giá phù hợp" kèm nút "Xoá bộ lọc".
 
 ---
 
