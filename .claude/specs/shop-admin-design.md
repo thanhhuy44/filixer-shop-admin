@@ -481,14 +481,13 @@ The sidebar operates on a 240px fixed width desktop shell (`lg:w-60`), collapsib
         - Hiển thị công thức trực quan: `15 + (-3) = 12` (`font-mono text-sm font-semibold text-foreground`).
         - _Validation bảo vệ_: Nếu số tồn mới dự kiến $< 0$, báo lỗi trực tiếp `text-destructive text-xs mt-1`: "Số lượng tồn kho không thể âm. Vui lòng kiểm tra lại số liệu." và disable nút Lưu.
     - **Mã lý do điều chỉnh (Reason Code Select - Bắt buộc / Mandatory)**:
-      - Select dropdown chuẩn hoá theo nghiệp vụ thương mại điện tử:
-        - `received_supplier`: Nhập hàng từ nhà cung cấp
-        - `inventory_count_audit`: Kiểm kê định kỳ / Cân đối kho
-        - `damaged_goods`: Hàng hư hỏng / Lỗi vải / Hết hạn
-        - `customer_return`: Khách hàng hoàn hàng / Đổi trả
-        - `promotion_sample`: Xuất hàng mẫu / Quà tặng sự kiện
-        - `internal_transfer`: Điều chuyển nội bộ
-        - `other`: Khác (yêu cầu ghi chú chi tiết)
+      - Select dropdown chuẩn hoá theo enum hệ thống (`INVENTORY_REASONS`):
+        - `received`: Nhập hàng từ nhà cung cấp (`Received from supplier`)
+        - `inventory_count`: Kiểm kê định kỳ / Cân đối kho (`Inventory count audit`)
+        - `damaged`: Hàng hư hỏng / Tiêu huỷ (`Damaged goods write-off`)
+        - `correction`: Điều chỉnh thủ công / Sai lệch (`Manual stock correction`)
+        - `fulfillment`: Xuất kho giao hàng (`Order fulfillment` - hệ thống tự động gán khi hoàn tất đóng gói đơn)
+        - `transfer`: Điều chuyển kho nội bộ (`Location transfer` - tự động gán cho 2 dòng ledger khi chuyển kho)
     - **Ghi chú nội bộ (Internal Note)**:
       - `Textarea` tùy chọn (tối đa 255 ký tự): Điền số hoá đơn nhập hàng, mã biên bản kiểm kê, hoặc giải trình nguyên nhân.
   - **Thông tin dấu vết kiểm toán (Audit Stamp Banner)**:
@@ -507,7 +506,7 @@ The sidebar operates on a 240px fixed width desktop shell (`lg:w-60`), collapsib
     - Số lượng chuyển (`Transfer Quantity`): Input số nguyên dương $> 0$, validate $\le$ số tồn khả dụng tại kho xuất.
     - Ghi chú điều chuyển (`Transfer Note`): Nhập mã phiếu vận chuyển nội bộ hoặc lý do.
   - **Thực thi**:
-    - Procedure xử lý tự động tạo 2 dòng nhật ký Sổ cái đối ứng: 1 dòng trừ ở kho xuất (`reason: internal_transfer`) và 1 dòng cộng ở kho nhập (`reason: internal_transfer`), đảm bảo tổng tồn toàn hệ thống không bị thất thoát.
+    - Procedure xử lý tự động tạo 2 dòng nhật ký Sổ cái đối ứng: 1 dòng trừ ở kho xuất (`reason: "transfer"`) và 1 dòng cộng ở kho nhập (`reason: "transfer"`), cùng mã `reference_id` đảm bảo tổng tồn toàn hệ thống không bị thất thoát.
 
 ---
 
@@ -679,9 +678,13 @@ Every user-facing label is symmetrically mapped between `en` and `vi`:
       "vi": "Kiểm kê định kỳ"
     },
     "fulfillment": { "en": "Order fulfillment", "vi": "Xuất kho giao hàng" },
-    "return": {
-      "en": "Customer return restock",
-      "vi": "Khách trả hàng / nhập lại"
+    "correction": {
+      "en": "Manual stock correction",
+      "vi": "Điều chỉnh thủ công / sai lệch"
+    },
+    "transfer": {
+      "en": "Location transfer",
+      "vi": "Điều chuyển kho nội bộ"
     }
   }
 }
