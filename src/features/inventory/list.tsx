@@ -1,9 +1,20 @@
 import type { ReactNode } from "react";
 
-import { AlertTriangleIcon, BoxesIcon, PackageIcon } from "lucide-react";
+import {
+  AlertTriangleIcon,
+  BoxesIcon,
+  MoreHorizontalIcon,
+  PackageIcon,
+} from "lucide-react";
 
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 import {
   Empty,
   EmptyDescription,
@@ -46,6 +57,8 @@ export interface InventoryListProps {
   readonly hasFilters?: boolean;
   readonly t: (key: string) => string;
   readonly onClearFilters?: () => void;
+  readonly onAdjust?: (item: InventoryLevelItem) => void;
+  readonly onTransfer?: (item: InventoryLevelItem) => void;
 }
 
 const SKELETON_ROWS = 5;
@@ -76,6 +89,8 @@ export const InventoryList = ({
   hasFilters = false,
   t,
   onClearFilters,
+  onAdjust,
+  onTransfer,
 }: InventoryListProps): ReactNode => {
   if (loading) {
     return (
@@ -128,6 +143,9 @@ export const InventoryList = ({
           </TableHead>
           <TableHead className="py-0 text-right">
             {t("inventory.col_available")}
+          </TableHead>
+          <TableHead className="py-0 text-right">
+            {t("inventory.col_actions")}
           </TableHead>
         </TableRow>
       </TableHeader>
@@ -200,6 +218,29 @@ export const InventoryList = ({
                   {item.available}
                 </span>
                 {availableBadge(level, t)}
+              </TableCell>
+              <TableCell className="py-0 text-right">
+                <DropdownMenu>
+                  <DropdownMenuTrigger
+                    render={
+                      <Button
+                        variant="ghost"
+                        size="icon-sm"
+                        aria-label={t("inventory.row_actions")}
+                      />
+                    }
+                  >
+                    <MoreHorizontalIcon aria-hidden="true" />
+                  </DropdownMenuTrigger>
+                  <DropdownMenuContent align="end">
+                    <DropdownMenuItem onClick={() => onAdjust?.(item)}>
+                      {t("inventory.row_adjust")}
+                    </DropdownMenuItem>
+                    <DropdownMenuItem onClick={() => onTransfer?.(item)}>
+                      {t("inventory.row_transfer")}
+                    </DropdownMenuItem>
+                  </DropdownMenuContent>
+                </DropdownMenu>
               </TableCell>
             </TableRow>
           );

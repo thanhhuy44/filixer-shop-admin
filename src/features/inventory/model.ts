@@ -42,3 +42,20 @@ export const STOCK_LEVEL_TONE: Readonly<Record<StockLevel, string | null>> = {
   out: "border-destructive/40 bg-destructive-soft text-destructive",
   negative: "bg-destructive text-destructive-foreground",
 };
+
+/**
+ * Reasons a human may attach to a manual adjustment. `fulfillment` and
+ * `transfer` are assigned by the order pipeline and the transfer modal; letting
+ * someone file a manual adjustment under them would corrupt the only query that
+ * answers "how much moved between these two warehouses". The full server enum is
+ * `INVENTORY_REASONS` (6 values) — `__test__/model.test.ts` asserts this list is
+ * the remainder of it, so a new enum value cannot be silently forgotten.
+ */
+export const MANUAL_ADJUSTMENT_REASONS = [
+  "received",
+  "inventory_count",
+  "damaged",
+  "correction",
+] as const;
+
+export type AdjustmentReason = (typeof MANUAL_ADJUSTMENT_REASONS)[number];

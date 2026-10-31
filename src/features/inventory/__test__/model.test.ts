@@ -1,8 +1,13 @@
 import { describe, expect, it } from "vitest";
 
+import { INVENTORY_REASONS } from "@/db/schema";
 import { LOW_STOCK_THRESHOLD as SERVER_THRESHOLD } from "@/orpc/schema/inventory";
 
-import { LOW_STOCK_THRESHOLD, stockLevelOf } from "../model";
+import {
+  LOW_STOCK_THRESHOLD,
+  MANUAL_ADJUSTMENT_REASONS,
+  stockLevelOf,
+} from "../model";
 
 describe("inventory stock levels", () => {
   it("keeps the client threshold equal to the server's", () => {
@@ -25,5 +30,20 @@ describe("inventory stock levels", () => {
     // like an ordinary zero.
     expect(stockLevelOf(-1)).toBe("negative");
     expect(stockLevelOf(-99)).toBe("negative");
+  });
+});
+
+describe("manual adjustment reasons", () => {
+  it("offers exactly the server reasons minus the two the system assigns", () => {
+    // `fulfillment` comes from the order pipeline and `transfer` from the
+    // transfer modal. If the server enum grows, this fails and someone decides
+    // whether the new reason belongs in the manual dialog - rather than it being
+    // silently unavailable, or silently selectable when it should not be.
+    const systemOnly: readonly string[] = ["fulfillment", "transfer"];
+    const expected = INVENTORY_REASONS.filter(
+      (reason: string) => !systemOnly.includes(reason),
+    );
+
+    expect([...MANUAL_ADJUSTMENT_REASONS].sort()).toEqual([...expected].sort());
   });
 });
