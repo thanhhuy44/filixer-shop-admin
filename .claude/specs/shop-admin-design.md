@@ -496,7 +496,7 @@ The sidebar operates on a 240px fixed width desktop shell (`lg:w-60`), collapsib
       - Nội dung: "Biến động sẽ được ghi vào Sổ cái tồn kho bởi: **{staff_name} ({role})**."
   - **Footer Actions**:
     - Nút `Huỷ bỏ` (`variant="outline"`).
-    - Nút `Lưu điều chỉnh` (`variant="default"`): Gọi procedure oRPC `adjustInventory` có concurrency lock (`FOR UPDATE`). Nút hiển thị trạng thái loading spinner khi mutation đang thực thi.
+    - Nút `Lưu điều chỉnh` (`variant="default"`): Gọi procedure oRPC `inventory.adjustLevel` có concurrency lock (`FOR UPDATE`). Nút hiển thị trạng thái loading spinner khi mutation đang thực thi.
 - **2. Location Transfer Modal (`Modal Chuyển kho`)**:
   - **Mục đích**: Điều chuyển số lượng biến thể giữa 2 kho hàng trong cùng 1 transaction nguyên tử (atomic transaction).
   - **Trường nhập liệu**:
