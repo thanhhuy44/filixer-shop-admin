@@ -34,6 +34,14 @@ export default defineConfig({
     timeout: 120_000,
     env: {
       PORT: String(PORT),
+      // Forwarded only for the opt-in real-data run, so the harness can point
+      // at a throwaway Postgres instead of the unreachable host in `.env.local`.
+      ...(process.env.DATABASE_URL
+        ? {
+            DATABASE_URL: process.env.DATABASE_URL,
+            BETTER_AUTH_URL: `http://localhost:${PORT}`,
+          }
+        : {}),
       // Only forwarded when the caller asks for the stubbed run; the app still
       // requires `import.meta.env.DEV` before honouring it.
       ...(process.env.E2E_STAFF_STUB
