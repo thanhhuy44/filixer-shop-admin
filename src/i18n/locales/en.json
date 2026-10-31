@@ -329,5 +329,38 @@
     "fulfillment": "Fulfillment deduction",
     "correction": "Correction",
     "transfer": "Location transfer"
+  },
+  "inventory": {
+    "title": "Inventory",
+    "subtitle": "Track and adjust stock levels per location and product variant.",
+    "search_label": "Search inventory",
+    "search_placeholder": "Search by product name, SKU or barcode",
+    "location_label": "Location",
+    "location_all": "All locations",
+    "multi_location": "Multi-location",
+    "stock_filter": {
+      "all": "All",
+      "low": "Low stock",
+      "out": "Out of stock",
+      "in": "In stock"
+    },
+    "stock_level": {
+      "low": "Low",
+      "out": "Out",
+      "negative": "Negative"
+    },
+    "col_product": "Product & variant",
+    "col_sku": "SKU & barcode",
+    "col_location": "Location",
+    "col_committed": "Committed",
+    "col_available": "Available",
+    "empty_title": "No inventory data yet",
+    "empty_body": "Set up products and locations to start tracking stock.",
+    "no_results_title": "No matching items",
+    "no_results_body": "Try another search or clear the filters.",
+    "clear_filters": "Clear filters",
+    "total_rows": "Rows",
+    "prev_page": "Previous",
+    "next_page": "Next"
   }
 }
