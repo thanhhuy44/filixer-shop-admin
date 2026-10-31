@@ -1,0 +1,132 @@
+import { ORPCError } from "@orpc/server";
+
+export interface PgDatabaseError {
+  code: string;
+  constraint?: string;
+  detail?: string;
+  table?: string;
+  schema?: string;
+}
+
+/**
+ * Traverses an error and its nested cause chain (e.g. DrizzleQueryError.cause)
+ * to locate the underlying PostgreSQL driver error with a 5-character SQLSTATE code.
+ */
+export const extractPgError = (error: unknown): PgDatabaseError | null => {
+  if (typeof error !== "object" || error === null) {
+    return null;
+  }
+
+  let curr: unknown = error;
+  while (curr && typeof curr === "object") {
+    const candidate = curr as Record<string, unknown>;
+    if (
+      typeof candidate.code === "string" &&
+      /^[0-9A-Z]{5}$/.test(candidate.code)
+    ) {
+      return {
+        code: candidate.code,
+        constraint:
+          typeof candidate.constraint === "string"
+            ? candidate.constraint
+            : undefined,
+        detail:
+          typeof candidate.detail === "string" ? candidate.detail : undefined,
+        table:
+          typeof candidate.table === "string" ? candidate.table : undefined,
+        schema:
+          typeof candidate.schema === "string" ? candidate.schema : undefined,
+      };
+    }
+    curr = "cause" in candidate ? candidate.cause : null;
+  }
+
+  return null;
+};
+
+/**
+ * Maps Postgres unique violations for customers.
+ * Whitelist: customers_email_lower_unique -> CONFLICT { field: "email" }.
+ * All other errors are re-thrown (yielding 500).
+ */
+export const handleCustomerDbError = (error: unknown): never => {
+  const pgError = extractPgError(error);
+  if (pgError?.code === "23505") {
+    const constraint = pgError.constraint ?? "";
+    if (constraint === "customers_email_lower_unique") {
+      throw new ORPCError("CONFLICT", {
+        message: "A customer with this email already exists",
+        data: { field: "email" },
+      });
+    }
+  }
+  throw error;
+};
+
+/**
+ * Maps Postgres unique violations for products & variants.
+ * Whitelist:
+ * - product_variants_sku_lower_unique | product_variants_product_id_sku_unique -> CONFLICT { field: "sku" }
+ * - products_slug_unique -> CONFLICT { field: "slug" }
+ * All other errors are re-thrown (yielding 500).
+ */
+export const handleProductDbError = (error: unknown): never => {
+  const pgError = extractPgError(error);
+  if (pgError?.code === "23505") {
+    const constraint = pgError.constraint ?? "";
+    if (
+      constraint === "product_variants_sku_lower_unique" ||
+      constraint === "product_variants_product_id_sku_unique"
+    ) {
+      throw new ORPCError("CONFLICT", {
+        message: "SKU already exists in catalog",
+        data: { field: "sku" },
+      });
+    }
+    if (constraint === "products_slug_unique") {
+      throw new ORPCError("CONFLICT", {
+        message: "Product slug already exists",
+        data: { field: "slug" },
+      });
+    }
+  }
+  throw error;
+};
+
+/**
+ * Maps Postgres unique violations for collections.
+ * Whitelist: collections_slug_unique -> CONFLICT { field: "slug" }.
+ * All other errors are re-thrown (yielding 500).
+ */
+export const handleCollectionDbError = (error: unknown): never => {
+  const pgError = extractPgError(error);
+  if (pgError?.code === "23505") {
+    const constraint = pgError.constraint ?? "";
+    if (constraint === "collections_slug_unique") {
+      throw new ORPCError("CONFLICT", {
+        message: "Collection handle/slug already exists",
+        data: { field: "slug" },
+      });
+    }
+  }
+  throw error;
+};
+
+/**
+ * Maps Postgres unique violations for discounts.
+ * Whitelist: discounts_code_lower_unique -> CONFLICT { field: "code" }.
+ * All other errors are re-thrown (yielding 500).
+ */
+export const handleDiscountDbError = (error: unknown): never => {
+  const pgError = extractPgError(error);
+  if (pgError?.code === "23505") {
+    const constraint = pgError.constraint ?? "";
+    if (constraint === "discounts_code_lower_unique") {
+      throw new ORPCError("CONFLICT", {
+        message: "A discount with this code already exists",
+        data: { field: "code" },
+      });
+    }
+  }
+  throw error;
+};

@@ -374,6 +374,21 @@ describe("Slugify & DB Conflict Mapping", () => {
       }),
     );
   });
+
+  it("unwraps DrizzleQueryError.cause when mapping collection slug conflicts", () => {
+    const error = new Error("Failed query: INSERT INTO collections");
+    (error as any).cause = {
+      code: "23505",
+      constraint: "collections_slug_unique",
+    };
+    expect(() => handleCollectionDbError(error)).toThrowError(
+      expect.objectContaining({
+        code: "CONFLICT",
+        message: "Collection handle/slug already exists",
+        data: { field: "slug" },
+      }),
+    );
+  });
 });
 
 describe("RBAC Permissions on Collections Procedures", () => {

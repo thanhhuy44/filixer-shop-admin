@@ -314,6 +314,23 @@ describe("Postgres Error Mapping to CONFLICT (handleDatabaseError)", () => {
     );
   });
 
+  it("unwraps DrizzleQueryError.cause when mapping to CONFLICT", () => {
+    const error = new Error("Failed query: INSERT INTO product_variants");
+    (error as any).cause = {
+      code: "23505",
+      constraint: "product_variants_sku_lower_unique",
+      detail: "Key (lower(sku))=(tshirt-red-s) already exists.",
+    };
+
+    expect(() => handleDatabaseError(error)).toThrowError(
+      expect.objectContaining({
+        code: "CONFLICT",
+        message: "SKU already exists in catalog",
+        data: { field: "sku" },
+      }),
+    );
+  });
+
   it("re-throws unhandled non-23505 database errors without leaking internal messages", () => {
     const randomError = new Error("Connection failed");
     expect(() => handleDatabaseError(randomError)).toThrowError(randomError);
