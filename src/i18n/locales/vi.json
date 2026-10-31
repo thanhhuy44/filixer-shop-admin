@@ -321,5 +321,13 @@
     "save_failed": "Không lưu được danh mục này. Thử lại.",
     "delete_failed": "Không xoá được danh mục này. Thử lại.",
     "total_suffix": "danh mục"
+  },
+  "inventory_reasons": {
+    "received": "Nhập kho",
+    "damaged": "Hàng hỏng",
+    "inventory_count": "Kiểm kê",
+    "fulfillment": "Xuất đơn hàng",
+    "correction": "Điều chỉnh tay",
+    "transfer": "Chuyển kho"
   }
 }

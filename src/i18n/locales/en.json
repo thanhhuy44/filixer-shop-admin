@@ -321,5 +321,13 @@
     "save_failed": "Could not save this collection. Try again.",
     "delete_failed": "Could not delete this collection. Try again.",
     "total_suffix": "collections"
+  },
+  "inventory_reasons": {
+    "received": "Received inventory",
+    "damaged": "Damaged goods",
+    "inventory_count": "Inventory count",
+    "fulfillment": "Fulfillment deduction",
+    "correction": "Correction",
+    "transfer": "Location transfer"
   }
 }

@@ -7,6 +7,7 @@ import {
   canAccessCustomerDirectory,
   canAccessModule,
   canMutateCatalog,
+  canMutateInventory,
   getAccessibleModules,
   getRolePermissions,
 } from "@/orpc/rbac.ts";
@@ -134,6 +135,18 @@ export const requireCustomerDirectory = staffProcedure.use(
     if (!canAccessCustomerDirectory(context.staff.role)) {
       throw new ORPCError("FORBIDDEN", {
         message: `Role '${context.staff.role}' customer access is limited to order context only`,
+      });
+    }
+
+    return next({ context });
+  },
+);
+
+export const requireInventoryWrite = staffProcedure.use(
+  async ({ context, next }) => {
+    if (!canMutateInventory(context.staff.role)) {
+      throw new ORPCError("FORBIDDEN", {
+        message: `Role '${context.staff.role}' has view-only access to inventory`,
       });
     }
 

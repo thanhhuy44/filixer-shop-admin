@@ -10,6 +10,15 @@ import {
   reorderCollectionProducts,
   updateCollection,
 } from "./collections.ts";
+import {
+  adjustLevel,
+  createLocation,
+  inventoryRouter,
+  listAdjustments,
+  listLevels,
+  listLocations,
+  transferStock,
+} from "./inventory.ts";
 import { generateMediaPresignedUrl, mediaRouter } from "./media.ts";
 import {
   archiveProduct,
@@ -31,6 +40,7 @@ export default {
   products: productsRouter,
   media: mediaRouter,
   collections: collectionsRouter,
+  inventory: inventoryRouter,
   listProducts,
   getProduct,
   createProduct,
@@ -48,4 +58,10 @@ export default {
   removeCollectionProducts,
   reorderCollectionProducts,
   previewCollectionRule,
+  listLevels,
+  adjustLevel,
+  transferStock,
+  listAdjustments,
+  listLocations,
+  createLocation,
 };
