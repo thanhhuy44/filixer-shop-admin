@@ -118,21 +118,52 @@ describe("RBAC Permissions on Customer Procedures (TASK-5.1)", () => {
     selectSpy.mockRestore();
   });
 
-  it("forbids fulfillment role from accessing customer directory", async () => {
-    const client = createProcedureClient(listCustomers, {
-      context: () => ({
-        user: mockUser,
-        staff: createMockStaff("fulfillment"),
-        store: mockStore,
-      }),
+  it("forbids fulfillment role from accessing customer directory across all 6 procedures", async () => {
+    const context = () => ({
+      user: mockUser,
+      staff: createMockStaff("fulfillment"),
+      store: mockStore,
     });
 
-    await expect(client({})).rejects.toMatchObject({
+    const clientList = createProcedureClient(listCustomers, { context });
+    const clientGet = createProcedureClient(getCustomerDetail, { context });
+    const clientCreate = createProcedureClient(createCustomer, { context });
+    const clientUpdate = createProcedureClient(updateCustomer, { context });
+    const clientAddAddr = createProcedureClient(addCustomerAddress, {
+      context,
+    });
+    const clientAddNote = createProcedureClient(addCustomerNote, { context });
+
+    const expectedError = {
       code: "FORBIDDEN",
       message: expect.stringContaining(
         "customer access is limited to order context only",
       ),
-    });
+    };
+
+    await expect(clientList({})).rejects.toMatchObject(expectedError);
+    await expect(
+      clientGet({ id: "90000000-0000-4000-a000-000000000001" }),
+    ).rejects.toMatchObject(expectedError);
+    await expect(clientCreate({ firstName: "Test" })).rejects.toMatchObject(
+      expectedError,
+    );
+    await expect(
+      clientUpdate({ id: "90000000-0000-4000-a000-000000000001" }),
+    ).rejects.toMatchObject(expectedError);
+    await expect(
+      clientAddAddr({
+        customerId: "90000000-0000-4000-a000-000000000001",
+        addressLine1: "123 St",
+        city: "HCM",
+      }),
+    ).rejects.toMatchObject(expectedError);
+    await expect(
+      clientAddNote({
+        customerId: "90000000-0000-4000-a000-000000000001",
+        body: "Note",
+      }),
+    ).rejects.toMatchObject(expectedError);
   });
 });
 
