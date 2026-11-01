@@ -1086,6 +1086,32 @@ export const refundOrder = requireOrderManage
           input.restockItems && input.restockItems.length > 0,
         );
 
+        if (restocked) {
+          // Precondition: an order can only be restocked once
+          const existingRestock = await tx
+            .select({ id: orderRefunds.id })
+            .from(orderRefunds)
+            .where(
+              and(
+                eq(orderRefunds.orderId, order.id),
+                eq(orderRefunds.restocked, true),
+              ),
+            )
+            .limit(1);
+
+          if (existingRestock.length > 0) {
+            throw new ORPCError("UNPROCESSABLE_CONTENT", {
+              status: 422,
+              message:
+                "Order items have already been restocked in a previous refund",
+              data: {
+                orderId: order.id,
+                existingRefundId: existingRestock[0].id,
+              },
+            });
+          }
+        }
+
         const [refund] = await tx
           .insert(orderRefunds)
           .values({
@@ -1110,6 +1136,37 @@ export const refundOrder = requireOrderManage
             );
 
           const orderItemMap = new Map(orderItemRows.map((it) => [it.id, it]));
+
+          // Precondition: each restocked quantity <= fulfilledQuantity of that item
+          const requestedQtyByItem = new Map<string, number>();
+          for (const restock of input.restockItems) {
+            requestedQtyByItem.set(
+              restock.orderItemId,
+              (requestedQtyByItem.get(restock.orderItemId) ?? 0) +
+                restock.quantity,
+            );
+          }
+
+          for (const [orderItemId, requestedQty] of requestedQtyByItem) {
+            const oi = orderItemMap.get(orderItemId);
+            if (!oi) {
+              throw new ORPCError("NOT_FOUND", {
+                message: `Order item '${orderItemId}' not found in order`,
+              });
+            }
+
+            if (requestedQty > oi.fulfilledQuantity) {
+              throw new ORPCError("UNPROCESSABLE_CONTENT", {
+                status: 422,
+                message: `Restock quantity (${requestedQty}) exceeds fulfilled quantity (${oi.fulfilledQuantity}) for item '${oi.productTitle}'`,
+                data: {
+                  orderItemId: oi.id,
+                  fulfilledQuantity: oi.fulfilledQuantity,
+                  requestedQuantity: requestedQty,
+                },
+              });
+            }
+          }
 
           for (const restock of input.restockItems) {
             const oi = orderItemMap.get(restock.orderItemId);
