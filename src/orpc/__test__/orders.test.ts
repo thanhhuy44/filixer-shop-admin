@@ -768,6 +768,161 @@ describe("Order cancelOrder & refundOrder Guards (TASK-7.2 PR B)", () => {
       },
     });
   });
+
+  it("rejects refundOrder with restockItems when order already had a restocked refund", async () => {
+    let callCount = 0;
+    vi.spyOn(db, "transaction").mockImplementationOnce(
+      async (callback: any) => {
+        const mockTx = {
+          select: vi.fn().mockImplementation(() => {
+            callCount++;
+            return {
+              from: vi.fn().mockReturnValue({
+                where: vi.fn().mockImplementation(() => {
+                  if (callCount === 1) {
+                    return {
+                      for: vi.fn().mockResolvedValue([
+                        {
+                          id: "a0000000-0000-4000-a000-000000000001",
+                          status: "open",
+                          financialStatus: "paid",
+                          totalPrice: "100000.00",
+                        },
+                      ]),
+                    };
+                  }
+                  if (callCount === 2) {
+                    return Promise.resolve([{ totalRefunded: "20000.00" }]);
+                  }
+                  // Call 3: existingRestock query
+                  return {
+                    limit: vi
+                      .fn()
+                      .mockResolvedValue([
+                        { id: "e0000000-0000-4000-a000-000000000001" },
+                      ]),
+                  };
+                }),
+              }),
+            };
+          }),
+        };
+        return callback(mockTx);
+      },
+    );
+
+    const client = createProcedureClient(refundOrder, {
+      context: {
+        user: mockUser,
+        staff: createMockStaff("owner"),
+        store: mockStore,
+      },
+    });
+
+    await expect(
+      client({
+        orderId: "a0000000-0000-4000-a000-000000000001",
+        amount: 10000,
+        restockItems: [
+          {
+            orderItemId: "c0000000-0000-4000-a000-000000000001",
+            locationId: "b0000000-0000-4000-a000-000000000001",
+            quantity: 1,
+          },
+        ],
+      }),
+    ).rejects.toMatchObject({
+      code: "UNPROCESSABLE_CONTENT",
+      status: 422,
+      message: expect.stringContaining(
+        "Order items have already been restocked",
+      ),
+    });
+  });
+
+  it("rejects refundOrder with restockItems when quantity exceeds fulfilledQuantity", async () => {
+    let callCount = 0;
+    vi.spyOn(db, "transaction").mockImplementationOnce(
+      async (callback: any) => {
+        const mockTx = {
+          select: vi.fn().mockImplementation(() => {
+            callCount++;
+            return {
+              from: vi.fn().mockReturnValue({
+                where: vi.fn().mockImplementation(() => {
+                  if (callCount === 1) {
+                    return {
+                      for: vi.fn().mockResolvedValue([
+                        {
+                          id: "a0000000-0000-4000-a000-000000000001",
+                          status: "open",
+                          financialStatus: "paid",
+                          totalPrice: "100000.00",
+                        },
+                      ]),
+                    };
+                  }
+                  if (callCount === 2) {
+                    return Promise.resolve([{ totalRefunded: "0.00" }]);
+                  }
+                  if (callCount === 3) {
+                    // Call 3: existingRestock query -> empty
+                    return {
+                      limit: vi.fn().mockResolvedValue([]),
+                    };
+                  }
+                  // Call 4: orderItemRows
+                  return Promise.resolve([
+                    {
+                      id: "c0000000-0000-4000-a000-000000000001",
+                      fulfilledQuantity: 1,
+                      productTitle: "Shirt",
+                    },
+                  ]);
+                }),
+              }),
+            };
+          }),
+          insert: vi.fn().mockReturnValue({
+            values: vi.fn().mockReturnValue({
+              returning: vi
+                .fn()
+                .mockResolvedValue([
+                  { id: "r0000000-0000-4000-a000-000000000001" },
+                ]),
+            }),
+          }),
+        };
+        return callback(mockTx);
+      },
+    );
+
+    const client = createProcedureClient(refundOrder, {
+      context: {
+        user: mockUser,
+        staff: createMockStaff("owner"),
+        store: mockStore,
+      },
+    });
+
+    await expect(
+      client({
+        orderId: "a0000000-0000-4000-a000-000000000001",
+        amount: 10000,
+        restockItems: [
+          {
+            orderItemId: "c0000000-0000-4000-a000-000000000001",
+            locationId: "b0000000-0000-4000-a000-000000000001",
+            quantity: 3, // fulfilledQuantity is 1
+          },
+        ],
+      }),
+    ).rejects.toMatchObject({
+      code: "UNPROCESSABLE_CONTENT",
+      status: 422,
+      message: expect.stringContaining("exceeds fulfilled quantity"),
+    });
+  });
 });
 
 describe("Order archiveOrder (TASK-7.2 PR B)", () => {
