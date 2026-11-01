@@ -1,0 +1,235 @@
+import type { Page } from "@playwright/test";
+import { expect, test } from "@playwright/test";
+import { Client } from "pg";
+
+/**
+ * Phase 7 orders UI — opt-in, real database, same shape as the other DB specs.
+ *
+ * The orders here are created through `orders.create` rather than inserted by
+ * SQL, because `order_number` is issued by a sequence and the snapshots
+ * (`customer_name`, `product_title`, `unit_price`) are built by the procedure.
+ * Seeding with SQL would prove nothing about the path operators actually take.
+ *
+ * What this spec proves that unit tests cannot:
+ *  - `itemCount` is `sum(quantity)`: one line with quantity 2 reads "2 món",
+ *    two lines (1 + 2) read "3 món" — a `count(*)` could never produce both.
+ *  - the three status axes stay three separate badges.
+ *  - the detail screen costs exactly one `orders/get` (no N+1).
+ */
+const DATABASE_URL = process.env.DATABASE_URL;
+const EMAIL = process.env.E2E_EMAIL ?? "qc-review@filixer.test";
+const PASSWORD = process.env.E2E_PASSWORD ?? "QcReview-2026!";
+const MARKER = "QC e2e order";
+
+test.skip(
+  process.env.E2E_REAL_DATA !== "1" || !DATABASE_URL,
+  "opt-in: needs E2E_REAL_DATA=1 and a reachable DATABASE_URL",
+);
+
+interface Fixture {
+  readonly customerId: string;
+  readonly variants: readonly string[];
+}
+
+const withDb = async <T>(fn: (sql: Client) => Promise<T>): Promise<T> => {
+  const sql = new Client({ connectionString: DATABASE_URL });
+  await sql.connect();
+  try {
+    return await fn(sql);
+  } finally {
+    await sql.end();
+  }
+};
+
+/**
+ * Orders are removed before every test so a second run starts from the fixture
+ * instead of from the previous run's leftovers — the failure mode the inventory
+ * spec hit first time round. `order_items` cascades with the order.
+ */
+test.beforeEach(async () => {
+  await withDb(async (sql) => {
+    await sql.query("delete from orders where shipping_address like $1", [
+      `${MARKER}%`,
+    ]);
+  });
+});
+
+const signIn = async (page: Page): Promise<void> => {
+  for (let attempt = 0; attempt < 3; attempt += 1) {
+    await page.goto("/sign-in");
+    await page.getByTestId("sign-in-email").fill(EMAIL);
+    await page.getByTestId("sign-in-password").fill(PASSWORD);
+    await page.getByTestId("sign-in-submit").click();
+    try {
+      await expect(page).toHaveURL(/\/admin$/, { timeout: 15_000 });
+      return;
+    } catch (error) {
+      if (attempt === 2) throw error;
+    }
+  }
+};
+
+const fixture = async (): Promise<Fixture> =>
+  withDb(async (sql) => {
+    const customers = await sql.query<{ id: string }>(
+      "select id from customers order by created_at limit 1",
+    );
+    const variants = await sql.query<{ id: string }>(
+      "select id from product_variants order by title limit 2",
+    );
+    return {
+      customerId: customers.rows[0].id,
+      variants: variants.rows.map((row) => row.id),
+    };
+  });
+
+const createOrder = async (
+  page: Page,
+  data: Fixture,
+  items: readonly { variantId: string; quantity: number }[],
+  suffix: string,
+): Promise<{ id: string; orderNumber: string }> => {
+  const response = await page.request.post("/api/rpc/orders/create", {
+    data: {
+      json: {
+        customerId: data.customerId,
+        paymentMethod: "cod",
+        shippingAddress: `${MARKER} ${suffix}`,
+        items,
+      },
+    },
+  });
+  expect(response.status(), "orders/create must answer 200").toBe(200);
+  const payload = await response.json();
+  return payload.json;
+};
+
+test("list reads itemCount as total quantity and keeps the axes apart", async ({
+  page,
+}) => {
+  await signIn(page);
+  const data = await fixture();
+
+  const oneLine = await createOrder(
+    page,
+    data,
+    [{ variantId: data.variants[0], quantity: 2 }],
+    "one-line",
+  );
+  const twoLines = await createOrder(
+    page,
+    data,
+    [
+      { variantId: data.variants[0], quantity: 1 },
+      { variantId: data.variants[1], quantity: 2 },
+    ],
+    "two-lines",
+  );
+
+  const marked = await page.request.post("/api/rpc/orders/markPaid", {
+    data: { json: { orderId: twoLines.id } },
+  });
+  expect(marked.status()).toBe(200);
+
+  await signIn(page);
+  await page.goto("/admin/orders");
+  await expect(page.getByTestId("orders-table")).toBeVisible({
+    timeout: 20_000,
+  });
+
+  const oneLineRow = page
+    .getByTestId("order-row")
+    .filter({ hasText: oneLine.orderNumber });
+  const twoLinesRow = page
+    .getByTestId("order-row")
+    .filter({ hasText: twoLines.orderNumber });
+
+  await expect(oneLineRow).toBeVisible();
+  await expect(twoLinesRow).toBeVisible();
+
+  // quantity 2 in a single line is "2 món", not "1 món".
+  await expect(oneLineRow).toContainText("2 món");
+  // 1 + 2 across two lines is "3 món", not "2 món".
+  await expect(twoLinesRow).toContainText("3 món");
+
+  // The three axes stay three badges with their own labels.
+  await expect(twoLinesRow.getByTestId("order-status")).toHaveText("Đang mở");
+  await expect(twoLinesRow.getByTestId("order-financial")).toHaveText(
+    "Đã thanh toán",
+  );
+  await expect(twoLinesRow.getByTestId("order-fulfillment")).toHaveText(
+    "Chưa giao",
+  );
+});
+
+test("the financial filter narrows the list to paid orders", async ({
+  page,
+}) => {
+  await signIn(page);
+  const data = await fixture();
+
+  const pending = await createOrder(
+    page,
+    data,
+    [{ variantId: data.variants[0], quantity: 1 }],
+    "pending",
+  );
+  const paid = await createOrder(
+    page,
+    data,
+    [{ variantId: data.variants[0], quantity: 1 }],
+    "paid",
+  );
+  await page.request.post("/api/rpc/orders/markPaid", {
+    data: { json: { orderId: paid.id } },
+  });
+
+  await signIn(page);
+  await page.goto("/admin/orders?financialStatus=paid");
+  await expect(page.getByTestId("orders-table")).toBeVisible({
+    timeout: 20_000,
+  });
+
+  await expect(
+    page.getByTestId("order-row").filter({ hasText: paid.orderNumber }),
+  ).toBeVisible();
+  await expect(
+    page.getByTestId("order-row").filter({ hasText: pending.orderNumber }),
+  ).toHaveCount(0);
+});
+
+test("detail renders the snapshot from a single orders/get", async ({
+  page,
+}) => {
+  await signIn(page);
+  const data = await fixture();
+  const order = await createOrder(
+    page,
+    data,
+    [{ variantId: data.variants[0], quantity: 2 }],
+    "detail",
+  );
+
+  const calls: string[] = [];
+  page.on("request", (request) => {
+    if (request.url().includes("/api/rpc/")) {
+      calls.push(request.url().split("/api/rpc/")[1]);
+    }
+  });
+
+  await signIn(page);
+  await page.goto(`/admin/orders/${order.id}`);
+  await expect(page.getByTestId("order-detail")).toBeVisible({
+    timeout: 20_000,
+  });
+
+  // Snapshot rows come from the order, not from the current catalog.
+  await expect(page.getByTestId("order-item-row")).toHaveCount(1);
+  await expect(page.getByTestId("order-shipping-address")).toContainText(
+    MARKER,
+  );
+  await expect(page.getByTestId("order-total")).toBeVisible();
+
+  const detailCalls = calls.filter((call) => call.startsWith("orders/get"));
+  expect(detailCalls, "exactly one orders/get").toHaveLength(1);
+});
