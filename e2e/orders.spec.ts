@@ -450,3 +450,75 @@ test("an order can only be archived once it is fulfilled and paid", async ({
     "Đã lưu trữ",
   );
 });
+
+test("cancelling a paid order through the dialog refunds it in full", async ({
+  page,
+}) => {
+  await signIn(page);
+  const data = await fixture();
+  const order = await createOrder(
+    page,
+    data,
+    [{ variantId: data.variants[0], quantity: 1 }],
+    "cancel-dialog",
+  );
+
+  const detail = await orderDetail(page, order.id);
+  const total = Number(detail.totalPrice);
+  await page.request.post("/api/rpc/orders/markPaid", {
+    data: { json: { orderId: order.id } },
+  });
+
+  await signIn(page);
+  await page.goto(`/admin/orders/${order.id}`);
+  await expect(page.getByTestId("order-detail")).toBeVisible({
+    timeout: 20_000,
+  });
+  await page.getByTestId("order-cancel-open").click();
+  await expect(page.getByTestId("cancel-dialog")).toBeVisible();
+
+  // Step 1 defaults to `customer_request`, so Next is already enabled.
+  await page.getByTestId("cancel-next").click();
+  const summaryRefund = await page
+    .getByTestId("cancel-summary-refund")
+    .innerText();
+  const summaryStatus = await page
+    .getByTestId("cancel-summary-status")
+    .innerText();
+
+  await page.getByTestId("cancel-confirm").click();
+  await expect(page.getByTestId("cancel-dialog")).toHaveCount(0, {
+    timeout: 20_000,
+  });
+
+  await expect(page.getByTestId("order-detail-status")).toHaveText("Đã huỷ");
+  await expect(page.getByTestId("order-detail-financial")).toHaveText(
+    "Đã hoàn tiền",
+  );
+
+  const state = await withDb(async (sql) => {
+    const orderRow = await sql.query<{
+      status: string;
+      financial_status: string;
+    }>("select status, financial_status from orders where id = $1", [order.id]);
+    const refunds = await sql.query<{ amount: string }>(
+      "select amount from order_refunds where order_id = $1",
+      [order.id],
+    );
+    return {
+      order: orderRow.rows[0],
+      refunded: refunds.rows
+        .map((row) => Number(row.amount))
+        .reduce((sum, amount) => sum + amount, 0),
+    };
+  });
+
+  console.log(
+    "CANCEL DIALOG",
+    JSON.stringify({ summaryRefund, summaryStatus, state, total }),
+  );
+
+  expect(state.order.status).toBe("cancelled");
+  expect(state.order.financial_status).toBe("refunded");
+  expect(state.refunded, "the whole order must be refunded").toBe(total);
+});
