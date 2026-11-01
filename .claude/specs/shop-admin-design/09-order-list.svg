@@ -1,0 +1,232 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 850" width="1200" height="850" style="background:#F9FAFB; font-family:'Geist', sans-serif;">
+  <style>
+    .card { fill:#FFFFFF; stroke:#E5E7EB; stroke-width:1; rx:8px; }
+    .title { font-size: 22px; font-weight: 700; fill: #111827; }
+    .subtitle { font-size: 13px; fill: #6B7280; }
+    .tab { font-size: 13px; font-weight: 500; fill: #6B7280; }
+    .tab-active { font-size: 13px; font-weight: 600; fill: #111827; }
+    .th { font-size: 11px; font-weight: 600; fill: #6B7280; letter-spacing: 0.5px; }
+    .td-num { font-family: monospace; font-size: 13px; font-weight: 700; fill: #0F172A; }
+    .td-date { font-family: monospace; font-size: 11px; fill: #6B7280; }
+    .td-name { font-size: 13px; font-weight: 600; fill: #111827; }
+    .td-contact { font-family: monospace; font-size: 11px; fill: #9CA3AF; }
+    .td-items { font-family: monospace; font-size: 12px; fill: #4B5563; text-anchor: end; }
+    .td-price { font-family: monospace; font-size: 13px; font-weight: 700; fill: #111827; text-anchor: end; }
+    .action { font-size: 14px; fill: #6B7280; font-weight: bold; text-anchor: middle; }
+    
+    /* Semantic Status Badges */
+    .badge-paid { fill: #DCFCE7; stroke: #86EFAC; rx: 4px; }
+    .badge-paid-t { fill: #15803D; font-size: 11px; font-weight: 600; }
+    .badge-pending { fill: #FEF3C7; stroke: #FDE68A; rx: 4px; }
+    .badge-pending-t { fill: #B45309; font-size: 11px; font-weight: 600; }
+    .badge-part-ref { fill: #FEF3C7; stroke: #FDE68A; rx: 4px; }
+    .badge-part-ref-t { fill: #B45309; font-size: 11px; font-weight: 600; }
+    .badge-refunded { fill: #F3F4F6; stroke: #E5E7EB; rx: 4px; }
+    .badge-refunded-t { fill: #6B7280; font-size: 11px; font-weight: 600; }
+    .badge-voided { fill: #F3F4F6; stroke: #E5E7EB; rx: 4px; }
+    .badge-voided-t { fill: #9CA3AF; font-size: 11px; font-weight: 600; }
+
+    .badge-fulfilled { fill: #DCFCE7; stroke: #86EFAC; rx: 4px; }
+    .badge-fulfilled-t { fill: #15803D; font-size: 11px; font-weight: 600; }
+    .badge-part-ful { fill: #EEF2FF; stroke: #C7D2FE; rx: 4px; }
+    .badge-part-ful-t { fill: #4338CA; font-size: 11px; font-weight: 600; }
+    .badge-unfulfilled { fill: #F3F4F6; stroke: #E5E7EB; rx: 4px; }
+    .badge-unfulfilled-t { fill: #4B5563; font-size: 11px; font-weight: 600; }
+
+    .badge-cancelled { fill: #FEE2E2; stroke: #FCA5A5; rx: 4px; }
+    .badge-cancelled-t { fill: #B91C1C; font-size: 11px; font-weight: 600; }
+  </style>
+
+  <!-- Top Action Header -->
+  <text x="32" y="44" class="title">Order Management &amp; Dispatch</text>
+  <text x="32" y="66" class="subtitle">Track multi-channel customer orders, split-fulfillment status, and financial reconciliation</text>
+
+  <!-- Header Buttons -->
+  <rect x="940" y="32" width="100" height="36" rx="6" fill="#FFFFFF" stroke="#E5E7EB" />
+  <text x="964" y="55" font-size="13" fill="#374151" font-weight="500">Export CSV</text>
+
+  <rect x="1052" y="32" width="116" height="36" rx="6" fill="#0F172A" />
+  <text x="1069" y="55" font-size="13" fill="#FFFFFF" font-weight="600">+ Create Order</text>
+
+  <!-- Main Card Container -->
+  <rect x="32" y="90" width="1136" height="720" class="card" />
+
+  <!-- Lifecycle Status Tabs -->
+  <text x="56" y="125" class="tab-active">All Orders (148)</text>
+  <line x1="56" y1="135" x2="142" y2="135" stroke="#0F172A" stroke-width="2" />
+  <text x="170" y="125" class="tab">Open (138)</text>
+  <text x="250" y="125" class="tab">Archived (6)</text>
+  <text x="350" y="125" class="tab">Cancelled (4)</text>
+
+  <line x1="32" y1="140" x2="1168" y2="140" stroke="#E5E7EB" />
+
+  <!-- Filter & Search Toolbar -->
+  <!-- Search Input -->
+  <rect x="56" y="156" width="380" height="36" rx="6" fill="#F9FAFB" stroke="#E5E7EB" />
+  <circle cx="76" cy="174" r="5" stroke="#9CA3AF" stroke-width="1.5" fill="none" />
+  <text x="92" y="179" font-size="13" fill="#9CA3AF">Search order #, customer, phone, SKU...</text>
+
+  <!-- Financial Status Filter Pill -->
+  <rect x="448" y="156" width="160" height="36" rx="6" fill="#FFFFFF" stroke="#E5E7EB" />
+  <text x="464" y="179" font-size="12" fill="#374151" font-weight="500">Financial: All</text>
+  <text x="590" y="179" font-size="11" fill="#9CA3AF">▼</text>
+
+  <!-- Fulfillment Status Filter Pill -->
+  <rect x="618" y="156" width="168" height="36" rx="6" fill="#FFFFFF" stroke="#E5E7EB" />
+  <text x="634" y="179" font-size="12" fill="#374151" font-weight="500">Fulfillment: All</text>
+  <text x="768" y="179" font-size="11" fill="#9CA3AF">▼</text>
+
+  <!-- Location Origin Filter Pill -->
+  <rect x="796" y="156" width="160" height="36" rx="6" fill="#FFFFFF" stroke="#E5E7EB" />
+  <text x="812" y="179" font-size="12" fill="#374151" font-weight="500">Location: All Warehouses</text>
+  <text x="938" y="179" font-size="11" fill="#9CA3AF">▼</text>
+
+  <line x1="32" y1="205" x2="1168" y2="205" stroke="#E5E7EB" />
+
+  <!-- Table Header (40px standard) -->
+  <rect x="32" y="206" width="1136" height="38" fill="#F9FAFB" />
+  <text x="56" y="230" class="th">ORDER</text>
+  <text x="140" y="230" class="th">DATE</text>
+  <text x="260" y="230" class="th">CUSTOMER</text>
+  <text x="490" y="230" class="th">FINANCIAL STATUS</text>
+  <text x="680" y="230" class="th">FULFILLMENT</text>
+  <text x="880" y="230" class="th" text-anchor="end">ITEMS</text>
+  <text x="1030" y="230" class="th" text-anchor="end">TOTAL</text>
+  <text x="1115" y="230" class="th" text-anchor="middle">ACTION</text>
+
+  <!-- Row 1: #1005 (Paid, Unfulfilled) -->
+  <line x1="32" y1="244" x2="1168" y2="244" stroke="#E5E7EB" />
+  <text x="56" y="274" class="td-num">#1005</text>
+  <text x="140" y="268" class="td-date">Today, 14:22</text>
+  <text x="140" y="284" font-size="11" fill="#9CA3AF">Storefront</text>
+  <text x="260" y="268" class="td-name">Nguyen Van Anh</text>
+  <text x="260" y="284" class="td-contact">0901 234 567</text>
+  <!-- Financial: Paid -->
+  <rect x="490" y="260" width="76" height="22" class="badge-paid" />
+  <text x="502" y="275" class="badge-paid-t">Paid</text>
+  <!-- Fulfillment: Unfulfilled -->
+  <rect x="680" y="260" width="94" height="22" class="badge-unfulfilled" />
+  <text x="692" y="275" class="badge-unfulfilled-t">Unfulfilled</text>
+  <text x="880" y="274" class="td-items">2 items</text>
+  <text x="1030" y="274" class="td-price">420.000 ₫</text>
+  <text x="1115" y="274" class="action">···</text>
+
+  <!-- Row 2: #1004 (Paid, Fulfilled) -->
+  <line x1="32" y1="298" x2="1168" y2="298" stroke="#F3F4F6" />
+  <text x="56" y="328" class="td-num">#1004</text>
+  <text x="140" y="322" class="td-date">Today, 11:05</text>
+  <text x="140" y="338" font-size="11" fill="#9CA3AF">Storefront</text>
+  <text x="260" y="322" class="td-name">Tran Thi Mai</text>
+  <text x="260" y="338" class="td-contact">mai.tran@email.com</text>
+  <!-- Financial: Paid -->
+  <rect x="490" y="314" width="76" height="22" class="badge-paid" />
+  <text x="502" y="329" class="badge-paid-t">Paid</text>
+  <!-- Fulfillment: Fulfilled -->
+  <rect x="680" y="314" width="82" height="22" class="badge-fulfilled" />
+  <text x="692" y="329" class="badge-fulfilled-t">Fulfilled</text>
+  <text x="880" y="328" class="td-items">1 item</text>
+  <text x="1030" y="328" class="td-price">250.000 ₫</text>
+  <text x="1115" y="328" class="action">···</text>
+
+  <!-- Row 3: #1003 (Pending COD, Unfulfilled) -->
+  <line x1="32" y1="352" x2="1168" y2="352" stroke="#F3F4F6" />
+  <text x="56" y="382" class="td-num">#1003</text>
+  <text x="140" y="376" class="td-date">Yesterday, 16:40</text>
+  <text x="140" y="392" font-size="11" fill="#9CA3AF">COD Order</text>
+  <text x="260" y="376" class="td-name">Le Hoang Nam</text>
+  <text x="260" y="392" class="td-contact">0987 654 321</text>
+  <!-- Financial: Pending -->
+  <rect x="490" y="368" width="84" height="22" class="badge-pending" />
+  <text x="502" y="383" class="badge-pending-t">Pending</text>
+  <!-- Fulfillment: Unfulfilled -->
+  <rect x="680" y="368" width="94" height="22" class="badge-unfulfilled" />
+  <text x="692" y="383" class="badge-unfulfilled-t">Unfulfilled</text>
+  <text x="880" y="382" class="td-items">4 items</text>
+  <text x="1030" y="382" class="td-price">1.180.000 ₫</text>
+  <text x="1115" y="382" class="action">···</text>
+
+  <!-- Row 4: #1002 (Partially Refunded, Partially Fulfilled) -->
+  <line x1="32" y1="406" x2="1168" y2="406" stroke="#F3F4F6" />
+  <text x="56" y="436" class="td-num">#1002</text>
+  <text x="140" y="430" class="td-date">29/10/2026</text>
+  <text x="140" y="446" font-size="11" fill="#9CA3AF">VNPay QR</text>
+  <text x="260" y="430" class="td-name">Pham Quoc Bao</text>
+  <text x="260" y="446" class="td-contact">0933 112 233</text>
+  <!-- Financial: Partially Refunded -->
+  <rect x="490" y="422" width="134" height="22" class="badge-part-ref" />
+  <text x="500" y="437" class="badge-part-ref-t">Partially Refunded</text>
+  <!-- Fulfillment: Partially Fulfilled -->
+  <rect x="680" y="422" width="128" height="22" class="badge-part-ful" />
+  <text x="690" y="437" class="badge-part-ful-t">Partially Fulfilled</text>
+  <text x="880" y="436" class="td-items">3 items</text>
+  <text x="1030" y="436" class="td-price">890.000 ₫</text>
+  <text x="1115" y="436" class="action">···</text>
+
+  <!-- Row 5: #1001 (Refunded, Cancelled) -->
+  <line x1="32" y1="460" x2="1168" y2="460" stroke="#F3F4F6" />
+  <text x="56" y="490" class="td-num">#1001</text>
+  <text x="140" y="484" class="td-date">28/10/2026</text>
+  <text x="140" y="500" font-size="11" fill="#9CA3AF">Bank Transfer</text>
+  <text x="260" y="484" class="td-name">Doan Minh Thu</text>
+  <text x="260" y="500" class="td-contact">thu.doan@email.com</text>
+  <!-- Financial: Refunded -->
+  <rect x="490" y="476" width="90" height="22" class="badge-refunded" />
+  <text x="502" y="491" class="badge-refunded-t">Refunded</text>
+  <!-- Fulfillment / Status: Cancelled -->
+  <rect x="680" y="476" width="86" height="22" class="badge-cancelled" />
+  <text x="692" y="491" class="badge-cancelled-t">Cancelled</text>
+  <text x="880" y="490" class="td-items">1 item</text>
+  <text x="1030" y="490" class="td-price">350.000 ₫</text>
+  <text x="1115" y="490" class="action">···</text>
+
+  <!-- Row 6: #1000 (Paid, Fulfilled) -->
+  <line x1="32" y1="514" x2="1168" y2="514" stroke="#F3F4F6" />
+  <text x="56" y="544" class="td-num">#1000</text>
+  <text x="140" y="538" class="td-date">27/10/2026</text>
+  <text x="140" y="554" font-size="11" fill="#9CA3AF">Storefront</text>
+  <text x="260" y="538" class="td-name">Vo Thi Huong</text>
+  <text x="260" y="554" class="td-contact">0944 556 677</text>
+  <!-- Financial: Paid -->
+  <rect x="490" y="530" width="76" height="22" class="badge-paid" />
+  <text x="502" y="545" class="badge-paid-t">Paid</text>
+  <!-- Fulfillment: Fulfilled -->
+  <rect x="680" y="530" width="82" height="22" class="badge-fulfilled" />
+  <text x="692" y="545" class="badge-fulfilled-t">Fulfilled</text>
+  <text x="880" y="544" class="td-items">2 items</text>
+  <text x="1030" y="544" class="td-price">540.000 ₫</text>
+  <text x="1115" y="544" class="action">···</text>
+
+  <!-- Row 7: #999 (Voided, Cancelled) -->
+  <line x1="32" y1="568" x2="1168" y2="568" stroke="#F3F4F6" />
+  <text x="56" y="598" class="td-num" fill="#9CA3AF">#999</text>
+  <text x="140" y="592" class="td-date">26/10/2026</text>
+  <text x="140" y="608" font-size="11" fill="#9CA3AF">Cancelled unpaid</text>
+  <text x="260" y="592" class="td-name">Dang Quoc Cuong</text>
+  <text x="260" y="608" class="td-contact">cuong.dang@email.com</text>
+  <!-- Financial: Voided -->
+  <rect x="490" y="584" width="76" height="22" class="badge-voided" />
+  <text x="502" y="599" class="badge-voided-t">Voided</text>
+  <!-- Status: Cancelled -->
+  <rect x="680" y="584" width="86" height="22" class="badge-cancelled" />
+  <text x="692" y="599" class="badge-cancelled-t">Cancelled</text>
+  <text x="880" y="598" class="td-items">1 item</text>
+  <text x="1030" y="598" class="td-price">190.000 ₫</text>
+  <text x="1115" y="598" class="action">···</text>
+
+  <!-- Table Pagination Footer -->
+  <line x1="32" y1="740" x2="1168" y2="740" stroke="#E5E7EB" />
+  <text x="56" y="776" font-size="13" fill="#6B7280">Showing <tspan font-weight="600" fill="#111827">1 to 20</tspan> of <tspan font-weight="600" fill="#111827">148</tspan> orders</text>
+
+  <!-- Pagination Buttons -->
+  <rect x="912" y="756" width="96" height="32" rx="5" fill="#FFFFFF" stroke="#E5E7EB" />
+  <text x="928" y="776" font-size="12" fill="#374151" font-weight="500">← Previous</text>
+
+  <rect x="1016" y="756" width="32" height="32" rx="5" fill="#0F172A" />
+  <text x="1028" y="776" font-size="12" fill="#FFFFFF" font-weight="600">1</text>
+
+  <rect x="1056" y="756" width="32" height="32" rx="5" fill="#FFFFFF" stroke="#E5E7EB" />
+  <text x="1068" y="776" font-size="12" fill="#374151">2</text>
+
+  <rect x="1096" y="756" width="72" height="32" rx="5" fill="#FFFFFF" stroke="#E5E7EB" />
+  <text x="1110" y="776" font-size="12" fill="#374151" font-weight="500">Next →</text>
+</svg>
