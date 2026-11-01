@@ -5,16 +5,24 @@ import { db } from "@/db/index.ts";
 import type { AuthenticatedUser } from "@/orpc/procedure.ts";
 import type { StaffRole } from "@/orpc/rbac.ts";
 import {
+  archiveOrder,
+  cancelOrder,
   createOrder,
+  fulfillOrder,
   getOrder,
   listOrders,
   markOrderPaid,
+  refundOrder,
 } from "@/orpc/router/orders.ts";
 import {
+  ArchiveOrderInputSchema,
+  CancelOrderInputSchema,
   CreateOrderInputSchema,
+  FulfillOrderInputSchema,
   GetOrderInputSchema,
   ListOrdersInputSchema,
   MarkOrderPaidInputSchema,
+  RefundOrderInputSchema,
 } from "@/orpc/schema/order.ts";
 
 const mockUser: AuthenticatedUser = {
@@ -91,6 +99,35 @@ describe("Order Schemas Validation (TASK-7.2 PR A)", () => {
     expect(() =>
       MarkOrderPaidInputSchema.parse({ orderId: "invalid" }),
     ).toThrow();
+  });
+
+  it("validates CancelOrderInputSchema, RefundOrderInputSchema, ArchiveOrderInputSchema", () => {
+    expect(() => CancelOrderInputSchema.parse({ orderId: "bad" })).toThrow();
+    expect(
+      CancelOrderInputSchema.parse({
+        orderId: "a0000000-0000-4000-a000-000000000001",
+      }).refundRemaining,
+    ).toBe(false);
+
+    expect(() =>
+      RefundOrderInputSchema.parse({
+        orderId: "a0000000-0000-4000-a000-000000000001",
+        amount: -5,
+      }),
+    ).toThrow();
+    expect(
+      RefundOrderInputSchema.parse({
+        orderId: "a0000000-0000-4000-a000-000000000001",
+        amount: 50000,
+      }).amount,
+    ).toBe(50000);
+
+    expect(() => ArchiveOrderInputSchema.parse({ orderId: "bad" })).toThrow();
+    expect(
+      ArchiveOrderInputSchema.parse({
+        orderId: "a0000000-0000-4000-a000-000000000001",
+      }).orderId,
+    ).toBe("a0000000-0000-4000-a000-000000000001");
   });
 });
 
@@ -359,5 +396,446 @@ describe("Order markOrderPaid State Transition Guard", () => {
         reason: "Order financial status is paid, not pending",
       },
     });
+  });
+});
+
+describe("Order fulfillOrder (TASK-7.3 PR B)", () => {
+  it("validates FulfillOrderInputSchema requirements", () => {
+    expect(() =>
+      FulfillOrderInputSchema.parse({
+        orderId: "invalid",
+        locationId: "invalid",
+        trackingCompany: "",
+        trackingNumber: "",
+        items: [],
+      }),
+    ).toThrow();
+
+    const valid = FulfillOrderInputSchema.parse({
+      orderId: "a0000000-0000-4000-a000-000000000001",
+      locationId: "b0000000-0000-4000-a000-000000000001",
+      trackingCompany: "GHN",
+      trackingNumber: "GHN123456",
+      items: [
+        {
+          orderItemId: "c0000000-0000-4000-a000-000000000001",
+          quantity: 2,
+        },
+      ],
+    });
+    expect(valid.trackingCompany).toBe("GHN");
+  });
+
+  it("allows fulfillment role to call fulfillOrder", async () => {
+    vi.spyOn(db, "transaction").mockImplementationOnce(
+      async (callback: any) => {
+        let callCount = 0;
+        const mockTx = {
+          query: {
+            locations: {
+              findFirst: vi.fn().mockResolvedValue({
+                id: "b0000000-0000-4000-a000-000000000001",
+                name: "Warehouse North",
+                isActive: true,
+              }),
+            },
+          },
+          select: vi.fn().mockImplementation(() => {
+            callCount++;
+            return {
+              from: vi.fn().mockReturnValue({
+                where: vi.fn().mockImplementation(() => {
+                  if (callCount === 1) {
+                    return {
+                      for: vi.fn().mockResolvedValue([
+                        {
+                          id: "a0000000-0000-4000-a000-000000000001",
+                          status: "open",
+                          fulfillmentStatus: "unfulfilled",
+                          orderNumber: "#ORD-1001",
+                        },
+                      ]),
+                    };
+                  }
+                  if (callCount === 2) {
+                    return {
+                      orderBy: vi.fn().mockReturnValue({
+                        for: vi.fn().mockResolvedValue([
+                          {
+                            id: "c0000000-0000-4000-a000-000000000001",
+                            variantId: "v-1",
+                            quantity: 2,
+                            fulfilledQuantity: 0,
+                            productTitle: "Shirt",
+                          },
+                        ]),
+                      }),
+                    };
+                  }
+                  if (callCount === 3) {
+                    return {
+                      orderBy: vi.fn().mockReturnValue({
+                        for: vi.fn().mockResolvedValue([
+                          {
+                            id: "lvl-1",
+                            variantId: "v-1",
+                            locationId: "b0000000-0000-4000-a000-000000000001",
+                            quantity: 10,
+                          },
+                        ]),
+                      }),
+                    };
+                  }
+                  return Promise.resolve([
+                    {
+                      totalQuantity: 2,
+                      totalFulfilled: 2,
+                    },
+                  ]);
+                }),
+              }),
+            };
+          }),
+          insert: vi.fn().mockReturnValue({
+            values: vi.fn().mockReturnValue({
+              returning: vi.fn().mockResolvedValue([
+                {
+                  id: "d0000000-0000-4000-a000-000000000001",
+                  status: "success",
+                },
+              ]),
+              onConflictDoNothing: vi.fn().mockResolvedValue([]),
+            }),
+          }),
+          update: vi.fn().mockReturnValue({
+            set: vi.fn().mockReturnValue({
+              where: vi.fn().mockResolvedValue([]),
+            }),
+          }),
+        };
+
+        return callback(mockTx);
+      },
+    );
+
+    const client = createProcedureClient(fulfillOrder, {
+      context: {
+        user: mockUser,
+        staff: createMockStaff("fulfillment"),
+        store: mockStore,
+      },
+    });
+
+    const res = await client({
+      orderId: "a0000000-0000-4000-a000-000000000001",
+      locationId: "b0000000-0000-4000-a000-000000000001",
+      trackingCompany: "GHN",
+      trackingNumber: "GHN123",
+      items: [
+        {
+          orderItemId: "c0000000-0000-4000-a000-000000000001",
+          quantity: 2,
+        },
+      ],
+    });
+
+    expect(res.fulfillmentId).toBe("d0000000-0000-4000-a000-000000000001");
+    expect(res.orderFulfillmentStatus).toBe("fulfilled");
+  });
+});
+
+describe("Order cancelOrder & refundOrder Guards (TASK-7.2 PR B)", () => {
+  it("denies cancelOrder to fulfillment staff (owner/manager only)", async () => {
+    const client = createProcedureClient(cancelOrder, {
+      context: {
+        user: mockUser,
+        staff: createMockStaff("fulfillment"),
+        store: mockStore,
+      },
+    });
+
+    await expect(
+      client({ orderId: "a0000000-0000-4000-a000-000000000001" }),
+    ).rejects.toMatchObject({
+      code: "FORBIDDEN",
+    });
+  });
+
+  it("rejects cancelOrder when order has fulfilled or partially fulfilled items", async () => {
+    vi.spyOn(db, "transaction").mockImplementationOnce(
+      async (callback: any) => {
+        const mockTx = {
+          select: vi.fn().mockReturnValue({
+            from: vi.fn().mockReturnValue({
+              where: vi.fn().mockReturnValue({
+                for: vi.fn().mockResolvedValue([
+                  {
+                    id: "a0000000-0000-4000-a000-000000000001",
+                    status: "open",
+                    fulfillmentStatus: "partially_fulfilled",
+                    financialStatus: "pending",
+                  },
+                ]),
+              }),
+            }),
+          }),
+        };
+        return callback(mockTx);
+      },
+    );
+
+    const client = createProcedureClient(cancelOrder, {
+      context: {
+        user: mockUser,
+        staff: createMockStaff("owner"),
+        store: mockStore,
+      },
+    });
+
+    await expect(
+      client({ orderId: "a0000000-0000-4000-a000-000000000001" }),
+    ).rejects.toMatchObject({
+      code: "INVALID_STATE_TRANSITION",
+      status: 400,
+      data: {
+        reason: expect.stringContaining("fulfilled or partially fulfilled"),
+      },
+    });
+  });
+
+  it("rejects cancelOrder on paid order when refundRemaining is false", async () => {
+    vi.spyOn(db, "transaction").mockImplementationOnce(
+      async (callback: any) => {
+        const mockTx = {
+          select: vi.fn().mockReturnValue({
+            from: vi.fn().mockReturnValue({
+              where: vi.fn().mockReturnValue({
+                for: vi.fn().mockResolvedValue([
+                  {
+                    id: "a0000000-0000-4000-a000-000000000001",
+                    status: "open",
+                    fulfillmentStatus: "unfulfilled",
+                    financialStatus: "paid",
+                  },
+                ]),
+              }),
+            }),
+          }),
+        };
+        return callback(mockTx);
+      },
+    );
+
+    const client = createProcedureClient(cancelOrder, {
+      context: {
+        user: mockUser,
+        staff: createMockStaff("owner"),
+        store: mockStore,
+      },
+    });
+
+    await expect(
+      client({
+        orderId: "a0000000-0000-4000-a000-000000000001",
+        refundRemaining: false,
+      }),
+    ).rejects.toMatchObject({
+      code: "INVALID_STATE_TRANSITION",
+      status: 400,
+      data: {
+        reason: expect.stringContaining("Unrefunded balance must be refunded"),
+      },
+    });
+  });
+
+  it("denies refundOrder to fulfillment staff (owner/manager only)", async () => {
+    const client = createProcedureClient(refundOrder, {
+      context: {
+        user: mockUser,
+        staff: createMockStaff("fulfillment"),
+        store: mockStore,
+      },
+    });
+
+    await expect(
+      client({
+        orderId: "a0000000-0000-4000-a000-000000000001",
+        amount: 50000,
+      }),
+    ).rejects.toMatchObject({
+      code: "FORBIDDEN",
+    });
+  });
+
+  it("rejects refundOrder on pending unpaid order with INVALID_STATE_TRANSITION (400)", async () => {
+    vi.spyOn(db, "transaction").mockImplementationOnce(
+      async (callback: any) => {
+        const mockTx = {
+          select: vi.fn().mockReturnValue({
+            from: vi.fn().mockReturnValue({
+              where: vi.fn().mockReturnValue({
+                for: vi.fn().mockResolvedValue([
+                  {
+                    id: "a0000000-0000-4000-a000-000000000001",
+                    status: "open",
+                    financialStatus: "pending",
+                    totalPrice: "100000.00",
+                  },
+                ]),
+              }),
+            }),
+          }),
+        };
+        return callback(mockTx);
+      },
+    );
+
+    const client = createProcedureClient(refundOrder, {
+      context: {
+        user: mockUser,
+        staff: createMockStaff("owner"),
+        store: mockStore,
+      },
+    });
+
+    await expect(
+      client({
+        orderId: "a0000000-0000-4000-a000-000000000001",
+        amount: 50000,
+      }),
+    ).rejects.toMatchObject({
+      code: "INVALID_STATE_TRANSITION",
+      status: 400,
+      data: {
+        reason: "Cannot refund an unpaid pending order",
+      },
+    });
+  });
+
+  it("rejects refundOrder when requested amount exceeds remaining refundable balance", async () => {
+    let callCount = 0;
+    vi.spyOn(db, "transaction").mockImplementationOnce(
+      async (callback: any) => {
+        const mockTx = {
+          select: vi.fn().mockImplementation(() => {
+            callCount++;
+            return {
+              from: vi.fn().mockReturnValue({
+                where: vi.fn().mockImplementation(() => {
+                  if (callCount === 1) {
+                    return {
+                      for: vi.fn().mockResolvedValue([
+                        {
+                          id: "a0000000-0000-4000-a000-000000000001",
+                          status: "open",
+                          financialStatus: "paid",
+                          totalPrice: "100000.00",
+                        },
+                      ]),
+                    };
+                  }
+                  return Promise.resolve([{ totalRefunded: "80000.00" }]);
+                }),
+              }),
+            };
+          }),
+        };
+        return callback(mockTx);
+      },
+    );
+
+    const client = createProcedureClient(refundOrder, {
+      context: {
+        user: mockUser,
+        staff: createMockStaff("owner"),
+        store: mockStore,
+      },
+    });
+
+    await expect(
+      client({
+        orderId: "a0000000-0000-4000-a000-000000000001",
+        amount: 30000, // Remaining is 20000, 30000 exceeds it
+      }),
+    ).rejects.toMatchObject({
+      code: "UNPROCESSABLE_CONTENT",
+      status: 422,
+      message: expect.stringContaining("exceeds remaining refundable balance"),
+      data: {
+        maxRefundable: 20000,
+        requested: 30000,
+      },
+    });
+  });
+});
+
+describe("Order archiveOrder (TASK-7.2 PR B)", () => {
+  it("denies archiveOrder to fulfillment staff (owner/manager only)", async () => {
+    const client = createProcedureClient(archiveOrder, {
+      context: {
+        user: mockUser,
+        staff: createMockStaff("fulfillment"),
+        store: mockStore,
+      },
+    });
+
+    await expect(
+      client({ orderId: "a0000000-0000-4000-a000-000000000001" }),
+    ).rejects.toMatchObject({
+      code: "FORBIDDEN",
+    });
+  });
+
+  it("rejects archiveOrder on unfulfilled order with INVALID_STATE_TRANSITION (400)", async () => {
+    vi.spyOn(db.query.orders, "findFirst").mockResolvedValueOnce({
+      id: "a0000000-0000-4000-a000-000000000001",
+      status: "open",
+      financialStatus: "paid",
+      fulfillmentStatus: "unfulfilled",
+    } as any);
+
+    const client = createProcedureClient(archiveOrder, {
+      context: {
+        user: mockUser,
+        staff: createMockStaff("owner"),
+        store: mockStore,
+      },
+    });
+
+    await expect(
+      client({ orderId: "a0000000-0000-4000-a000-000000000001" }),
+    ).rejects.toMatchObject({
+      code: "INVALID_STATE_TRANSITION",
+      status: 400,
+    });
+  });
+
+  it("successfully archives open, fulfilled, and paid order", async () => {
+    vi.spyOn(db.query.orders, "findFirst").mockResolvedValueOnce({
+      id: "a0000000-0000-4000-a000-000000000001",
+      status: "open",
+      financialStatus: "paid",
+      fulfillmentStatus: "fulfilled",
+    } as any);
+
+    vi.spyOn(db, "update").mockReturnValue({
+      set: vi.fn().mockReturnValue({
+        where: vi.fn().mockResolvedValue([]),
+      }),
+    } as any);
+
+    const client = createProcedureClient(archiveOrder, {
+      context: {
+        user: mockUser,
+        staff: createMockStaff("owner"),
+        store: mockStore,
+      },
+    });
+
+    const res = await client({
+      orderId: "a0000000-0000-4000-a000-000000000001",
+    });
+
+    expect(res.status).toBe("archived");
   });
 });

@@ -132,8 +132,10 @@ export const handleDiscountDbError = (error: unknown): never => {
 };
 
 /**
- * Maps Postgres unique violations for orders.
- * Whitelist: orders_order_number_unique -> CONFLICT { field: "orderNumber" }.
+ * Maps Postgres unique & check violations for orders.
+ * Whitelist:
+ * - orders_order_number_unique (23505) -> CONFLICT { field: "orderNumber" }
+ * - order_items_fulfilled_quantity_range (23514) -> UNPROCESSABLE_CONTENT { constraint: "order_items_fulfilled_quantity_range" }
  * All other errors are re-thrown (yielding 500).
  */
 export const handleOrderDbError = (error: unknown): never => {
@@ -144,6 +146,16 @@ export const handleOrderDbError = (error: unknown): never => {
       throw new ORPCError("CONFLICT", {
         message: "Order number already exists",
         data: { field: "orderNumber" },
+      });
+    }
+  }
+  if (pgError?.code === "23514") {
+    const constraint = pgError.constraint ?? "";
+    if (constraint === "order_items_fulfilled_quantity_range") {
+      throw new ORPCError("UNPROCESSABLE_CONTENT", {
+        status: 422,
+        message: "Fulfilled quantity cannot exceed ordered item quantity",
+        data: { constraint: "order_items_fulfilled_quantity_range" },
       });
     }
   }

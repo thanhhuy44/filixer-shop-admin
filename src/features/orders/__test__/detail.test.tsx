@@ -49,6 +49,7 @@ const order = (overrides: Partial<OrderDetail> = {}): OrderDetail => ({
     },
   ],
   refunds: [],
+  fulfillments: [],
   ...overrides,
 });
 

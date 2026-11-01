@@ -39,11 +39,15 @@ import {
 } from "./inventory.ts";
 import { generateMediaPresignedUrl, mediaRouter } from "./media.ts";
 import {
+  archiveOrder,
+  cancelOrder,
   createOrder,
+  fulfillOrder,
   getOrder,
   listOrders,
   markOrderPaid,
   ordersRouter,
+  refundOrder,
 } from "./orders.ts";
 import {
   archiveProduct,
@@ -73,6 +77,10 @@ export default {
   getOrder,
   createOrder,
   markOrderPaid,
+  fulfillOrder,
+  cancelOrder,
+  refundOrder,
+  archiveOrder,
   listProducts,
   getProduct,
   createProduct,

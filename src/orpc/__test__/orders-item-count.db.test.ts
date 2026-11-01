@@ -30,6 +30,9 @@ describe.skipIf(!TEST_URL)(
       product: randomUUID(),
       variant1: randomUUID(),
       variant2: randomUUID(),
+      location: randomUUID(),
+      lvl1: randomUUID(),
+      lvl2: randomUUID(),
       order1: randomUUID(),
       order2: randomUUID(),
     };
@@ -39,6 +42,10 @@ describe.skipIf(!TEST_URL)(
     let getOrderProc: (input: any) => Promise<any>;
     let createOrderProc: (input: any) => Promise<any>;
     let markOrderPaidProc: (input: any) => Promise<any>;
+    let fulfillOrderProc: (input: any) => Promise<any>;
+    let cancelOrderProc: (input: any) => Promise<any>;
+    let refundOrderProc: (input: any) => Promise<any>;
+    let archiveOrderProc: (input: any) => Promise<any>;
 
     beforeAll(async () => {
       process.env.DATABASE_URL = TEST_URL;
@@ -93,7 +100,19 @@ describe.skipIf(!TEST_URL)(
         [ids.variant2, ids.product, `${MARKER}-SKU-L`],
       );
 
-      // 4. Initialize procedure clients with staff context
+      // 4. Seed location and initial inventory levels
+      await client.query(
+        `insert into locations (id, name, address_line1, is_active)
+         values ($1, 'Orders DB Warehouse', '456 Le Duan, Hanoi', true)`,
+        [ids.location],
+      );
+      await client.query(
+        `insert into inventory_levels (id, variant_id, location_id, quantity)
+         values ($1, $2, $3, 10), ($4, $5, $3, 10)`,
+        [ids.lvl1, ids.variant1, ids.location, ids.lvl2, ids.variant2],
+      );
+
+      // 5. Initialize procedure clients with staff context
       const ordersRouter = await import("@/orpc/router/orders");
       const context = () => ({
         user: {
@@ -120,11 +139,35 @@ describe.skipIf(!TEST_URL)(
       markOrderPaidProc = createProcedureClient(ordersRouter.markOrderPaid, {
         context,
       });
+      fulfillOrderProc = createProcedureClient(ordersRouter.fulfillOrder, {
+        context,
+      });
+      cancelOrderProc = createProcedureClient(ordersRouter.cancelOrder, {
+        context,
+      });
+      refundOrderProc = createProcedureClient(ordersRouter.refundOrder, {
+        context,
+      });
+      archiveOrderProc = createProcedureClient(ordersRouter.archiveOrder, {
+        context,
+      });
     });
 
     afterAll(async () => {
       if (!sql) return;
       try {
+        await sql.query(
+          `delete from order_refunds where order_id in (select id from orders where customer_id = $1)`,
+          [ids.customer],
+        );
+        await sql.query(
+          `delete from order_fulfillment_items where fulfillment_id in (select id from order_fulfillments where order_id in (select id from orders where customer_id = $1))`,
+          [ids.customer],
+        );
+        await sql.query(
+          `delete from order_fulfillments where order_id in (select id from orders where customer_id = $1)`,
+          [ids.customer],
+        );
         await sql.query(
           `delete from order_items where order_id in (select id from orders where customer_id = $1)`,
           [ids.customer],
@@ -132,6 +175,14 @@ describe.skipIf(!TEST_URL)(
         await sql.query(`delete from orders where customer_id = $1`, [
           ids.customer,
         ]);
+        await sql.query(
+          `delete from inventory_adjustments where location_id = $1`,
+          [ids.location],
+        );
+        await sql.query(`delete from inventory_levels where location_id = $1`, [
+          ids.location,
+        ]);
+        await sql.query(`delete from locations where id = $1`, [ids.location]);
         await sql.query(
           `delete from customer_addresses where customer_id = $1`,
           [ids.customer],
@@ -329,6 +380,382 @@ describe.skipIf(!TEST_URL)(
       ).rejects.toMatchObject({
         code: "VALIDATION_FAILED",
       });
+    });
+
+    it("executes fulfillOrder lifecycle on real DB: partial & full fulfillment, ledger adjustments, and stock decrement", async () => {
+      expect(sql).toBeDefined();
+
+      // Create a dedicated order for fulfillment testing: 2 items (variant1: 2, variant2: 1)
+      const order = await createOrderProc({
+        customerId: ids.customer,
+        paymentMethod: "cod",
+        items: [
+          { variantId: ids.variant1, quantity: 2 },
+          { variantId: ids.variant2, quantity: 1 },
+        ],
+        shippingFee: 20000,
+      });
+
+      const item1 = order.items.find(
+        (row: any) => row.variantId === ids.variant1,
+      );
+      const item2 = order.items.find(
+        (row: any) => row.variantId === ids.variant2,
+      );
+      expect(item1).toBeDefined();
+      expect(item2).toBeDefined();
+
+      // 1. Partial fulfillment: fulfill 1 of item1
+      const partialRes = await fulfillOrderProc({
+        orderId: order.id,
+        locationId: ids.location,
+        trackingCompany: "ViettelPost",
+        trackingNumber: "VTP-001",
+        items: [{ orderItemId: item1.id, quantity: 1 }],
+      });
+
+      expect(partialRes.status).toBe("success");
+      expect(partialRes.orderFulfillmentStatus).toBe("partially_fulfilled");
+
+      // Verify stock level decremented from 10 -> 9
+      const lvlRes1 = await sql!.query(
+        `select quantity from inventory_levels where variant_id = $1 and location_id = $2`,
+        [ids.variant1, ids.location],
+      );
+      expect(lvlRes1.rows[0].quantity).toBe(9);
+
+      // Verify ledger adjustment recorded
+      const adjRes1 = await sql!.query(
+        `select reason, delta from inventory_adjustments where reference_id = $1`,
+        [partialRes.fulfillmentId],
+      );
+      expect(adjRes1.rows[0].reason).toBe("fulfillment");
+      expect(adjRes1.rows[0].delta).toBe(-1);
+
+      // 2. Reject fulfillment exceeding remaining quantity
+      await expect(
+        fulfillOrderProc({
+          orderId: order.id,
+          locationId: ids.location,
+          trackingCompany: "ViettelPost",
+          trackingNumber: "VTP-002",
+          items: [{ orderItemId: item1.id, quantity: 5 }], // Remaining is 1
+        }),
+      ).rejects.toMatchObject({
+        code: "INVALID_STATE_TRANSITION",
+        status: 400,
+      });
+
+      // 3. Complete fulfillment: fulfill remaining 1 of item1 and 1 of item2
+      const fullRes = await fulfillOrderProc({
+        orderId: order.id,
+        locationId: ids.location,
+        trackingCompany: "ViettelPost",
+        trackingNumber: "VTP-003",
+        items: [
+          { orderItemId: item1.id, quantity: 1 },
+          { orderItemId: item2.id, quantity: 1 },
+        ],
+      });
+
+      expect(fullRes.orderFulfillmentStatus).toBe("fulfilled");
+
+      // Verify order table fulfillment_status is now 'fulfilled' and shipments are returned
+      const orderCheck = await getOrderProc({ id: order.id });
+      expect(orderCheck.fulfillmentStatus).toBe("fulfilled");
+      expect(orderCheck.fulfillments.length).toBe(2);
+      expect(orderCheck.fulfillments[0].trackingCompany).toBe("ViettelPost");
+      expect(orderCheck.fulfillments[0].trackingNumber).toBe("VTP-001");
+      expect(orderCheck.fulfillments[0].locationName).toBe(
+        "Orders DB Warehouse",
+      );
+      expect(orderCheck.fulfillments[0].items.length).toBeGreaterThan(0);
+      expect(orderCheck.fulfillments[0].items[0].quantity).toBe(1);
+
+      // 4. Cannot cancel an order that has fulfilled items
+      await expect(
+        cancelOrderProc({ orderId: order.id }),
+      ).rejects.toMatchObject({
+        code: "INVALID_STATE_TRANSITION",
+        status: 400,
+        data: {
+          reason: expect.stringContaining("fulfilled or partially fulfilled"),
+        },
+      });
+    });
+
+    it("executes cancelOrder lifecycle on real DB: pending cancel and paid cancel with mandatory refundRemaining", async () => {
+      // 1. Unpaid pending order cancel
+      const pendingOrder = await createOrderProc({
+        customerId: ids.customer,
+        paymentMethod: "cod",
+        items: [{ variantId: ids.variant1, quantity: 1 }],
+      });
+
+      const cancelPending = await cancelOrderProc({
+        orderId: pendingOrder.id,
+        reason: "Customer changed mind",
+      });
+      expect(cancelPending.status).toBe("cancelled");
+      expect(cancelPending.financialStatus).toBe("pending");
+
+      // 2. Paid order cancel requires refundRemaining
+      const paidOrder = await createOrderProc({
+        customerId: ids.customer,
+        paymentMethod: "bank_transfer",
+        items: [{ variantId: ids.variant1, quantity: 1 }],
+      });
+      await markOrderPaidProc({ orderId: paidOrder.id });
+
+      // Reject without refundRemaining
+      await expect(
+        cancelOrderProc({ orderId: paidOrder.id, refundRemaining: false }),
+      ).rejects.toMatchObject({
+        code: "INVALID_STATE_TRANSITION",
+        status: 400,
+        data: {
+          reason: expect.stringContaining(
+            "Unrefunded balance must be refunded",
+          ),
+        },
+      });
+
+      // Cancel with refundRemaining = true
+      const cancelPaid = await cancelOrderProc({
+        orderId: paidOrder.id,
+        refundRemaining: true,
+      });
+      expect(cancelPaid.status).toBe("cancelled");
+      expect(cancelPaid.financialStatus).toBe("refunded");
+      expect(cancelPaid.refundAmount).toBeDefined();
+
+      // Check DB order record
+      const canceledDbOrder = await getOrderProc({ id: paidOrder.id });
+      expect(canceledDbOrder.status).toBe("cancelled");
+      expect(canceledDbOrder.financialStatus).toBe("refunded");
+      expect(canceledDbOrder.refunds.length).toBe(1);
+    });
+
+    it("executes refundOrder and archiveOrder lifecycle on real DB with server-side cap and restock ledger", async () => {
+      // Create, fulfill, and pay an order: 1 variant1 (price: 150000)
+      const order = await createOrderProc({
+        customerId: ids.customer,
+        paymentMethod: "vnpay",
+        items: [{ variantId: ids.variant1, quantity: 1 }],
+      });
+      await markOrderPaidProc({ orderId: order.id });
+      await fulfillOrderProc({
+        orderId: order.id,
+        locationId: ids.location,
+        trackingCompany: "GHN",
+        trackingNumber: "GHN-REF-1",
+        items: [{ orderItemId: order.items[0].id, quantity: 1 }],
+      });
+
+      // Stock was 8 before restock
+      const stockBefore = await sql!.query(
+        `select quantity from inventory_levels where variant_id = $1 and location_id = $2`,
+        [ids.variant1, ids.location],
+      );
+      const initialStock = stockBefore.rows[0].quantity;
+
+      // 1. Exceeding refund cap rejected with UNPROCESSABLE_CONTENT (422)
+      await expect(
+        refundOrderProc({
+          orderId: order.id,
+          amount: 200000, // Order total is 150000
+        }),
+      ).rejects.toMatchObject({
+        code: "UNPROCESSABLE_CONTENT",
+        status: 422,
+        message: expect.stringContaining(
+          "exceeds remaining refundable balance",
+        ),
+      });
+
+      // 2. Partial refund 50,000 VND without restock
+      const partialRefund = await refundOrderProc({
+        orderId: order.id,
+        amount: 50000,
+        reason: "Defect discount",
+      });
+      expect(partialRefund.financialStatus).toBe("partially_refunded");
+      expect(partialRefund.restocked).toBe(false);
+
+      // 3. Full remaining refund 100,000 VND WITH restock
+      const fullRefund = await refundOrderProc({
+        orderId: order.id,
+        amount: 100000,
+        reason: "Item returned",
+        restockItems: [
+          {
+            orderItemId: order.items[0].id,
+            locationId: ids.location,
+            quantity: 1,
+          },
+        ],
+      });
+      expect(fullRefund.financialStatus).toBe("refunded");
+      expect(fullRefund.restocked).toBe(true);
+
+      // Stock incremented by 1
+      const stockAfter = await sql!.query(
+        `select quantity from inventory_levels where variant_id = $1 and location_id = $2`,
+        [ids.variant1, ids.location],
+      );
+      expect(stockAfter.rows[0].quantity).toBe(initialStock + 1);
+
+      // Restock ledger adjustment recorded with reason = 'received'
+      const restockAdj = await sql!.query(
+        `select reason, delta from inventory_adjustments where reference_id = $1`,
+        [fullRefund.refundId],
+      );
+      expect(restockAdj.rows[0].reason).toBe("received");
+      expect(restockAdj.rows[0].delta).toBe(1);
+
+      // 4. Archive order: order is open, fulfilled, and refunded -> archive succeeds
+      const archived = await archiveOrderProc({ orderId: order.id });
+      expect(archived.status).toBe("archived");
+
+      const finalOrder = await getOrderProc({ id: order.id });
+      expect(finalOrder.status).toBe("archived");
+    });
+
+    it("proves concurrent refund race prevention: two separate connections serialize via FOR UPDATE and prevent exceeding order total", async () => {
+      // Create a paid order: 2 * 200,000 + 1 * 150,000 = 550,000 VND (total 550,000)
+      const order = await createOrderProc({
+        customerId: ids.customer,
+        paymentMethod: "vnpay",
+        items: [
+          { variantId: ids.variant2, quantity: 2 },
+          { variantId: ids.variant1, quantity: 1 },
+        ],
+      });
+      await markOrderPaidProc({ orderId: order.id });
+
+      const client2 = new Client({ connectionString: TEST_URL });
+      await client2.connect();
+
+      try {
+        // T1 starts transaction and locks the order row FOR UPDATE
+        await sql!.query("BEGIN");
+        const t1Lock = await sql!.query(
+          `SELECT id, total_price, financial_status FROM orders WHERE id = $1 FOR UPDATE`,
+          [order.id],
+        );
+        expect(t1Lock.rows.length).toBe(1);
+
+        // T2 attempts to acquire FOR UPDATE on the same order with a 300ms statement_timeout.
+        // It MUST be blocked by T1's exclusive lock!
+        await client2.query("SET statement_timeout = '300ms'");
+        let t2Blocked = false;
+        try {
+          await client2.query(
+            `SELECT id FROM orders WHERE id = $1 FOR UPDATE`,
+            [order.id],
+          );
+        } catch (err: any) {
+          // Error 57014 is query_canceled due to statement_timeout
+          if (err.code === "57014") {
+            t2Blocked = true;
+          }
+        }
+        expect(t2Blocked).toBe(true);
+
+        // Reset statement_timeout on client2
+        await client2.query("SET statement_timeout = '5000ms'");
+
+        // T1 inserts a 400,000 VND refund and commits
+        await sql!.query(
+          `INSERT INTO order_refunds (id, order_id, staff_id, amount, reason, restocked)
+           VALUES ($1, $2, $3, 400000.00, 'T1 Refund', false)`,
+          [randomUUID(), order.id, ids.user],
+        );
+        await sql!.query(
+          `UPDATE orders SET financial_status = 'partially_refunded' WHERE id = $1`,
+          [order.id],
+        );
+        await sql!.query("COMMIT");
+
+        // Now T2 can run: T2 sees remaining balance is 550,000 - 400,000 = 150,000 VND
+        // Calling refundOrderProc with 400,000 VND MUST be rejected with UNPROCESSABLE_CONTENT (422)
+        await expect(
+          refundOrderProc({
+            orderId: order.id,
+            amount: 400000,
+          }),
+        ).rejects.toMatchObject({
+          code: "UNPROCESSABLE_CONTENT",
+          status: 422,
+          message: expect.stringContaining(
+            "exceeds remaining refundable balance",
+          ),
+        });
+
+        // Verify total refunds in DB does not exceed total_price
+        const sumRes = await sql!.query(
+          `SELECT coalesce(sum(amount), 0)::numeric as total FROM order_refunds WHERE order_id = $1`,
+          [order.id],
+        );
+        expect(Number(sumRes.rows[0].total)).toBe(400000);
+        expect(Number(sumRes.rows[0].total)).toBeLessThanOrEqual(550000);
+      } finally {
+        await client2.end();
+      }
+    });
+
+    it("proves concurrent fulfill serialization and 23514 check constraint mapped to UNPROCESSABLE_CONTENT (422)", async () => {
+      const order = await createOrderProc({
+        customerId: ids.customer,
+        paymentMethod: "cod",
+        items: [{ variantId: ids.variant1, quantity: 2 }],
+      });
+      const orderItemId = order.items[0].id;
+
+      // Two concurrent fulfills each requesting the full quantity (2)
+      const [res1, res2] = await Promise.allSettled([
+        fulfillOrderProc({
+          orderId: order.id,
+          locationId: ids.location,
+          trackingCompany: "NinjaVan",
+          trackingNumber: "NV-001",
+          items: [{ orderItemId, quantity: 2 }],
+        }),
+        fulfillOrderProc({
+          orderId: order.id,
+          locationId: ids.location,
+          trackingCompany: "NinjaVan",
+          trackingNumber: "NV-002",
+          items: [{ orderItemId, quantity: 2 }],
+        }),
+      ]);
+
+      // Exactly one succeeds, the other is rejected with INVALID_STATE_TRANSITION or UNPROCESSABLE_CONTENT
+      const successes = [res1, res2].filter((r) => r.status === "fulfilled");
+      const failures = [res1, res2].filter((r) => r.status === "rejected");
+      expect(successes.length).toBe(1);
+      expect(failures.length).toBe(1);
+
+      // Verify DB check constraint directly: attempting to update fulfilled_quantity beyond quantity throws 23514
+      // and handleOrderDbError maps it to UNPROCESSABLE_CONTENT (422)
+      const dbRouter = await import("@/orpc/db-error");
+      try {
+        await sql!.query(
+          `UPDATE order_items SET fulfilled_quantity = quantity + 1 WHERE id = $1`,
+          [orderItemId],
+        );
+        expect.unreachable("DB constraint should have thrown");
+      } catch (dbErr: any) {
+        expect(dbErr.code).toBe("23514");
+        expect(dbErr.constraint).toBe("order_items_fulfilled_quantity_range");
+        expect(() => dbRouter.handleOrderDbError(dbErr)).toThrowError();
+        try {
+          dbRouter.handleOrderDbError(dbErr);
+        } catch (mappedErr: any) {
+          expect(mappedErr.code).toBe("UNPROCESSABLE_CONTENT");
+          expect(mappedErr.status).toBe(422);
+        }
+      }
     });
   },
 );

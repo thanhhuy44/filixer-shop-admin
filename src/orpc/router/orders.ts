@@ -1,10 +1,25 @@
 import { ORPCError } from "@orpc/server";
-import { and, count, desc, eq, gte, ilike, lte, or, sql } from "drizzle-orm";
+import {
+  and,
+  asc,
+  count,
+  desc,
+  eq,
+  gte,
+  ilike,
+  lte,
+  or,
+  sql,
+} from "drizzle-orm";
 
 import { db } from "@/db/index.ts";
 import {
   customerAddresses,
   customers,
+  inventoryAdjustments,
+  inventoryLevels,
+  orderFulfillmentItems,
+  orderFulfillments,
   orderItems,
   orderRefunds,
   orders,
@@ -14,14 +29,29 @@ import {
 import { handleOrderDbError } from "@/orpc/db-error.ts";
 import { requireModule, requireOrderManage } from "@/orpc/procedure.ts";
 import {
+  ArchiveOrderInputSchema,
+  ArchiveOrderOutputSchema,
+  CancelOrderInputSchema,
+  CancelOrderOutputSchema,
   CreateOrderInputSchema,
+  FulfillmentOutputSchema,
+  FulfillOrderInputSchema,
   GetOrderInputSchema,
   ListOrdersInputSchema,
   ListOrdersOutputSchema,
   MarkOrderPaidInputSchema,
   OrderDetailSchema,
+  RefundOrderInputSchema,
+  RefundOrderOutputSchema,
 } from "@/orpc/schema/order.ts";
-import type { ListOrdersOutput, OrderDetail } from "@/orpc/schema/order.ts";
+import type {
+  ArchiveOrderOutput,
+  CancelOrderOutput,
+  FulfillmentOutput,
+  ListOrdersOutput,
+  OrderDetail,
+  RefundOrderOutput,
+} from "@/orpc/schema/order.ts";
 
 export const escapeLikePattern = (str: string): string =>
   str.replace(/[%_\\]/g, "\\$&");
@@ -175,6 +205,17 @@ export const getOrder = requireModule("orders")
       .where(eq(orderRefunds.orderId, order.id))
       .orderBy(orderRefunds.createdAt);
 
+    const fulfillments = await db.query.orderFulfillments.findMany({
+      where: (table) => eq(table.orderId, order.id),
+      orderBy: (table) => asc(table.createdAt),
+      with: {
+        location: true,
+        items: {
+          orderBy: (table) => asc(table.createdAt),
+        },
+      },
+    });
+
     return {
       id: order.id,
       orderNumber: order.orderNumber,
@@ -222,6 +263,21 @@ export const getOrder = requireModule("orders")
         reason: r.reason,
         restocked: r.restocked,
         createdAt: r.createdAt.toISOString(),
+      })),
+      fulfillments: fulfillments.map((f) => ({
+        id: f.id,
+        status: f.status,
+        trackingCompany: f.trackingCompany,
+        trackingNumber: f.trackingNumber,
+        locationId: f.locationId,
+        locationName: f.location.name,
+        createdAt: f.createdAt.toISOString(),
+        items: f.items.map((it) => ({
+          id: it.id,
+          orderItemId: it.orderItemId,
+          quantity: it.quantity,
+          createdAt: it.createdAt.toISOString(),
+        })),
       })),
     };
   });
@@ -430,6 +486,7 @@ export const createOrder = requireOrderManage
             createdAt: it.createdAt.toISOString(),
           })),
           refunds: [],
+          fulfillments: [],
         };
       });
     } catch (error) {
@@ -542,6 +599,686 @@ export const markOrderPaid = requireOrderManage
         restocked: r.restocked,
         createdAt: r.createdAt.toISOString(),
       })),
+      fulfillments: [],
+    };
+  });
+
+/**
+ * Fulfills order line items from a specific inventory location.
+ * Side-effects: atomically decrements inventory levels, appends 'fulfillment' adjustments,
+ * records shipment tracking, and re-evaluates order fulfillment_status.
+ */
+export const fulfillOrder = requireModule("orders")
+  .input(FulfillOrderInputSchema)
+  .output(FulfillmentOutputSchema)
+  .handler(async ({ input, context }): Promise<FulfillmentOutput> => {
+    try {
+      return await db.transaction(async (tx) => {
+        const matchingOrders = await tx
+          .select()
+          .from(orders)
+          .where(eq(orders.id, input.orderId))
+          .for("update");
+        const order = matchingOrders[0] as
+          typeof orders.$inferSelect | undefined;
+
+        if (!order) {
+          throw new ORPCError("NOT_FOUND", {
+            message: "Order not found",
+          });
+        }
+
+        // Precondition: status == 'open' AND fulfillment_status != 'fulfilled'
+        if (
+          order.status !== "open" ||
+          order.fulfillmentStatus === "fulfilled"
+        ) {
+          throw new ORPCError("INVALID_STATE_TRANSITION", {
+            status: 400,
+            message: `Cannot fulfill order in current state (${order.status}/${order.fulfillmentStatus})`,
+            data: {
+              from: order.fulfillmentStatus,
+              to: "fulfilled",
+              reason:
+                order.status !== "open"
+                  ? `Order is ${order.status}, not open`
+                  : "Order is already completely fulfilled",
+            },
+          });
+        }
+
+        // Verify location
+        const location = await tx.query.locations.findFirst({
+          where: (table) =>
+            and(eq(table.id, input.locationId), eq(table.isActive, true)),
+        });
+
+        if (!location) {
+          throw new ORPCError("NOT_FOUND", {
+            message: "Fulfillment origin location not found or inactive",
+          });
+        }
+
+        // Verify order items with row lock to serialize concurrent fulfills
+        const orderItemIds = input.items.map((it) => it.orderItemId);
+        const orderItemRows = await tx
+          .select()
+          .from(orderItems)
+          .where(
+            and(
+              eq(orderItems.orderId, order.id),
+              sql`${orderItems.id} IN ${orderItemIds}`,
+            ),
+          )
+          .orderBy(orderItems.id)
+          .for("update");
+
+        const orderItemMap = new Map(orderItemRows.map((it) => [it.id, it]));
+
+        for (const item of input.items) {
+          const oi = orderItemMap.get(item.orderItemId);
+          if (!oi) {
+            throw new ORPCError("NOT_FOUND", {
+              message: `Order item '${item.orderItemId}' not found in order`,
+            });
+          }
+
+          const remainingUnfulfilled = oi.quantity - oi.fulfilledQuantity;
+          if (item.quantity > remainingUnfulfilled) {
+            throw new ORPCError("INVALID_STATE_TRANSITION", {
+              status: 400,
+              message: `Requested quantity (${item.quantity}) exceeds remaining unfulfilled quantity (${remainingUnfulfilled}) for item '${oi.productTitle}'`,
+              data: {
+                from: order.fulfillmentStatus,
+                to: "partially_fulfilled",
+                reason: `Requested quantity (${item.quantity}) exceeds unfulfilled quantity (${remainingUnfulfilled})`,
+              },
+            });
+          }
+        }
+
+        // Ensure inventory_level rows exist before locking
+        await tx
+          .insert(inventoryLevels)
+          .values(
+            input.items.map((item) => {
+              const oi = orderItemMap.get(item.orderItemId)!;
+              return {
+                variantId: oi.variantId,
+                locationId: input.locationId,
+                quantity: 0,
+              };
+            }),
+          )
+          .onConflictDoNothing();
+
+        // Deadlock prevention: sort variantIds lexicographically and lock with SELECT ... FOR UPDATE
+        const uniqueVariantIds = Array.from(
+          new Set(
+            input.items.map(
+              (it) => orderItemMap.get(it.orderItemId)!.variantId,
+            ),
+          ),
+        ).sort();
+
+        const lockedLevels = await tx
+          .select()
+          .from(inventoryLevels)
+          .where(
+            and(
+              eq(inventoryLevels.locationId, input.locationId),
+              sql`${inventoryLevels.variantId} IN ${uniqueVariantIds}`,
+            ),
+          )
+          .orderBy(inventoryLevels.locationId, inventoryLevels.variantId)
+          .for("update");
+
+        const levelMap = new Map(lockedLevels.map((l) => [l.variantId, l]));
+
+        // Verify stock availability AFTER locking
+        for (const item of input.items) {
+          const oi = orderItemMap.get(item.orderItemId)!;
+          const level = levelMap.get(oi.variantId);
+          const available = level?.quantity ?? 0;
+          if (available < item.quantity) {
+            throw new ORPCError("INSUFFICIENT_STOCK", {
+              status: 400,
+              message: `Insufficient stock at location '${location.name}' for item '${oi.productTitle}'`,
+              data: {
+                locationId: input.locationId,
+                available,
+                requested: item.quantity,
+              },
+            });
+          }
+        }
+
+        // Create order_fulfillments shipment
+        const [fulfillment] = await tx
+          .insert(orderFulfillments)
+          .values({
+            orderId: order.id,
+            locationId: input.locationId,
+            trackingCompany: input.trackingCompany,
+            trackingNumber: input.trackingNumber,
+            status: "success",
+          })
+          .returning();
+
+        // Decrement inventory, log ledger adjustment, update item fulfilledQuantity
+        for (const item of input.items) {
+          const oi = orderItemMap.get(item.orderItemId)!;
+          const level = levelMap.get(oi.variantId)!;
+          const previousQty = level.quantity;
+          const newQty = previousQty - item.quantity;
+          level.quantity = newQty; // update local map in case multiple items share variant
+
+          await tx
+            .update(inventoryLevels)
+            .set({
+              quantity: newQty,
+              updatedAt: new Date(),
+            })
+            .where(eq(inventoryLevels.id, level.id));
+
+          await tx.insert(orderFulfillmentItems).values({
+            fulfillmentId: fulfillment.id,
+            orderItemId: oi.id,
+            quantity: item.quantity,
+          });
+
+          await tx.insert(inventoryAdjustments).values({
+            variantId: oi.variantId,
+            locationId: input.locationId,
+            staffId: context.staff.id,
+            delta: -item.quantity,
+            reason: "fulfillment",
+            note: `Fulfillment #${fulfillment.id.slice(0, 8)} (${input.trackingCompany}: ${input.trackingNumber}) for order ${order.orderNumber}`,
+            referenceId: fulfillment.id,
+            previousQuantity: previousQty,
+            newQuantity: newQty,
+          });
+
+          await tx
+            .update(orderItems)
+            .set({
+              fulfilledQuantity: sql`${orderItems.fulfilledQuantity} + ${item.quantity}`,
+            })
+            .where(eq(orderItems.id, oi.id));
+        }
+
+        // Re-evaluate order fulfillment_status
+        const allItems = await tx
+          .select({
+            totalQuantity:
+              sql<number>`coalesce(sum(${orderItems.quantity}), 0)`.mapWith(
+                Number,
+              ),
+            totalFulfilled:
+              sql<number>`coalesce(sum(${orderItems.fulfilledQuantity}), 0)`.mapWith(
+                Number,
+              ),
+          })
+          .from(orderItems)
+          .where(eq(orderItems.orderId, order.id));
+
+        const totalQty = allItems[0]?.totalQuantity ?? 0;
+        const totalFulfilled = allItems[0]?.totalFulfilled ?? 0;
+
+        const newFulfillmentStatus =
+          totalFulfilled >= totalQty ? "fulfilled" : "partially_fulfilled";
+
+        await tx
+          .update(orders)
+          .set({
+            fulfillmentStatus: newFulfillmentStatus,
+            updatedAt: new Date(),
+          })
+          .where(eq(orders.id, order.id));
+
+        return {
+          fulfillmentId: fulfillment.id,
+          orderId: order.id,
+          status: fulfillment.status,
+          orderFulfillmentStatus: newFulfillmentStatus,
+        };
+      });
+    } catch (error) {
+      return handleOrderDbError(error);
+    }
+  });
+
+/**
+ * Cancels an order.
+ * Preconditions:
+ * 1. status == 'open'
+ * 2. fulfillment_status == 'unfulfilled'
+ * 3. if paid or partially_refunded, refundRemaining == true is mandatory to refund balance in the same transaction.
+ */
+export const cancelOrder = requireOrderManage
+  .input(CancelOrderInputSchema)
+  .output(CancelOrderOutputSchema)
+  .handler(async ({ input, context }): Promise<CancelOrderOutput> => {
+    try {
+      return await db.transaction(async (tx) => {
+        const matchingOrders = await tx
+          .select()
+          .from(orders)
+          .where(eq(orders.id, input.orderId))
+          .for("update");
+        const order = matchingOrders[0] as
+          typeof orders.$inferSelect | undefined;
+
+        if (!order) {
+          throw new ORPCError("NOT_FOUND", {
+            message: "Order not found",
+          });
+        }
+
+        if (order.status !== "open") {
+          throw new ORPCError("INVALID_STATE_TRANSITION", {
+            status: 400,
+            message: `Cannot cancel order with status '${order.status}'`,
+            data: {
+              from: order.status,
+              to: "cancelled",
+              reason: "Only open orders can be cancelled",
+            },
+          });
+        }
+
+        if (order.fulfillmentStatus !== "unfulfilled") {
+          throw new ORPCError("INVALID_STATE_TRANSITION", {
+            status: 400,
+            message: `Cannot cancel order with fulfillment status '${order.fulfillmentStatus}'`,
+            data: {
+              from: order.fulfillmentStatus,
+              to: "unfulfilled",
+              reason:
+                "Cannot cancel an order that has fulfilled or partially fulfilled items",
+            },
+          });
+        }
+
+        const isPaidOrPartiallyPaid =
+          order.financialStatus === "paid" ||
+          order.financialStatus === "partially_refunded";
+
+        if (isPaidOrPartiallyPaid && !input.refundRemaining) {
+          throw new ORPCError("INVALID_STATE_TRANSITION", {
+            status: 400,
+            message:
+              "Unrefunded balance must be refunded upon cancellation (refundRemaining: true is required)",
+            data: {
+              from: order.financialStatus,
+              to: "refunded",
+              reason: "Unrefunded balance must be refunded upon cancellation",
+            },
+          });
+        }
+
+        let refundAmount: number | undefined;
+
+        if (isPaidOrPartiallyPaid) {
+          const [refundSum] = await tx
+            .select({
+              totalRefunded:
+                sql<string>`coalesce(sum("order_refunds"."amount"), 0)`.mapWith(
+                  String,
+                ),
+            })
+            .from(orderRefunds)
+            .where(eq(orderRefunds.orderId, order.id));
+
+          const totalRefunded = parseFloat(refundSum.totalRefunded);
+          const remainingBalance =
+            Math.round((parseFloat(order.totalPrice) - totalRefunded) * 100) /
+            100;
+
+          if (remainingBalance > 0) {
+            await tx.insert(orderRefunds).values({
+              orderId: order.id,
+              staffId: context.user.id,
+              amount: remainingBalance.toFixed(2),
+              reason:
+                input.reason || "Automatic full refund upon order cancellation",
+              restocked: false,
+            });
+            refundAmount = remainingBalance;
+          }
+
+          await tx
+            .update(orders)
+            .set({
+              status: "cancelled",
+              financialStatus: "refunded",
+              cancelReason: input.reason || null,
+              cancelledAt: new Date(),
+              updatedAt: new Date(),
+            })
+            .where(eq(orders.id, order.id));
+
+          return {
+            orderId: order.id,
+            status: "cancelled" as const,
+            financialStatus: "refunded" as const,
+            refundAmount,
+          };
+        }
+
+        await tx
+          .update(orders)
+          .set({
+            status: "cancelled",
+            cancelReason: input.reason || null,
+            cancelledAt: new Date(),
+            updatedAt: new Date(),
+          })
+          .where(eq(orders.id, order.id));
+
+        return {
+          orderId: order.id,
+          status: "cancelled" as const,
+          financialStatus: "pending" as const,
+        };
+      });
+    } catch (error) {
+      return handleOrderDbError(error);
+    }
+  });
+
+/**
+ * Issues a partial or full refund on an order.
+ * Strictly verifies cumulative refund <= orders.total_price on the server.
+ * Optional restockItems updates inventory level and logs ledger adjustment with reason = 'received'.
+ */
+export const refundOrder = requireOrderManage
+  .input(RefundOrderInputSchema)
+  .output(RefundOrderOutputSchema)
+  .handler(async ({ input, context }): Promise<RefundOrderOutput> => {
+    try {
+      return await db.transaction(async (tx) => {
+        const matchingOrders = await tx
+          .select()
+          .from(orders)
+          .where(eq(orders.id, input.orderId))
+          .for("update");
+        const order = matchingOrders[0] as
+          typeof orders.$inferSelect | undefined;
+
+        if (!order) {
+          throw new ORPCError("NOT_FOUND", {
+            message: "Order not found",
+          });
+        }
+
+        if (order.status !== "open") {
+          throw new ORPCError("INVALID_STATE_TRANSITION", {
+            status: 400,
+            message: `Cannot refund order with status '${order.status}'`,
+            data: {
+              from: order.status,
+              to: "open",
+              reason: "Only open orders can be refunded",
+            },
+          });
+        }
+
+        if (
+          order.financialStatus !== "paid" &&
+          order.financialStatus !== "partially_refunded"
+        ) {
+          throw new ORPCError("INVALID_STATE_TRANSITION", {
+            status: 400,
+            message: `Cannot refund order with financial status '${order.financialStatus}'`,
+            data: {
+              from: order.financialStatus,
+              to: "partially_refunded",
+              reason:
+                order.financialStatus === "pending"
+                  ? "Cannot refund an unpaid pending order"
+                  : "Order is already fully refunded",
+            },
+          });
+        }
+
+        const [refundSum] = await tx
+          .select({
+            totalRefunded:
+              sql<string>`coalesce(sum("order_refunds"."amount"), 0)`.mapWith(
+                String,
+              ),
+          })
+          .from(orderRefunds)
+          .where(eq(orderRefunds.orderId, order.id));
+
+        const totalRefunded = parseFloat(refundSum.totalRefunded);
+        const orderTotal = parseFloat(order.totalPrice);
+        const maxRefundable =
+          Math.round((orderTotal - totalRefunded) * 100) / 100;
+
+        if (maxRefundable <= 0) {
+          throw new ORPCError("INVALID_STATE_TRANSITION", {
+            status: 400,
+            message: "Order is already fully refunded",
+            data: {
+              from: order.financialStatus,
+              to: "refunded",
+              reason: "No remaining refundable balance on order",
+            },
+          });
+        }
+
+        if (input.amount > maxRefundable) {
+          throw new ORPCError("UNPROCESSABLE_CONTENT", {
+            status: 422,
+            message: `Requested refund amount (${input.amount.toFixed(2)}) exceeds remaining refundable balance (${maxRefundable.toFixed(2)})`,
+            data: {
+              maxRefundable,
+              requested: input.amount,
+            },
+          });
+        }
+
+        const restocked = Boolean(
+          input.restockItems && input.restockItems.length > 0,
+        );
+
+        const [refund] = await tx
+          .insert(orderRefunds)
+          .values({
+            orderId: order.id,
+            staffId: context.user.id,
+            amount: input.amount.toFixed(2),
+            reason: input.reason || null,
+            restocked,
+          })
+          .returning();
+
+        if (input.restockItems && input.restockItems.length > 0) {
+          const restockItemIds = input.restockItems.map((r) => r.orderItemId);
+          const orderItemRows = await tx
+            .select()
+            .from(orderItems)
+            .where(
+              and(
+                eq(orderItems.orderId, order.id),
+                sql`${orderItems.id} IN ${restockItemIds}`,
+              ),
+            );
+
+          const orderItemMap = new Map(orderItemRows.map((it) => [it.id, it]));
+
+          for (const restock of input.restockItems) {
+            const oi = orderItemMap.get(restock.orderItemId);
+            if (!oi) {
+              throw new ORPCError("NOT_FOUND", {
+                message: `Order item '${restock.orderItemId}' not found in order`,
+              });
+            }
+
+            const location = await tx.query.locations.findFirst({
+              where: (table) =>
+                and(eq(table.id, restock.locationId), eq(table.isActive, true)),
+            });
+
+            if (!location) {
+              throw new ORPCError("NOT_FOUND", {
+                message: `Restock location '${restock.locationId}' not found or inactive`,
+              });
+            }
+
+            await tx
+              .insert(inventoryLevels)
+              .values({
+                variantId: oi.variantId,
+                locationId: restock.locationId,
+                quantity: 0,
+              })
+              .onConflictDoNothing();
+          }
+
+          // Deadlock prevention: sort restock items by locationId then variantId and lock rows
+          const restockKeys = Array.from(
+            new Set(
+              input.restockItems.map((r) => {
+                const oi = orderItemMap.get(r.orderItemId)!;
+                return `${r.locationId}:${oi.variantId}`;
+              }),
+            ),
+          ).sort();
+
+          const levelMap = new Map<
+            string,
+            typeof inventoryLevels.$inferSelect
+          >();
+
+          for (const key of restockKeys) {
+            const [locId, varId] = key.split(":");
+            const levels = await tx
+              .select()
+              .from(inventoryLevels)
+              .where(
+                and(
+                  eq(inventoryLevels.locationId, locId),
+                  eq(inventoryLevels.variantId, varId),
+                ),
+              )
+              .for("update");
+            if (levels[0]) {
+              levelMap.set(key, levels[0]);
+            }
+          }
+
+          for (const restock of input.restockItems) {
+            const oi = orderItemMap.get(restock.orderItemId)!;
+            const key = `${restock.locationId}:${oi.variantId}`;
+            const currentLevel = levelMap.get(key)!;
+            const previousQty = currentLevel.quantity;
+            const newQty = previousQty + restock.quantity;
+            currentLevel.quantity = newQty;
+
+            await tx
+              .update(inventoryLevels)
+              .set({
+                quantity: newQty,
+                updatedAt: new Date(),
+              })
+              .where(eq(inventoryLevels.id, currentLevel.id));
+
+            await tx.insert(inventoryAdjustments).values({
+              variantId: oi.variantId,
+              locationId: restock.locationId,
+              staffId: context.staff.id,
+              delta: restock.quantity,
+              reason: "received",
+              referenceId: refund.id,
+              note: `Restocked from refund #${refund.id.slice(0, 8)} for order ${order.orderNumber}`,
+              previousQuantity: previousQty,
+              newQuantity: newQty,
+            });
+          }
+        }
+
+        const newTotalRefunded =
+          Math.round((totalRefunded + input.amount) * 100) / 100;
+        const newFinancialStatus =
+          newTotalRefunded >= orderTotal ? "refunded" : "partially_refunded";
+
+        await tx
+          .update(orders)
+          .set({
+            financialStatus: newFinancialStatus,
+            updatedAt: new Date(),
+          })
+          .where(eq(orders.id, order.id));
+
+        return {
+          refundId: refund.id,
+          orderId: order.id,
+          amount: input.amount,
+          financialStatus: newFinancialStatus,
+          restocked,
+        };
+      });
+    } catch (error) {
+      return handleOrderDbError(error);
+    }
+  });
+
+/**
+ * Archives an order.
+ * Preconditions: order must be open, fulfilled, and financially settled ('paid' or 'refunded').
+ */
+export const archiveOrder = requireOrderManage
+  .input(ArchiveOrderInputSchema)
+  .output(ArchiveOrderOutputSchema)
+  .handler(async ({ input }): Promise<ArchiveOrderOutput> => {
+    const order = await db.query.orders.findFirst({
+      where: (table) => eq(table.id, input.orderId),
+    });
+
+    if (!order) {
+      throw new ORPCError("NOT_FOUND", {
+        message: "Order not found",
+      });
+    }
+
+    const isFinanciallySettled =
+      order.financialStatus === "paid" || order.financialStatus === "refunded";
+
+    if (
+      order.status !== "open" ||
+      order.fulfillmentStatus !== "fulfilled" ||
+      !isFinanciallySettled
+    ) {
+      throw new ORPCError("INVALID_STATE_TRANSITION", {
+        status: 400,
+        message: `Cannot archive order: order must be open, fulfilled, and financially settled. Current: ${order.status}/${order.fulfillmentStatus}/${order.financialStatus}`,
+        data: {
+          from: order.status,
+          to: "archived",
+          reason:
+            order.status !== "open"
+              ? `Order is ${order.status}, not open`
+              : order.fulfillmentStatus !== "fulfilled"
+                ? `Order fulfillment status is ${order.fulfillmentStatus}, not fulfilled`
+                : `Order financial status is ${order.financialStatus}, not settled (paid or refunded)`,
+        },
+      });
+    }
+
+    await db
+      .update(orders)
+      .set({
+        status: "archived",
+        updatedAt: new Date(),
+      })
+      .where(eq(orders.id, order.id));
+
+    return {
+      orderId: order.id,
+      status: "archived" as const,
     };
   });
 
@@ -550,4 +1287,8 @@ export const ordersRouter = {
   get: getOrder,
   create: createOrder,
   markPaid: markOrderPaid,
+  fulfill: fulfillOrder,
+  cancel: cancelOrder,
+  refund: refundOrder,
+  archive: archiveOrder,
 };

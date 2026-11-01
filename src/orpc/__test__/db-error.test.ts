@@ -6,6 +6,7 @@ import {
   handleCollectionDbError,
   handleCustomerDbError,
   handleDiscountDbError,
+  handleOrderDbError,
   handleProductDbError,
 } from "@/orpc/db-error.ts";
 
@@ -228,5 +229,56 @@ describe("Discount DB Error Handler", () => {
     };
 
     expect(() => handleDiscountDbError(error)).toThrow(error);
+  });
+});
+
+describe("Order DB Error Handler", () => {
+  it("maps orders_order_number_unique to CONFLICT { field: 'orderNumber' }", () => {
+    const error = new Error("Query failed");
+    (error as any).cause = {
+      code: "23505",
+      constraint: "orders_order_number_unique",
+    };
+
+    try {
+      handleOrderDbError(error);
+    } catch (err) {
+      const orpcErr = err as ORPCError<any, any>;
+      expect(orpcErr.code).toBe("CONFLICT");
+      expect(orpcErr.message).toBe("Order number already exists");
+      expect(orpcErr.data).toEqual({ field: "orderNumber" });
+    }
+  });
+
+  it("maps order_items_fulfilled_quantity_range (23514) to UNPROCESSABLE_CONTENT (422)", () => {
+    const error = new Error("Query failed");
+    (error as any).cause = {
+      code: "23514",
+      constraint: "order_items_fulfilled_quantity_range",
+    };
+
+    try {
+      handleOrderDbError(error);
+    } catch (err) {
+      const orpcErr = err as ORPCError<any, any>;
+      expect(orpcErr.code).toBe("UNPROCESSABLE_CONTENT");
+      expect(orpcErr.status).toBe(422);
+      expect(orpcErr.message).toBe(
+        "Fulfilled quantity cannot exceed ordered item quantity",
+      );
+      expect(orpcErr.data).toEqual({
+        constraint: "order_items_fulfilled_quantity_range",
+      });
+    }
+  });
+
+  it("re-throws unwhitelisted constraints to produce 500", () => {
+    const error = new Error("Query failed");
+    (error as any).cause = {
+      code: "23514",
+      constraint: "orders_shipping_address_not_empty",
+    };
+
+    expect(() => handleOrderDbError(error)).toThrow(error);
   });
 });
