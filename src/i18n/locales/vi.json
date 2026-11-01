@@ -473,5 +473,45 @@
     "error_note_long": "Ghi chú tối đa 2000 ký tự.",
     "error_address_line1": "Địa chỉ không được để trống.",
     "error_address_city": "Tỉnh/Thành phố không được để trống."
+  },
+  "discounts": {
+    "title": "Khuyến mãi",
+    "subtitle": "Mã giảm giá và chương trình tự động, trạng thái suy ra và số lượt dùng đếm trực tiếp.",
+    "search_label": "Tìm khuyến mãi",
+    "search_placeholder": "Tìm theo mã hoặc tiêu đề",
+    "type_label": "Lọc theo loại",
+    "type_all": "Tất cả loại",
+    "status_label": "Lọc theo trạng thái",
+    "status_all": "Tất cả trạng thái",
+    "type": {
+      "percentage": "Phần trăm",
+      "fixed_amount": "Số tiền cố định",
+      "free_shipping": "Miễn phí vận chuyển"
+    },
+    "status": {
+      "active": "Đang chạy",
+      "scheduled": "Đã lên lịch",
+      "expired": "Hết hạn",
+      "disabled": "Đã tắt"
+    },
+    "col_code": "Mã",
+    "col_type": "Giá trị",
+    "col_min": "Điều kiện",
+    "col_window": "Hiệu lực",
+    "col_status": "Trạng thái",
+    "col_used": "Lượt dùng",
+    "value_free_shipping": "Miễn phí vận chuyển",
+    "min_none": "Không điều kiện",
+    "min_amount": "Đơn từ",
+    "window_from": "Từ",
+    "unlimited": "∞",
+    "empty_title": "Chưa có khuyến mãi nào",
+    "empty_body": "Mã giảm giá và chương trình tự động sẽ xuất hiện ở đây.",
+    "no_results_title": "Không tìm thấy khuyến mãi phù hợp",
+    "no_results_body": "Thử từ khoá khác hoặc xoá bộ lọc.",
+    "clear_filters": "Xoá bộ lọc",
+    "total_rows": "Số dòng",
+    "prev_page": "Trước",
+    "next_page": "Sau"
   }
 }

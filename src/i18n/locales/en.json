@@ -473,5 +473,45 @@
     "error_note_long": "Notes are limited to 2000 characters.",
     "error_address_line1": "Address line is required.",
     "error_address_city": "City is required."
+  },
+  "discounts": {
+    "title": "Discounts",
+    "subtitle": "Voucher codes and automatic promotions with derived status and live usage counts.",
+    "search_label": "Search discounts",
+    "search_placeholder": "Search by code or title",
+    "type_label": "Filter by type",
+    "type_all": "All types",
+    "status_label": "Filter by status",
+    "status_all": "All statuses",
+    "type": {
+      "percentage": "Percentage",
+      "fixed_amount": "Fixed amount",
+      "free_shipping": "Free shipping"
+    },
+    "status": {
+      "active": "Active",
+      "scheduled": "Scheduled",
+      "expired": "Expired",
+      "disabled": "Disabled"
+    },
+    "col_code": "Code",
+    "col_type": "Value",
+    "col_min": "Minimum",
+    "col_window": "Valid",
+    "col_status": "Status",
+    "col_used": "Used",
+    "value_free_shipping": "Free shipping",
+    "min_none": "No minimum",
+    "min_amount": "Order from",
+    "window_from": "From",
+    "unlimited": "∞",
+    "empty_title": "No discounts yet",
+    "empty_body": "Voucher codes and automatic promotions will appear here.",
+    "no_results_title": "No matching discounts",
+    "no_results_body": "Try another search or clear the filters.",
+    "clear_filters": "Clear filters",
+    "total_rows": "Rows",
+    "prev_page": "Previous",
+    "next_page": "Next"
   }
 }
