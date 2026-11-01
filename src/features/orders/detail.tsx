@@ -1,6 +1,13 @@
 import type { ReactNode } from "react";
 
-import { ArrowLeftIcon, MapPinIcon, TruckIcon } from "lucide-react";
+import {
+  ArchiveIcon,
+  ArrowLeftIcon,
+  MapPinIcon,
+  RotateCcwIcon,
+  TruckIcon,
+  XCircleIcon,
+} from "lucide-react";
 
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -16,9 +23,15 @@ import {
 import type { Location } from "@/orpc/schema/inventory";
 import type { OrderDetail } from "@/orpc/schema/order";
 
+import { ArchiveDialog } from "./components/archive-dialog";
+import { CancelDialog } from "./components/cancel-dialog";
 import { FulfillDialog } from "./components/fulfill-dialog";
+import { RefundDialog } from "./components/refund-dialog";
 import {
+  canArchive,
+  canCancel,
   canFulfill,
+  canRefund,
   FINANCIAL_TONE,
   financialLabelKey,
   formatMoney,
@@ -26,12 +39,14 @@ import {
   FULFILLMENT_TONE,
   fulfillmentLabelKey,
   refundableOf,
+  refundReasonLabel,
+  remainingRefundOf,
   shipmentLinesOf,
   shipmentsOf,
   STATUS_TONE,
   statusLabelKey,
 } from "./model";
-import type { FulfillDraft } from "./model";
+import type { CancelReason, FulfillDraft, RefundDraft } from "./model";
 
 /**
  * Order detail — Screen 5 §4.5, read-only half. Three badges, never merged:
@@ -45,24 +60,52 @@ import type { FulfillDraft } from "./model";
  *
  * Shipments come from the same `orders.get` payload: `fulfillments[].items[]`
  * carries `orderItemId`, which resolves against `items[]` without a second
- * request. Cancel, refund and archive are **not** here yet — their dialogs land
- * once the refund cap is signed off; this screen has no dead buttons.
+ * request.
+ *
+ * Three write paths, each behind its own guard: fulfil (`orders:write`),
+ * refund/cancel/archive (`canManageOrders` — `fulfillment` holds `orders:write`
+ * but the server refuses it on all three, so a permission string cannot express
+ * this one and the predicate the server uses is the honest mirror).
  */
+
+/** Open/saving/error for one dialog, so the page stays readable. */
+export interface OrderActionState {
+  readonly open: boolean;
+  readonly saving: boolean;
+  readonly error: string | null;
+}
+
+const IDLE: OrderActionState = { open: false, saving: false, error: null };
 
 export interface OrderDetailPageProps {
   readonly order: OrderDetail;
   readonly locations: readonly Location[];
   readonly locale: string;
   readonly t: (key: string) => string;
-  /** `orders:write` — a role without it sees no action button at all. */
+  /** `orders:write` — a role without it sees no fulfil button. */
   readonly canWrite: boolean;
-  readonly fulfilling: boolean;
-  readonly fulfillSaving?: boolean;
-  readonly fulfillError?: string | null;
+  /** Owner/manager only: the same predicate `requireOrderManage` uses. */
+  readonly canManage: boolean;
+  readonly fulfil: OrderActionState;
+  readonly refund?: OrderActionState;
+  readonly cancel?: OrderActionState;
+  readonly archive?: OrderActionState;
   readonly onBack: () => void;
   readonly onOpenFulfill: () => void;
   readonly onCloseFulfill: () => void;
   readonly onFulfill: (draft: FulfillDraft) => void;
+  readonly onOpenRefund: () => void;
+  readonly onCloseRefund: () => void;
+  readonly onRefund: (draft: RefundDraft) => void;
+  readonly onOpenCancel: () => void;
+  readonly onCloseCancel: () => void;
+  readonly onCancel: (draft: {
+    readonly reason: CancelReason;
+    readonly refundRemaining: boolean;
+  }) => void;
+  readonly onOpenArchive: () => void;
+  readonly onCloseArchive: () => void;
+  readonly onArchive: () => void;
 }
 
 export const OrderDetailPage = ({
@@ -71,18 +114,37 @@ export const OrderDetailPage = ({
   locale,
   t,
   canWrite,
-  fulfilling,
-  fulfillSaving = false,
-  fulfillError = null,
+  canManage,
+  fulfil,
+  refund = IDLE,
+  cancel = IDLE,
+  archive = IDLE,
   onBack,
   onOpenFulfill,
   onCloseFulfill,
   onFulfill,
+  onOpenRefund,
+  onCloseRefund,
+  onRefund,
+  onOpenCancel,
+  onCloseCancel,
+  onCancel,
+  onOpenArchive,
+  onCloseArchive,
+  onArchive,
 }: OrderDetailPageProps): ReactNode => {
   const refundable = refundableOf(order.totalPrice, order.refunds);
+  const remaining = remainingRefundOf(order);
   const shipments = shipmentsOf(order);
   const showFulfill =
     canWrite && canFulfill(order.status, order.fulfillmentStatus);
+  const showRefund =
+    canManage && canRefund(order.financialStatus) && remaining > 0;
+  const showCancel =
+    canManage && canCancel(order.status, order.fulfillmentStatus);
+  const showArchive =
+    canManage &&
+    canArchive(order.status, order.fulfillmentStatus, order.financialStatus);
 
   return (
     <main data-testid="order-detail" className="flex flex-col gap-4 p-6">
@@ -123,16 +185,51 @@ export const OrderDetailPage = ({
             </span>
           </div>
         </div>
-        {showFulfill ? (
-          <Button
-            data-testid="order-fulfill-open"
-            className="ml-auto h-11"
-            onClick={onOpenFulfill}
-          >
-            <TruckIcon aria-hidden="true" size={16} />
-            {t("orders.fulfill.open")}
-          </Button>
-        ) : null}
+        <div className="ml-auto flex flex-wrap items-center gap-2">
+          {showRefund ? (
+            <Button
+              variant="outline"
+              data-testid="order-refund-open"
+              className="h-11"
+              onClick={onOpenRefund}
+            >
+              <RotateCcwIcon aria-hidden="true" size={16} />
+              {t("orders.refund.open")}
+            </Button>
+          ) : null}
+          {showArchive ? (
+            <Button
+              variant="outline"
+              data-testid="order-archive-open"
+              className="h-11"
+              onClick={onOpenArchive}
+            >
+              <ArchiveIcon aria-hidden="true" size={16} />
+              {t("orders.archive.open")}
+            </Button>
+          ) : null}
+          {showCancel ? (
+            <Button
+              variant="outline"
+              data-testid="order-cancel-open"
+              className="h-11 text-destructive"
+              onClick={onOpenCancel}
+            >
+              <XCircleIcon aria-hidden="true" size={16} />
+              {t("orders.cancel.open")}
+            </Button>
+          ) : null}
+          {showFulfill ? (
+            <Button
+              data-testid="order-fulfill-open"
+              className="h-11"
+              onClick={onOpenFulfill}
+            >
+              <TruckIcon aria-hidden="true" size={16} />
+              {t("orders.fulfill.open")}
+            </Button>
+          ) : null}
+        </div>
       </header>
 
       <div className="grid gap-4 lg:grid-cols-3">
@@ -300,18 +397,20 @@ export const OrderDetailPage = ({
                 <CardTitle>{t("orders.section_refunds")}</CardTitle>
               </CardHeader>
               <CardContent className="flex flex-col gap-2">
-                {order.refunds.map((refund) => (
+                {order.refunds.map((row) => (
                   <div
-                    key={refund.id}
+                    key={row.id}
                     data-testid="order-refund-row"
                     className="flex items-center justify-between text-sm"
                   >
                     <span className="text-fg-secondary">
-                      {formatOrderDate(refund.createdAt, locale)}
-                      {refund.reason ? ` · ${refund.reason}` : ""}
+                      {formatOrderDate(row.createdAt, locale)}
+                      {row.reason
+                        ? ` · ${refundReasonLabel(row.reason, t)}`
+                        : ""}
                     </span>
                     <span className="font-mono font-semibold text-foreground">
-                      {formatMoney(refund.amount, locale)}
+                      {formatMoney(row.amount, locale)}
                     </span>
                   </div>
                 ))}
@@ -393,12 +492,45 @@ export const OrderDetailPage = ({
       <FulfillDialog
         order={order}
         locations={locations}
-        open={fulfilling}
+        open={fulfil.open}
         t={t}
-        saving={fulfillSaving}
-        error={fulfillError}
+        saving={fulfil.saving}
+        error={fulfil.error}
         onClose={onCloseFulfill}
         onConfirm={onFulfill}
+      />
+
+      <RefundDialog
+        order={order}
+        locations={locations}
+        open={refund.open}
+        locale={locale}
+        t={t}
+        saving={refund.saving}
+        error={refund.error}
+        onClose={onCloseRefund}
+        onConfirm={onRefund}
+      />
+
+      <CancelDialog
+        order={order}
+        open={cancel.open}
+        locale={locale}
+        t={t}
+        saving={cancel.saving}
+        error={cancel.error}
+        onClose={onCloseCancel}
+        onConfirm={onCancel}
+      />
+
+      <ArchiveDialog
+        order={order}
+        open={archive.open}
+        t={t}
+        saving={archive.saving}
+        error={archive.error}
+        onClose={onCloseArchive}
+        onConfirm={onArchive}
       />
     </main>
   );
