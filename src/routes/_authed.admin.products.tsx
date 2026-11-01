@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 
-import { useQuery } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 
 import { ProductsPage } from "@/features/products";
@@ -9,6 +9,7 @@ import { ProductsProvider } from "@/features/products/context";
 import type { StatusFilter } from "@/features/products/model";
 import { productsListQueryOptions } from "@/features/products/query";
 import { productsSearchFrom } from "@/features/products/schema";
+import { orpc } from "@/orpc/client";
 
 /**
  * `/admin/products` — list view backed by `listProducts` (TASK-2.2). Filters are
@@ -25,7 +26,30 @@ const Page = (): ReactNode => {
   const search = Route.useSearch();
   const navigate = useNavigate();
 
+  const queryClient = useQueryClient();
+
   const list = useQuery(productsListQueryOptions(search));
+
+  // The row menu's two actions reach the database through the procedures that
+  // already exist; before this they were local-state no-ops (and never called,
+  // because the handlers were not passed down at all).
+  const archive = useMutation({
+    ...orpc.products.archive.mutationOptions(),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({
+        queryKey: orpc.products.list.key(),
+      });
+    },
+  });
+
+  const remove = useMutation({
+    ...orpc.products.delete.mutationOptions(),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({
+        queryKey: orpc.products.list.key(),
+      });
+    },
+  });
 
   const setQuery = (query: string): void => {
     void navigate({
@@ -56,6 +80,8 @@ const Page = (): ReactNode => {
         onQueryChange={setQuery}
         onStatusChange={setStatus}
         onCreate={() => void navigate({ to: "/admin/products/new" })}
+        onArchive={(product) => archive.mutate({ id: product.id })}
+        onDelete={(product) => remove.mutate({ id: product.id })}
       />
     </ProductsProvider>
   );
