@@ -191,41 +191,58 @@ The Shop Admin application empowers store operators, inventory clerks, fulfillme
   - Concurrency harness on live Postgres proving zero lost updates under 20 concurrent requests and ledger parity.
 - **Gate Criteria**: `bun run verify` exits with code 0 (40 files passed + 1 skipped / 375 passed + 4 skipped); `bun run ui:gate` exits with code 0 (30 files passed + 1 skipped / 251 passed + 4 skipped). Passed.
 
-### Phase 5: Customers & Address Management [IN PROGRESS]
+### Phase 5: Customers & Address Management [COMPLETED 2026-11-01]
 
 - **Objective**: Manage customer directory, address books, purchase history aggregates, customer tags, and notes.
-- **Status**: **IN PROGRESS (2026-10-31)**. TASK-5.1 delivered on `nightly/2026-10-31` via PR #80 as `66c2ffa`.
+- **Status**: **DONE (2026-11-01)**. Delivered on `dev` via PR #80 (`66c2ffa`), PR #83 (`0de0a5c`), PR #85 (`8872cce`), PR #89 (`8315173`), PR #90 (`9d540e3`), PR #91 (`14b1c4e`).
 - **Prerequisites**: Phase 1 completed.
 - **Deliverables**:
   - Drizzle tables: `customers`, `customer_addresses`, `customer_notes` with migration `drizzle/0007_youthful_tana_nile.sql`.
   - Partial unique indexes: `customers_email_lower_unique` on `lower(email) WHERE email IS NOT NULL`, and `customer_addresses_customer_id_default_unique` on `customer_id WHERE is_default = true`.
   - oRPC procedures: `customers.list`, `customers.get`, `customers.create`, `customers.update`, `customers.addAddress`, `customers.addNote`.
   - RBAC: Guarded by `requireCustomerDirectory` (Owner, Manager, Marketing permitted; Fulfillment strictly rejected with `FORBIDDEN` across all 6 procedures).
-  - Feature UI: `src/features/customers/` with customer detail drawer, timeline of orders, and search filters (TASK-5.2 in progress).
-  - Unit tests in `src/features/customers/__test__/`.
-- **Gate Criteria**: `bun run verify` exits with code 0.
+  - Feature UI: `src/features/customers/` canonical layout (`schema.ts`, `query.ts`, `index.tsx`, `list.tsx`, `filter.tsx`, `detail.tsx`, `new.tsx`, `model.ts`, `new-model.ts`, components `note-timeline.tsx`, `address-dialog.tsx`, `note-dialog.tsx`).
+  - Thin routes: `src/routes/_authed.admin.customers.tsx`, `src/routes/_authed.admin.customers.$customerId.tsx`, `src/routes/_authed.admin.customers.new.tsx`.
+  - Quality gates: 8 unit test files in `src/features/customers/__test__/`, real database test `address-once.test.ts`, and Playwright E2E suite `e2e/customers.spec.ts` (11 passed).
+- **Gate Criteria**: `bun run verify` exits with code 0; `bun run ui:gate` exits with code 0. Passed.
 
-### Phase 6: Discounts & Vouchers Engine
+### Phase 6: Discounts & Vouchers Engine [IN PROGRESS]
 
-- **Objective**: Implement promo codes and automatic discount engine supporting percentage, fixed amounts, free shipping, minimum order spend, usage caps, and scheduling.
+- **Objective**: Implement promo codes and voucher engine supporting percentage, fixed amounts, free shipping, minimum order spend, usage caps, and scheduling.
+- **Status**: **IN PROGRESS (2026-11-01)**. Backend (TASK-6.1) and UI (TASK-6.2) delivered on `dev` via PR #86 (`7faff77`), PR #87 (`64752b6`), PR #92 (`00efbe9`). E2E suite in PR #93 pending merge.
 - **Prerequisites**: Phase 2, Phase 5 completed.
 - **Deliverables**:
-  - Drizzle tables: `discounts`, `discount_rules`, `discount_usage_records`.
-  - oRPC procedures: `listDiscounts`, `getDiscount`, `createDiscount`, `updateDiscount`, `validateDiscountCode`.
-  - Feature UI: `src/features/discounts/` with promo code generator and rule configuration card.
-  - Unit tests in `src/features/discounts/__test__/`.
-- **Gate Criteria**: `bun run verify` exits with code 0; test suite verifies boundary conditions (expiration, usage limit reached, minimum spend unmet).
+  - Drizzle tables: `discounts`, `discount_usage_records` with migration `drizzle/0008_wandering_black_bolt.sql` and case-insensitive unique index `discounts_code_lower_unique` on `lower(code)`.
+  - oRPC procedures: `discounts.list`, `discounts.get`, `discounts.create`, `discounts.update`, `discounts.delete`, `discounts.validateCouponCode`.
+  - Derived status calculation: Shared `discountStatusOf({ isActive, startDate, endDate }, now)` helper computing `active`, `scheduled`, `expired`, `disabled` dynamically.
+  - Usage tracking: Correlated subquery counting usage records directly from `discount_usage_records` (`WHERE discount_usage_records.discount_id = discounts.id`).
+  - Timezone convention: Store timezone `Asia/Ho_Chi_Minh` (+07:00) normalization for date-only inputs (00:00:00.000 to 23:59:59.999).
+  - Exact error codes: `VOUCHER_EXHAUSTED`, `MIN_SPEND_NOT_MET`, `CUSTOMER_USAGE_EXCEEDED`, `COUPON_DISABLED`, `COUPON_NOT_STARTED`, `COUPON_EXPIRED`, `COUPON_NOT_FOUND`.
+  - Conflict mapping: Postgres 23505 mapped to typed `409 CONFLICT` with `data.field = "code"`.
+  - Feature UI: `src/features/discounts/` canonical layout (`schema.ts`, `query.ts`, `index.tsx`, `list.tsx`, `filter.tsx`, `editor.tsx`, `editor-form.tsx`, `model.ts`, `editor-model.ts`).
+  - Thin routes: `src/routes/_authed.admin.discounts.tsx`, `src/routes/_authed.admin.discounts.new.tsx`, `src/routes/_authed.admin.discounts.$discountId.tsx`.
+  - Screen 15 List (§4.15) with 40px row height, monospace coupon badge, derived status badge, used count display (`N / ∞` when unlimited).
+  - Screen 6 Editor (§4.6) with 2/3 + 1/3 layout, random code generator, segmented type picker, minimum requirements, usage limit, real-time prose preview, sticky dirty footer.
+  - Unit tests: `src/orpc/__test__/discounts.test.ts`, `src/test/discount-schema.test.ts`, and 5 test files in `src/features/discounts/__test__/` (37 tests).
+- **Gate Criteria**: `bun run verify` exits with code 0 (59 files passed + 3 skipped / 524 passed + 12 skipped); `bun run ui:gate` exits with code 0 (43 passed + 2 skipped / 339 passed + 6 skipped). Passed.
 
 ### Phase 7: Orders & Fulfillment Lifecycle
 
-- **Objective**: Core order management state machine: draft creation, payment capture, item fulfillment, partial shipments, cancellation, and restocking.
+- **Objective**: Core order management 3-axis state machine: draft creation, payment capture, item fulfillment, partial shipments, cancellation, and restocking.
 - **Prerequisites**: Phase 2, Phase 4, Phase 5, Phase 6 completed.
 - **Deliverables**:
-  - Drizzle tables: `orders`, `order_items`, `order_fulfillments`, `order_fulfillment_items`, `order_activity_logs`.
-  - oRPC procedures: `listOrders`, `getOrder`, `createDraftOrder`, `updateOrderStatus`, `fulfillOrderItems`, `cancelOrder`.
-  - Feature UI: `src/features/orders/` with order list, timeline view, fulfillment wizard, packing slip preview.
+  - Drizzle tables: `orders`, `order_items`, `order_fulfillments`, `order_fulfillment_items`, `order_refunds` with forward-only migration `drizzle/0010_*.sql`.
+  - State Machine Enums (3 independent axes):
+    - `status`: `'open'` | `'archived'` | `'cancelled'`.
+    - `financial_status`: `'pending'` | `'paid'` | `'partially_refunded'` | `'refunded'`.
+    - `fulfillment_status`: `'unfulfilled'` | `'partially_fulfilled'` | `'fulfilled'`.
+  - oRPC procedures: `orders.list`, `orders.get`, `orders.createDraft`, `orders.markPaid`, `orders.fulfillLineItems`, `orders.cancelOrder`, `orders.refundOrder`.
+  - Cancellation & Refund rules: `cancelOrder({ orderId, restockInventory, refundRemaining })` — if order was paid or partially refunded, `refundRemaining` is strictly required true to process remaining refund atomically in the same SQL transaction.
+  - Error Taxonomy: Typed `ORPCError` with specific data payload for `INVALID_STATE_TRANSITION`, `INSUFFICIENT_STOCK`, `VALIDATION_FAILED`, `NOT_FOUND`, `FORBIDDEN`.
+  - Inventory Ledger Interop: Stock deduction upon fulfillment (`reason = 'fulfillment'`), stock restock upon refund (`reason = 'received'`, `reference_id = refund.id`).
+  - Feature UI: `src/features/orders/` with canonical layout, order list, timeline view, fulfillment dialog, refund dialog, cancel dialog.
   - Unit tests in `src/features/orders/__test__/`.
-- **Gate Criteria**: `bun run verify` exits with code 0; state transitions adhere strictly to allowed state machine graph.
+- **Gate Criteria**: `bun run verify` exits with code 0; state transitions adhere strictly to allowed 3-axis state machine graph.
 
 ### Phase 8: Shipping Zones, Regional Tax & Payment Gateways Configuration
 
