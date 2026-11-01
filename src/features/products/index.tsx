@@ -25,6 +25,7 @@ export interface ProductsPageProps {
   readonly onStatusChange: (status: StatusFilter) => void;
   readonly onCreate?: () => void;
   /** Row actions. Required: an optional prop is how the menu went dead. */
+  readonly onEdit: (product: Product) => void;
   readonly onArchive: (product: Product) => void;
   readonly onDelete: (product: Product) => void;
 }
@@ -36,6 +37,7 @@ export const ProductsPage = ({
   onQueryChange,
   onStatusChange,
   onCreate,
+  onEdit,
   onArchive,
   onDelete,
 }: ProductsPageProps): ReactNode => {
@@ -81,6 +83,7 @@ export const ProductsPage = ({
         t={t}
         onToggle={toggle}
         onToggleAll={toggleAllVisible}
+        onEdit={onEdit}
         onArchive={onArchive}
         onDelete={setPendingDelete}
         onCreate={onCreate}

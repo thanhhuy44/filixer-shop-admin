@@ -1,7 +1,9 @@
 import type {
   CreateProductInput,
+  ProductDetail,
   ProductListItem,
   ProductVariantInput,
+  UpdateProductInput,
 } from "@/orpc/schema/product";
 
 import type { EditorDraft } from "./editor";
@@ -96,3 +98,65 @@ export const toCreateProductInput = (
     })),
   };
 };
+
+/**
+ * `getProduct` row → the editor's draft. The editor is the same component the
+ * create route uses, so the mapping has to be lossless in the fields it shows:
+ * options keep their order (the variant matrix rebuilds from it) and every
+ * variant key must match the " / "-joined option values the matrix produces,
+ * otherwise editing a product would silently regenerate its variants.
+ */
+export const toEditorDraft = (
+  product: ProductDetail,
+): Partial<EditorDraft> => ({
+  title: product.title,
+  handle: product.slug,
+  // The slug came from the server, so a later title edit must not rewrite it.
+  handleTouched: true,
+  description: product.description ?? "",
+  status: product.status,
+  productType: product.productType ?? "",
+  vendor: product.vendor ?? "",
+  tags: product.tags.join(", "),
+  baseSku: product.variants[0]?.sku ?? "",
+  options: product.options
+    .slice()
+    .sort((a, b) => a.position - b.position)
+    .map((option) => ({
+      id: option.id,
+      name: option.name,
+      values: option.values
+        .slice()
+        .sort((a, b) => a.position - b.position)
+        .map((value) => value.value),
+    })),
+  variants: product.variants.map((variant) => ({
+    key: variant.title,
+    sku: variant.sku,
+    price: String(variant.price),
+    compareAtPrice:
+      variant.compareAtPrice === null || variant.compareAtPrice === undefined
+        ? ""
+        : String(variant.compareAtPrice),
+    cost:
+      variant.costPrice === null || variant.costPrice === undefined
+        ? ""
+        : String(variant.costPrice),
+    barcode: variant.barcode ?? "",
+    inventory: "",
+  })),
+  images: product.media
+    .slice()
+    .sort((a, b) => a.position - b.position)
+    .map((media, index) => ({
+      id: media.id,
+      url: media.url,
+      primary: index === 0,
+    })),
+});
+
+/** Editor draft → `updateProduct` input: the create payload plus the id. */
+export const toUpdateProductInput = (
+  draft: EditorDraft,
+  id: string,
+): UpdateProductInput => ({ id, ...toCreateProductInput(draft) });

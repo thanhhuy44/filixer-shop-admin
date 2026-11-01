@@ -1,6 +1,11 @@
 import { describe, expect, it } from "vitest";
 
-import { toCreateProductInput, toProductRows } from "../adapters";
+import {
+  toCreateProductInput,
+  toEditorDraft,
+  toProductRows,
+  toUpdateProductInput,
+} from "../adapters";
 import type { EditorDraft } from "../editor";
 import { MAX_TAGS, normalizeTags } from "../model";
 
@@ -168,5 +173,105 @@ describe("normalizeTags", () => {
     });
 
     expect(input.tags).toEqual(["Sale", "summer"]);
+  });
+});
+
+const DETAIL = {
+  id: "22222222-2222-4222-8222-222222222222",
+  title: "Áo thun cotton",
+  slug: "ao-thun-cotton",
+  description: "Mô tả",
+  vendor: "Filixer",
+  productType: "shirt",
+  tags: ["cotton", "sale"],
+  status: "active" as const,
+  createdAt: "2026-10-29T10:00:00.000Z",
+  updatedAt: "2026-10-29T10:00:00.000Z",
+  options: [
+    {
+      id: "33333333-3333-4333-8333-333333333333",
+      name: "Size",
+      position: 0,
+      values: [
+        { id: "44444444-4444-4444-8444-444444444441", value: "S", position: 0 },
+        { id: "44444444-4444-4444-8444-444444444442", value: "M", position: 1 },
+      ],
+    },
+  ],
+  variants: [
+    {
+      id: "55555555-5555-4555-8555-555555555551",
+      productId: "22222222-2222-4222-8222-222222222222",
+      title: "S",
+      sku: "AT-001-S",
+      barcode: null,
+      price: 150000,
+      compareAtPrice: 200000,
+      costPrice: null,
+      weight: null,
+      createdAt: "2026-10-29T10:00:00.000Z",
+      updatedAt: "2026-10-29T10:00:00.000Z",
+    },
+  ],
+  media: [
+    {
+      id: "66666666-6666-4666-8666-666666666666",
+      productId: "22222222-2222-4222-8222-222222222222",
+      variantId: null,
+      url: "https://cdn.example.com/a.jpg",
+      altText: null,
+      position: 0,
+      mediaType: "image" as const,
+      createdAt: "2026-10-29T10:00:00.000Z",
+      updatedAt: "2026-10-29T10:00:00.000Z",
+    },
+  ],
+};
+
+describe("toEditorDraft", () => {
+  it("seeds the editor from the server row without losing the variant keys", () => {
+    const draft = toEditorDraft(DETAIL);
+
+    expect(draft.title).toBe("Áo thun cotton");
+    // The slug came from the server, so a later title edit must not rewrite it.
+    expect(draft.handle).toBe("ao-thun-cotton");
+    expect(draft.handleTouched).toBe(true);
+    expect(draft.tags).toBe("cotton, sale");
+    expect(draft.options).toEqual([
+      { id: DETAIL.options[0].id, name: "Size", values: ["S", "M"] },
+    ]);
+    // The matrix rebuilds variants from `optionName / value`, so the key has to
+    // survive the round-trip unchanged.
+    expect(draft.variants?.[0]).toMatchObject({
+      key: "S",
+      sku: "AT-001-S",
+      price: "150000",
+      compareAtPrice: "200000",
+      cost: "",
+      barcode: "",
+    });
+    expect(draft.images).toEqual([
+      {
+        id: DETAIL.media[0].id,
+        url: "https://cdn.example.com/a.jpg",
+        primary: true,
+      },
+    ]);
+  });
+});
+
+describe("toUpdateProductInput", () => {
+  it("sends the create payload plus the id", () => {
+    const draft: EditorDraft = {
+      ...(toEditorDraft(DETAIL) as EditorDraft),
+    };
+    const input = toUpdateProductInput(draft, DETAIL.id);
+
+    expect(input.id).toBe(DETAIL.id);
+    expect(input.title).toBe("Áo thun cotton");
+    expect(input.variants?.[0]).toMatchObject({
+      sku: "AT-001-S",
+      price: 150000,
+    });
   });
 });
