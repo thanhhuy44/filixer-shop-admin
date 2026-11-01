@@ -40,6 +40,8 @@ export interface DiscountEditorFormProps {
   readonly onSubmit: () => void;
   readonly onCancel: () => void;
   readonly onDelete?: () => void;
+  /** Opens the target picker for the two scoped options (§4.6). */
+  readonly onPickTargets: () => void;
 }
 
 const DISCOUNT_TYPES: readonly DiscountType[] = [
@@ -69,6 +71,7 @@ export const DiscountEditorForm = ({
   onSubmit,
   onCancel,
   onDelete,
+  onPickTargets,
 }: DiscountEditorFormProps): ReactNode => {
   const segments = summaryOf(draft, locale, t);
 
@@ -215,36 +218,40 @@ export const DiscountEditorForm = ({
                   className="flex flex-col gap-2"
                   aria-label={t("discounts.field_applies_to")}
                 >
-                  {SCOPES.map((scope) => {
-                    // Only "all products" is implementable today: the target
-                    // picker is slice 3. A selectable scope that saves an empty
-                    // target list would quietly apply the code to the whole
-                    // store — so the two scoped options are disabled, not just
-                    // annotated.
-                    const unavailable = scope !== "all_products";
-
-                    return (
-                      <label
-                        key={scope}
-                        className={`flex items-center gap-2 text-sm ${
-                          unavailable ? "text-fg-secondary" : ""
-                        }`}
-                      >
-                        <RadioGroupItem
-                          value={scope}
-                          disabled={unavailable}
-                          data-testid={`discount-scope-${scope}`}
-                        />
-                        {t(`discounts.scope.${scope}`)}
-                        {unavailable ? (
-                          <span className="text-xs text-fg-secondary">
-                            — {t("discounts.scope_unavailable")}
-                          </span>
-                        ) : null}
-                      </label>
-                    );
-                  })}
+                  {SCOPES.map((scope) => (
+                    <label
+                      key={scope}
+                      className="flex items-center gap-2 text-sm"
+                    >
+                      <RadioGroupItem
+                        value={scope}
+                        data-testid={`discount-scope-${scope}`}
+                      />
+                      {t(`discounts.scope.${scope}`)}
+                    </label>
+                  ))}
                 </RadioGroup>
+
+                {draft.appliesTo !== "all_products" ? (
+                  <div className="flex items-center gap-2">
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      data-testid="discount-pick-targets"
+                      onClick={onPickTargets}
+                    >
+                      {draft.appliesTo === "specific_collections"
+                        ? t("discounts.pick_targets_collections")
+                        : t("discounts.pick_targets_products")}
+                    </Button>
+                    <span
+                      data-testid="discount-target-count"
+                      className="font-mono text-xs text-fg-secondary"
+                    >
+                      {draft.targetIds.length}
+                    </span>
+                  </div>
+                ) : null}
                 {errors.appliesTo ? (
                   <FieldError data-testid="discount-scope-error">
                     {t(errors.appliesTo)}
