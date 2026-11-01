@@ -41,3 +41,16 @@ export const orderDetailQueryOptions = (id: string) => ({
   ...orpc.orders.get.queryOptions({ input: { id } }),
   retry: false,
 });
+
+/**
+ * Locations for the fulfil dialog. Same shape the inventory screen uses — a bare
+ * array, not paginated, because a store has a handful of warehouses. Cached under
+ * one key so opening the dialog on ten orders costs one request.
+ */
+export const orderLocationsQueryKey = () =>
+  orpc.inventory.listLocations.queryKey();
+
+export const orderLocationsQueryOptions = () => ({
+  ...orpc.inventory.listLocations.queryOptions(),
+  retry: false,
+});
