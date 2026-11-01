@@ -130,3 +130,22 @@ export const handleDiscountDbError = (error: unknown): never => {
   }
   throw error;
 };
+
+/**
+ * Maps Postgres unique violations for orders.
+ * Whitelist: orders_order_number_unique -> CONFLICT { field: "orderNumber" }.
+ * All other errors are re-thrown (yielding 500).
+ */
+export const handleOrderDbError = (error: unknown): never => {
+  const pgError = extractPgError(error);
+  if (pgError?.code === "23505") {
+    const constraint = pgError.constraint ?? "";
+    if (constraint === "orders_order_number_unique") {
+      throw new ORPCError("CONFLICT", {
+        message: "Order number already exists",
+        data: { field: "orderNumber" },
+      });
+    }
+  }
+  throw error;
+};

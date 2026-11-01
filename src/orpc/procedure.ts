@@ -6,6 +6,7 @@ import { auth } from "@/lib/auth";
 import {
   canAccessCustomerDirectory,
   canAccessModule,
+  canManageOrders,
   canMutateCatalog,
   canMutateInventory,
   getAccessibleModules,
@@ -147,6 +148,18 @@ export const requireInventoryWrite = staffProcedure.use(
     if (!canMutateInventory(context.staff.role)) {
       throw new ORPCError("FORBIDDEN", {
         message: `Role '${context.staff.role}' has view-only access to inventory`,
+      });
+    }
+
+    return next({ context });
+  },
+);
+
+export const requireOrderManage = staffProcedure.use(
+  async ({ context, next }) => {
+    if (!canManageOrders(context.staff.role)) {
+      throw new ORPCError("FORBIDDEN", {
+        message: `Role '${context.staff.role}' is not authorized to create or manage orders`,
       });
     }
 
