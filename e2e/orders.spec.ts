@@ -233,3 +233,220 @@ test("detail renders the snapshot from a single orders/get", async ({
   const detailCalls = calls.filter((call) => call.startsWith("orders/get"));
   expect(detailCalls, "exactly one orders/get").toHaveLength(1);
 });
+
+/**
+ * Phase 7 actions (PR B: fulfil / cancel / refund / archive).
+ *
+ * The dialogs are frontend work that lands after these procedures, so the
+ * actions are driven through `orders.*` exactly as the UI will call them; what
+ * is asserted here is what the operator sees afterwards on the list and the
+ * detail — the badges and the refundable amount, not the request shape.
+ */
+interface Stock {
+  readonly variantId: string;
+  readonly locationId: string;
+}
+
+const stockSlot = (): Promise<Stock> =>
+  withDb(async (sql) => {
+    const rows = await sql.query<{ variant_id: string; location_id: string }>(
+      `select variant_id, location_id from inventory_levels
+        where quantity >= 5 order by quantity desc limit 1`,
+    );
+    const row = rows.rows[0];
+    return { variantId: row.variant_id, locationId: row.location_id };
+  });
+
+const orderDetail = async (page: Page, id: string) => {
+  const response = await page.request.post("/api/rpc/orders/get", {
+    data: { json: { id } },
+  });
+  expect(response.status(), "orders/get must answer 200").toBe(200);
+  const payload = await response.json();
+  return payload.json;
+};
+
+test("fulfilling moves the order to fulfilled and records one shipment", async ({
+  page,
+}) => {
+  await signIn(page);
+  const data = await fixture();
+  const slot = await stockSlot();
+  const order = await createOrder(
+    page,
+    data,
+    [{ variantId: slot.variantId, quantity: 2 }],
+    "fulfil",
+  );
+
+  const detail = await orderDetail(page, order.id);
+  const fulfilled = await page.request.post("/api/rpc/orders/fulfill", {
+    data: {
+      json: {
+        orderId: order.id,
+        locationId: slot.locationId,
+        trackingCompany: "GHN",
+        trackingNumber: "QC-E2E-1",
+        items: [{ orderItemId: detail.items[0].id, quantity: 2 }],
+      },
+    },
+  });
+  expect(fulfilled.status(), await fulfilled.text()).toBe(200);
+
+  const after = await orderDetail(page, order.id);
+  expect(after.fulfillmentStatus).toBe("fulfilled");
+  expect(
+    after.fulfillments,
+    "the shipment must be readable after fulfilling",
+  ).toHaveLength(1);
+  expect(after.fulfillments[0].trackingNumber).toBe("QC-E2E-1");
+
+  await signIn(page);
+  await page.goto(`/admin/orders/${order.id}`);
+  await expect(page.getByTestId("order-detail")).toBeVisible({
+    timeout: 20_000,
+  });
+  await expect(page.getByTestId("order-detail-fulfillment")).toHaveText(
+    "Đã giao",
+  );
+});
+
+test("cancelling a paid order refunds it and the badges say so", async ({
+  page,
+}) => {
+  await signIn(page);
+  const data = await fixture();
+  const order = await createOrder(
+    page,
+    data,
+    [{ variantId: data.variants[0], quantity: 1 }],
+    "cancel",
+  );
+
+  await page.request.post("/api/rpc/orders/markPaid", {
+    data: { json: { orderId: order.id } },
+  });
+  const cancelled = await page.request.post("/api/rpc/orders/cancel", {
+    data: {
+      json: { orderId: order.id, reason: "QC e2e", refundRemaining: true },
+    },
+  });
+  expect(cancelled.status(), await cancelled.text()).toBe(200);
+
+  const after = await orderDetail(page, order.id);
+  expect(after.status).toBe("cancelled");
+  expect(after.financialStatus).toBe("refunded");
+
+  await signIn(page);
+  await page.goto(`/admin/orders/${order.id}`);
+  await expect(page.getByTestId("order-detail")).toBeVisible({
+    timeout: 20_000,
+  });
+  await expect(page.getByTestId("order-detail-status")).toHaveText("Đã huỷ");
+  await expect(page.getByTestId("order-detail-financial")).toHaveText(
+    "Đã hoàn tiền",
+  );
+});
+
+test("a partial refund leaves the order partially refunded", async ({
+  page,
+}) => {
+  await signIn(page);
+  const data = await fixture();
+  const order = await createOrder(
+    page,
+    data,
+    [{ variantId: data.variants[0], quantity: 2 }],
+    "refund",
+  );
+
+  const detail = await orderDetail(page, order.id);
+  const total = Number(detail.totalPrice);
+  await page.request.post("/api/rpc/orders/markPaid", {
+    data: { json: { orderId: order.id } },
+  });
+  const refunded = await page.request.post("/api/rpc/orders/refund", {
+    data: {
+      json: {
+        orderId: order.id,
+        amount: Math.round((total / 2) * 100) / 100,
+        reason: "QC e2e partial",
+      },
+    },
+  });
+  expect(refunded.status(), await refunded.text()).toBe(200);
+
+  const after = await orderDetail(page, order.id);
+  expect(after.financialStatus).toBe("partially_refunded");
+  const refundedTotal = after.refunds
+    .map((refund: { amount: string }) => Number(refund.amount))
+    .reduce((sum: number, amount: number) => sum + amount, 0);
+  expect(refundedTotal).toBeLessThan(total);
+
+  await signIn(page);
+  await page.goto(`/admin/orders/${order.id}`);
+  await expect(page.getByTestId("order-detail")).toBeVisible({
+    timeout: 20_000,
+  });
+  await expect(page.getByTestId("order-detail-financial")).toHaveText(
+    "Hoàn tiền một phần",
+  );
+  await expect(page.getByTestId("order-refundable")).toContainText(
+    String(total - refundedTotal).slice(0, 2),
+  );
+});
+
+test("an order can only be archived once it is fulfilled and paid", async ({
+  page,
+}) => {
+  await signIn(page);
+  const data = await fixture();
+  const slot = await stockSlot();
+  const order = await createOrder(
+    page,
+    data,
+    [{ variantId: slot.variantId, quantity: 1 }],
+    "archive",
+  );
+  const detail = await orderDetail(page, order.id);
+
+  const tooEarly = await page.request.post("/api/rpc/orders/archive", {
+    data: { json: { orderId: order.id } },
+  });
+  expect(
+    tooEarly.status(),
+    "an open, unfulfilled order cannot be archived",
+  ).toBe(400);
+
+  await page.request.post("/api/rpc/orders/fulfill", {
+    data: {
+      json: {
+        orderId: order.id,
+        locationId: slot.locationId,
+        trackingCompany: "GHN",
+        trackingNumber: "QC-E2E-ARCHIVE",
+        items: [{ orderItemId: detail.items[0].id, quantity: 1 }],
+      },
+    },
+  });
+  await page.request.post("/api/rpc/orders/markPaid", {
+    data: { json: { orderId: order.id } },
+  });
+
+  const archived = await page.request.post("/api/rpc/orders/archive", {
+    data: { json: { orderId: order.id } },
+  });
+  expect(archived.status(), await archived.text()).toBe(200);
+
+  const after = await orderDetail(page, order.id);
+  expect(after.status).toBe("archived");
+
+  await signIn(page);
+  await page.goto(`/admin/orders/${order.id}`);
+  await expect(page.getByTestId("order-detail")).toBeVisible({
+    timeout: 20_000,
+  });
+  await expect(page.getByTestId("order-detail-status")).toHaveText(
+    "Đã lưu trữ",
+  );
+});
