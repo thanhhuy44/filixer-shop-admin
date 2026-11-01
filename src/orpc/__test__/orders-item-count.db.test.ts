@@ -30,6 +30,9 @@ describe.skipIf(!TEST_URL)(
       product: randomUUID(),
       variant1: randomUUID(),
       variant2: randomUUID(),
+      location: randomUUID(),
+      lvl1: randomUUID(),
+      lvl2: randomUUID(),
       order1: randomUUID(),
       order2: randomUUID(),
     };
@@ -39,6 +42,10 @@ describe.skipIf(!TEST_URL)(
     let getOrderProc: (input: any) => Promise<any>;
     let createOrderProc: (input: any) => Promise<any>;
     let markOrderPaidProc: (input: any) => Promise<any>;
+    let fulfillOrderProc: (input: any) => Promise<any>;
+    let cancelOrderProc: (input: any) => Promise<any>;
+    let refundOrderProc: (input: any) => Promise<any>;
+    let archiveOrderProc: (input: any) => Promise<any>;
 
     beforeAll(async () => {
       process.env.DATABASE_URL = TEST_URL;
@@ -93,7 +100,19 @@ describe.skipIf(!TEST_URL)(
         [ids.variant2, ids.product, `${MARKER}-SKU-L`],
       );
 
-      // 4. Initialize procedure clients with staff context
+      // 4. Seed location and initial inventory levels
+      await client.query(
+        `insert into locations (id, name, address_line1, is_active)
+         values ($1, 'Orders DB Warehouse', '456 Le Duan, Hanoi', true)`,
+        [ids.location],
+      );
+      await client.query(
+        `insert into inventory_levels (id, variant_id, location_id, quantity)
+         values ($1, $2, $3, 10), ($4, $5, $3, 10)`,
+        [ids.lvl1, ids.variant1, ids.location, ids.lvl2, ids.variant2],
+      );
+
+      // 5. Initialize procedure clients with staff context
       const ordersRouter = await import("@/orpc/router/orders");
       const context = () => ({
         user: {
@@ -120,11 +139,35 @@ describe.skipIf(!TEST_URL)(
       markOrderPaidProc = createProcedureClient(ordersRouter.markOrderPaid, {
         context,
       });
+      fulfillOrderProc = createProcedureClient(ordersRouter.fulfillOrder, {
+        context,
+      });
+      cancelOrderProc = createProcedureClient(ordersRouter.cancelOrder, {
+        context,
+      });
+      refundOrderProc = createProcedureClient(ordersRouter.refundOrder, {
+        context,
+      });
+      archiveOrderProc = createProcedureClient(ordersRouter.archiveOrder, {
+        context,
+      });
     });
 
     afterAll(async () => {
       if (!sql) return;
       try {
+        await sql.query(
+          `delete from order_refunds where order_id in (select id from orders where customer_id = $1)`,
+          [ids.customer],
+        );
+        await sql.query(
+          `delete from order_fulfillment_items where fulfillment_id in (select id from order_fulfillments where order_id in (select id from orders where customer_id = $1))`,
+          [ids.customer],
+        );
+        await sql.query(
+          `delete from order_fulfillments where order_id in (select id from orders where customer_id = $1)`,
+          [ids.customer],
+        );
         await sql.query(
           `delete from order_items where order_id in (select id from orders where customer_id = $1)`,
           [ids.customer],
@@ -132,6 +175,14 @@ describe.skipIf(!TEST_URL)(
         await sql.query(`delete from orders where customer_id = $1`, [
           ids.customer,
         ]);
+        await sql.query(
+          `delete from inventory_adjustments where location_id = $1`,
+          [ids.location],
+        );
+        await sql.query(`delete from inventory_levels where location_id = $1`, [
+          ids.location,
+        ]);
+        await sql.query(`delete from locations where id = $1`, [ids.location]);
         await sql.query(
           `delete from customer_addresses where customer_id = $1`,
           [ids.customer],
@@ -329,6 +380,236 @@ describe.skipIf(!TEST_URL)(
       ).rejects.toMatchObject({
         code: "VALIDATION_FAILED",
       });
+    });
+
+    it("executes fulfillOrder lifecycle on real DB: partial & full fulfillment, ledger adjustments, and stock decrement", async () => {
+      expect(sql).toBeDefined();
+
+      // Create a dedicated order for fulfillment testing: 2 items (variant1: 2, variant2: 1)
+      const order = await createOrderProc({
+        customerId: ids.customer,
+        paymentMethod: "cod",
+        items: [
+          { variantId: ids.variant1, quantity: 2 },
+          { variantId: ids.variant2, quantity: 1 },
+        ],
+        shippingFee: 20000,
+      });
+
+      const item1 = order.items.find(
+        (row: any) => row.variantId === ids.variant1,
+      );
+      const item2 = order.items.find(
+        (row: any) => row.variantId === ids.variant2,
+      );
+      expect(item1).toBeDefined();
+      expect(item2).toBeDefined();
+
+      // 1. Partial fulfillment: fulfill 1 of item1
+      const partialRes = await fulfillOrderProc({
+        orderId: order.id,
+        locationId: ids.location,
+        trackingCompany: "ViettelPost",
+        trackingNumber: "VTP-001",
+        items: [{ orderItemId: item1.id, quantity: 1 }],
+      });
+
+      expect(partialRes.status).toBe("success");
+      expect(partialRes.orderFulfillmentStatus).toBe("partially_fulfilled");
+
+      // Verify stock level decremented from 10 -> 9
+      const lvlRes1 = await sql!.query(
+        `select quantity from inventory_levels where variant_id = $1 and location_id = $2`,
+        [ids.variant1, ids.location],
+      );
+      expect(lvlRes1.rows[0].quantity).toBe(9);
+
+      // Verify ledger adjustment recorded
+      const adjRes1 = await sql!.query(
+        `select reason, delta from inventory_adjustments where reference_id = $1`,
+        [partialRes.fulfillmentId],
+      );
+      expect(adjRes1.rows[0].reason).toBe("fulfillment");
+      expect(adjRes1.rows[0].delta).toBe(-1);
+
+      // 2. Reject fulfillment exceeding remaining quantity
+      await expect(
+        fulfillOrderProc({
+          orderId: order.id,
+          locationId: ids.location,
+          trackingCompany: "ViettelPost",
+          trackingNumber: "VTP-002",
+          items: [{ orderItemId: item1.id, quantity: 5 }], // Remaining is 1
+        }),
+      ).rejects.toMatchObject({
+        code: "INVALID_STATE_TRANSITION",
+        status: 400,
+      });
+
+      // 3. Complete fulfillment: fulfill remaining 1 of item1 and 1 of item2
+      const fullRes = await fulfillOrderProc({
+        orderId: order.id,
+        locationId: ids.location,
+        trackingCompany: "ViettelPost",
+        trackingNumber: "VTP-003",
+        items: [
+          { orderItemId: item1.id, quantity: 1 },
+          { orderItemId: item2.id, quantity: 1 },
+        ],
+      });
+
+      expect(fullRes.orderFulfillmentStatus).toBe("fulfilled");
+
+      // Verify order table fulfillment_status is now 'fulfilled'
+      const orderCheck = await getOrderProc({ id: order.id });
+      expect(orderCheck.fulfillmentStatus).toBe("fulfilled");
+
+      // 4. Cannot cancel an order that has fulfilled items
+      await expect(
+        cancelOrderProc({ orderId: order.id }),
+      ).rejects.toMatchObject({
+        code: "INVALID_STATE_TRANSITION",
+        status: 400,
+        data: {
+          reason: expect.stringContaining("fulfilled or partially fulfilled"),
+        },
+      });
+    });
+
+    it("executes cancelOrder lifecycle on real DB: pending cancel and paid cancel with mandatory refundRemaining", async () => {
+      // 1. Unpaid pending order cancel
+      const pendingOrder = await createOrderProc({
+        customerId: ids.customer,
+        paymentMethod: "cod",
+        items: [{ variantId: ids.variant1, quantity: 1 }],
+      });
+
+      const cancelPending = await cancelOrderProc({
+        orderId: pendingOrder.id,
+        reason: "Customer changed mind",
+      });
+      expect(cancelPending.status).toBe("cancelled");
+      expect(cancelPending.financialStatus).toBe("pending");
+
+      // 2. Paid order cancel requires refundRemaining
+      const paidOrder = await createOrderProc({
+        customerId: ids.customer,
+        paymentMethod: "bank_transfer",
+        items: [{ variantId: ids.variant1, quantity: 1 }],
+      });
+      await markOrderPaidProc({ orderId: paidOrder.id });
+
+      // Reject without refundRemaining
+      await expect(
+        cancelOrderProc({ orderId: paidOrder.id, refundRemaining: false }),
+      ).rejects.toMatchObject({
+        code: "INVALID_STATE_TRANSITION",
+        status: 400,
+        data: {
+          reason: expect.stringContaining(
+            "Unrefunded balance must be refunded",
+          ),
+        },
+      });
+
+      // Cancel with refundRemaining = true
+      const cancelPaid = await cancelOrderProc({
+        orderId: paidOrder.id,
+        refundRemaining: true,
+      });
+      expect(cancelPaid.status).toBe("cancelled");
+      expect(cancelPaid.financialStatus).toBe("refunded");
+      expect(cancelPaid.refundAmount).toBeDefined();
+
+      // Check DB order record
+      const canceledDbOrder = await getOrderProc({ id: paidOrder.id });
+      expect(canceledDbOrder.status).toBe("cancelled");
+      expect(canceledDbOrder.financialStatus).toBe("refunded");
+      expect(canceledDbOrder.refunds.length).toBe(1);
+    });
+
+    it("executes refundOrder and archiveOrder lifecycle on real DB with server-side cap and restock ledger", async () => {
+      // Create, fulfill, and pay an order: 1 variant1 (price: 150000)
+      const order = await createOrderProc({
+        customerId: ids.customer,
+        paymentMethod: "vnpay",
+        items: [{ variantId: ids.variant1, quantity: 1 }],
+      });
+      await markOrderPaidProc({ orderId: order.id });
+      await fulfillOrderProc({
+        orderId: order.id,
+        locationId: ids.location,
+        trackingCompany: "GHN",
+        trackingNumber: "GHN-REF-1",
+        items: [{ orderItemId: order.items[0].id, quantity: 1 }],
+      });
+
+      // Stock was 8 before restock
+      const stockBefore = await sql!.query(
+        `select quantity from inventory_levels where variant_id = $1 and location_id = $2`,
+        [ids.variant1, ids.location],
+      );
+      const initialStock = stockBefore.rows[0].quantity;
+
+      // 1. Exceeding refund cap rejected
+      await expect(
+        refundOrderProc({
+          orderId: order.id,
+          amount: 200000, // Order total is 150000
+        }),
+      ).rejects.toMatchObject({
+        code: "BAD_REQUEST",
+        message: expect.stringContaining(
+          "exceeds remaining refundable balance",
+        ),
+      });
+
+      // 2. Partial refund 50,000 VND without restock
+      const partialRefund = await refundOrderProc({
+        orderId: order.id,
+        amount: 50000,
+        reason: "Defect discount",
+      });
+      expect(partialRefund.financialStatus).toBe("partially_refunded");
+      expect(partialRefund.restocked).toBe(false);
+
+      // 3. Full remaining refund 100,000 VND WITH restock
+      const fullRefund = await refundOrderProc({
+        orderId: order.id,
+        amount: 100000,
+        reason: "Item returned",
+        restockItems: [
+          {
+            orderItemId: order.items[0].id,
+            locationId: ids.location,
+            quantity: 1,
+          },
+        ],
+      });
+      expect(fullRefund.financialStatus).toBe("refunded");
+      expect(fullRefund.restocked).toBe(true);
+
+      // Stock incremented by 1
+      const stockAfter = await sql!.query(
+        `select quantity from inventory_levels where variant_id = $1 and location_id = $2`,
+        [ids.variant1, ids.location],
+      );
+      expect(stockAfter.rows[0].quantity).toBe(initialStock + 1);
+
+      // Restock ledger adjustment recorded with reason = 'received'
+      const restockAdj = await sql!.query(
+        `select reason, delta from inventory_adjustments where reference_id = $1`,
+        [fullRefund.refundId],
+      );
+      expect(restockAdj.rows[0].reason).toBe("received");
+      expect(restockAdj.rows[0].delta).toBe(1);
+
+      // 4. Archive order: order is open, fulfilled, and refunded -> archive succeeds
+      const archived = await archiveOrderProc({ orderId: order.id });
+      expect(archived.status).toBe("archived");
+
+      const finalOrder = await getOrderProc({ id: order.id });
+      expect(finalOrder.status).toBe("archived");
     });
   },
 );

@@ -158,3 +158,82 @@ export const MarkOrderPaidInputSchema = z.object({
   orderId: z.string().uuid(),
 });
 export type MarkOrderPaidInput = z.infer<typeof MarkOrderPaidInputSchema>;
+
+export const FulfillOrderItemInputSchema = z.object({
+  orderItemId: z.string().uuid(),
+  quantity: z.number().int().min(1),
+});
+export type FulfillOrderItemInput = z.infer<typeof FulfillOrderItemInputSchema>;
+
+export const FulfillOrderInputSchema = z.object({
+  orderId: z.string().uuid(),
+  locationId: z.string().uuid(),
+  trackingCompany: z.string().min(1, "Carrier name is required"),
+  trackingNumber: z.string().min(1, "Tracking number is required"),
+  notifyCustomer: z.boolean().default(true),
+  items: z
+    .array(FulfillOrderItemInputSchema)
+    .min(1, "At least one item must be fulfilled"),
+});
+export type FulfillOrderInput = z.infer<typeof FulfillOrderInputSchema>;
+export const CreateFulfillmentInputSchema = FulfillOrderInputSchema;
+
+export const FulfillmentOutputSchema = z.object({
+  fulfillmentId: z.string().uuid(),
+  orderId: z.string().uuid(),
+  status: z.enum(["success", "cancelled"]),
+  orderFulfillmentStatus: OrderFulfillmentStatusSchema,
+});
+export type FulfillmentOutput = z.infer<typeof FulfillmentOutputSchema>;
+
+export const CancelOrderInputSchema = z.object({
+  orderId: z.string().uuid(),
+  reason: z.string().optional().nullable(),
+  refundRemaining: z.boolean().default(false),
+});
+export type CancelOrderInput = z.infer<typeof CancelOrderInputSchema>;
+
+export const CancelOrderOutputSchema = z.object({
+  orderId: z.string().uuid(),
+  status: z.literal("cancelled"),
+  financialStatus: z.enum(["pending", "refunded"]),
+  refundAmount: z.number().optional(),
+});
+export type CancelOrderOutput = z.infer<typeof CancelOrderOutputSchema>;
+
+export const RefundRestockItemInputSchema = z.object({
+  orderItemId: z.string().uuid(),
+  locationId: z.string().uuid(),
+  quantity: z.number().int().min(1),
+});
+export type RefundRestockItemInput = z.infer<
+  typeof RefundRestockItemInputSchema
+>;
+
+export const RefundOrderInputSchema = z.object({
+  orderId: z.string().uuid(),
+  amount: z.number().positive("Refund amount must be greater than 0"),
+  reason: z.string().optional().nullable(),
+  restockItems: z.array(RefundRestockItemInputSchema).optional(),
+});
+export type RefundOrderInput = z.infer<typeof RefundOrderInputSchema>;
+
+export const RefundOrderOutputSchema = z.object({
+  refundId: z.string().uuid(),
+  orderId: z.string().uuid(),
+  amount: z.number(),
+  financialStatus: z.enum(["partially_refunded", "refunded"]),
+  restocked: z.boolean(),
+});
+export type RefundOrderOutput = z.infer<typeof RefundOrderOutputSchema>;
+
+export const ArchiveOrderInputSchema = z.object({
+  orderId: z.string().uuid(),
+});
+export type ArchiveOrderInput = z.infer<typeof ArchiveOrderInputSchema>;
+
+export const ArchiveOrderOutputSchema = z.object({
+  orderId: z.string().uuid(),
+  status: z.literal("archived"),
+});
+export type ArchiveOrderOutput = z.infer<typeof ArchiveOrderOutputSchema>;
