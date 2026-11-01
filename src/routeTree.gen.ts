@@ -29,6 +29,8 @@ import { Route as AuthedAdminCollectionsCollectionIdRouteImport } from './routes
 import { Route as AuthedAdminCollectionsNewRouteImport } from './routes/_authed.admin.collections_.new'
 import { Route as AuthedAdminCustomersCustomerIdRouteImport } from './routes/_authed.admin.customers_.$customerId'
 import { Route as AuthedAdminCustomersNewRouteImport } from './routes/_authed.admin.customers_.new'
+import { Route as AuthedAdminDiscountsDiscountIdRouteImport } from './routes/_authed.admin.discounts_.$discountId'
+import { Route as AuthedAdminDiscountsNewRouteImport } from './routes/_authed.admin.discounts_.new'
 import { Route as AuthedAdminProductsNewRouteImport } from './routes/_authed.admin.products_.new'
 
 const IndexRoute = IndexRouteImport.update({
@@ -133,6 +135,17 @@ const AuthedAdminCustomersNewRoute = AuthedAdminCustomersNewRouteImport.update({
   path: '/admin/customers/new',
   getParentRoute: () => AuthedRoute,
 } as any)
+const AuthedAdminDiscountsDiscountIdRoute =
+  AuthedAdminDiscountsDiscountIdRouteImport.update({
+    id: '/admin/discounts_/$discountId',
+    path: '/admin/discounts/$discountId',
+    getParentRoute: () => AuthedRoute,
+  } as any)
+const AuthedAdminDiscountsNewRoute = AuthedAdminDiscountsNewRouteImport.update({
+  id: '/admin/discounts_/new',
+  path: '/admin/discounts/new',
+  getParentRoute: () => AuthedRoute,
+} as any)
 const AuthedAdminProductsNewRoute = AuthedAdminProductsNewRouteImport.update({
   id: '/admin/products_/new',
   path: '/admin/products/new',
@@ -159,6 +172,8 @@ export interface FileRoutesByFullPath {
   '/admin/collections/new': typeof AuthedAdminCollectionsNewRoute
   '/admin/customers/$customerId': typeof AuthedAdminCustomersCustomerIdRoute
   '/admin/customers/new': typeof AuthedAdminCustomersNewRoute
+  '/admin/discounts/$discountId': typeof AuthedAdminDiscountsDiscountIdRoute
+  '/admin/discounts/new': typeof AuthedAdminDiscountsNewRoute
   '/admin/products/new': typeof AuthedAdminProductsNewRoute
 }
 export interface FileRoutesByTo {
@@ -181,6 +196,8 @@ export interface FileRoutesByTo {
   '/admin/collections/new': typeof AuthedAdminCollectionsNewRoute
   '/admin/customers/$customerId': typeof AuthedAdminCustomersCustomerIdRoute
   '/admin/customers/new': typeof AuthedAdminCustomersNewRoute
+  '/admin/discounts/$discountId': typeof AuthedAdminDiscountsDiscountIdRoute
+  '/admin/discounts/new': typeof AuthedAdminDiscountsNewRoute
   '/admin/products/new': typeof AuthedAdminProductsNewRoute
 }
 export interface FileRoutesById {
@@ -205,6 +222,8 @@ export interface FileRoutesById {
   '/_authed/admin/collections_/new': typeof AuthedAdminCollectionsNewRoute
   '/_authed/admin/customers_/$customerId': typeof AuthedAdminCustomersCustomerIdRoute
   '/_authed/admin/customers_/new': typeof AuthedAdminCustomersNewRoute
+  '/_authed/admin/discounts_/$discountId': typeof AuthedAdminDiscountsDiscountIdRoute
+  '/_authed/admin/discounts_/new': typeof AuthedAdminDiscountsNewRoute
   '/_authed/admin/products_/new': typeof AuthedAdminProductsNewRoute
 }
 export interface FileRouteTypes {
@@ -229,6 +248,8 @@ export interface FileRouteTypes {
     | '/admin/collections/new'
     | '/admin/customers/$customerId'
     | '/admin/customers/new'
+    | '/admin/discounts/$discountId'
+    | '/admin/discounts/new'
     | '/admin/products/new'
   fileRoutesByTo: FileRoutesByTo
   to:
@@ -251,6 +272,8 @@ export interface FileRouteTypes {
     | '/admin/collections/new'
     | '/admin/customers/$customerId'
     | '/admin/customers/new'
+    | '/admin/discounts/$discountId'
+    | '/admin/discounts/new'
     | '/admin/products/new'
   id:
     | '__root__'
@@ -274,6 +297,8 @@ export interface FileRouteTypes {
     | '/_authed/admin/collections_/new'
     | '/_authed/admin/customers_/$customerId'
     | '/_authed/admin/customers_/new'
+    | '/_authed/admin/discounts_/$discountId'
+    | '/_authed/admin/discounts_/new'
     | '/_authed/admin/products_/new'
   fileRoutesById: FileRoutesById
 }
@@ -428,6 +453,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthedAdminCustomersNewRouteImport
       parentRoute: typeof AuthedRoute
     }
+    '/_authed/admin/discounts_/$discountId': {
+      id: '/_authed/admin/discounts_/$discountId'
+      path: '/admin/discounts/$discountId'
+      fullPath: '/admin/discounts/$discountId'
+      preLoaderRoute: typeof AuthedAdminDiscountsDiscountIdRouteImport
+      parentRoute: typeof AuthedRoute
+    }
+    '/_authed/admin/discounts_/new': {
+      id: '/_authed/admin/discounts_/new'
+      path: '/admin/discounts/new'
+      fullPath: '/admin/discounts/new'
+      preLoaderRoute: typeof AuthedAdminDiscountsNewRouteImport
+      parentRoute: typeof AuthedRoute
+    }
     '/_authed/admin/products_/new': {
       id: '/_authed/admin/products_/new'
       path: '/admin/products/new'
@@ -453,6 +492,8 @@ interface AuthedRouteChildren {
   AuthedAdminCollectionsNewRoute: typeof AuthedAdminCollectionsNewRoute
   AuthedAdminCustomersCustomerIdRoute: typeof AuthedAdminCustomersCustomerIdRoute
   AuthedAdminCustomersNewRoute: typeof AuthedAdminCustomersNewRoute
+  AuthedAdminDiscountsDiscountIdRoute: typeof AuthedAdminDiscountsDiscountIdRoute
+  AuthedAdminDiscountsNewRoute: typeof AuthedAdminDiscountsNewRoute
   AuthedAdminProductsNewRoute: typeof AuthedAdminProductsNewRoute
 }
 
@@ -472,6 +513,8 @@ const AuthedRouteChildren: AuthedRouteChildren = {
   AuthedAdminCollectionsNewRoute: AuthedAdminCollectionsNewRoute,
   AuthedAdminCustomersCustomerIdRoute: AuthedAdminCustomersCustomerIdRoute,
   AuthedAdminCustomersNewRoute: AuthedAdminCustomersNewRoute,
+  AuthedAdminDiscountsDiscountIdRoute: AuthedAdminDiscountsDiscountIdRoute,
+  AuthedAdminDiscountsNewRoute: AuthedAdminDiscountsNewRoute,
   AuthedAdminProductsNewRoute: AuthedAdminProductsNewRoute,
 }
 

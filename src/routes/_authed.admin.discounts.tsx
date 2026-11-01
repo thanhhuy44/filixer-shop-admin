@@ -68,6 +68,15 @@ const Page = (): ReactNode => {
       onTypeChange={(type) => setSearch({ type, page: 1 })}
       onStatusChange={(status) => setSearch({ status, page: 1 })}
       onPageChange={(page) => setSearch({ page })}
+      onCreate={() => {
+        void navigate({ to: "/admin/discounts/new" });
+      }}
+      onView={(item) => {
+        void navigate({
+          to: "/admin/discounts/$discountId",
+          params: { discountId: item.id },
+        });
+      }}
       onClearFilters={() =>
         setSearch({
           q: DISCOUNT_SEARCH_DEFAULTS.q,

@@ -1,9 +1,15 @@
 import type { ReactNode } from "react";
 
-import { TicketPercentIcon } from "lucide-react";
+import { MoreHorizontalIcon, TicketPercentIcon } from "lucide-react";
 
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 import {
   Empty,
   EmptyDescription,
@@ -55,6 +61,8 @@ export interface DiscountListProps {
   readonly now?: Date;
   readonly t: (key: string) => string;
   readonly onClearFilters?: () => void;
+  /** Row menu. `onClick`, not `onSelect`: Base UI 1.9.0 has no `onSelect`. */
+  readonly onView?: (item: DiscountItem) => void;
 }
 
 const SKELETON_ROWS = 5;
@@ -67,6 +75,7 @@ export const DiscountList = ({
   now,
   t,
   onClearFilters,
+  onView,
 }: DiscountListProps): ReactNode => {
   if (loading) {
     return (
@@ -118,6 +127,9 @@ export const DiscountList = ({
           <TableHead className="py-0">{t("discounts.col_status")}</TableHead>
           <TableHead className="py-0 pr-4 text-right">
             {t("discounts.col_used")}
+          </TableHead>
+          <TableHead className="w-10 py-0">
+            <span className="sr-only">{t("discounts.actions_for")}</span>
           </TableHead>
         </TableRow>
       </TableHeader>
@@ -178,6 +190,26 @@ export const DiscountList = ({
                 }`}
               >
                 {formatUsed(item, t("discounts.unlimited"))}
+              </TableCell>
+              <TableCell className="py-0">
+                <DropdownMenu>
+                  <DropdownMenuTrigger
+                    render={
+                      <Button
+                        variant="ghost"
+                        size="icon"
+                        aria-label={t("discounts.actions_for")}
+                      />
+                    }
+                  >
+                    <MoreHorizontalIcon aria-hidden="true" />
+                  </DropdownMenuTrigger>
+                  <DropdownMenuContent align="end" className="w-48">
+                    <DropdownMenuItem onClick={() => onView?.(item)}>
+                      {t("discounts.action_edit")}
+                    </DropdownMenuItem>
+                  </DropdownMenuContent>
+                </DropdownMenu>
               </TableCell>
             </TableRow>
           );
