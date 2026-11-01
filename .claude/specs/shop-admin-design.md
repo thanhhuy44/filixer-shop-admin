@@ -257,11 +257,9 @@ The sidebar operates on a 240px fixed width desktop shell (`lg:w-60`), collapsib
        - `cancelled`: Badge Destructive `border-destructive/40 bg-destructive-soft text-destructive font-semibold text-xs` ("Đã huỷ").
     2. **Trục trạng thái tài chính (`financial_status`)**:
        - `pending`: Badge Warning `border-warning/40 bg-warning-soft text-warning font-semibold text-xs` ("Chờ thanh toán").
-       - `authorized`: Badge Accent `border-accent/40 bg-accent-soft text-accent font-medium text-xs` ("Đã xác thực").
        - `paid`: Badge Success `border-success/40 bg-success-soft text-success font-semibold text-xs` ("Đã thanh toán").
        - `partially_refunded`: Badge Warning-soft `border-warning/40 bg-warning-soft text-warning font-medium text-xs` ("Hoàn tiền một phần").
        - `refunded`: Badge Muted `border-border bg-muted text-muted-foreground font-medium text-xs` ("Đã hoàn tiền").
-       - `voided`: Badge Muted `border-border bg-muted text-muted-foreground font-medium text-xs` ("Đã vô hiệu").
     3. **Trục trạng thái giao hàng (`fulfillment_status`)**:
        - `unfulfilled`: Badge Surface Raised `border-border bg-surface-raised text-fg-secondary font-medium text-xs` ("Chưa giao hàng").
        - `partially_fulfilled`: Badge Accent `border-accent/40 bg-accent-soft text-accent font-medium text-xs` ("Giao một phần").
@@ -311,7 +309,7 @@ The sidebar operates on a 240px fixed width desktop shell (`lg:w-60`), collapsib
      - Header: "Hoàn tiền cho đơn hàng #{order_number}".
      - Tóm tắt tài chính: Tổng tiền đơn (`total_price`), Số tiền đã hoàn luỹ kế, Số tiền tối đa có thể hoàn còn lại (`total_price - sum(refunds)`).
      - Ô nhập số tiền hoàn (`amount`): Input số tiền VNĐ $> 0$, validate nghiêm ngặt không vượt quá số dư tối đa có thể hoàn. Khi hoàn đủ 100%, hệ thống tự động chuyển `financial_status -> 'refunded'`.
-     - Checkbox hoàn kho (`Restock items`): Bật/Tắt hoàn lại số lượng tồn kho (khi bật, tự động ghi nhận vào Sổ cái `inventory_adjustments` với `reason = "return"`).
+     - Checkbox hoàn kho (`Restock items`): Bật/Tắt hoàn lại số lượng tồn kho (khi bật, tự động ghi nhận vào Sổ cái `inventory_adjustments` với `reason = "received"` và `reference_id = refund.id`).
      - Lý do hoàn tiền (`reason`): Bắt buộc (Khách đổi ý, Hàng lỗi/hư hỏng, Hoàn tiền cước...).
      - Xác nhận 2 bước: Bước 1 xem xét tổng hợp tác động -> Bước 2 bấm nút xác nhận `Xác nhận hoàn {amount} ₫`.
   2. **Dialog Huỷ đơn hàng (`Cancel Order Dialog` - 2-step confirmation)**:
