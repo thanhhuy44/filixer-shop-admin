@@ -1,15 +1,30 @@
 import { describe, expect, it } from "vitest";
 
+import type {
+  OrderFulfillmentDetail,
+  OrderItemDetail,
+} from "@/orpc/schema/order";
+
 import {
   canCancel,
+  canFulfill,
   FINANCIAL_TONE,
   formatItemCount,
   formatMoney,
   formatOrderDate,
+  fulfillableLines,
+  fulfillErrorKey,
+  fulfillItemsOf,
   FULFILLMENT_TONE,
   refundableOf,
+  resultingFulfillmentStatus,
+  shipmentLinesOf,
+  shipmentQuantityOf,
+  shipmentsOf,
   STATUS_TONE,
+  validateFulfillDraft,
 } from "../model";
+import type { FulfillDraft } from "../model";
 
 describe("order model", () => {
   it("has a tone for every status the contract can produce, and no others", () => {
@@ -68,5 +83,221 @@ describe("order model", () => {
     expect(canCancel("open", "partially_fulfilled")).toBe(false);
     expect(canCancel("cancelled", "unfulfilled")).toBe(false);
     expect(canCancel("archived", "unfulfilled")).toBe(false);
+  });
+});
+
+const ORDER_ID = "0b1c2d3e-4f50-4172-8394-a5b6c7d8e9f0";
+const LINE_A = "2d3e4f5a-6b70-4372-8495-c6d7e8f9a0b1";
+const LINE_B = "3e4f5a6b-7c80-4382-8596-d7e8f9a0b1c2";
+const LOCATION_ID = "53fc427c-1d2e-4b3a-8c4d-9e0f1a2b3c4d";
+
+const item = (
+  overrides: Partial<OrderItemDetail> & Pick<OrderItemDetail, "id">,
+): OrderItemDetail => ({
+  orderId: ORDER_ID,
+  variantId: "4f5a6b7c-8d90-4393-8a07-e8f9a0b1c2d3",
+  productTitle: "Áo thun Cotton",
+  variantTitle: "S",
+  sku: "AT-001-S",
+  unitPrice: "140000.00",
+  quantity: 3,
+  fulfilledQuantity: 0,
+  totalDiscount: "0.00",
+  createdAt: "2026-11-01T07:30:00.000Z",
+  ...overrides,
+});
+
+const ITEMS: readonly OrderItemDetail[] = [
+  item({ id: LINE_A }),
+  item({
+    id: LINE_B,
+    productTitle: "Ly sứ",
+    variantTitle: null,
+    sku: "LY-002",
+    quantity: 2,
+    fulfilledQuantity: 2,
+  }),
+];
+
+const draft = (overrides: Partial<FulfillDraft> = {}): FulfillDraft => ({
+  locationId: LOCATION_ID,
+  trackingCompany: "GHN",
+  trackingNumber: "GHN-9911",
+  quantities: {},
+  ...overrides,
+});
+
+describe("fulfil model", () => {
+  it("keeps only the lines with something left, with the server's ceiling", () => {
+    expect(fulfillableLines(ITEMS)).toEqual([
+      {
+        orderItemId: LINE_A,
+        productTitle: "Áo thun Cotton",
+        variantTitle: "S",
+        sku: "AT-001-S",
+        ordered: 3,
+        fulfilled: 0,
+        remaining: 3,
+      },
+    ]);
+  });
+
+  it("never reports a negative remaining for inconsistent data", () => {
+    const lines = fulfillableLines([
+      item({ id: LINE_A, quantity: 2, fulfilledQuantity: 5 }),
+    ]);
+
+    expect(lines).toEqual([]);
+  });
+
+  it("asks for the first thing missing, in the order the form shows it", () => {
+    const lines = fulfillableLines(ITEMS);
+
+    expect(validateFulfillDraft(draft({ locationId: "" }), lines)).toBe(
+      "location_required",
+    );
+    expect(validateFulfillDraft(draft({ trackingCompany: "   " }), lines)).toBe(
+      "carrier_required",
+    );
+    expect(validateFulfillDraft(draft({ trackingNumber: "" }), lines)).toBe(
+      "tracking_required",
+    );
+    expect(validateFulfillDraft(draft(), lines)).toBe("no_items");
+    expect(
+      validateFulfillDraft(draft({ quantities: { [LINE_A]: 1.5 } }), lines),
+    ).toBe("not_whole");
+    expect(
+      validateFulfillDraft(draft({ quantities: { [LINE_A]: 4 } }), lines),
+    ).toBe("over_remaining");
+  });
+
+  it("accepts the exact remaining quantity, which the procedure also accepts", () => {
+    const lines = fulfillableLines(ITEMS);
+
+    expect(
+      validateFulfillDraft(draft({ quantities: { [LINE_A]: 3 } }), lines),
+    ).toBeNull();
+  });
+
+  it("sends only the lines with a quantity", () => {
+    const lines = fulfillableLines(ITEMS);
+
+    expect(
+      fulfillItemsOf(
+        draft({ quantities: { [LINE_A]: 2, [LINE_B]: 0 } }),
+        lines,
+      ),
+    ).toEqual([{ orderItemId: LINE_A, quantity: 2 }]);
+    expect(
+      shipmentQuantityOf(draft({ quantities: { [LINE_A]: 2 } }), lines),
+    ).toBe(2);
+  });
+
+  it("predicts the fulfilment status from the totals, like the procedure does", () => {
+    // 1 of 3 pieces out: the order stays partially fulfilled.
+    expect(
+      resultingFulfillmentStatus(ITEMS, draft({ quantities: { [LINE_A]: 1 } })),
+    ).toBe("partially_fulfilled");
+    // Every line out: fulfilled. Line B is already at 2/2 and counts.
+    expect(
+      resultingFulfillmentStatus(ITEMS, draft({ quantities: { [LINE_A]: 3 } })),
+    ).toBe("fulfilled");
+  });
+
+  it("resolves shipment lines against the order's own snapshots", () => {
+    const fulfillment: OrderFulfillmentDetail = {
+      id: "7bcd6f9e-4a5b-4d6c-8e7f-1a2b3c4d5e6f",
+      status: "success",
+      trackingCompany: "GHN",
+      trackingNumber: "GHN-9911",
+      locationId: LOCATION_ID,
+      locationName: "Kho HCM",
+      createdAt: "2026-11-01T09:00:00.000Z",
+      items: [{ orderItemId: LINE_A, quantity: 1 }],
+    };
+
+    expect(shipmentLinesOf(fulfillment, ITEMS)).toEqual([
+      {
+        orderItemId: LINE_A,
+        productTitle: "Áo thun Cotton",
+        variantTitle: "S",
+        sku: "AT-001-S",
+        quantity: 1,
+      },
+    ]);
+  });
+
+  it("keeps a shipment line whose item is missing instead of dropping it", () => {
+    const fulfillment: OrderFulfillmentDetail = {
+      id: "7bcd6f9e-4a5b-4d6c-8e7f-1a2b3c4d5e6f",
+      status: "success",
+      trackingCompany: "GHN",
+      trackingNumber: "GHN-9911",
+      locationId: LOCATION_ID,
+      locationName: "Kho HCM",
+      createdAt: "2026-11-01T09:00:00.000Z",
+      items: [
+        { orderItemId: "9def81bf-6c7d-4f8e-a091-3b4c5d6e7f80", quantity: 1 },
+      ],
+    };
+
+    expect(shipmentLinesOf(fulfillment, ITEMS)[0]).toMatchObject({
+      sku: "—",
+      quantity: 1,
+    });
+  });
+
+  it("lists shipments newest first", () => {
+    const base: OrderFulfillmentDetail = {
+      id: "7bcd6f9e-4a5b-4d6c-8e7f-1a2b3c4d5e6f",
+      status: "success",
+      trackingCompany: "GHN",
+      trackingNumber: "GHN-1",
+      locationId: LOCATION_ID,
+      locationName: "Kho HCM",
+      createdAt: "2026-11-01T09:00:00.000Z",
+      items: [],
+    };
+
+    const ordered = shipmentsOf({
+      fulfillments: [
+        base,
+        {
+          ...base,
+          id: "8cde70af-5b6c-4e7d-9f80-2a3b4c5d6e7f",
+          trackingNumber: "GHN-2",
+          createdAt: "2026-11-03T09:00:00.000Z",
+        },
+      ],
+    });
+
+    expect(ordered.map((shipment) => shipment.trackingNumber)).toEqual([
+      "GHN-2",
+      "GHN-1",
+    ]);
+  });
+
+  it("offers fulfil while the order is open with something left to ship", () => {
+    expect(canFulfill("open", "unfulfilled")).toBe(true);
+    expect(canFulfill("open", "partially_fulfilled")).toBe(true);
+    expect(canFulfill("open", "fulfilled")).toBe(false);
+    expect(canFulfill("cancelled", "partially_fulfilled")).toBe(false);
+    expect(canFulfill("archived", "unfulfilled")).toBe(false);
+  });
+
+  it("maps each server refusal to its own message", () => {
+    expect(fulfillErrorKey({ data: { code: "INSUFFICIENT_STOCK" } })).toBe(
+      "orders.fulfill.error_insufficient",
+    );
+    expect(
+      fulfillErrorKey({ data: { code: "INVALID_STATE_TRANSITION" } }),
+    ).toBe("orders.fulfill.error_state");
+    expect(fulfillErrorKey({ data: { code: "NOT_FOUND" } })).toBe(
+      "orders.fulfill.error_not_found",
+    );
+    expect(fulfillErrorKey(new Error("boom"))).toBe(
+      "orders.fulfill.error_generic",
+    );
+    expect(fulfillErrorKey(null)).toBe("orders.fulfill.error_generic");
   });
 });

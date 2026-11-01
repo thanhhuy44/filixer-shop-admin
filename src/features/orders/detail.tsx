@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 
-import { ArrowLeftIcon } from "lucide-react";
+import { ArrowLeftIcon, MapPinIcon, TruckIcon } from "lucide-react";
 
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -13,9 +13,12 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
+import type { Location } from "@/orpc/schema/inventory";
 import type { OrderDetail } from "@/orpc/schema/order";
 
+import { FulfillDialog } from "./components/fulfill-dialog";
 import {
+  canFulfill,
   FINANCIAL_TONE,
   financialLabelKey,
   formatMoney,
@@ -23,9 +26,12 @@ import {
   FULFILLMENT_TONE,
   fulfillmentLabelKey,
   refundableOf,
+  shipmentLinesOf,
+  shipmentsOf,
   STATUS_TONE,
   statusLabelKey,
 } from "./model";
+import type { FulfillDraft } from "./model";
 
 /**
  * Order detail — Screen 5 §4.5, read-only half. Three badges, never merged:
@@ -37,24 +43,46 @@ import {
  * `order_items`, never from the live customer or product, so an old invoice does
  * not change when someone edits a customer afterwards.
  *
- * The action dialogs (fulfil, cancel, refund) arrive with PR B; this screen has
- * no dead buttons in the meantime.
+ * Shipments come from the same `orders.get` payload: `fulfillments[].items[]`
+ * carries `orderItemId`, which resolves against `items[]` without a second
+ * request. Cancel, refund and archive are **not** here yet — their dialogs land
+ * once the refund cap is signed off; this screen has no dead buttons.
  */
 
 export interface OrderDetailPageProps {
   readonly order: OrderDetail;
+  readonly locations: readonly Location[];
   readonly locale: string;
   readonly t: (key: string) => string;
+  /** `orders:write` — a role without it sees no action button at all. */
+  readonly canWrite: boolean;
+  readonly fulfilling: boolean;
+  readonly fulfillSaving?: boolean;
+  readonly fulfillError?: string | null;
   readonly onBack: () => void;
+  readonly onOpenFulfill: () => void;
+  readonly onCloseFulfill: () => void;
+  readonly onFulfill: (draft: FulfillDraft) => void;
 }
 
 export const OrderDetailPage = ({
   order,
+  locations,
   locale,
   t,
+  canWrite,
+  fulfilling,
+  fulfillSaving = false,
+  fulfillError = null,
   onBack,
+  onOpenFulfill,
+  onCloseFulfill,
+  onFulfill,
 }: OrderDetailPageProps): ReactNode => {
   const refundable = refundableOf(order.totalPrice, order.refunds);
+  const shipments = shipmentsOf(order);
+  const showFulfill =
+    canWrite && canFulfill(order.status, order.fulfillmentStatus);
 
   return (
     <main data-testid="order-detail" className="flex flex-col gap-4 p-6">
@@ -95,6 +123,16 @@ export const OrderDetailPage = ({
             </span>
           </div>
         </div>
+        {showFulfill ? (
+          <Button
+            data-testid="order-fulfill-open"
+            className="ml-auto h-11"
+            onClick={onOpenFulfill}
+          >
+            <TruckIcon aria-hidden="true" size={16} />
+            {t("orders.fulfill.open")}
+          </Button>
+        ) : null}
       </header>
 
       <div className="grid gap-4 lg:grid-cols-3">
@@ -195,6 +233,67 @@ export const OrderDetailPage = ({
             </CardContent>
           </Card>
 
+          {shipments.length > 0 ? (
+            <Card>
+              <CardHeader>
+                <CardTitle>{t("orders.section_shipments")}</CardTitle>
+              </CardHeader>
+              <CardContent className="flex flex-col gap-3">
+                {shipments.map((shipment) => (
+                  <div
+                    key={shipment.id}
+                    data-testid="order-shipment-row"
+                    className="flex flex-col gap-1 rounded-md border border-border/60 p-2"
+                  >
+                    <div className="flex flex-wrap items-center gap-2 text-xs">
+                      <TruckIcon aria-hidden="true" size={12} />
+                      <span className="font-mono font-semibold text-foreground">
+                        {shipment.trackingCompany}
+                      </span>
+                      <span
+                        data-testid="order-shipment-tracking"
+                        className="font-mono text-fg-secondary"
+                      >
+                        {shipment.trackingNumber}
+                      </span>
+                      <span className="flex items-center gap-1 text-fg-secondary">
+                        <MapPinIcon aria-hidden="true" size={12} />
+                        {shipment.locationName}
+                      </span>
+                      <span className="ml-auto font-mono text-fg-secondary">
+                        {formatOrderDate(shipment.createdAt, locale)}
+                      </span>
+                    </div>
+                    <div className="flex flex-col">
+                      {shipmentLinesOf(shipment, order.items).map((line) => (
+                        <div
+                          key={`${shipment.id}-${line.orderItemId}`}
+                          className="flex items-center gap-2 text-xs"
+                        >
+                          <span className="min-w-0 flex-1 truncate text-foreground">
+                            {line.productTitle}
+                            {line.variantTitle ? (
+                              <span className="text-fg-secondary">
+                                {" "}
+                                · {line.variantTitle}
+                              </span>
+                            ) : null}
+                          </span>
+                          <span className="font-mono text-fg-secondary">
+                            {line.sku}
+                          </span>
+                          <span className="w-10 text-right font-mono text-foreground">
+                            ×{line.quantity}
+                          </span>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                ))}
+              </CardContent>
+            </Card>
+          ) : null}
+
           {order.refunds.length > 0 ? (
             <Card>
               <CardHeader>
@@ -290,6 +389,17 @@ export const OrderDetailPage = ({
           </Card>
         </aside>
       </div>
+
+      <FulfillDialog
+        order={order}
+        locations={locations}
+        open={fulfilling}
+        t={t}
+        saving={fulfillSaving}
+        error={fulfillError}
+        onClose={onCloseFulfill}
+        onConfirm={onFulfill}
+      />
     </main>
   );
 };
