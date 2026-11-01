@@ -578,8 +578,18 @@
     "create": "Create discount",
     "actions_for": "Actions for this discount",
     "action_edit": "Edit discount",
-    "scope_unavailable": "needs the product/collection picker — not built yet",
     "error_scope_needs_targets": "Pick at least one target, or switch the scope back to all products.",
-    "error_code_taken": "That code already exists — pick another one."
+    "error_code_taken": "That code already exists — pick another one.",
+    "picker_title_collections": "Choose collections",
+    "picker_title_products": "Choose products",
+    "picker_description": "The discount applies only to what you tick here.",
+    "picker_search": "Search",
+    "picker_loading": "Loading…",
+    "picker_empty": "Nothing matches that search.",
+    "picker_selected": "Selected",
+    "picker_done": "Done",
+    "picker_products": "products",
+    "pick_targets_collections": "Choose collections",
+    "pick_targets_products": "Choose products"
   }
 }

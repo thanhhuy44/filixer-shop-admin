@@ -27,6 +27,7 @@ const renderForm = (
       onGenerateCode={onGenerateCode}
       onSubmit={onSubmit}
       onCancel={vi.fn()}
+      onPickTargets={vi.fn()}
       {...overrides}
     />,
   );
@@ -79,20 +80,21 @@ describe("DiscountEditorForm", () => {
     expect(screen.queryByTestId("discount-value")).not.toBeInTheDocument();
   });
 
-  it("disables the scoped options until the picker exists", () => {
-    renderForm();
+  it("offers the target picker once a scope is chosen", async () => {
+    const onPickTargets = vi.fn();
 
-    // Base UI renders a `span` with `aria-disabled`, not a native `disabled`
-    // attribute, so the assertion is on the ARIA state.
-    expect(
-      screen.getByTestId("discount-scope-all_products"),
-    ).not.toHaveAttribute("aria-disabled", "true");
-    expect(
-      screen.getByTestId("discount-scope-specific_collections"),
-    ).toHaveAttribute("aria-disabled", "true");
-    expect(
-      screen.getByTestId("discount-scope-specific_products"),
-    ).toHaveAttribute("aria-disabled", "true");
+    renderForm({
+      onPickTargets,
+      draft: {
+        ...emptyDiscountDraft(new Date("2026-11-01T00:00:00.000Z")),
+        appliesTo: "specific_collections",
+        targetIds: ["c1", "c2"],
+      },
+    });
+
+    expect(screen.getByTestId("discount-target-count")).toHaveTextContent("2");
+    await userEvent.click(screen.getByTestId("discount-pick-targets"));
+    expect(onPickTargets).toHaveBeenCalledTimes(1);
   });
 
   it("renders the field errors it is given", () => {

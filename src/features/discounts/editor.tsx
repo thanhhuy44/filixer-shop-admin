@@ -10,6 +10,7 @@ import { useLocale } from "@/i18n/context";
 import { orpc } from "@/orpc/client";
 import type { DiscountItem } from "@/orpc/schema/discount";
 
+import { TargetPicker } from "./components/target-picker";
 import { DiscountEditorForm } from "./editor-form";
 import type { DiscountDraft } from "./editor-model";
 import {
@@ -53,6 +54,7 @@ export const DiscountEditorRoute = ({
   const [saved, setSaved] = useState<DiscountDraft>(initial);
   const [showErrors, setShowErrors] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
+  const [pickerOpen, setPickerOpen] = useState(false);
 
   const errors = showErrors ? validateDiscountDraft(draft) : {};
   const dirty = isDiscountDraftDirty(draft, saved);
@@ -160,6 +162,22 @@ export const DiscountEditorRoute = ({
           });
         }}
         onDelete={mode === "edit" ? () => setConfirmDelete(true) : undefined}
+        onPickTargets={() => setPickerOpen(true)}
+      />
+
+      <TargetPicker
+        open={pickerOpen}
+        scope={
+          draft.appliesTo === "specific_products"
+            ? "specific_products"
+            : "specific_collections"
+        }
+        selected={draft.targetIds}
+        t={t}
+        onClose={() => setPickerOpen(false)}
+        onChange={(ids) =>
+          setDraft((current) => ({ ...current, targetIds: ids }))
+        }
       />
 
       <DestructiveConfirm
