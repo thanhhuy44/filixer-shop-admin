@@ -369,7 +369,7 @@ describe.skipIf(!TEST_URL)(
       });
     });
 
-    it("rejects createOrder with discountCode -> 422 VALIDATION_FAILED on real DB", async () => {
+    it("rejects createOrder with discountCode -> 422 UNPROCESSABLE_CONTENT on real DB", async () => {
       await expect(
         createOrderProc({
           customerId: ids.customer,
@@ -378,7 +378,8 @@ describe.skipIf(!TEST_URL)(
           items: [{ variantId: ids.variant1, quantity: 1 }],
         }),
       ).rejects.toMatchObject({
-        code: "VALIDATION_FAILED",
+        code: "UNPROCESSABLE_CONTENT",
+        status: 422,
       });
     });
 

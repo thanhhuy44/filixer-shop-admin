@@ -216,7 +216,8 @@ export const createProduct = requireCatalogWrite
   .handler(async ({ input }) => {
     // 1. Server-side validation of hard ceiling (100 variants)
     if (input.variants.length > MAX_VARIANTS_PER_PRODUCT) {
-      throw new ORPCError("VALIDATION_FAILED", {
+      throw new ORPCError("UNPROCESSABLE_CONTENT", {
+        status: 422,
         message: `Maximum ${MAX_VARIANTS_PER_PRODUCT} variants allowed per product`,
         data: {
           field: "variants",
@@ -356,7 +357,8 @@ export const updateProduct = requireCatalogWrite
 
     if (input.variants) {
       if (input.variants.length > MAX_VARIANTS_PER_PRODUCT) {
-        throw new ORPCError("VALIDATION_FAILED", {
+        throw new ORPCError("UNPROCESSABLE_CONTENT", {
+          status: 422,
           message: `Maximum ${MAX_VARIANTS_PER_PRODUCT} variants allowed per product`,
           data: {
             field: "variants",
@@ -599,7 +601,8 @@ export const generateVariantCombinations = staffProcedure
     const cartesianMaps = cartesian(options);
 
     if (cartesianMaps.length > MAX_VARIANTS_PER_PRODUCT) {
-      throw new ORPCError("VALIDATION_FAILED", {
+      throw new ORPCError("UNPROCESSABLE_CONTENT", {
+        status: 422,
         message: `Generated variant count (${cartesianMaps.length}) exceeds maximum limit of ${MAX_VARIANTS_PER_PRODUCT} variants`,
         data: {
           field: "variants",
