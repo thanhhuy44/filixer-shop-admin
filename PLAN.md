@@ -206,10 +206,10 @@ The Shop Admin application empowers store operators, inventory clerks, fulfillme
   - Quality gates: 8 unit test files in `src/features/customers/__test__/`, real database test `address-once.test.ts`, and Playwright E2E suite `e2e/customers.spec.ts` (11 passed).
 - **Gate Criteria**: `bun run verify` exits with code 0; `bun run ui:gate` exits with code 0. Passed.
 
-### Phase 6: Discounts & Vouchers Engine [IN PROGRESS]
+### Phase 6: Discounts & Vouchers Engine [COMPLETED 2026-11-01]
 
 - **Objective**: Implement promo codes and voucher engine supporting percentage, fixed amounts, free shipping, minimum order spend, usage caps, and scheduling.
-- **Status**: **IN PROGRESS (2026-11-01)**. Backend (TASK-6.1) and UI (TASK-6.2) delivered on `dev` via PR #86 (`7faff77`), PR #87 (`64752b6`), PR #92 (`00efbe9`). E2E suite in PR #93 pending merge.
+- **Status**: **DONE (2026-11-01)**. Delivered on `dev` via PR #86 (`7faff77`), PR #87 (`64752b6`), PR #92 (`00efbe9`), PR #93 (`a10178b` E2E), PR #94 (`c0bb4e1` Target Picker).
 - **Prerequisites**: Phase 2, Phase 5 completed.
 - **Deliverables**:
   - Drizzle tables: `discounts`, `discount_usage_records` with migration `drizzle/0008_wandering_black_bolt.sql` and case-insensitive unique index `discounts_code_lower_unique` on `lower(code)`.
@@ -219,30 +219,33 @@ The Shop Admin application empowers store operators, inventory clerks, fulfillme
   - Timezone convention: Store timezone `Asia/Ho_Chi_Minh` (+07:00) normalization for date-only inputs (00:00:00.000 to 23:59:59.999).
   - Exact error codes: `VOUCHER_EXHAUSTED`, `MIN_SPEND_NOT_MET`, `CUSTOMER_USAGE_EXCEEDED`, `COUPON_DISABLED`, `COUPON_NOT_STARTED`, `COUPON_EXPIRED`, `COUPON_NOT_FOUND`.
   - Conflict mapping: Postgres 23505 mapped to typed `409 CONFLICT` with `data.field = "code"`.
-  - Feature UI: `src/features/discounts/` canonical layout (`schema.ts`, `query.ts`, `index.tsx`, `list.tsx`, `filter.tsx`, `editor.tsx`, `editor-form.tsx`, `model.ts`, `editor-model.ts`).
+  - Feature UI: `src/features/discounts/` canonical layout (`schema.ts`, `query.ts`, `index.tsx`, `list.tsx`, `filter.tsx`, `editor.tsx`, `editor-form.tsx`, `model.ts`, `editor-model.ts`, `target-picker.tsx`).
   - Thin routes: `src/routes/_authed.admin.discounts.tsx`, `src/routes/_authed.admin.discounts.new.tsx`, `src/routes/_authed.admin.discounts.$discountId.tsx`.
   - Screen 15 List (§4.15) with 40px row height, monospace coupon badge, derived status badge, used count display (`N / ∞` when unlimited).
-  - Screen 6 Editor (§4.6) with 2/3 + 1/3 layout, random code generator, segmented type picker, minimum requirements, usage limit, real-time prose preview, sticky dirty footer.
-  - Unit tests: `src/orpc/__test__/discounts.test.ts`, `src/test/discount-schema.test.ts`, and 5 test files in `src/features/discounts/__test__/` (37 tests).
+  - Screen 6 Editor (§4.6) with 2/3 + 1/3 layout, random code generator, segmented type picker, minimum requirements, usage limit, target picker dialog for specific collections & products, real-time prose preview, sticky dirty footer.
+  - Unit & E2E tests: `src/orpc/__test__/discounts.test.ts`, `src/test/discount-schema.test.ts`, 5 test files in `src/features/discounts/__test__/`, and Playwright E2E suite `e2e/discounts.spec.ts` (5 passed).
 - **Gate Criteria**: `bun run verify` exits with code 0 (59 files passed + 3 skipped / 524 passed + 12 skipped); `bun run ui:gate` exits with code 0 (43 passed + 2 skipped / 339 passed + 6 skipped). Passed.
 
-### Phase 7: Orders & Fulfillment Lifecycle
+### Phase 7: Orders & Fulfillment Lifecycle [COMPLETED 2026-11-02]
 
 - **Objective**: Core order management 3-axis state machine: draft creation, payment capture, item fulfillment, partial shipments, cancellation, and restocking.
+- **Status**: **DONE (2026-11-02)**. Delivered on `dev` via PR #96 (`36a4963`), PR #98 (`89e6a1c`), PR #100 (`2f73265`), PR #101 (`4d30625`), PR #102 (`6733e42`), PR #104 (`c1a4a31`), PR #105 (`5fe6463`), PR #106 (`f338f46`), PR #103 (`4d96867`), PR #108 (`8f7eb03`).
 - **Prerequisites**: Phase 2, Phase 4, Phase 5, Phase 6 completed.
 - **Deliverables**:
-  - Drizzle tables: `orders`, `order_items`, `order_fulfillments`, `order_fulfillment_items`, `order_refunds` with forward-only migration `drizzle/0010_*.sql`.
+  - Drizzle tables: `orders`, `order_items`, `order_fulfillments`, `order_fulfillment_items`, `order_refunds` with migration `drizzle/0010_heavy_lilandra.sql`.
+  - Invariants: Line item snapshots (`product_title`, `variant_title`, `sku`, `unit_price`), check constraints on quantities (`check (fulfilled_quantity >= 0 and fulfilled_quantity <= quantity)`, `check (quantity > 0)`), stored `total_price` `numeric(12,2)`, positive refund amounts (`check (amount > 0)`), and sequence order number starting at `#1001` (`'#' || nextval('order_number_seq')`).
   - State Machine Enums (3 independent axes):
     - `status`: `'open'` | `'archived'` | `'cancelled'`.
     - `financial_status`: `'pending'` | `'paid'` | `'partially_refunded'` | `'refunded'`.
     - `fulfillment_status`: `'unfulfilled'` | `'partially_fulfilled'` | `'fulfilled'`.
-  - oRPC procedures: `orders.list`, `orders.get`, `orders.createDraft`, `orders.markPaid`, `orders.fulfillLineItems`, `orders.cancelOrder`, `orders.refundOrder`.
-  - Cancellation & Refund rules: `cancelOrder({ orderId, restockInventory, refundRemaining })` — if order was paid or partially refunded, `refundRemaining` is strictly required true to process remaining refund atomically in the same SQL transaction.
-  - Error Taxonomy: Typed `ORPCError` with specific data payload for `INVALID_STATE_TRANSITION`, `INSUFFICIENT_STOCK`, `VALIDATION_FAILED`, `NOT_FOUND`, `FORBIDDEN`.
+  - oRPC procedures: `orders.list`, `orders.get`, `orders.create`, `orders.markPaid`, `orders.fulfill`, `orders.cancel`, `orders.refund`, `orders.archive`.
+  - Cancellation & Refund rules: `cancelOrder({ orderId, restockInventory, refundRemaining })` — if order was paid or partially refunded, `refundRemaining = true` is mandatory to process refund atomically in the same SQL transaction before cancelling.
+  - Concurrency Safety: `SELECT ... FOR UPDATE` row locks protecting cumulative refund cap (`sum(refunds) <= total_price`) under high parallel concurrency.
+  - Error Taxonomy: Typed `ORPCError` with specific data payload for `INVALID_STATE_TRANSITION`, `INSUFFICIENT_STOCK`, `UNPROCESSABLE_CONTENT` (HTTP 422), `NOT_FOUND`, `FORBIDDEN`.
   - Inventory Ledger Interop: Stock deduction upon fulfillment (`reason = 'fulfillment'`), stock restock upon refund (`reason = 'received'`, `reference_id = refund.id`).
-  - Feature UI: `src/features/orders/` with canonical layout, order list, timeline view, fulfillment dialog, refund dialog, cancel dialog.
-  - Unit tests in `src/features/orders/__test__/`.
-- **Gate Criteria**: `bun run verify` exits with code 0; state transitions adhere strictly to allowed 3-axis state machine graph.
+  - Feature UI: `src/features/orders/` canonical layout (`schema.ts`, `query.ts`, `index.tsx`, `list.tsx`, `filter.tsx`, `detail.tsx`, `model.ts`, components for fulfill, cancel, refund, archive), thin routes `/admin/orders` and `/admin/orders/$orderId`.
+  - Quality Gates & Tests: 29 PostgreSQL integration tests (`bun run test:db`) and Playwright E2E suite `e2e/orders.spec.ts` (8 passed).
+- **Gate Criteria**: `bun run verify` exits with code 0 (70 files passed + 5 skipped / 643 passed + 29 skipped); `bun run ui:gate` exits with code 0 (52 passed + 2 skipped / 421 passed + 6 skipped). Passed.
 
 ### Phase 8: Shipping Zones, Regional Tax & Payment Gateways Configuration
 
