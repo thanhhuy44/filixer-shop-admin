@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import type { DiscountItem } from "@/orpc/schema/discount";
 
 import {
+  discountErrorKey,
   draftFromDiscount,
   draftStatus,
   emptyDiscountDraft,
@@ -243,6 +244,23 @@ describe("discount editor model", () => {
     expect(segments).toContain(
       "discounts.summary_limit 100 (1discounts.summary_per_customer)",
     );
+  });
+
+  it("names a duplicate code instead of the generic refusal", () => {
+    // The generic sentence says "nothing was saved", which reads as a lie right
+    // after a successful save; a duplicate code is the one refusal the operator
+    // can fix in place.
+    expect(
+      discountErrorKey({ code: "CONFLICT", data: { field: "code" } }),
+    ).toBe("discounts.error_code_taken");
+    expect(discountErrorKey({ data: { code: "CONFLICT" } })).toBe(
+      "discounts.error_code_taken",
+    );
+    expect(discountErrorKey({ code: "BAD_REQUEST" })).toBe(
+      "discounts.error_generic",
+    );
+    expect(discountErrorKey(new Error("boom"))).toBe("discounts.error_generic");
+    expect(discountErrorKey(null)).toBe("discounts.error_generic");
   });
 
   it("seeds an edit draft from the server row", () => {

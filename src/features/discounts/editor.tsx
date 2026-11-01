@@ -13,6 +13,7 @@ import type { DiscountItem } from "@/orpc/schema/discount";
 import { DiscountEditorForm } from "./editor-form";
 import type { DiscountDraft } from "./editor-model";
 import {
+  discountErrorKey,
   draftFromDiscount,
   draftStatus,
   emptyDiscountDraft,
@@ -64,19 +65,28 @@ export const DiscountEditorRoute = ({
     });
   };
 
+  const listSearch = {
+    q: "",
+    type: "" as const,
+    status: "" as const,
+    page: 1,
+    pageSize: 50,
+  };
+
   const create = useMutation({
     ...orpc.discounts.create.mutationOptions(),
     onSuccess: () => {
+      // The save just succeeded, so the draft is no longer unsaved: marking it
+      // saved keeps the footer honest, and `ignoreBlocker` is what lets the
+      // navigation through — the unsaved-changes guard would otherwise block it
+      // and leave the operator on a form that already wrote its row (QC measured
+      // exactly that, and a second click then hit CONFLICT on the same code).
+      setSaved(draft);
       invalidateList();
       void navigate({
         to: "/admin/discounts",
-        search: {
-          q: "",
-          type: "",
-          status: "",
-          page: 1,
-          pageSize: 50,
-        },
+        search: listSearch,
+        ignoreBlocker: true,
       });
     },
   });
@@ -95,13 +105,9 @@ export const DiscountEditorRoute = ({
       invalidateList();
       void navigate({
         to: "/admin/discounts",
-        search: {
-          q: "",
-          type: "",
-          status: "",
-          page: 1,
-          pageSize: 50,
-        },
+        search: listSearch,
+        // Deleting is a deliberate exit: the draft is irrelevant afterwards.
+        ignoreBlocker: true,
       });
     },
   });
@@ -134,7 +140,7 @@ export const DiscountEditorRoute = ({
         dirty={dirty}
         status={draftStatus(draft)}
         saving={create.isPending || update.isPending || remove.isPending}
-        error={mutationError ? t("discounts.error_generic") : null}
+        error={mutationError ? t(discountErrorKey(mutationError)) : null}
         locale={locale}
         t={t}
         onChange={(patch) => setDraft((current) => ({ ...current, ...patch }))}
@@ -149,7 +155,8 @@ export const DiscountEditorRoute = ({
           }
           void navigate({
             to: "/admin/discounts",
-            search: { q: "", type: "", status: "", page: 1, pageSize: 50 },
+            search: listSearch,
+            ignoreBlocker: true,
           });
         }}
         onDelete={mode === "edit" ? () => setConfirmDelete(true) : undefined}

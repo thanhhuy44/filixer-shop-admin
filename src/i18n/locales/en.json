@@ -579,6 +579,7 @@
     "actions_for": "Actions for this discount",
     "action_edit": "Edit discount",
     "scope_unavailable": "needs the product/collection picker — not built yet",
-    "error_scope_needs_targets": "Pick at least one target, or switch the scope back to all products."
+    "error_scope_needs_targets": "Pick at least one target, or switch the scope back to all products.",
+    "error_code_taken": "That code already exists — pick another one."
   }
 }

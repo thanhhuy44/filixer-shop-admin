@@ -366,3 +366,24 @@ export const summaryOf = (
 
   return segments;
 };
+
+/**
+ * Message key for a refused save. A duplicate code is the one refusal the
+ * operator can fix without leaving the form, so it gets its own sentence — the
+ * generic "nothing was saved" reads as a lie right after a successful save.
+ */
+export const discountErrorKey = (error: unknown): string => {
+  if (typeof error === "object" && error !== null) {
+    const { code, data } = error as {
+      code?: unknown;
+      data?: { code?: unknown; field?: unknown };
+    };
+
+    if (data?.field === "code" || data?.code === "CONFLICT") {
+      return "discounts.error_code_taken";
+    }
+    if (code === "CONFLICT") return "discounts.error_code_taken";
+  }
+
+  return "discounts.error_generic";
+};
