@@ -63,6 +63,24 @@ export const collectionRuleRelationEnum = pgEnum("collection_rule_relation", [
   "less_than",
 ]);
 
+export const discountTypeEnum = pgEnum("discount_type", [
+  "percentage",
+  "fixed_amount",
+  "free_shipping",
+]);
+
+export const discountAppliesToEnum = pgEnum("discount_applies_to", [
+  "all_products",
+  "specific_collections",
+  "specific_products",
+]);
+
+export const discountMinRequirementEnum = pgEnum("discount_min_requirement", [
+  "none",
+  "minimum_amount",
+  "minimum_quantity",
+]);
+
 /**
  * Hard ceiling on the number of variants a single product may own.
  * Enforced by procedure validation (TASK-2.2) to prevent Cartesian explosion.
@@ -801,3 +819,102 @@ export type CustomerAddress = typeof customerAddresses.$inferSelect;
 export type NewCustomerAddress = typeof customerAddresses.$inferInsert;
 export type CustomerNote = typeof customerNotes.$inferSelect;
 export type NewCustomerNote = typeof customerNotes.$inferInsert;
+
+export const discounts = pgTable(
+  "discounts",
+  {
+    id: uuid("id")
+      .default(sql`pg_catalog.gen_random_uuid()`)
+      .primaryKey(),
+    title: text("title").notNull(),
+    code: text("code").notNull(),
+    type: discountTypeEnum("type").notNull(),
+    value: numeric("value", { precision: 12, scale: 2 })
+      .default("0.00")
+      .notNull(),
+    appliesTo: discountAppliesToEnum("applies_to")
+      .default("all_products")
+      .notNull(),
+    targetIds: text("target_ids")
+      .array()
+      .default(sql`'{}'::text[]`)
+      .notNull(),
+    minRequirementType: discountMinRequirementEnum("min_requirement_type")
+      .default("none")
+      .notNull(),
+    minRequirementValue: numeric("min_requirement_value", {
+      precision: 12,
+      scale: 2,
+    }).default("0.00"),
+    usageLimitTotal: integer("usage_limit_total"),
+    usageLimitPerCustomer: integer("usage_limit_per_customer"),
+    isActive: boolean("is_active").default(true).notNull(),
+    startDate: timestamp("start_date").defaultNow().notNull(),
+    endDate: timestamp("end_date"),
+    createdAt: timestamp("created_at").defaultNow().notNull(),
+    updatedAt: timestamp("updated_at")
+      .defaultNow()
+      .$onUpdate(() => new Date())
+      .notNull(),
+  },
+  (table) => [
+    uniqueIndex("discounts_code_lower_unique").on(sql`lower(${table.code})`),
+    index("discounts_is_active_idx").on(table.isActive),
+    index("discounts_start_date_idx").on(table.startDate),
+    index("discounts_end_date_idx").on(table.endDate),
+  ],
+);
+
+export const discountUsageRecords = pgTable(
+  "discount_usage_records",
+  {
+    id: uuid("id")
+      .default(sql`pg_catalog.gen_random_uuid()`)
+      .primaryKey(),
+    discountId: uuid("discount_id")
+      .notNull()
+      .references(() => discounts.id, { onDelete: "cascade" }),
+    customerId: uuid("customer_id").references(() => customers.id, {
+      onDelete: "set null",
+    }),
+    customerEmail: text("customer_email"),
+    orderId: uuid("order_id"),
+    amountSubtotal: numeric("amount_subtotal", {
+      precision: 12,
+      scale: 2,
+    }).notNull(),
+    amountDiscounted: numeric("amount_discounted", {
+      precision: 12,
+      scale: 2,
+    }).notNull(),
+    createdAt: timestamp("created_at").defaultNow().notNull(),
+  },
+  (table) => [
+    index("discount_usage_discount_id_idx").on(table.discountId),
+    index("discount_usage_customer_id_idx").on(table.customerId),
+    index("discount_usage_customer_email_idx").on(table.customerEmail),
+  ],
+);
+
+export const discountsRelations = relations(discounts, ({ many }) => ({
+  usageRecords: many(discountUsageRecords),
+}));
+
+export const discountUsageRecordsRelations = relations(
+  discountUsageRecords,
+  ({ one }) => ({
+    discount: one(discounts, {
+      fields: [discountUsageRecords.discountId],
+      references: [discounts.id],
+    }),
+    customer: one(customers, {
+      fields: [discountUsageRecords.customerId],
+      references: [customers.id],
+    }),
+  }),
+);
+
+export type Discount = typeof discounts.$inferSelect;
+export type NewDiscount = typeof discounts.$inferInsert;
+export type DiscountUsageRecord = typeof discountUsageRecords.$inferSelect;
+export type NewDiscountUsageRecord = typeof discountUsageRecords.$inferInsert;
