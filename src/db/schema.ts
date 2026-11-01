@@ -6,6 +6,7 @@ import {
   integer,
   numeric,
   pgEnum,
+  pgSequence,
   pgTable,
   primaryKey,
   text,
@@ -80,6 +81,41 @@ export const discountMinRequirementEnum = pgEnum("discount_min_requirement", [
   "minimum_amount",
   "minimum_quantity",
 ]);
+
+export const orderStatusEnum = pgEnum("order_status", [
+  "open",
+  "archived",
+  "cancelled",
+]);
+
+export const orderFinancialStatusEnum = pgEnum("order_financial_status", [
+  "pending",
+  "paid",
+  "partially_refunded",
+  "refunded",
+]);
+
+export const orderFulfillmentStatusEnum = pgEnum("order_fulfillment_status", [
+  "unfulfilled",
+  "partially_fulfilled",
+  "fulfilled",
+]);
+
+export const orderPaymentMethodEnum = pgEnum("order_payment_method", [
+  "cod",
+  "bank_transfer",
+  "vnpay",
+]);
+
+export const orderFulfillmentRecordStatusEnum = pgEnum(
+  "order_fulfillment_record_status",
+  ["success", "cancelled"],
+);
+
+export const orderNumberSeq = pgSequence("order_number_seq", {
+  startWith: 1001,
+  increment: 1,
+});
 
 /**
  * Hard ceiling on the number of variants a single product may own.
@@ -843,6 +879,7 @@ export const customerNotes = pgTable(
 export const customersRelations = relations(customers, ({ many }) => ({
   addresses: many(customerAddresses),
   notes: many(customerNotes),
+  orders: many(orders),
 }));
 
 export const customerAddressesRelations = relations(
@@ -977,3 +1014,293 @@ export type Discount = typeof discounts.$inferSelect;
 export type NewDiscount = typeof discounts.$inferInsert;
 export type DiscountUsageRecord = typeof discountUsageRecords.$inferSelect;
 export type NewDiscountUsageRecord = typeof discountUsageRecords.$inferInsert;
+
+export const orders = pgTable(
+  "orders",
+  {
+    id: uuid("id")
+      .default(sql`pg_catalog.gen_random_uuid()`)
+      .primaryKey(),
+    orderNumber: text("order_number")
+      .default(sql`'#' || nextval('order_number_seq')`)
+      .notNull(),
+    customerId: uuid("customer_id")
+      .notNull()
+      .references(() => customers.id, { onDelete: "restrict" }),
+    customerName: text("customer_name").notNull(),
+    customerPhone: text("customer_phone"),
+    customerEmail: text("customer_email"),
+    status: orderStatusEnum("status").default("open").notNull(),
+    financialStatus: orderFinancialStatusEnum("financial_status")
+      .default("pending")
+      .notNull(),
+    fulfillmentStatus: orderFulfillmentStatusEnum("fulfillment_status")
+      .default("unfulfilled")
+      .notNull(),
+    currency: text("currency").default("VND").notNull(),
+    subtotalPrice: numeric("subtotal_price", {
+      precision: 12,
+      scale: 2,
+    }).notNull(),
+    totalDiscounts: numeric("total_discounts", {
+      precision: 12,
+      scale: 2,
+    })
+      .default("0.00")
+      .notNull(),
+    totalTax: numeric("total_tax", {
+      precision: 12,
+      scale: 2,
+    })
+      .default("0.00")
+      .notNull(),
+    totalShipping: numeric("total_shipping", {
+      precision: 12,
+      scale: 2,
+    })
+      .default("0.00")
+      .notNull(),
+    totalPrice: numeric("total_price", {
+      precision: 12,
+      scale: 2,
+    }).notNull(),
+    paymentMethod: orderPaymentMethodEnum("payment_method").notNull(),
+    discountCode: text("discount_code"),
+    notes: text("notes"),
+    shippingAddress: text("shipping_address").notNull(),
+    billingAddress: text("billing_address"),
+    cancelReason: text("cancel_reason"),
+    cancelledAt: timestamp("cancelled_at", {
+      withTimezone: true,
+      mode: "date",
+    }),
+    createdAt: timestamp("created_at", { withTimezone: true, mode: "date" })
+      .defaultNow()
+      .notNull(),
+    updatedAt: timestamp("updated_at", { withTimezone: true, mode: "date" })
+      .defaultNow()
+      .$onUpdate(() => new Date())
+      .notNull(),
+  },
+  (table) => [
+    unique("orders_order_number_unique").on(table.orderNumber),
+    check("orders_total_price_non_negative", sql`${table.totalPrice} >= 0`),
+    check(
+      "orders_subtotal_price_non_negative",
+      sql`${table.subtotalPrice} >= 0`,
+    ),
+    check(
+      "orders_shipping_address_not_empty",
+      sql`length(btrim(${table.shippingAddress})) > 0`,
+    ),
+    index("orders_customer_id_idx").on(table.customerId),
+    index("orders_status_idx").on(table.status),
+    index("orders_financial_status_idx").on(table.financialStatus),
+    index("orders_fulfillment_status_idx").on(table.fulfillmentStatus),
+    index("orders_created_at_idx").on(table.createdAt),
+  ],
+);
+
+export const orderItems = pgTable(
+  "order_items",
+  {
+    id: uuid("id")
+      .default(sql`pg_catalog.gen_random_uuid()`)
+      .primaryKey(),
+    orderId: uuid("order_id")
+      .notNull()
+      .references(() => orders.id, { onDelete: "cascade" }),
+    variantId: uuid("variant_id")
+      .notNull()
+      .references(() => productVariants.id, { onDelete: "restrict" }),
+    productTitle: text("product_title").notNull(),
+    variantTitle: text("variant_title"),
+    sku: text("sku").notNull(),
+    quantity: integer("quantity").notNull(),
+    fulfilledQuantity: integer("fulfilled_quantity").default(0).notNull(),
+    unitPrice: numeric("unit_price", {
+      precision: 12,
+      scale: 2,
+    }).notNull(),
+    totalDiscount: numeric("total_discount", {
+      precision: 12,
+      scale: 2,
+    })
+      .default("0.00")
+      .notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true, mode: "date" })
+      .defaultNow()
+      .notNull(),
+  },
+  (table) => [
+    check("order_items_quantity_positive", sql`${table.quantity} > 0`),
+    check(
+      "order_items_fulfilled_quantity_range",
+      sql`${table.fulfilledQuantity} >= 0 and ${table.fulfilledQuantity} <= ${table.quantity}`,
+    ),
+    check("order_items_unit_price_non_negative", sql`${table.unitPrice} >= 0`),
+    index("order_items_order_id_idx").on(table.orderId),
+    index("order_items_variant_id_idx").on(table.variantId),
+  ],
+);
+
+export const orderFulfillments = pgTable(
+  "order_fulfillments",
+  {
+    id: uuid("id")
+      .default(sql`pg_catalog.gen_random_uuid()`)
+      .primaryKey(),
+    orderId: uuid("order_id")
+      .notNull()
+      .references(() => orders.id, { onDelete: "cascade" }),
+    locationId: uuid("location_id")
+      .notNull()
+      .references(() => locations.id, { onDelete: "restrict" }),
+    trackingCompany: text("tracking_company").notNull(),
+    trackingNumber: text("tracking_number").notNull(),
+    status: orderFulfillmentRecordStatusEnum("status")
+      .default("success")
+      .notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true, mode: "date" })
+      .defaultNow()
+      .notNull(),
+    updatedAt: timestamp("updated_at", { withTimezone: true, mode: "date" })
+      .defaultNow()
+      .$onUpdate(() => new Date())
+      .notNull(),
+  },
+  (table) => [
+    index("order_fulfillments_order_id_idx").on(table.orderId),
+    index("order_fulfillments_location_id_idx").on(table.locationId),
+    index("order_fulfillments_tracking_number_idx").on(table.trackingNumber),
+  ],
+);
+
+export const orderFulfillmentItems = pgTable(
+  "order_fulfillment_items",
+  {
+    id: uuid("id")
+      .default(sql`pg_catalog.gen_random_uuid()`)
+      .primaryKey(),
+    fulfillmentId: uuid("fulfillment_id")
+      .notNull()
+      .references(() => orderFulfillments.id, { onDelete: "cascade" }),
+    orderItemId: uuid("order_item_id")
+      .notNull()
+      .references(() => orderItems.id, { onDelete: "restrict" }),
+    quantity: integer("quantity").notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true, mode: "date" })
+      .defaultNow()
+      .notNull(),
+  },
+  (table) => [
+    check(
+      "order_fulfillment_items_quantity_positive",
+      sql`${table.quantity} > 0`,
+    ),
+    index("order_fulfillment_items_fulfillment_id_idx").on(table.fulfillmentId),
+    index("order_fulfillment_items_order_item_id_idx").on(table.orderItemId),
+  ],
+);
+
+export const orderRefunds = pgTable(
+  "order_refunds",
+  {
+    id: uuid("id")
+      .default(sql`pg_catalog.gen_random_uuid()`)
+      .primaryKey(),
+    orderId: uuid("order_id")
+      .notNull()
+      .references(() => orders.id, { onDelete: "cascade" }),
+    staffId: uuid("staff_id").references(() => user.id, {
+      onDelete: "set null",
+    }),
+    amount: numeric("amount", {
+      precision: 12,
+      scale: 2,
+    }).notNull(),
+    reason: text("reason"),
+    restocked: boolean("restocked").default(false).notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true, mode: "date" })
+      .defaultNow()
+      .notNull(),
+  },
+  (table) => [
+    check("order_refunds_amount_positive", sql`${table.amount} > 0`),
+    index("order_refunds_order_id_idx").on(table.orderId),
+    index("order_refunds_staff_id_idx").on(table.staffId),
+  ],
+);
+
+export const ordersRelations = relations(orders, ({ one, many }) => ({
+  customer: one(customers, {
+    fields: [orders.customerId],
+    references: [customers.id],
+  }),
+  items: many(orderItems),
+  fulfillments: many(orderFulfillments),
+  refunds: many(orderRefunds),
+}));
+
+export const orderItemsRelations = relations(orderItems, ({ one, many }) => ({
+  order: one(orders, {
+    fields: [orderItems.orderId],
+    references: [orders.id],
+  }),
+  variant: one(productVariants, {
+    fields: [orderItems.variantId],
+    references: [productVariants.id],
+  }),
+  fulfillmentItems: many(orderFulfillmentItems),
+}));
+
+export const orderFulfillmentsRelations = relations(
+  orderFulfillments,
+  ({ one, many }) => ({
+    order: one(orders, {
+      fields: [orderFulfillments.orderId],
+      references: [orders.id],
+    }),
+    location: one(locations, {
+      fields: [orderFulfillments.locationId],
+      references: [locations.id],
+    }),
+    items: many(orderFulfillmentItems),
+  }),
+);
+
+export const orderFulfillmentItemsRelations = relations(
+  orderFulfillmentItems,
+  ({ one }) => ({
+    fulfillment: one(orderFulfillments, {
+      fields: [orderFulfillmentItems.fulfillmentId],
+      references: [orderFulfillments.id],
+    }),
+    orderItem: one(orderItems, {
+      fields: [orderFulfillmentItems.orderItemId],
+      references: [orderItems.id],
+    }),
+  }),
+);
+
+export const orderRefundsRelations = relations(orderRefunds, ({ one }) => ({
+  order: one(orders, {
+    fields: [orderRefunds.orderId],
+    references: [orders.id],
+  }),
+  staff: one(user, {
+    fields: [orderRefunds.staffId],
+    references: [user.id],
+  }),
+}));
+
+export type Order = typeof orders.$inferSelect;
+export type NewOrder = typeof orders.$inferInsert;
+export type OrderItem = typeof orderItems.$inferSelect;
+export type NewOrderItem = typeof orderItems.$inferInsert;
+export type OrderFulfillment = typeof orderFulfillments.$inferSelect;
+export type NewOrderFulfillment = typeof orderFulfillments.$inferInsert;
+export type OrderFulfillmentItem = typeof orderFulfillmentItems.$inferSelect;
+export type NewOrderFulfillmentItem = typeof orderFulfillmentItems.$inferInsert;
+export type OrderRefund = typeof orderRefunds.$inferSelect;
+export type NewOrderRefund = typeof orderRefunds.$inferInsert;
