@@ -3,6 +3,7 @@ import { and, count, desc, eq, ilike, or, sql } from "drizzle-orm";
 
 import { db } from "@/db/index.ts";
 import { discounts, discountUsageRecords } from "@/db/schema.ts";
+import { handleDiscountDbError } from "@/orpc/db-error.ts";
 import { requireModule } from "@/orpc/procedure.ts";
 import type { DiscountStatus } from "@/orpc/schema/discount.ts";
 import {
@@ -12,6 +13,8 @@ import {
   GetDiscountInputSchema,
   ListDiscountsInputSchema,
   ListDiscountsOutputSchema,
+  parseDiscountEndDate,
+  parseDiscountStartDate,
   UpdateDiscountInputSchema,
   ValidateCouponCodeInputSchema,
   ValidateCouponCodeOutputSchema,
@@ -19,32 +22,6 @@ import {
 
 export const escapeLikePattern = (str: string): string =>
   str.replace(/[%_\\]/g, "\\$&");
-
-const handleDatabaseError = (error: unknown): never => {
-  if (typeof error === "object" && error !== null && "code" in error) {
-    const pgError = error as {
-      code: string;
-      constraint?: string;
-      detail?: string;
-    };
-    if (pgError.code === "23505") {
-      const constraint = pgError.constraint ?? "";
-      if (
-        constraint === "discounts_code_lower_unique" ||
-        constraint.includes("code")
-      ) {
-        throw new ORPCError("CONFLICT", {
-          message: "A discount with this code already exists",
-          data: { field: "code" },
-        });
-      }
-      throw new ORPCError("CONFLICT", {
-        message: "Unique constraint violation",
-      });
-    }
-  }
-  throw error;
-};
 
 export const listDiscounts = requireModule("discounts")
   .input(ListDiscountsInputSchema)
@@ -107,8 +84,8 @@ export const listDiscounts = requireModule("discounts")
 
     const timesUsedSql = sql<number>`(
       SELECT count(*)::int
-      FROM ${discountUsageRecords}
-      WHERE ${discountUsageRecords.discountId} = ${discounts.id}
+      FROM "discount_usage_records"
+      WHERE "discount_usage_records"."discount_id" = "discounts"."id"
     )`;
 
     const rows = await db
@@ -184,8 +161,8 @@ export const getDiscount = requireModule("discounts")
   .handler(async ({ input }) => {
     const timesUsedSql = sql<number>`(
       SELECT count(*)::int
-      FROM ${discountUsageRecords}
-      WHERE ${discountUsageRecords.discountId} = ${discounts.id}
+      FROM "discount_usage_records"
+      WHERE "discount_usage_records"."discount_id" = "discounts"."id"
     )`;
 
     const record = await db.query.discounts.findFirst({
@@ -250,8 +227,8 @@ export const createDiscount = requireModule("discounts")
           usageLimitTotal: input.usageLimitTotal ?? null,
           usageLimitPerCustomer: input.usageLimitPerCustomer ?? null,
           isActive: input.isActive,
-          startDate: new Date(input.startDate),
-          endDate: input.endDate ? new Date(input.endDate) : null,
+          startDate: parseDiscountStartDate(input.startDate),
+          endDate: input.endDate ? parseDiscountEndDate(input.endDate) : null,
         })
         .returning();
 
@@ -282,7 +259,7 @@ export const createDiscount = requireModule("discounts")
         updatedAt: inserted.updatedAt.toISOString(),
       };
     } catch (error) {
-      return handleDatabaseError(error);
+      return handleDiscountDbError(error);
     }
   });
 
@@ -324,9 +301,11 @@ export const updateDiscount = requireModule("discounts")
         updateData.usageLimitPerCustomer = input.usageLimitPerCustomer;
       if (input.isActive !== undefined) updateData.isActive = input.isActive;
       if (input.startDate !== undefined)
-        updateData.startDate = new Date(input.startDate);
+        updateData.startDate = parseDiscountStartDate(input.startDate);
       if (input.endDate !== undefined)
-        updateData.endDate = input.endDate ? new Date(input.endDate) : null;
+        updateData.endDate = input.endDate
+          ? parseDiscountEndDate(input.endDate)
+          : null;
 
       const [updated] = await db
         .update(discounts)
@@ -368,7 +347,7 @@ export const updateDiscount = requireModule("discounts")
         updatedAt: updated.updatedAt.toISOString(),
       };
     } catch (error) {
-      return handleDatabaseError(error);
+      return handleDiscountDbError(error);
     }
   });
 

@@ -29,6 +29,9 @@ describe.skipIf(!TEST_URL)("conflict mapping (real PostgreSQL)", () => {
   let createCustomerProc: (input: any) => Promise<any>;
   let createProductProc: (input: any) => Promise<any>;
   let createCollectionProc: (input: any) => Promise<any>;
+  let createDiscountProc: (input: any) => Promise<any>;
+  let listDiscountsProc: (input: any) => Promise<any>;
+  let getDiscountProc: (input: any) => Promise<any>;
 
   beforeAll(async () => {
     process.env.DATABASE_URL = TEST_URL;
@@ -56,6 +59,7 @@ describe.skipIf(!TEST_URL)("conflict mapping (real PostgreSQL)", () => {
     const customersRouter = await import("@/orpc/router/customers");
     const productsRouter = await import("@/orpc/router/products");
     const collectionsRouter = await import("@/orpc/router/collections");
+    const discountsRouter = await import("@/orpc/router/discounts");
 
     const context = () => ({
       user: { id: ids.user, email: "qc-conflict@filixer.test", name: "QC" },
@@ -78,10 +82,24 @@ describe.skipIf(!TEST_URL)("conflict mapping (real PostgreSQL)", () => {
       collectionsRouter.createCollection,
       { context },
     );
+    createDiscountProc = createProcedureClient(discountsRouter.createDiscount, {
+      context,
+    });
+    listDiscountsProc = createProcedureClient(discountsRouter.listDiscounts, {
+      context,
+    });
+    getDiscountProc = createProcedureClient(discountsRouter.getDiscount, {
+      context,
+    });
   });
 
   afterAll(async () => {
     if (!sql) return;
+    await sql.query(
+      `delete from discount_usage_records where discount_id in (select id from discounts where code like $1)`,
+      [`${MARKER}%`],
+    );
+    await sql.query(`delete from discounts where code like $1`, [`${MARKER}%`]);
     await sql.query(`delete from product_variants where sku like $1`, [
       `${MARKER}%`,
     ]);
@@ -182,6 +200,84 @@ describe.skipIf(!TEST_URL)("conflict mapping (real PostgreSQL)", () => {
       message: "Collection handle/slug already exists",
       data: { field: "slug" },
     });
+  });
+
+  it("discounts/create maps duplicate code (case-insensitive) to CONFLICT { field: 'code' }", async () => {
+    const code = `${MARKER}-VOUCHER`.toUpperCase();
+
+    // First discount succeeds (assert precondition)
+    const first = await createDiscountProc({
+      title: `${MARKER} Voucher 1`,
+      code: code,
+      type: "percentage",
+      value: 15,
+      startDate: "2026-11-01",
+    });
+    expect(first).toBeDefined();
+    expect(first.id).toBeDefined();
+
+    // Second discount with lowercase code fails with CONFLICT { field: 'code' }
+    await expect(
+      createDiscountProc({
+        title: `${MARKER} Voucher 2`,
+        code: code.toLowerCase(),
+        type: "percentage",
+        value: 20,
+        startDate: "2026-11-01",
+      }),
+    ).rejects.toMatchObject({
+      code: "CONFLICT",
+      message: "A discount with this code already exists",
+      data: { field: "code" },
+    });
+  });
+
+  it("discounts timesUsed reflects real count from discount_usage_records on list and get", async () => {
+    const code = `${MARKER}-USAGE`.toUpperCase();
+
+    const discount = await createDiscountProc({
+      title: `${MARKER} Usage Count Test`,
+      code: code,
+      type: "fixed_amount",
+      value: 50000,
+      startDate: "2026-11-01",
+    });
+    expect(discount.id).toBeDefined();
+
+    // Initially 0 usage records
+    const initialGet = await getDiscountProc({ id: discount.id });
+    expect(initialGet.timesUsed).toBe(0);
+
+    const initialList = await listDiscountsProc({ q: code });
+    expect(initialList.items[0]?.timesUsed).toBe(0);
+
+    // Insert 1 usage record
+    await sql!.query(
+      `insert into discount_usage_records (discount_id, customer_email, amount_subtotal, amount_discounted)
+       values ($1, 'probe-1@filixer.test', 200000, 50000)`,
+      [discount.id],
+    );
+
+    const after1Get = await getDiscountProc({ id: discount.id });
+    expect(after1Get.timesUsed).toBe(1);
+
+    const after1List = await listDiscountsProc({ q: code });
+    expect(after1List.items[0]?.timesUsed).toBe(1);
+
+    // Insert 49 more usage records (total 50)
+    for (let i = 2; i <= 50; i++) {
+      await sql!.query(
+        `insert into discount_usage_records (discount_id, customer_email, amount_subtotal, amount_discounted)
+         values ($1, $2, 200000, 50000)`,
+        [discount.id, `probe-${i}@filixer.test`],
+      );
+    }
+
+    const after50Get = await getDiscountProc({ id: discount.id });
+    expect(after50Get.timesUsed).toBe(50);
+
+    const after50List = await listDiscountsProc({ q: code });
+    expect(after50List.items[0]?.timesUsed).toBe(50);
   });
 
   it("control: non-whitelisted error does NOT get converted to CONFLICT", async () => {

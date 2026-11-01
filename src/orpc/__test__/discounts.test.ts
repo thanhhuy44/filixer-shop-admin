@@ -113,9 +113,99 @@ describe("Discount Status Helper (TASK-6.1)", () => {
     );
     expect(status).toBe("active");
   });
+
+  it("evaluates endDate '2026-11-05' active at 16:59Z and expired at 17:00Z (Asia/Ho_Chi_Minh convention)", () => {
+    const discount = {
+      isActive: true,
+      startDate: "2026-11-01",
+      endDate: "2026-11-05",
+    };
+
+    // 2026-11-05 23:59:59.999 in UTC+7 is 2026-11-05 16:59:59.999Z
+    const beforeEnd = new Date("2026-11-05T16:59:00.000Z");
+    expect(discountStatusOf(discount, beforeEnd)).toBe("active");
+
+    const afterEnd = new Date("2026-11-05T17:00:00.000Z");
+    expect(discountStatusOf(discount, afterEnd)).toBe("expired");
+  });
+
+  it("evaluates startDate '2026-11-01' scheduled at 2026-10-31T16:59Z and active at 2026-10-31T17:00Z", () => {
+    const discount = {
+      isActive: true,
+      startDate: "2026-11-01",
+      endDate: "2026-11-05",
+    };
+
+    // 2026-11-01 00:00:00.000 in UTC+7 is 2026-10-31 17:00:00.000Z
+    const beforeStart = new Date("2026-10-31T16:59:00.000Z");
+    expect(discountStatusOf(discount, beforeStart)).toBe("scheduled");
+
+    const afterStart = new Date("2026-10-31T17:00:00.000Z");
+    expect(discountStatusOf(discount, afterStart)).toBe("active");
+  });
+
+  it("evaluates exact 1ms boundary around instant endDate", () => {
+    const instantEnd = new Date("2026-05-31T23:59:59.999Z");
+    const discount = {
+      isActive: true,
+      startDate: new Date("2026-05-01T00:00:00.000Z"),
+      endDate: instantEnd,
+    };
+
+    const oneMsBefore = new Date(instantEnd.getTime() - 1);
+    expect(discountStatusOf(discount, oneMsBefore)).toBe("active");
+
+    const exactEnd = new Date(instantEnd.getTime());
+    expect(discountStatusOf(discount, exactEnd)).toBe("active");
+
+    const oneMsAfter = new Date(instantEnd.getTime() + 1);
+    expect(discountStatusOf(discount, oneMsAfter)).toBe("expired");
+  });
 });
 
 describe("Discount Schemas Validation (TASK-6.1)", () => {
+  it("rejects invalid/malformed date strings", () => {
+    const invalidGarbage = CreateDiscountInputSchema.safeParse({
+      title: "Garbage Date",
+      code: "GARBAGE",
+      type: "fixed_amount",
+      value: 10000,
+      startDate: "not-a-date",
+    });
+    expect(invalidGarbage.success).toBe(false);
+
+    const missingOffset = CreateDiscountInputSchema.safeParse({
+      title: "No Offset",
+      code: "NOOFFSET",
+      type: "fixed_amount",
+      value: 10000,
+      startDate: "2026-11-05T12:00:00",
+    });
+    expect(missingOffset.success).toBe(false);
+  });
+
+  it("accepts valid date-only and ISO datetime with timezone offset", () => {
+    const validDateOnly = CreateDiscountInputSchema.safeParse({
+      title: "Date Only",
+      code: "DATEONLY",
+      type: "fixed_amount",
+      value: 10000,
+      startDate: "2026-11-01",
+      endDate: "2026-11-05",
+    });
+    expect(validDateOnly.success).toBe(true);
+
+    const validIso = CreateDiscountInputSchema.safeParse({
+      title: "ISO Offset",
+      code: "ISOOFFSET",
+      type: "fixed_amount",
+      value: 10000,
+      startDate: "2026-11-01T00:00:00Z",
+      endDate: "2026-11-05T23:59:59.999+07:00",
+    });
+    expect(validIso.success).toBe(true);
+  });
+
   it("rejects percentage discount greater than 100%", () => {
     const invalid = CreateDiscountInputSchema.safeParse({
       title: "Super Sale",
@@ -312,6 +402,83 @@ describe("Coupon Code Validation Engine (TASK-6.1)", () => {
 
     findSpy.mockRestore();
     selectSpy.mockRestore();
+  });
+
+  it("allows coupon validation when usageLimitTotal is null even with 50 previous uses recorded", async () => {
+    const client = createProcedureClient(validateCouponCode, {
+      context: () => ({
+        user: mockUser,
+        staff: createMockStaff("owner"),
+        store: mockStore,
+      }),
+    });
+
+    const mockDiscount = {
+      id: "90000000-0000-4000-a000-000000000001",
+      title: "Unlimited Cap",
+      code: "UNLIMITED",
+      type: "percentage",
+      value: "10.00",
+      usageLimitTotal: null,
+      usageLimitPerCustomer: null,
+      minRequirementType: "none",
+      minRequirementValue: "0.00",
+      isActive: true,
+      startDate: new Date("2026-01-01T00:00:00Z"),
+      endDate: null,
+    };
+
+    const findSpy = vi
+      .spyOn(db.query.discounts, "findFirst")
+      .mockResolvedValueOnce(mockDiscount as any);
+
+    const selectSpy = vi.spyOn(db, "select").mockReturnValueOnce({
+      from: () => ({
+        where: async () => [{ total: 50 }], // 50 uses recorded
+      }),
+    } as any);
+
+    const result = await client({ code: "UNLIMITED", cartSubtotal: 200000 });
+    expect(result.valid).toBe(true);
+    expect(result.discount.code).toBe("UNLIMITED");
+
+    findSpy.mockRestore();
+    selectSpy.mockRestore();
+  });
+
+  it("createDiscount maps duplicate code 23505 (via cause) to CONFLICT { field: 'code' }", async () => {
+    const client = createProcedureClient(createDiscount, {
+      context: () => ({
+        user: mockUser,
+        staff: createMockStaff("owner"),
+        store: mockStore,
+      }),
+    });
+
+    const insertSpy = vi.spyOn(db, "insert").mockImplementation(() => {
+      const err = new Error("Failed query");
+      (err as any).cause = {
+        code: "23505",
+        constraint: "discounts_code_lower_unique",
+      };
+      throw err;
+    });
+
+    await expect(
+      client({
+        title: "Duplicate Code",
+        code: "SUMMER2026",
+        type: "percentage",
+        value: 10,
+        startDate: "2026-06-01",
+      }),
+    ).rejects.toMatchObject({
+      code: "CONFLICT",
+      message: "A discount with this code already exists",
+      data: { field: "code" },
+    });
+
+    insertSpy.mockRestore();
   });
 
   it("rejects when cart subtotal < minimum spend with exact error MIN_SPEND_NOT_MET", async () => {
