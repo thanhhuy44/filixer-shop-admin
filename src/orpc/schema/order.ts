@@ -158,7 +158,7 @@ export const OrderDetailSchema = z.object({
   updatedAt: z.string(),
   items: z.array(OrderItemDetailSchema),
   refunds: z.array(OrderRefundDetailSchema),
-  fulfillments: z.array(OrderFulfillmentDetailSchema).optional(),
+  fulfillments: z.array(OrderFulfillmentDetailSchema).default([]),
 });
 export type OrderDetail = z.infer<typeof OrderDetailSchema>;
 
