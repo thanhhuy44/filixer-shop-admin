@@ -245,24 +245,80 @@ The sidebar operates on a 240px fixed width desktop shell (`lg:w-60`), collapsib
 
 ### 4.5 Screen 5: Order Detail & Split-Location Fulfillment (`/admin/orders/:id`)
 
-- **Header**: Order number `#1005`, Status pills (`Paid` - Green, `Partially Fulfilled` - Blue), Customer name, Date stamp.
-- **Fulfillment Management Card**:
-  - Displays Line Items grouped by Fulfillment Package:
-  - _Package 1 (Fulfilled from Warehouse District 1)_: 2x Hoodie Black / M, Carrier: `VNPost`, Tracking: `VN184920492`, Status: `In Transit`.
-  - _Unfulfilled Items_: 1x Hoodie White / L. Action: `[ Fulfill Items ]` button.
-- **Fulfillment Modal (Split-Shipment Flow)**:
-  - Select origin warehouse (`Warehouse North` - shows available: 4).
-  - Checkbox line items with quantity selector (`Fulfilled: [ 1 ] of 1`).
-  - Shipping Carrier: Dropdown (`VNPost`, `GHTK`, `GHN`, `Viettel Post`, `Custom`).
-  - Tracking Number input.
-  - Notify customer via email checkbox (default checked).
-  - Action: `Create Fulfillment`.
-- **Financial & Payment Card**:
-  - Subtotal, Discounts applied (`SALE50` - 50,000 ₫), Shipping fee, Tax (8% VAT), Total (`420,000 ₫`).
-  - Payment method badge (`VNPay QR`, Transaction ID: `VNP-20261029-99214`).
-  - Action: `[ Refund / Return ]` dialog with restock toggle.
-- **Customer Card (Sidebar)**:
-  - Name, Email, Phone, Shipping Address, Billing Address, Customer Lifetime Value ($3,450,000 ₫ - 8 orders).
+- **Purpose**: Trung tâm điều phối chi tiết đơn hàng, xử lý đóng gói đa kho (split-fulfillment), kiểm tra dòng tiền/thanh toán, và thực hiện hoàn tiền (refund) hoặc huỷ đơn (cancellation) có bảo vệ an toàn giao dịch.
+- **Header**:
+  - Breadcrumbs: `Trang chủ > Đơn hàng > #{order_number}` (e.g. `#1005`).
+  - Order Number: Mã đơn hàng tự sinh từ sequence `font-mono text-xl font-bold text-foreground` (`#1005`).
+  - Date Stamp: Thời gian tạo đơn định dạng `font-mono text-xs text-muted-foreground` (e.g. `01/11/2026, 14:22`).
+  - **Ba trục trạng thái độc lập (Decoupled 3-Axis Status Badges - Hiển thị riêng biệt, tuyệt đối không gộp)**:
+    1. **Trục trạng thái vòng đời (`status`)**:
+       - `open`: Badge Neutral `border-border bg-surface-raised text-foreground font-semibold text-xs` ("Đang mở").
+       - `archived`: Badge Muted `border-border bg-muted text-muted-foreground font-medium text-xs` ("Đã lưu trữ").
+       - `cancelled`: Badge Destructive `border-destructive/40 bg-destructive-soft text-destructive font-semibold text-xs` ("Đã huỷ").
+    2. **Trục trạng thái tài chính (`financial_status`)**:
+       - `pending`: Badge Warning `border-warning/40 bg-warning-soft text-warning font-semibold text-xs` ("Chờ thanh toán").
+       - `paid`: Badge Success `border-success/40 bg-success-soft text-success font-semibold text-xs` ("Đã thanh toán").
+       - `partially_refunded`: Badge Warning-soft `border-warning/40 bg-warning-soft text-warning font-medium text-xs` ("Hoàn tiền một phần").
+       - `refunded`: Badge Muted `border-border bg-muted text-muted-foreground font-medium text-xs` ("Đã hoàn tiền").
+    3. **Trục trạng thái giao hàng (`fulfillment_status`)**:
+       - `unfulfilled`: Badge Surface Raised `border-border bg-surface-raised text-fg-secondary font-medium text-xs` ("Chưa giao hàng").
+       - `partially_fulfilled`: Badge Accent `border-accent/40 bg-accent-soft text-accent font-medium text-xs` ("Giao một phần").
+       - `fulfilled`: Badge Success `border-success/40 bg-success-soft text-success font-semibold text-xs` ("Đã giao hàng").
+  - Action Buttons:
+    - Primary: `[ Giao hàng (Fulfill items) ]` (chỉ hiển thị khi `fulfillment_status != 'fulfilled'` và `status == 'open'`).
+    - Secondary: `[ Hoàn tiền (Refund) ]` (chỉ hiển thị khi `financial_status` là `paid` hoặc `partially_refunded`).
+    - Destructive: `[ Huỷ đơn (Cancel order) ]` (chỉ cho phép khi `fulfillment_status == 'unfulfilled'`).
+    - Action Menu `...`: In hóa đơn/phiếu giao hàng, Lưu trữ/Mở lại đơn hàng.
+- **Cột chính (Trái - 2/3):**
+  - **Card 1: Quản lý đóng gói & Kiện hàng (Fulfillment Packages Management)**:
+    - Hiển thị danh sách các kiện hàng đã xuất kho (`order_fulfillments`):
+      - Kiện 1: Kho xuất (`location_name`), Nhà vận chuyển (manual entry MVP: `VNPost`, `GHTK`, `GHN`, `Viettel Post`), Mã vận đơn (`tracking_number`), Trạng thái (`success`), Ngày đóng gói.
+      - Danh sách mặt hàng trong kiện kèm số lượng đã giao.
+    - Danh sách mặt hàng chưa đóng gói (`unfulfilled_items`):
+      - Hiển thị các sản phẩm còn lại cần xuất kho (`quantity - fulfilled_quantity > 0`).
+      - Nút `[ Giao hàng ]` kích hoạt `FulfillmentModal`.
+  - **Modal Giao hàng tách kiện (Split-Shipment Fulfillment Modal)**:
+    - Chọn kho xuất hàng (`location_id` - hiển thị số tồn khả dụng tại từng kho).
+    - Danh sách các item với ô nhập số lượng xuất kho (`quantity` validate không vượt quá số lượng chưa giao).
+    - Đơn vị vận chuyển (Dropdown chọn hoặc nhập tay) và Mã vận đơn (`tracking_number`).
+    - Bấm xác nhận tạo `order_fulfillments` và cập nhật `fulfilled_quantity` trên từng dòng sản phẩm.
+  - **Card 2: Danh sách mặt hàng trong đơn (Order Items Table - Snapshot)**:
+    - Bảng hiển thị thông tin snapshot bất biến (không join `products` để tránh lệch dữ liệu lịch sử):
+      - Col 1: Tên sản phẩm snapshot (`product_title`) + Tên biến thể (`variant_title`).
+      - Col 2: Mã SKU snapshot (`sku`, `font-mono text-xs`).
+      - Col 3: Đơn giá snapshot (`unit_price`, `font-mono text-xs text-foreground`).
+      - Col 4: Số lượng đặt & Đã giao: `{fulfilled_quantity} / {quantity}` (`font-mono text-xs`).
+      - Col 5: Giảm giá dòng (`total_discount`).
+      - Col 6: Thành tiền: `unit_price * quantity - total_discount` (`font-mono text-xs font-semibold text-right pr-4`).
+  - **Card 3: Bảng kê tài chính & Dòng tiền (Financial Breakdown Card)**:
+    - Tạm tính mặt hàng (`subtotal_price`), Giảm giá voucher (`total_discounts`), Phí vận chuyển (`total_shipping`), Thuế VAT (`total_tax`), và Tổng tiền thanh toán (`total_price`, `font-mono text-base font-bold text-foreground`).
+    - Phương thức thanh toán: Badge phương thức (`VNPay`, `COD`, `Chuyển khoản`).
+    - Lịch sử hoàn tiền: Danh sách các bản ghi hoàn tiền từ bảng `order_refunds` (Số tiền hoàn, Lý do, Nhân viên thực hiện, Ngày giờ, Có hoàn kho hay không).
+- **Sidebar (Phải - 1/3):**
+  - **Card 1: Thông tin khách hàng Snapshot (Customer Snapshot Card)**:
+    - Tên khách hàng snapshot: `customer_name` (Bắt buộc NOT NULL, không bị đổi khi profile khách hàng thay đổi).
+    - Email liên hệ: `customer_email` (`font-mono text-xs text-muted-foreground`).
+    - Số điện thoại: `customer_phone` (`font-mono text-xs text-foreground`).
+    - Link điều hướng sang hồ sơ danh bạ `/admin/customers/$customerId` (nếu khách hàng còn trong hệ thống).
+  - **Card 2: Địa chỉ giao hàng (Shipping Address Card)**:
+    - Địa chỉ giao hàng snapshot: `shipping_address` (Bắt buộc NOT NULL và check `length(btrim) > 0`). Hiển thị chi tiết địa chỉ để in nhãn đóng gói.
+  - **Card 3: Ghi chú đơn hàng (Order Notes)**:
+    - Ghi chú từ khách hàng lúc đặt đơn hoặc ghi chú nội bộ của nhân viên.
+- **Các Dialog thao tác đặc biệt có bảo vệ an toàn (Critical Mutation Dialogs)**:
+  1. **Dialog Hoàn tiền (`Refund Dialog` - 2-step confirmation)**:
+     - Header: "Hoàn tiền cho đơn hàng #{order_number}".
+     - Tóm tắt tài chính: Tổng tiền đơn (`total_price`), Số tiền đã hoàn luỹ kế, Số tiền tối đa có thể hoàn còn lại (`total_price - sum(refunds)`).
+     - Ô nhập số tiền hoàn (`amount`): Input số tiền VNĐ $> 0$, validate nghiêm ngặt không vượt quá số dư tối đa có thể hoàn. Khi hoàn đủ 100%, hệ thống tự động chuyển `financial_status -> 'refunded'`.
+     - Checkbox hoàn kho (`Restock items`): Bật/Tắt hoàn lại số lượng tồn kho (khi bật, tự động ghi nhận vào Sổ cái `inventory_adjustments` với `reason = "received"` và `reference_id = refund.id`).
+     - Lý do hoàn tiền (`reason`): Bắt buộc (Khách đổi ý, Hàng lỗi/hư hỏng, Hoàn tiền cước...).
+     - Xác nhận 2 bước: Bước 1 xem xét tổng hợp tác động -> Bước 2 bấm nút xác nhận `Xác nhận hoàn {amount} ₫`.
+  2. **Dialog Huỷ đơn hàng (`Cancel Order Dialog` - 2-step confirmation)**:
+     - Header: "Huỷ đơn hàng #{order_number}".
+     - _Điều kiện chặn an toàn_: Chỉ cho phép huỷ khi `fulfillment_status == 'unfulfilled'`. Nếu đã giao hàng một phần hoặc toàn bộ, hệ thống chặn huỷ đơn.
+     - _Ràng buộc hoàn tiền bắt buộc_: Nếu đơn đã thanh toán (`paid` hoặc `partially_refunded`), hệ thống bắt buộc kích hoạt `refundRemaining: true` để hoàn trả toàn bộ số tiền còn lại trong cùng một transaction, tự động chuyển `financial_status -> 'refunded'` và `status -> 'cancelled'`.
+     - Checkbox Restock: Hoàn trả số lượng các mặt hàng chưa giao về kho hàng.
+     - Lý do huỷ đơn: Dropdown (Khách hàng yêu cầu, Nghi ngờ gian lận, Hết hàng trong kho, Khác).
+     - Xác nhận 2 bước: Cảnh báo "Hành động này sẽ vô hiệu hoá đơn hàng và không thể hoàn tác" kèm nút đỏ `Huỷ đơn hàng`.
 
 ### 4.6 Screen 6: Discount & Voucher Editor (`/admin/discounts/new`, `/admin/discounts/:discountId`)
 
@@ -673,6 +729,54 @@ The sidebar operates on a 240px fixed width desktop shell (`lg:w-60`), collapsib
 - **Empty States**:
   - Khi chưa có khuyến mãi: Icon `TicketPercent` / `Tag` trong vòng tròn `bg-muted/60`, tiêu đề "Chưa có mã giảm giá nào", phụ đề "Tạo mã giảm giá để thúc đẩy doanh số và giữ chân khách hàng.", nút CTA `+ Tạo mã đầu tiên`.
   - Khi tìm kiếm/lọc không có kết quả: "Không tìm thấy mã giảm giá phù hợp" kèm nút "Xoá bộ lọc".
+
+### 4.16 Screen 16: Order Management & Dispatch List (`/admin/orders`)
+
+- **Purpose**: Bảng tổng hành dinh điều phối đơn hàng (Order Dispatch & Management Table), theo dõi trạng thái dòng tiền và tiến độ giao hàng trên toàn hệ thống.
+- **Header**:
+  - Title: "Đơn hàng" (`Orders`).
+  - Subtitle: "Theo dõi, xử lý và phân phối đơn hàng trên toàn bộ các kênh bán lẻ."
+  - Action Buttons:
+    - Primary: `+ Tạo đơn hàng` (`+ Create order`) -> điều hướng đến form tạo đơn.
+    - Secondary: "Xuất danh sách" (`Export CSV`).
+    - _RBAC Guard_: Quyền `orders:read` và `orders:write` cấp cho `Owner`, `Manager`. Vai trò `Fulfillment` có quyền xem và xử lý đơn (`orders:read`, `orders.fulfill`). Vai trò `Marketing` bị ẩn/chặn danh mục này.
+- **Search & Filter Bar (URL Search Params driven: `?q=&financialStatus=&fulfillmentStatus=&status=&page=&pageSize=`):**
+  - **Search Input (`q`)**: Ô tìm kiếm nhanh debounced: Lọc theo Mã đơn hàng (`#1001`), Tên khách hàng, SĐT, hoặc Email.
+  - **Status Filter Tabs (Trục vòng đời `status`)**: `All` | `Open` (`Đang mở`) | `Archived` (`Đã lưu trữ`) | `Cancelled` (`Đã huỷ`).
+  - **Financial Status Dropdown (`financialStatus`)**: `Tất cả thanh toán` | `Chờ thanh toán (Pending)` | `Đã thanh toán (Paid)` | `Hoàn tiền một phần` | `Đã hoàn tiền`.
+  - **Fulfillment Status Dropdown (`fulfillmentStatus`)**: `Tất cả giao hàng` | `Chưa giao (Unfulfilled)` | `Giao một phần` | `Đã giao (Fulfilled)`.
+  - **Phân trang (`page`, `pageSize`)**: Chuẩn 20/50/100 bản ghi mỗi trang, mặc định 20 hoặc 50.
+- **Table Structure (Standard 40px row height: `h-10 py-0`):**
+  - **Col 1 (Mã đơn hàng - Order Number)**:
+    - Mã đơn: `font-mono text-xs font-bold text-foreground hover:underline cursor-pointer` (e.g. `#1001`, `#1002`).
+  - **Col 2 (Ngày đặt hàng - Date)**:
+    - Định dạng ngày giờ: `font-mono text-xs text-muted-foreground` (e.g. `01/11/2026, 14:30`).
+  - **Col 3 (Khách hàng - Customer Snapshot)**:
+    - Tên khách hàng: `text-sm font-semibold text-foreground truncate max-w-[160px]`.
+    - SĐT / Email: `font-mono text-xs text-muted-foreground` hiển thị bên dưới hoặc tooltip.
+  - **Col 4 (Thanh toán - Financial Status Badge)**:
+    - Badge riêng biệt hiển thị chuẩn token:
+      - `paid`: `border-success/40 bg-success-soft text-success font-semibold text-xs` ("Đã thanh toán").
+      - `pending`: `border-warning/40 bg-warning-soft text-warning font-semibold text-xs` ("Chờ thanh toán").
+      - `partially_refunded`: `border-warning/40 bg-warning-soft text-warning text-xs` ("Hoàn một phần").
+      - `refunded`: `border-border bg-muted text-muted-foreground text-xs` ("Đã hoàn tiền").
+  - **Col 5 (Giao hàng - Fulfillment Status Badge)**:
+    - Badge riêng biệt hiển thị chuẩn token:
+      - `unfulfilled`: `border-border bg-surface-raised text-fg-secondary font-medium text-xs` ("Chưa giao").
+      - `partially_fulfilled`: `border-accent/40 bg-accent-soft text-accent font-medium text-xs` ("Giao một phần").
+      - `fulfilled`: `border-success/40 bg-success-soft text-success font-semibold text-xs` ("Đã giao").
+  - **Col 6 (Số lượng món - Items Count)**:
+    - Cột số liệu căn phải: `font-mono text-xs text-fg-secondary text-right pr-4` (e.g. `3 món`).
+  - **Col 7 (Tổng tiền - Total Price)**:
+    - Cột tiền tệ căn phải: `font-mono text-xs font-semibold text-foreground text-right pr-4` (e.g. `420.000 ₫`).
+  - **Col 8 (Thao tác - Actions)**:
+    - DropdownMenu `...`:
+      - `Xem chi tiết đơn hàng` -> `/admin/orders/$orderId`.
+      - `In phiếu giao nhận / Hóa đơn`.
+      - `Huỷ đơn hàng` (nếu đủ điều kiện `unfulfilled`).
+- **Empty States**:
+  - Khi chưa có đơn hàng: Icon `ShoppingBag` / `Receipt` trong vòng tròn `bg-muted/60`, tiêu đề "Chưa có đơn hàng nào", phụ đề "Đơn hàng mới từ các kênh bán hàng sẽ tự động xuất hiện tại đây.", nút CTA `+ Tạo đơn hàng đầu tiên`.
+  - Khi tìm kiếm/lọc không có kết quả: "Không tìm thấy đơn hàng phù hợp" kèm nút "Xoá bộ lọc".
 
 ---
 
