@@ -577,6 +577,8 @@
     "summary_effective_now": "effective as soon as it is saved",
     "create": "Create discount",
     "actions_for": "Actions for this discount",
-    "action_edit": "Edit discount"
+    "action_edit": "Edit discount",
+    "scope_unavailable": "needs the product/collection picker — not built yet",
+    "error_scope_needs_targets": "Pick at least one target, or switch the scope back to all products."
   }
 }

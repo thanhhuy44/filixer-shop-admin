@@ -120,6 +120,25 @@ describe("discount editor model", () => {
     ).toBeUndefined();
   });
 
+  it("refuses a scoped discount with no targets", () => {
+    // The picker is slice 3; until it exists a scoped draft has no targets, and
+    // saving it would apply the code to the whole store by accident.
+    expect(
+      validateDiscountDraft({ ...filled(), appliesTo: "specific_products" })
+        .appliesTo,
+    ).toBe("discounts.error_scope_needs_targets");
+
+    expect(
+      validateDiscountDraft({
+        ...filled(),
+        appliesTo: "specific_products",
+        targetIds: ["p1"],
+      }).appliesTo,
+    ).toBeUndefined();
+
+    expect(validateDiscountDraft(filled()).appliesTo).toBeUndefined();
+  });
+
   it("builds the payload the procedure takes", () => {
     const payload = toMutationInput({
       ...filled(),

@@ -43,6 +43,7 @@ export interface DiscountDraft {
 }
 
 export type DiscountDraftField =
+  | "appliesTo"
   | "title"
   | "code"
   | "value"
@@ -181,6 +182,13 @@ export const validateDiscountDraft = (
     ) {
       errors.usageLimitPerCustomer = "discounts.error_limit_positive";
     }
+  }
+
+  // A scoped discount with no targets would apply to nothing — and a UI that
+  // let it save would be worse than one that hides it. The picker is slice 3,
+  // so this rule is what stops a half-built scope from reaching the database.
+  if (draft.appliesTo !== "all_products" && draft.targetIds.length === 0) {
+    errors.appliesTo = "discounts.error_scope_needs_targets";
   }
 
   if (draft.startDate.trim() === "") {

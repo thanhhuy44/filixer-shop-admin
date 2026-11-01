@@ -577,6 +577,8 @@
     "summary_effective_now": "hiệu lực ngay khi lưu",
     "create": "Tạo mã giảm giá",
     "actions_for": "Thao tác với khuyến mãi này",
-    "action_edit": "Sửa mã giảm giá"
+    "action_edit": "Sửa mã giảm giá",
+    "scope_unavailable": "cần bộ chọn sản phẩm/danh mục — chưa có",
+    "error_scope_needs_targets": "Chọn ít nhất một đối tượng, hoặc đưa phạm vi về toàn bộ sản phẩm."
   }
 }

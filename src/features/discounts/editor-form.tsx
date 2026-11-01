@@ -215,26 +215,40 @@ export const DiscountEditorForm = ({
                   className="flex flex-col gap-2"
                   aria-label={t("discounts.field_applies_to")}
                 >
-                  {SCOPES.map((scope) => (
-                    <label
-                      key={scope}
-                      className="flex items-center gap-2 text-sm"
-                    >
-                      <RadioGroupItem
-                        value={scope}
-                        data-testid={`discount-scope-${scope}`}
-                      />
-                      {t(`discounts.scope.${scope}`)}
-                    </label>
-                  ))}
+                  {SCOPES.map((scope) => {
+                    // Only "all products" is implementable today: the target
+                    // picker is slice 3. A selectable scope that saves an empty
+                    // target list would quietly apply the code to the whole
+                    // store — so the two scoped options are disabled, not just
+                    // annotated.
+                    const unavailable = scope !== "all_products";
+
+                    return (
+                      <label
+                        key={scope}
+                        className={`flex items-center gap-2 text-sm ${
+                          unavailable ? "text-fg-secondary" : ""
+                        }`}
+                      >
+                        <RadioGroupItem
+                          value={scope}
+                          disabled={unavailable}
+                          data-testid={`discount-scope-${scope}`}
+                        />
+                        {t(`discounts.scope.${scope}`)}
+                        {unavailable ? (
+                          <span className="text-xs text-fg-secondary">
+                            — {t("discounts.scope_unavailable")}
+                          </span>
+                        ) : null}
+                      </label>
+                    );
+                  })}
                 </RadioGroup>
-                {draft.appliesTo !== "all_products" ? (
-                  <p
-                    data-testid="discount-scope-note"
-                    className="text-xs text-fg-secondary"
-                  >
-                    {t("discounts.scope_picker_pending")}
-                  </p>
+                {errors.appliesTo ? (
+                  <FieldError data-testid="discount-scope-error">
+                    {t(errors.appliesTo)}
+                  </FieldError>
                 ) : null}
               </Field>
             </CardContent>

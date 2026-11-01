@@ -79,6 +79,22 @@ describe("DiscountEditorForm", () => {
     expect(screen.queryByTestId("discount-value")).not.toBeInTheDocument();
   });
 
+  it("disables the scoped options until the picker exists", () => {
+    renderForm();
+
+    // Base UI renders a `span` with `aria-disabled`, not a native `disabled`
+    // attribute, so the assertion is on the ARIA state.
+    expect(
+      screen.getByTestId("discount-scope-all_products"),
+    ).not.toHaveAttribute("aria-disabled", "true");
+    expect(
+      screen.getByTestId("discount-scope-specific_collections"),
+    ).toHaveAttribute("aria-disabled", "true");
+    expect(
+      screen.getByTestId("discount-scope-specific_products"),
+    ).toHaveAttribute("aria-disabled", "true");
+  });
+
   it("renders the field errors it is given", () => {
     renderForm({
       errors: {
