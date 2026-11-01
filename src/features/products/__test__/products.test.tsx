@@ -95,6 +95,7 @@ describe("ProductList", () => {
         t={t}
         onToggle={() => {}}
         onToggleAll={() => {}}
+        onEdit={() => {}}
         onArchive={() => {}}
         onDelete={() => {}}
       />,
@@ -123,6 +124,7 @@ describe("ProductList", () => {
         t={t}
         onToggle={() => {}}
         onToggleAll={() => {}}
+        onEdit={() => {}}
         onArchive={() => {}}
         onDelete={() => {}}
       />,
@@ -145,6 +147,7 @@ describe("ProductList", () => {
         t={t}
         onToggle={() => {}}
         onToggleAll={() => {}}
+        onEdit={() => {}}
         onArchive={() => {}}
         onDelete={() => {}}
       />,
@@ -164,6 +167,7 @@ describe("ProductList", () => {
         t={t}
         onToggle={() => {}}
         onToggleAll={() => {}}
+        onEdit={() => {}}
         onArchive={() => {}}
         onDelete={() => {}}
         onCreate={() => {}}
@@ -297,6 +301,7 @@ describe("ProductsPage", () => {
             status="all"
             onQueryChange={() => {}}
             onStatusChange={() => {}}
+            onEdit={() => {}}
             onArchive={() => {}}
             onDelete={() => {}}
           />
@@ -348,6 +353,7 @@ describe("ProductsPage", () => {
 
 describe("ProductList row menu", () => {
   it("runs the row action on a real click", async () => {
+    const onEdit = vi.fn();
     const onArchive = vi.fn();
 
     render(
@@ -357,6 +363,7 @@ describe("ProductList row menu", () => {
         t={t}
         onToggle={() => {}}
         onToggleAll={() => {}}
+        onEdit={onEdit}
         onArchive={onArchive}
         onDelete={() => {}}
       />,
@@ -373,6 +380,17 @@ describe("ProductList row menu", () => {
     await userEvent.click(within(menu).getByText("products.action_archive"));
 
     expect(onArchive).toHaveBeenCalledWith(
+      expect.objectContaining({ sku: "AT-001" }),
+    );
+
+    // Edit is back in the menu now that `/admin/products/$productId` exists.
+    await userEvent.click(
+      within(row as HTMLElement).getByLabelText("products.actions_for"),
+    );
+    const editMenu = await screen.findByRole("menu");
+    await userEvent.click(within(editMenu).getByText("products.action_edit"));
+
+    expect(onEdit).toHaveBeenCalledWith(
       expect.objectContaining({ sku: "AT-001" }),
     );
   });

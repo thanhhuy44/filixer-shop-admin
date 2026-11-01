@@ -80,6 +80,12 @@ const Page = (): ReactNode => {
         onQueryChange={setQuery}
         onStatusChange={setStatus}
         onCreate={() => void navigate({ to: "/admin/products/new" })}
+        onEdit={(product) => {
+          void navigate({
+            to: "/admin/products/$productId",
+            params: { productId: product.id },
+          });
+        }}
         onArchive={(product) => archive.mutate({ id: product.id })}
         onDelete={(product) => remove.mutate({ id: product.id })}
       />

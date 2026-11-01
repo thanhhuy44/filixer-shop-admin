@@ -52,6 +52,7 @@ export interface ProductListProps {
    * and the menu items silently did nothing (they also used `onSelect`, which
    * Base UI 1.9.0 `Menu.Item` does not have).
    */
+  readonly onEdit: (product: Product) => void;
   readonly onArchive: (product: Product) => void;
   readonly onDelete: (product: Product) => void;
   readonly onCreate?: () => void;
@@ -66,6 +67,7 @@ export const ProductList = ({
   t,
   onToggle,
   onToggleAll,
+  onEdit,
   onArchive,
   onDelete,
   onCreate,
@@ -217,6 +219,10 @@ export const ProductList = ({
                     <MoreHorizontalIcon aria-hidden="true" />
                   </DropdownMenuTrigger>
                   <DropdownMenuContent align="end" className="w-48">
+                    <DropdownMenuItem onClick={() => onEdit(product)}>
+                      {t("products.action_edit")}
+                    </DropdownMenuItem>
+                    <DropdownMenuSeparator />
                     <DropdownMenuItem onClick={() => onArchive(product)}>
                       {t("products.action_archive")}
                     </DropdownMenuItem>
