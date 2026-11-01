@@ -10,6 +10,7 @@ import {
   products,
   productVariants,
 } from "@/db/schema.ts";
+import { handleProductDbError } from "@/orpc/db-error.ts";
 import { requireCatalogWrite, staffProcedure } from "@/orpc/procedure.ts";
 import type { GeneratedVariant } from "@/orpc/schema/product.ts";
 import {
@@ -38,41 +39,8 @@ export const slugify = (text: string): string =>
     .replace(/[\s_-]+/g, "-")
     .replace(/^-+|-+$/g, "");
 
-export const handleDatabaseError = (error: unknown): never => {
-  if (typeof error === "object" && error !== null && "code" in error) {
-    const pgError = error as {
-      code: string;
-      constraint?: string;
-      detail?: string;
-    };
-    if (pgError.code === "23505") {
-      const constraint = pgError.constraint ?? "";
-      if (
-        constraint === "product_variants_sku_lower_unique" ||
-        constraint === "product_variants_product_id_sku_unique" ||
-        constraint.includes("sku")
-      ) {
-        throw new ORPCError("CONFLICT", {
-          message: "SKU already exists in catalog",
-          data: { field: "sku" },
-        });
-      }
-      if (
-        constraint === "products_slug_unique" ||
-        constraint.includes("slug")
-      ) {
-        throw new ORPCError("CONFLICT", {
-          message: "Product slug already exists",
-          data: { field: "slug" },
-        });
-      }
-      throw new ORPCError("CONFLICT", {
-        message: "Unique constraint violation",
-      });
-    }
-  }
-  throw error;
-};
+export const handleDatabaseError = (error: unknown): never =>
+  handleProductDbError(error);
 
 export const listProducts = staffProcedure
   .input(ListProductsInputSchema)

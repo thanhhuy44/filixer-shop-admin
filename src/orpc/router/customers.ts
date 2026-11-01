@@ -3,6 +3,7 @@ import { and, count, desc, eq, ilike, or, sql } from "drizzle-orm";
 
 import { db } from "@/db/index.ts";
 import { customerAddresses, customerNotes, customers } from "@/db/schema.ts";
+import { handleCustomerDbError } from "@/orpc/db-error.ts";
 import { requireCustomerDirectory } from "@/orpc/procedure.ts";
 import {
   AddCustomerAddressInputSchema,
@@ -19,32 +20,6 @@ import {
 
 export const escapeLikePattern = (str: string): string =>
   str.replace(/[%_\\]/g, "\\$&");
-
-const handleDatabaseError = (error: unknown): never => {
-  if (typeof error === "object" && error !== null && "code" in error) {
-    const pgError = error as {
-      code: string;
-      constraint?: string;
-      detail?: string;
-    };
-    if (pgError.code === "23505") {
-      const constraint = pgError.constraint ?? "";
-      if (
-        constraint === "customers_email_lower_unique" ||
-        constraint.includes("email")
-      ) {
-        throw new ORPCError("CONFLICT", {
-          message: "A customer with this email already exists",
-          data: { field: "email" },
-        });
-      }
-      throw new ORPCError("CONFLICT", {
-        message: "Unique constraint violation",
-      });
-    }
-  }
-  throw error;
-};
 
 export const listCustomers = requireCustomerDirectory
   .input(ListCustomersInputSchema)
@@ -356,7 +331,7 @@ export const createCustomer = requireCustomerDirectory
         };
       });
     } catch (error) {
-      return handleDatabaseError(error);
+      return handleCustomerDbError(error);
     }
   });
 
@@ -484,7 +459,7 @@ export const updateCustomer = requireCustomerDirectory
         updatedAt: updated.updatedAt.toISOString(),
       };
     } catch (error) {
-      return handleDatabaseError(error);
+      return handleCustomerDbError(error);
     }
   });
 

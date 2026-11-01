@@ -266,9 +266,11 @@ describe("Customer CRUD Procedures (TASK-5.1)", () => {
     });
 
     const txSpy = vi.spyOn(db, "transaction").mockImplementation(async () => {
-      const err = new Error("duplicate key value violates unique constraint");
-      (err as any).code = "23505";
-      (err as any).constraint = "customers_email_lower_unique";
+      const err = new Error("Failed query");
+      (err as any).cause = {
+        code: "23505",
+        constraint: "customers_email_lower_unique",
+      };
       throw err;
     });
 
@@ -282,6 +284,34 @@ describe("Customer CRUD Procedures (TASK-5.1)", () => {
       message: "A customer with this email already exists",
       data: { field: "email" },
     });
+
+    txSpy.mockRestore();
+  });
+
+  it("createCustomer re-throws non-whitelisted database errors", async () => {
+    const client = createProcedureClient(createCustomer, {
+      context: () => ({
+        user: mockUser,
+        staff: createMockStaff("owner"),
+        store: mockStore,
+      }),
+    });
+
+    const txSpy = vi.spyOn(db, "transaction").mockImplementation(async () => {
+      const err = new Error("Foreign key violation");
+      (err as any).cause = {
+        code: "23503",
+        constraint: "customers_store_id_fk",
+      };
+      throw err;
+    });
+
+    await expect(
+      client({
+        firstName: "Dung",
+        email: "dung@example.com",
+      }),
+    ).rejects.toThrow("Foreign key violation");
 
     txSpy.mockRestore();
   });
