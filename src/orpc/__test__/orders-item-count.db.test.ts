@@ -227,7 +227,7 @@ describe.skipIf(!TEST_URL)(
         paymentMethod: "cod",
         items: [
           { variantId: ids.variant1, quantity: 3 }, // 3 * 150,000 = 450,000
-          { variantId: ids.variant2, quantity: 1, unitPrice: 180000 }, // 1 * 180,000 = 180,000
+          { variantId: ids.variant2, quantity: 1 }, // 1 * 200,000 = 200,000 (strictly from catalog variant price)
         ],
         shippingFee: 30000,
         taxFee: 0,
@@ -241,9 +241,9 @@ describe.skipIf(!TEST_URL)(
       expect(created.fulfillmentStatus).toBe("unfulfilled");
       expect(created.customerName).toBe(`Nguyen ${MARKER}`);
       expect(created.shippingAddress).toContain("123 Le Loi");
-      expect(parseFloat(created.subtotalPrice)).toBe(630000);
+      expect(parseFloat(created.subtotalPrice)).toBe(650000);
       expect(parseFloat(created.totalShipping)).toBe(30000);
-      expect(parseFloat(created.totalPrice)).toBe(660000);
+      expect(parseFloat(created.totalPrice)).toBe(680000);
       expect(created.items.length).toBe(2);
 
       // Verify getOrder procedure returns matching snapshots
@@ -256,7 +256,7 @@ describe.skipIf(!TEST_URL)(
       const list = await listOrdersProc({ q: created.orderNumber });
       expect(list.items.length).toBe(1);
       expect(list.items[0]?.itemCount).toBe(4);
-      expect(list.items[0]?.totalPrice).toBe("660000.00");
+      expect(list.items[0]?.totalPrice).toBe("680000.00");
 
       // Transition to paid via markOrderPaid
       const paidOrder = await markOrderPaidProc({ orderId: created.id });
@@ -268,6 +268,66 @@ describe.skipIf(!TEST_URL)(
       ).rejects.toMatchObject({
         code: "INVALID_STATE_TRANSITION",
         status: 400,
+      });
+    });
+
+    it("enforces RBAC on real DB: fulfillment cannot createOrder or markOrderPaid (403)", async () => {
+      const ordersRouter = await import("@/orpc/router/orders");
+      const fulfillmentContext = () => ({
+        user: {
+          id: ids.user,
+          email: `${MARKER}-tester@filixer.test`,
+          name: "Tester",
+        },
+        staff: {
+          id: ids.staff,
+          role: "fulfillment" as const,
+          status: "active" as const,
+          storeId: ids.store,
+        },
+        store: { id: ids.store },
+      });
+
+      const fulfillmentCreateProc = createProcedureClient(
+        ordersRouter.createOrder,
+        { context: fulfillmentContext },
+      );
+      const fulfillmentMarkPaidProc = createProcedureClient(
+        ordersRouter.markOrderPaid,
+        { context: fulfillmentContext },
+      );
+
+      // 1. fulfillment attempting createOrder -> 403 FORBIDDEN
+      await expect(
+        fulfillmentCreateProc({
+          customerId: ids.customer,
+          paymentMethod: "cod",
+          items: [{ variantId: ids.variant1, quantity: 1 }],
+        }),
+      ).rejects.toMatchObject({
+        code: "FORBIDDEN",
+        status: 403,
+      });
+
+      // 2. fulfillment attempting markOrderPaid on order1 (pending) -> 403 FORBIDDEN
+      await expect(
+        fulfillmentMarkPaidProc({ orderId: ids.order1 }),
+      ).rejects.toMatchObject({
+        code: "FORBIDDEN",
+        status: 403,
+      });
+    });
+
+    it("rejects createOrder with discountCode -> 422 VALIDATION_FAILED on real DB", async () => {
+      await expect(
+        createOrderProc({
+          customerId: ids.customer,
+          paymentMethod: "cod",
+          discountCode: "QC-NOT-A-REAL-CODE",
+          items: [{ variantId: ids.variant1, quantity: 1 }],
+        }),
+      ).rejects.toMatchObject({
+        code: "VALIDATION_FAILED",
       });
     });
   },

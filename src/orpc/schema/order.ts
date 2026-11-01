@@ -132,7 +132,6 @@ export type OrderDetail = z.infer<typeof OrderDetailSchema>;
 export const CreateOrderItemInputSchema = z.object({
   variantId: z.string().uuid(),
   quantity: z.number().int().min(1),
-  unitPrice: z.number().min(0).optional(),
 });
 export type CreateOrderItemInput = z.infer<typeof CreateOrderItemInputSchema>;
 

@@ -209,6 +209,80 @@ describe("Orders Procedures RBAC (TASK-7.2 PR A)", () => {
       message: "Customer not found",
     });
   });
+
+  it("denies createOrder to fulfillment staff (owner/manager only)", async () => {
+    const client = createProcedureClient(createOrder, {
+      context: {
+        user: mockUser,
+        staff: createMockStaff("fulfillment"),
+        store: mockStore,
+      },
+    });
+
+    await expect(
+      client({
+        customerId: "a0000000-0000-4000-a000-000000000001",
+        paymentMethod: "cod",
+        items: [
+          {
+            variantId: "b0000000-0000-4000-a000-000000000001",
+            quantity: 1,
+          },
+        ],
+      }),
+    ).rejects.toMatchObject({
+      code: "FORBIDDEN",
+      message: expect.stringContaining(
+        "not authorized to create or manage orders",
+      ),
+    });
+  });
+
+  it("denies markOrderPaid to fulfillment staff (owner/manager only)", async () => {
+    const client = createProcedureClient(markOrderPaid, {
+      context: {
+        user: mockUser,
+        staff: createMockStaff("fulfillment"),
+        store: mockStore,
+      },
+    });
+
+    await expect(
+      client({ orderId: "a0000000-0000-4000-a000-000000000001" }),
+    ).rejects.toMatchObject({
+      code: "FORBIDDEN",
+      message: expect.stringContaining(
+        "not authorized to create or manage orders",
+      ),
+    });
+  });
+
+  it("rejects createOrder with VALIDATION_FAILED when discountCode is supplied", async () => {
+    const client = createProcedureClient(createOrder, {
+      context: {
+        user: mockUser,
+        staff: createMockStaff("owner"),
+        store: mockStore,
+      },
+    });
+
+    await expect(
+      client({
+        customerId: "a0000000-0000-4000-a000-000000000001",
+        paymentMethod: "cod",
+        discountCode: "SAVE10",
+        items: [
+          {
+            variantId: "b0000000-0000-4000-a000-000000000001",
+            quantity: 1,
+          },
+        ],
+      }),
+    ).rejects.toMatchObject({
+      code: "VALIDATION_FAILED",
+      message: expect.stringContaining("Discount code is not supported"),
+    });
+  });
 });
 
 describe("Order markOrderPaid State Transition Guard", () => {
