@@ -614,7 +614,114 @@ describe.skipIf(!TEST_URL)(
       expect(restockAdj.rows[0].reason).toBe("received");
       expect(restockAdj.rows[0].delta).toBe(1);
 
-      // 4. Archive order: order is open, fulfilled, and refunded -> archive succeeds
+      // 4. Second refund with restock rejected: order already had a restocked refund -> 422 UNPROCESSABLE_CONTENT
+      await expect(
+        refundOrderProc({
+          orderId: order.id,
+          amount: 1000,
+          restockItems: [
+            {
+              orderItemId: order.items[0].id,
+              locationId: ids.location,
+              quantity: 1,
+            },
+          ],
+        }),
+      ).rejects.toMatchObject({
+        code: "INVALID_STATE_TRANSITION", // Already refunded in step 3
+      });
+
+      // 5. Create a separate partially fulfilled order to prove:
+      // a) restock quantity > fulfilledQuantity -> 422
+      // b) second refund with restock -> 422 and stock remains unchanged
+      const order2 = await createOrderProc({
+        customerId: ids.customer,
+        paymentMethod: "cod",
+        items: [{ variantId: ids.variant2, quantity: 2 }],
+      });
+      await markOrderPaidProc({ orderId: order2.id });
+      await fulfillOrderProc({
+        orderId: order2.id,
+        locationId: ids.location,
+        trackingCompany: "GHN",
+        trackingNumber: "GHN-PARTIAL-1",
+        items: [{ orderItemId: order2.items[0].id, quantity: 1 }],
+      });
+
+      // A: Restock quantity (2) exceeds fulfilled quantity (1) -> 422
+      await expect(
+        refundOrderProc({
+          orderId: order2.id,
+          amount: 50000,
+          restockItems: [
+            {
+              orderItemId: order2.items[0].id,
+              locationId: ids.location,
+              quantity: 2,
+            },
+          ],
+        }),
+      ).rejects.toMatchObject({
+        code: "UNPROCESSABLE_CONTENT",
+        status: 422,
+        message: expect.stringContaining("exceeds fulfilled quantity"),
+      });
+
+      // B: First valid restock (1 unit) succeeds
+      const stockBeforeFirst = await sql!.query(
+        `select quantity from inventory_levels where variant_id = $1 and location_id = $2`,
+        [ids.variant2, ids.location],
+      );
+      const stockBeforeFirstVal = stockBeforeFirst.rows[0].quantity;
+
+      const firstRestock = await refundOrderProc({
+        orderId: order2.id,
+        amount: 50000,
+        restockItems: [
+          {
+            orderItemId: order2.items[0].id,
+            locationId: ids.location,
+            quantity: 1,
+          },
+        ],
+      });
+      expect(firstRestock.restocked).toBe(true);
+
+      const stockAfterFirst = await sql!.query(
+        `select quantity from inventory_levels where variant_id = $1 and location_id = $2`,
+        [ids.variant2, ids.location],
+      );
+      expect(stockAfterFirst.rows[0].quantity).toBe(stockBeforeFirstVal + 1);
+
+      // C: Second refund with restock attempt -> rejected with 422 UNPROCESSABLE_CONTENT, stock does not increment
+      await expect(
+        refundOrderProc({
+          orderId: order2.id,
+          amount: 50000,
+          restockItems: [
+            {
+              orderItemId: order2.items[0].id,
+              locationId: ids.location,
+              quantity: 1,
+            },
+          ],
+        }),
+      ).rejects.toMatchObject({
+        code: "UNPROCESSABLE_CONTENT",
+        status: 422,
+        message: expect.stringContaining(
+          "Order items have already been restocked",
+        ),
+      });
+
+      // Verify stock did NOT change
+      const stockAfterSecond = await sql!.query(
+        `select quantity from inventory_levels where variant_id = $1 and location_id = $2`,
+        [ids.variant2, ids.location],
+      );
+      expect(stockAfterSecond.rows[0].quantity).toBe(stockBeforeFirstVal + 1);
+
+      // 6. Archive order: order is open, fulfilled, and refunded -> archive succeeds
       const archived = await archiveOrderProc({ orderId: order.id });
       expect(archived.status).toBe("archived");
 
