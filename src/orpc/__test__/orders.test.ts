@@ -432,14 +432,6 @@ describe("Order fulfillOrder (TASK-7.3 PR B)", () => {
         let callCount = 0;
         const mockTx = {
           query: {
-            orders: {
-              findFirst: vi.fn().mockResolvedValue({
-                id: "a0000000-0000-4000-a000-000000000001",
-                status: "open",
-                fulfillmentStatus: "unfulfilled",
-                orderNumber: "#ORD-1001",
-              }),
-            },
             locations: {
               findFirst: vi.fn().mockResolvedValue({
                 id: "b0000000-0000-4000-a000-000000000001",
@@ -454,17 +446,33 @@ describe("Order fulfillOrder (TASK-7.3 PR B)", () => {
               from: vi.fn().mockReturnValue({
                 where: vi.fn().mockImplementation(() => {
                   if (callCount === 1) {
-                    return Promise.resolve([
-                      {
-                        id: "c0000000-0000-4000-a000-000000000001",
-                        variantId: "v-1",
-                        quantity: 2,
-                        fulfilledQuantity: 0,
-                        productTitle: "Shirt",
-                      },
-                    ]);
+                    return {
+                      for: vi.fn().mockResolvedValue([
+                        {
+                          id: "a0000000-0000-4000-a000-000000000001",
+                          status: "open",
+                          fulfillmentStatus: "unfulfilled",
+                          orderNumber: "#ORD-1001",
+                        },
+                      ]),
+                    };
                   }
                   if (callCount === 2) {
+                    return {
+                      orderBy: vi.fn().mockReturnValue({
+                        for: vi.fn().mockResolvedValue([
+                          {
+                            id: "c0000000-0000-4000-a000-000000000001",
+                            variantId: "v-1",
+                            quantity: 2,
+                            fulfilledQuantity: 0,
+                            productTitle: "Shirt",
+                          },
+                        ]),
+                      }),
+                    };
+                  }
+                  if (callCount === 3) {
                     return {
                       orderBy: vi.fn().mockReturnValue({
                         for: vi.fn().mockResolvedValue([
@@ -557,16 +565,20 @@ describe("Order cancelOrder & refundOrder Guards (TASK-7.2 PR B)", () => {
     vi.spyOn(db, "transaction").mockImplementationOnce(
       async (callback: any) => {
         const mockTx = {
-          query: {
-            orders: {
-              findFirst: vi.fn().mockResolvedValue({
-                id: "a0000000-0000-4000-a000-000000000001",
-                status: "open",
-                fulfillmentStatus: "partially_fulfilled",
-                financialStatus: "pending",
+          select: vi.fn().mockReturnValue({
+            from: vi.fn().mockReturnValue({
+              where: vi.fn().mockReturnValue({
+                for: vi.fn().mockResolvedValue([
+                  {
+                    id: "a0000000-0000-4000-a000-000000000001",
+                    status: "open",
+                    fulfillmentStatus: "partially_fulfilled",
+                    financialStatus: "pending",
+                  },
+                ]),
               }),
-            },
-          },
+            }),
+          }),
         };
         return callback(mockTx);
       },
@@ -595,16 +607,20 @@ describe("Order cancelOrder & refundOrder Guards (TASK-7.2 PR B)", () => {
     vi.spyOn(db, "transaction").mockImplementationOnce(
       async (callback: any) => {
         const mockTx = {
-          query: {
-            orders: {
-              findFirst: vi.fn().mockResolvedValue({
-                id: "a0000000-0000-4000-a000-000000000001",
-                status: "open",
-                fulfillmentStatus: "unfulfilled",
-                financialStatus: "paid",
+          select: vi.fn().mockReturnValue({
+            from: vi.fn().mockReturnValue({
+              where: vi.fn().mockReturnValue({
+                for: vi.fn().mockResolvedValue([
+                  {
+                    id: "a0000000-0000-4000-a000-000000000001",
+                    status: "open",
+                    fulfillmentStatus: "unfulfilled",
+                    financialStatus: "paid",
+                  },
+                ]),
               }),
-            },
-          },
+            }),
+          }),
         };
         return callback(mockTx);
       },
@@ -655,16 +671,20 @@ describe("Order cancelOrder & refundOrder Guards (TASK-7.2 PR B)", () => {
     vi.spyOn(db, "transaction").mockImplementationOnce(
       async (callback: any) => {
         const mockTx = {
-          query: {
-            orders: {
-              findFirst: vi.fn().mockResolvedValue({
-                id: "a0000000-0000-4000-a000-000000000001",
-                status: "open",
-                financialStatus: "pending",
-                totalPrice: "100000.00",
+          select: vi.fn().mockReturnValue({
+            from: vi.fn().mockReturnValue({
+              where: vi.fn().mockReturnValue({
+                for: vi.fn().mockResolvedValue([
+                  {
+                    id: "a0000000-0000-4000-a000-000000000001",
+                    status: "open",
+                    financialStatus: "pending",
+                    totalPrice: "100000.00",
+                  },
+                ]),
               }),
-            },
-          },
+            }),
+          }),
         };
         return callback(mockTx);
       },
@@ -693,23 +713,31 @@ describe("Order cancelOrder & refundOrder Guards (TASK-7.2 PR B)", () => {
   });
 
   it("rejects refundOrder when requested amount exceeds remaining refundable balance", async () => {
+    let callCount = 0;
     vi.spyOn(db, "transaction").mockImplementationOnce(
       async (callback: any) => {
         const mockTx = {
-          query: {
-            orders: {
-              findFirst: vi.fn().mockResolvedValue({
-                id: "a0000000-0000-4000-a000-000000000001",
-                status: "open",
-                financialStatus: "paid",
-                totalPrice: "100000.00",
+          select: vi.fn().mockImplementation(() => {
+            callCount++;
+            return {
+              from: vi.fn().mockReturnValue({
+                where: vi.fn().mockImplementation(() => {
+                  if (callCount === 1) {
+                    return {
+                      for: vi.fn().mockResolvedValue([
+                        {
+                          id: "a0000000-0000-4000-a000-000000000001",
+                          status: "open",
+                          financialStatus: "paid",
+                          totalPrice: "100000.00",
+                        },
+                      ]),
+                    };
+                  }
+                  return Promise.resolve([{ totalRefunded: "80000.00" }]);
+                }),
               }),
-            },
-          },
-          select: vi.fn().mockReturnValue({
-            from: vi.fn().mockReturnValue({
-              where: vi.fn().mockResolvedValue([{ totalRefunded: "80000.00" }]),
-            }),
+            };
           }),
         };
         return callback(mockTx);
@@ -730,7 +758,8 @@ describe("Order cancelOrder & refundOrder Guards (TASK-7.2 PR B)", () => {
         amount: 30000, // Remaining is 20000, 30000 exceeds it
       }),
     ).rejects.toMatchObject({
-      code: "BAD_REQUEST",
+      code: "UNPROCESSABLE_CONTENT",
+      status: 422,
       message: expect.stringContaining("exceeds remaining refundable balance"),
       data: {
         maxRefundable: 20000,
