@@ -4,8 +4,9 @@
 >
 > - **Remote**: `origin` -> `https://github.com/thanhhuy44/filixer-shop-admin` (private)
 > - **Default Branch**: `master` (production / release branch; currently at `a465283`)
-> - **Current Working Baseline**: `nightly/2026-10-31` @ `74754cf` (PR #52 through PR #81 merged into nightly; `bun run verify` passing 42 files / 389 tests [+1 file / +4 tests skipped]; `bun run ui:gate` passing 30 files / 251 tests [+1 file / +4 tests skipped]; `bun run e2e` 13 passed + 7 skipped, `bun run e2e:stubbed` 13 passed + 7 skipped, real-data tests 14 passed + 6 skipped; `master` currently at `a465283`)
-> - **Branch Flow**: Feature / Chore branch (`feature/<phase>-<task-id>` or `chore/<name>`) -> PR targeting `nightly/YYYY-MM-DD` evening session branch. Only Chief merges PRs. Master receives merges the following day after user self-testing.
+> - **Integration Branch**: `dev` (active integration branch; currently at `6cac73b`)
+> - **Current Working Baseline**: `dev` @ `6cac73b` (PR #52 through PR #97 merged into dev; `bun run verify` passing 59 files / 524 tests [+3 files / +12 tests skipped]; `bun run ui:gate` passing 43 files / 339 tests [+2 files / +6 tests skipped]; `bun run test:db` 12 passed on live Postgres; e2e customers 11 passed, e2e inventory 3 passed; `master` currently at `a465283`)
+> - **Branch Flow**: Feature / Chore branch (`feature/<phase>-<task-id>` or `chore/<name>` or `fix/<name>`) -> PR targeting `dev` integration branch. Only Chief merges PRs into `dev`. Master receives release PRs (`dev` -> `master`) opened by Chief for user self-testing and approval.
 > - **Pre-push Gate**: `bun run verify` is enforced by git hook before pushing.
 >
 > **Execution Directive**: Every task follows the Task Contract: **One task = One deliverable + One gate**. Never mark a task as completed without running the gate and reporting the verifiable output. All code changes must be developed on a branch and merged into `master` via PR.
@@ -13,21 +14,21 @@
 
 ## Summary Overview
 
-| Phase         | Description                                               | Tasks Count | Owners Involved                 | Status                            |
-| ------------- | --------------------------------------------------------- | ----------- | ------------------------------- | --------------------------------- |
-| **Phase 0.5** | UI/UX Design System & Vector Wireframe Blueprint          | 2           | Designer                        | `[x] completed (2026-10-29)`      |
-| **Phase 0**   | Engineering Foundation, Git Strategy & Baseline Gate      | 7           | Backend, DevOps, QC             | `[x] completed (2026-10-29)`      |
-| **Phase 1**   | Store Setup, Staff RBAC & Layout Shell                    | 6           | Backend, Frontend, Designer     | `[x] completed (2026-10-29)`      |
-| **Phase 2**   | Catalog Management (Products, Options, Variants, Media)   | 5           | Backend, Frontend, Designer, QC | `[x] completed (2026-10-29)`      |
-| **Phase 3**   | Collections & Smart Categorization                        | 3           | Backend, Frontend, QC, Designer | `[x] completed (2026-10-30)`      |
-| **Phase 4**   | Multi-Location Inventory & Stock Adjustments              | 4           | Backend, Frontend, QC           | `[x] completed (2026-10-31)`      |
-| **Phase 5**   | Customers & Address Book Management                       | 3           | Backend, Frontend               | `[ ] in_progress (1/3 completed)` |
-| **Phase 6**   | Discounts & Vouchers Engine                               | 4           | Backend, Frontend, QC           | `[ ] pending`                     |
-| **Phase 7**   | Orders & Fulfillment State Machine                        | 5           | Backend, Frontend, QC           | `[ ] pending`                     |
-| **Phase 8**   | Shipping Zones, Regional Tax & Payment Gateways           | 3           | Backend, Frontend               | `[ ] pending`                     |
-| **Phase 9**   | Marketing Campaigns & Promotional Banners                 | 3           | Backend, Frontend, Designer     | `[ ] pending`                     |
-| **Phase 10**  | Store Dashboard Analytics & Administrative Audit Trail    | 3           | Backend, Frontend               | `[ ] pending`                     |
-| **Phase 11**  | Production Hardening, Performance Gate & Launch Readiness | 3           | QC, Frontend, Backend           | `[ ] pending`                     |
+| Phase         | Description                                               | Tasks Count | Owners Involved                 | Status                                            |
+| ------------- | --------------------------------------------------------- | ----------- | ------------------------------- | ------------------------------------------------- |
+| **Phase 0.5** | UI/UX Design System & Vector Wireframe Blueprint          | 2           | Designer                        | `[x] completed (2026-10-29)`                      |
+| **Phase 0**   | Engineering Foundation, Git Strategy & Baseline Gate      | 7           | Backend, DevOps, QC             | `[x] completed (2026-10-29)`                      |
+| **Phase 1**   | Store Setup, Staff RBAC & Layout Shell                    | 6           | Backend, Frontend, Designer     | `[x] completed (2026-10-29)`                      |
+| **Phase 2**   | Catalog Management (Products, Options, Variants, Media)   | 5           | Backend, Frontend, Designer, QC | `[x] completed (2026-10-29)`                      |
+| **Phase 3**   | Collections & Smart Categorization                        | 3           | Backend, Frontend, QC, Designer | `[x] completed (2026-10-30)`                      |
+| **Phase 4**   | Multi-Location Inventory & Stock Adjustments              | 4           | Backend, Frontend, QC           | `[x] completed (2026-10-31)`                      |
+| **Phase 5**   | Customers & Address Book Management                       | 3           | Backend, Frontend, QC           | `[x] completed (2026-11-01)`                      |
+| **Phase 6**   | Discounts & Vouchers Engine                               | 4           | Backend, Frontend, QC, Designer | `[ ] in_progress (2/4 completed; PR #93 pending)` |
+| **Phase 7**   | Orders & Fulfillment State Machine                        | 5           | Backend, Frontend, QC, BA       | `[ ] pending (spec & contracts)`                  |
+| **Phase 8**   | Shipping Zones, Regional Tax & Payment Gateways           | 3           | Backend, Frontend               | `[ ] pending`                                     |
+| **Phase 9**   | Marketing Campaigns & Promotional Banners                 | 3           | Backend, Frontend, Designer     | `[ ] pending`                                     |
+| **Phase 10**  | Store Dashboard Analytics & Administrative Audit Trail    | 3           | Backend, Frontend               | `[ ] pending`                                     |
+| **Phase 11**  | Production Hardening, Performance Gate & Launch Readiness | 3           | QC, Frontend, Backend           | `[ ] pending`                                     |
 
 ---
 
@@ -601,6 +602,16 @@
 7. **Smart Collection Matching Products Pagination**: Chưa có UI phân trang cho danh sách sản phẩm khớp điều kiện của smart collection trong màn editor (hiện tại hiển thị đếm số lượng qua `previewCollectionRule`).
 8. **Database GIN Index trên `products.tags`**: Chưa đánh GIN index trên cột `tags` của bảng `products` để tối ưu câu truy vấn tag rule của smart collections (hoãn lại đến Phase 11 Hardening & Performance).
 9. **Loader SSR Prefetch Strategy**: Chưa cấu hình `loader` prefetch qua `queryClient.ensureQueryData` trong các route mỏng (hiện tại các route fetch lúc mount client-side qua `useQuery`, prefetch lúc SSR cần kịch bản E2E kiểm chứng hydration riêng để tránh thay đổi hành vi ngoài ý muốn).
+10. **Discounts Target Picker (Slice 3)**: Hai option phạm vi áp dụng (`specific_collections` và `specific_products`) trong Discount Editor hiện đang disabled trên UI (kèm validation chặn ở draft nếu `appliesTo !== all_products` mà `targetIds` rỗng). Procedure backend `collections.list` và `products.list` đã sẵn sàng, cần dựng `TargetPickerDialog` multi-select ở Slice 3 (PR #94 đang xử lý).
+11. **Product Editor Route**: Route `/admin/products/$productId` chưa được tạo (procedure `products.get`/`update` đã có sẵn; các nút Edit/Duplicate từ menu dòng sẽ được nối khi route hoàn tất).
+12. **Staff Status Procedure & UI Synchronization**: Thao tác toggle trạng thái nhân viên trong `SettingsProvider` hiện chỉ cập nhật local state; cần hoàn thiện backend procedure cập nhật trạng thái staff thực sự trong DB.
+
+### Fixed Bugs Registry:
+
+1. **Conflict mapping unwrap for Postgres 23505 (PR #88 @ `33c61e0`)**: `products/create` (SKU), `collections/create` (slug), `customers/create` (email), và `discounts/create` (code) trước đó trả về 500 `INTERNAL_SERVER_ERROR` thay vì typed `409 CONFLICT` do Drizzle 0.45.2 bọc lỗi pg trong `DrizzleQueryError.cause`. Đã tạo helper dùng chung `src/orpc/db-error.ts` (`extractPgError`, `handleDatabaseError`, `handleDiscountDbError`) với whitelist constraint cụ thể và test kiểm chứng trên PostgreSQL thật (`conflict-mapping.db.test.ts`). (Phát hiện 2026-11-01, sửa ở PR fix riêng #88).
+2. **Interactive Row Menus & Account Sign-Out (PR #91 @ `14b1c4e`)**: Các menu thao tác dòng (archive/delete cho products, staff role/remove) và dropdown menu tài khoản góc trên trước đó không nhận click do thiếu event wiring; đã sửa với router navigation và hàm logout xóa session sạch sẽ.
+3. **Customer Address Dialog Remount & Deduplication (PR #85 @ `8872cce`)**: Dialog địa chỉ sau khi submit thành công không tự đóng và không reset form, dẫn đến nguy cơ người dùng bấm lưu lần 2 tạo địa chỉ trùng; đã sửa bằng key-based remounting và `setAddressOpen(false)` sau khi mutation resolve kèm test kiểm chứng trên DB thật (`address-once.test.ts`).
+4. **Timestamp Without Time Zone Migration (PR #97 @ `6cac73b`)**: Toàn bộ 46 cột `timestamp` trên 23 bảng đã được chuyển đổi sang `timestamp with time zone` (`timestamptz`) qua migration `drizzle/0009_wild_frog_thor.sql`. 100% lệnh migration sử dụng cú pháp an toàn `USING "<col>" AT TIME ZONE 'UTC'`, đảm bảo drift = 0ms giữa session UTC và Asia/Ho_Chi_Minh, session auth của better-auth giữ nguyên hạn 7 ngày không nhảy.
 
 ---
 
@@ -807,104 +818,173 @@
   - Conflict mapping: Postgres 23505 on email mapped to typed `ORPCError("CONFLICT")` with `data: { field: "email" }`.
   - Gate: `bunx tsc --noEmit` (Exit 0), `bun run verify` (Exit 0, 42 files passed + 1 skipped / 389 passed + 4 skipped), `bun run ui:gate` (Exit 0, 30 files passed + 1 skipped / 251 passed + 4 skipped).
 
-### [ ] TASK-5.2: Customer Directory & Detail Timeline UI
+### [x] TASK-5.2: Customer Directory, Detail Timeline & Customer Create UI [COMPLETED 2026-11-01]
 
 - **Owner**: Frontend
-- **Size**: M
+- **Size**: L
 - **Dependencies**: TASK-5.1
 - **Files**:
-  - Create: `src/features/customers/index.tsx`, `src/features/customers/context/index.tsx`, `src/features/customers/components/list.tsx`, `src/features/customers/components/detail-drawer.tsx`, `src/features/customers/components/address-book.tsx`
-  - Create: `src/routes/_authed/customers/index.tsx`
-- **Description**: Customer table with order count, total spent, tags, and drawer showing contact info, addresses, and recent order history.
+  - Create: `src/features/customers/schema.ts`, `src/features/customers/query.ts`, `src/features/customers/index.tsx`, `src/features/customers/list.tsx`, `src/features/customers/filter.tsx`, `src/features/customers/detail.tsx`, `src/features/customers/new.tsx`, `src/features/customers/model.ts`, `src/features/customers/new-model.ts`, `src/features/customers/components/note-timeline.tsx`, `src/features/customers/components/address-dialog.tsx`, `src/features/customers/components/note-dialog.tsx`
+  - Create / Modify Routes: `src/routes/_authed.admin.customers.tsx`, `src/routes/_authed.admin.customers.$customerId.tsx`, `src/routes/_authed.admin.customers.new.tsx`
+  - Modify: `src/i18n/locales/en.json`, `src/i18n/locales/vi.json`
+- **Description**: Customer management interface adhering strictly to canonical feature architecture and specs (§4.13/4.14):
+  - **Flat Route Convention**: Thin routes `_authed.admin.customers.tsx`, `_authed.admin.customers.$customerId.tsx`, `_authed.admin.customers.new.tsx`.
+  - **Directory List View (`/admin/customers`)**: High-density 40px single-line table rows (`h-10 py-0`), avatar initials 28px (`rounded-full`), monospace email and phone font, default address city resolution from single list query, tag badges (2 + `+N`), right-aligned Total Orders (0) and Total Spent (0 ₫) for MVP. Search params synchronization (`?q=&tag=&page=&pageSize=`) with `stripSearchParams` and default `pageSize = 50`.
+  - **Detail & Timeline View (`/admin/customers/$customerId`)**: 2/3 main column (profile card, address book with default accent badge, vertical note timeline with staff names and timestamps) + 1/3 sidebar (order summary, customer join date). Single query optimization via `customers.get` returning addresses and notes together without N+1 requests.
+  - **Customer Create (`/admin/customers/new`)**: Single-submit combined write form creating customer + optional initial address + initial note atomically within one SQL transaction.
+  - **Row Action Menus**: Interactive row menu with quick note modal, address book management, and profile navigation.
 - **Acceptance Criteria**:
-  - Drawer opens when clicking customer row, updating URL query param `?customer=<id>`.
+  - Table strictly adheres to 40px row height and semantic design tokens without raw palette classes.
+  - Detail screen executes exactly 1 network query for profile, addresses, and notes.
+  - Address modal closes immediately upon successful mutation and resets form cleanly without duplicate submissions.
+  - Role `fulfillment` hides directory creation and update buttons.
 - **Gate**: `bun run ui:gate && bun run verify` (Exit code: 0).
+- **Verification Evidence (2026-11-01)**:
+  - PR #83 (`0de0a5c`): Customer directory list screen (§4.13).
+  - PR #85 (`8872cce`): Customer detail screen with address book and note timeline (§4.14).
+  - PR #90 (`9d540e3`): Customer create screen (`/admin/customers/new`) and quick note row actions.
+  - PR #91 (`14b1c4e`): Menu click handler and sign-out fixes.
+  - Gate: `bunx tsc --noEmit` (Exit 0), `bun run verify` (Exit 0), `bun run ui:gate` (Exit 0).
 
-### [ ] TASK-5.3: Customer Module Unit Testing
+### [x] TASK-5.3: Customer Module Unit Testing & E2E Suite [COMPLETED 2026-11-01]
 
 - **Owner**: QC
-- **Size**: S
+- **Size**: M
 - **Dependencies**: TASK-5.2
 - **Files**:
-  - Create: `src/features/customers/__test__/customers.test.tsx`
-- **Description**: Tests covering customer search filtering, address validation form, and drawer interaction states.
+  - Create: `e2e/customers.spec.ts`, `src/features/customers/__test__/list.test.tsx`, `src/features/customers/__test__/detail.test.tsx`, `src/features/customers/__test__/new.test.tsx`, `src/features/customers/__test__/note-timeline.test.tsx`, `src/features/customers/__test__/note-dialog.test.tsx`, `src/features/customers/__test__/schema.test.ts`, `src/features/customers/__test__/model.test.ts`, `src/features/customers/__test__/new-model.test.ts`, `src/features/customers/__test__/address-once.test.ts`
+- **Description**: Comprehensive quality assurance and Playwright end-to-end suite for Phase 5:
+  - **Unit Testing**: 8 unit test suites in `src/features/customers/__test__/` covering customer table rendering, debounce search, tag badges, single-query detail assembly, dirty form sticky footers, note submission, and URL schema coercion.
+  - **PostgreSQL Database Verification**: `src/features/customers/__test__/address-once.test.ts` verifying atomic address default handling and duplicate prevention on live PostgreSQL.
+  - **Playwright E2E Suite (`e2e/customers.spec.ts`)**: 11 scenarios verified against live database clone (directory list rows matching API, search and tag filtering, detail timeline note addition with `framenavigated +0`, single-submit customer+address+note creation, and row menu quick note addition).
 - **Acceptance Criteria**:
-  - Test coverage for empty customer list and address edit interactions.
-- **Gate**: `bun run test src/features/customers/` (Exit code: 0).
+  - 100% of customer feature tests pass without console warnings or race conditions.
+  - E2E tests run against live database clone without mocks and verify database persistence.
+- **Gate**: `bun run test src/features/customers/ && bun run ui:gate && bun run verify` (Exit code: 0).
+- **Verification Evidence (2026-11-01)**:
+  - PR #89 (`8315173`): Added `e2e/customers.spec.ts` (11 passed on real database clone).
+  - Gate: `bunx tsc --noEmit` (Exit 0), `bun run verify` (Exit 0, 51 passed + 3 skipped / 457 passed + 10 skipped), `bun run ui:gate` (Exit 0, 38 passed + 2 skipped / 301 passed + 6 skipped).
 
 ---
 
-## Phase 6: Discounts & Vouchers Engine
+## Phase 6: Discounts & Vouchers Engine [IN PROGRESS]
 
-### [ ] TASK-6.1: Discount Database Schema & Validation Rules
+### [x] TASK-6.1: Discount Database Schema, Migration 0008, Procedures & Validation Rules [COMPLETED 2026-11-01]
 
 - **Owner**: Backend
-- **Size**: M
+- **Size**: L
 - **Dependencies**: Phase 2, Phase 5
 - **Files**:
-  - Modify: `src/db/schema.ts`
-  - Create: `src/orpc/router/discounts.ts`
-- **Description**: Define tables: `discounts` (id, code, type: `percentage|fixed_amount|free_shipping`, value, min_order_amount, usage_limit, once_per_customer, start_date, end_date, times_used, status). Implement procedures `listDiscounts`, `createDiscount`, `validateCouponCode`. Contract matches BRD `ValidateDiscountInputSchema`.
+  - Modify: `src/db/schema.ts`, `src/orpc/router/index.ts`
+  - Create: `drizzle/0008_wandering_black_bolt.sql`, `src/orpc/schema/discount.ts`, `src/orpc/router/discounts.ts`, `src/orpc/__test__/discounts.test.ts`, `src/test/discount-schema.test.ts`
+- **Description**: Define tables: `discounts` and `discount_usage_records`. Implement oRPC procedures for coupon management and validation:
+  - **Database Schema & Constraints**:
+    - `discounts`: `id` (UUID PK defaultRandom()), `title` (text not null), `code` (text not null), `type` (`percentage`, `fixed_amount`, `free_shipping` enum), `value` (numeric not null), `applies_to` (`all_products`, `specific_collections`, `specific_products` enum), `target_ids` (text[] default '{}'), `min_requirement_type` (`none`, `minimum_amount`, `minimum_quantity` enum), `min_requirement_value` (numeric), `usage_limit_total` (int), `usage_limit_per_customer` (int), `is_active` (boolean default true), `start_date` (timestamp), `end_date` (timestamp), timestamps `defaultNow()`. Case-insensitive unique index `discounts_code_lower_unique` on `lower(code)`.
+    - `discount_usage_records`: `id` (UUID PK defaultRandom()), `discount_id` (FK -> `discounts.id` onDelete cascade), `order_id` (UUID), `customer_id` (UUID), `email` (text), `created_at` `defaultNow()`. Index on `discount_id`.
+  - **Forward-Only Migration**: Generated `drizzle/0008_wandering_black_bolt.sql` keeping prior migrations 0000–0007 intact.
+  - **Procedures**:
+    - `discounts.list`: returns `{ items, total, page, limit, totalPages }` with `timesUsed` dynamically calculated via correlated subquery `WHERE discount_usage_records.discount_id = discounts.id`.
+    - `discounts.get`: returns detailed voucher record with correlated `timesUsed`.
+    - `discounts.create`: creates discount; duplicate code throws typed `409 CONFLICT` with `data: { field: "code" }` using `handleDiscountDbError`.
+    - `discounts.update`: updates discount settings and active dates.
+    - `discounts.delete`: deletes discount with cascading usage records.
+    - `discounts.validateCouponCode`: evaluates coupon code validity against cart subtotal, current timestamp, total usage count, and customer usage count.
+  - **Strict Validation & Timezone Contract**:
+    - Store timezone normalization `Asia/Ho_Chi_Minh` (+07:00): date-only `startDate: YYYY-MM-DD` normalized to `00:00:00.000` (+07) / `endDate` normalized to `23:59:59.999` (+07). Refuses malformed date strings.
+    - Exact error taxonomy: `VOUCHER_EXHAUSTED`, `MIN_SPEND_NOT_MET`, `CUSTOMER_USAGE_EXCEEDED`, `COUPON_DISABLED`, `COUPON_NOT_STARTED`, `COUPON_EXPIRED`, `COUPON_NOT_FOUND`.
+    - Null usage limit (`usageLimitTotal = null`) correctly treated as infinite.
 - **Acceptance Criteria**:
-  - `validateCouponCode` checks active date range, max usage threshold, and minimum order spend.
-  - If `used_count >= usage_limit_total`, rejects with exact error code `VOUCHER_EXHAUSTED`.
-  - If order subtotal < `min_requirement_value`, rejects with exact error code `MIN_SPEND_NOT_MET`.
-- **Gate**: `bun run verify` (Exit code: 0).
+  - `timesUsed` counted directly via correlated subquery from `discount_usage_records`.
+  - Duplicate code throws typed `CONFLICT` identifying `field: "code"`.
+  - Date normalization strictly respects `Asia/Ho_Chi_Minh` boundaries.
+  - Role `fulfillment` rejected with `FORBIDDEN` on discount directory.
+- **Gate**: `bun run test src/orpc/__test__/discounts.test.ts && bun run verify` (Exit code: 0).
+- **Verification Evidence (2026-11-01)**:
+  - PR #87 merged into `dev` as `64752b6`: Schema, migration 0008 (`0008_wandering_black_bolt.sql`), router, validation engine. Verified by QC across 6/6 acceptance points on live PostgreSQL clone.
+  - Gate: `bunx tsc --noEmit` (Exit 0), `bun run verify` (Exit 0, 53 passed + 3 skipped / 484 passed + 12 skipped), `bun run test:db` (12 passed on real DB).
 
-### [ ] TASK-6.2: Discount Management & Voucher Generator UI
+### [x] TASK-6.2: Discount Management & Voucher Editor UI [COMPLETED 2026-11-01]
 
 - **Owner**: Frontend
-- **Size**: M
+- **Size**: L
 - **Dependencies**: TASK-6.1
 - **Files**:
-  - Create: `src/features/discounts/index.tsx`, `src/features/discounts/context/index.tsx`, `src/features/discounts/components/list.tsx`, `src/features/discounts/components/form.tsx`
-  - Create: `src/routes/_authed/discounts/index.tsx`, `src/routes/_authed/discounts/new.tsx`
-- **Description**: Voucher listing table and configuration form with random code generator button, discount type picker, and scheduling calendar.
+  - Create: `src/features/discounts/schema.ts`, `src/features/discounts/query.ts`, `src/features/discounts/index.tsx`, `src/features/discounts/list.tsx`, `src/features/discounts/filter.tsx`, `src/features/discounts/editor.tsx`, `src/features/discounts/editor-form.tsx`, `src/features/discounts/model.ts`, `src/features/discounts/editor-model.ts`
+  - Create Routes: `src/routes/_authed.admin.discounts.tsx`, `src/routes/_authed.admin.discounts.new.tsx`, `src/routes/_authed.admin.discounts.$discountId.tsx`
+  - Modify: `src/i18n/locales/en.json`, `src/i18n/locales/vi.json`
+- **Description**: Discount catalog list and voucher editor interface (§4.15 / §4.6):
+  - **Flat Route Convention**: Thin routes `_authed.admin.discounts.tsx`, `_authed.admin.discounts.new.tsx`, `_authed.admin.discounts.$discountId.tsx`.
+  - **Catalog List View (`/admin/discounts`)**: 40px single-line table rows (`h-10 py-0`), monospace uppercase voucher code badge, derived status badge (`Active`, `Scheduled`, `Expired`, `Disabled`) computed via shared `discountStatusOf`, used count display `{timesUsed} / {usageLimit}` (`N / ∞` when unlimited), URL search params synchronization (`?q=&type=&status=&page=&pageSize=`).
+  - **Voucher Editor (`/admin/discounts/new`, `/$discountId`)**: 2/3 main column + 1/3 sidebar layout, random uppercase alphanumeric code generator button, segmented discount type selector (`percentage`, `fixed_amount`, `free_shipping`), minimum requirements selector, usage limits inputs, real-time natural language prose summary preview card, sticky dirty state footer with navigation blocking.
+  - **Draft Validation & Scope Controls**: Scope options (`specific_collections`, `specific_products`) disabled with tooltip explanation (pending Slice 3 target picker in PR #94) and rejected at draft level if `targetIds` is empty.
+  - **Unit Testing**: 37 unit tests across list, editor-form, model, and editor-model.
 - **Acceptance Criteria**:
-  - Random code generator creates standard alphanumeric coupon code (e.g. `SUMMER-2026`).
-  - Date picker enforces end date must be after start date.
+  - Status badge computed dynamically from active dates via `discountStatusOf`, without storing static status column.
+  - Form validation blocks draft when `appliesTo !== all_products` and `targetIds` is empty.
+  - Two-step confirmation for voucher deletion.
 - **Gate**: `bun run ui:gate && bun run verify` (Exit code: 0).
+- **Verification Evidence (2026-11-01)**:
+  - PR #92 merged into `dev` as `00efbe9`: List §4.15 and Editor §4.6, 20 files, 37 new unit tests. Verified by QC on live PostgreSQL clone.
+  - Gate: `bunx tsc --noEmit` (Exit 0), `bun run verify` (Exit 0, 59 passed + 3 skipped / 524 passed + 12 skipped), `bun run ui:gate` (Exit 0, 43 passed + 2 skipped / 339 passed + 6 skipped).
 
-### [ ] TASK-6.3: Automatic Discount Engine
+### [ ] TASK-6.3: Automatic Discount Engine (Deferred to Phase 9)
 
 - **Owner**: Backend
 - **Size**: M
 - **Dependencies**: TASK-6.1
 - **Files**:
   - Modify: `src/orpc/router/discounts.ts`
-- **Description**: Implement automatic discount evaluation procedure that checks eligible active automatic discounts for a cart payload without needing a code.
+- **Description**: Automatic cart-level discount evaluation procedure evaluating active promotions without voucher codes. Deferred to be developed alongside Marketing Campaigns & Promotional Banners (Phase 9).
 - **Acceptance Criteria**:
-  - Applies best discount automatically when multiple apply, without stacking violations.
+  - Applies best discount automatically without stacking conflicts.
 - **Gate**: `bun run verify` (Exit code: 0).
 
-### [ ] TASK-6.4: Discount Engine Unit Tests & Edge Case Coverage
+### [ ] TASK-6.4: Discount Engine Unit Tests & E2E Suite [IN PROGRESS]
 
 - **Owner**: QC
 - **Size**: S
-- **Dependencies**: TASK-6.2, TASK-6.3
+- **Dependencies**: TASK-6.2
 - **Files**:
-  - Create: `src/features/discounts/__test__/discounts.test.tsx`
-- **Description**: Unit tests covering percentage discount calculation, cap limits, expired coupons, and usage limit assertions.
+  - Create: `e2e/discounts.spec.ts` (in PR #93, pending merge)
+  - Modify: `src/features/discounts/__test__/`
+- **Description**: End-to-end and integration tests verifying voucher listing, status filter accuracy, date instant precision, and duplicate code collision rejection.
 - **Acceptance Criteria**:
-  - All discount calculations verified with precision test assertions.
-- **Gate**: `bun run test src/features/discounts/` (Exit code: 0).
+  - E2E tests verify derived status matching server state and instant accuracy across store timezone boundaries.
+- **Gate**: `bun run test src/features/discounts/ && bun run ui:gate && bun run verify` (Exit code: 0).
+- **Status Note (2026-11-01)**:
+  - Complete unit test coverage delivered in PR #92 (`00efbe9`) with 37 tests across 5 files.
+  - Playwright E2E suite prepared in PR #93 (`70dabe8`), verified by QC (5 passed on live PostgreSQL clone), awaiting migration 0009 rebase before final merge.
 
 ---
 
-## Phase 7: Orders & Fulfillment State Machine
+## Phase 7: Orders & Fulfillment State Machine [PENDING - SPECS & CONTRACTS IN PROGRESS]
 
-### [ ] TASK-7.1: Order Management Database Schema & State Transitions
+### [ ] TASK-7.1: Order Management Database Schema, 3-Axis State Machine & Migration 0010
 
 - **Owner**: Backend
 - **Size**: L
 - **Dependencies**: Phase 2, Phase 4, Phase 5, Phase 6
 - **Files**:
   - Modify: `src/db/schema.ts`
-  - Create: `drizzle/0004_*.sql` (orders schema)
-- **Description**: Define tables: `orders`, `order_items`, `order_fulfillments`, `order_fulfillment_items`. Enum states: `financial_status` (`pending`, `paid`, `refunded`), `fulfillment_status` (`unfulfilled`, `partially_fulfilled`, `fulfilled`), `status` (`open`, `archived`, `cancelled`).
+  - Create: `drizzle/0010_*.sql`
+- **Description**: Define tables: `orders`, `order_items`, `order_fulfillments`, `order_fulfillment_items`, `order_refunds`. Implement independent 3-axis state machine:
+  - **Independent State Axes**:
+    1. `status` (Order Lifecycle): `'open'` | `'archived'` | `'cancelled'` (default `'open'`).
+    2. `financial_status` (Payment): `'pending'` | `'paid'` | `'partially_refunded'` | `'refunded'` (default `'pending'`).
+    3. `fulfillment_status` (Shipping): `'unfulfilled'` | `'partially_fulfilled'` | `'fulfilled'` (default `'unfulfilled'`).
+  - **Database Tables**:
+    - `orders`: `id` (UUID PK), `order_number` (text unique), `customer_id` (FK -> `customers.id`), `status`, `financial_status`, `fulfillment_status`, `currency`, `subtotal_price`, `total_discounts`, `total_shipping`, `total_tax`, `total_price`, `shipping_address`, `billing_address`, `note`, timestamps `defaultNow()`.
+    - `order_items`: `id` (UUID PK), `order_id` (FK -> `orders.id` cascade), `variant_id` (FK -> `product_variants.id`), `title`, `sku`, `quantity` (int not null), `fulfilled_quantity` (int not null default 0), `unit_price`, `total_price`.
+    - `order_fulfillments`: `id` (UUID PK), `order_id` (FK -> `orders.id`), `location_id` (FK -> `locations.id`), `tracking_number` (text), `carrier` (text), `status`, `created_at`.
+    - `order_fulfillment_items`: `id` (UUID PK), `fulfillment_id` (FK -> `order_fulfillments.id` cascade), `order_item_id` (FK -> `order_items.id`), `quantity` (int not null).
+    - `order_refunds`: `id` (UUID PK), `order_id` (FK -> `orders.id` cascade), `amount` (numeric(12,2) not null), `reason` (text), `restocked` (boolean default false), `created_at`.
+  - **Forward-Only Migration `drizzle/0010_*.sql`**: Generated after `0009` timestamptz migration.
+  - **State Transitions & Error Codes**:
+    - `INVALID_STATE_TRANSITION` (400) with payload `{ from, to, reason }`.
+    - `cancelOrder({ orderId, restockInventory, refundRemaining })`: if order was paid or partially refunded, `refundRemaining = true` is mandatory to process refund in the same SQL transaction before cancelling.
 - **Acceptance Criteria**:
-  - Foreign keys to customers, variants, and locations.
-  - State transitions strictly enforced via procedure validator.
+  - Independent 3-axis state machine enforced via procedure validator.
+  - Cumulative refunds cannot exceed `total_price`.
 - **Gate**: `bun run db:generate && bun run verify` (Exit code: 0).
 
 ### [ ] TASK-7.2: Order Creation & State Machine Procedures
