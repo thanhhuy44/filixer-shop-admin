@@ -291,7 +291,8 @@ export const createOrder = requireOrderManage
   .output(OrderDetailSchema)
   .handler(async ({ input }): Promise<OrderDetail> => {
     if (input.discountCode && input.discountCode.trim()) {
-      throw new ORPCError("VALIDATION_FAILED", {
+      throw new ORPCError("UNPROCESSABLE_CONTENT", {
+        status: 422,
         message: "Discount code is not supported in draft order creation",
         data: { field: "discountCode" },
       });
@@ -350,7 +351,8 @@ export const createOrder = requireOrderManage
         }
 
         if (!shippingAddress) {
-          throw new ORPCError("VALIDATION_FAILED", {
+          throw new ORPCError("UNPROCESSABLE_CONTENT", {
+            status: 422,
             message: "Shipping address is required to create an order",
           });
         }

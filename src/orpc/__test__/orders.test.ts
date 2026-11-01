@@ -294,7 +294,7 @@ describe("Orders Procedures RBAC (TASK-7.2 PR A)", () => {
     });
   });
 
-  it("rejects createOrder with VALIDATION_FAILED when discountCode is supplied", async () => {
+  it("rejects createOrder with UNPROCESSABLE_CONTENT when discountCode is supplied", async () => {
     const client = createProcedureClient(createOrder, {
       context: {
         user: mockUser,
@@ -316,7 +316,8 @@ describe("Orders Procedures RBAC (TASK-7.2 PR A)", () => {
         ],
       }),
     ).rejects.toMatchObject({
-      code: "VALIDATION_FAILED",
+      code: "UNPROCESSABLE_CONTENT",
+      status: 422,
       message: expect.stringContaining("Discount code is not supported"),
     });
   });

@@ -385,7 +385,7 @@ describe("generateVariantCombinations procedure", () => {
     ]);
   });
 
-  it("rejects Cartesian explosion exceeding 100 variants with VALIDATION_FAILED", async () => {
+  it("rejects Cartesian explosion exceeding 100 variants with UNPROCESSABLE_CONTENT (422)", async () => {
     const client = createProcedureClient(generateVariantCombinations, {
       context: () => ({
         user: mockUser,
@@ -406,7 +406,8 @@ describe("generateVariantCombinations procedure", () => {
         ],
       }),
     ).rejects.toMatchObject({
-      code: "VALIDATION_FAILED",
+      code: "UNPROCESSABLE_CONTENT",
+      status: 422,
       message: expect.stringContaining("exceeds maximum limit of 100 variants"),
     });
   });
