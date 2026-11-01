@@ -88,11 +88,21 @@ const renderPage = (
     locale="vi"
     t={t}
     canWrite
-    fulfilling={false}
+    canManage
+    fulfil={{ open: false, saving: false, error: null }}
     onBack={vi.fn()}
     onOpenFulfill={vi.fn()}
     onCloseFulfill={vi.fn()}
     onFulfill={vi.fn()}
+    onOpenRefund={vi.fn()}
+    onCloseRefund={vi.fn()}
+    onRefund={vi.fn()}
+    onOpenCancel={vi.fn()}
+    onCloseCancel={vi.fn()}
+    onCancel={vi.fn()}
+    onOpenArchive={vi.fn()}
+    onCloseArchive={vi.fn()}
+    onArchive={vi.fn()}
     {...page}
   />
 );
@@ -245,5 +255,101 @@ describe("OrderDetailPage", () => {
     await userEvent.click(screen.getByTestId("order-fulfill-open"));
 
     expect(onOpenFulfill).toHaveBeenCalledTimes(1);
+  });
+
+  it("offers refund on a paid order with a balance left", () => {
+    renderDetail();
+
+    expect(screen.getByTestId("order-refund-open")).toBeInTheDocument();
+  });
+
+  it("offers no refund on an unpaid order", () => {
+    renderDetail({ financialStatus: "pending" });
+
+    expect(screen.queryByTestId("order-refund-open")).not.toBeInTheDocument();
+  });
+
+  it("offers no refund once the balance is gone", () => {
+    renderDetail({
+      financialStatus: "refunded",
+      refunds: [
+        {
+          id: "4f5a6b7c-8d90-4393-8a07-e8f9a0b1c2d3",
+          orderId: "0b1c2d3e-4f50-4172-8394-a5b6c7d8e9f0",
+          staffId: null,
+          amount: "430000.00",
+          reason: "damaged",
+          restocked: false,
+          createdAt: "2026-11-02T07:30:00.000Z",
+        },
+      ],
+    });
+
+    expect(screen.queryByTestId("order-refund-open")).not.toBeInTheDocument();
+  });
+
+  it("offers cancel only while nothing has shipped", () => {
+    const unshipped = renderDetail();
+    expect(screen.getByTestId("order-cancel-open")).toBeInTheDocument();
+    unshipped.unmount();
+
+    renderDetail({ fulfillmentStatus: "partially_fulfilled" });
+    expect(screen.queryByTestId("order-cancel-open")).not.toBeInTheDocument();
+  });
+
+  it("offers archive only on a fulfilled order with settled money", () => {
+    renderDetail({ fulfillmentStatus: "fulfilled", financialStatus: "paid" });
+    expect(screen.getByTestId("order-archive-open")).toBeInTheDocument();
+  });
+
+  it("offers no archive while money is still pending", () => {
+    renderDetail({
+      fulfillmentStatus: "fulfilled",
+      financialStatus: "pending",
+    });
+
+    expect(screen.queryByTestId("order-archive-open")).not.toBeInTheDocument();
+  });
+
+  it("hides refund, cancel and archive from a role the server refuses", () => {
+    renderDetail({}, { canManage: false });
+
+    expect(screen.queryByTestId("order-refund-open")).not.toBeInTheDocument();
+    expect(screen.queryByTestId("order-cancel-open")).not.toBeInTheDocument();
+    expect(screen.queryByTestId("order-archive-open")).not.toBeInTheDocument();
+    // `fulfillment` keeps the fulfil button: it holds orders:write and the
+    // server allows it there.
+    expect(screen.getByTestId("order-fulfill-open")).toBeInTheDocument();
+  });
+
+  it("translates a stored refund reason code on the refund row", () => {
+    renderDetail({
+      financialStatus: "partially_refunded",
+      refunds: [
+        {
+          id: "4f5a6b7c-8d90-4393-8a07-e8f9a0b1c2d3",
+          orderId: "0b1c2d3e-4f50-4172-8394-a5b6c7d8e9f0",
+          staffId: null,
+          amount: "30000.00",
+          reason: "damaged",
+          restocked: true,
+          createdAt: "2026-11-02T07:30:00.000Z",
+        },
+      ],
+    });
+
+    expect(screen.getByTestId("order-refund-row")).toHaveTextContent(
+      "orders.refund.reason_damaged",
+    );
+  });
+
+  it("opens the refund dialog from the header", async () => {
+    const onOpenRefund = vi.fn();
+
+    render(renderPage({}, { onOpenRefund }));
+
+    await userEvent.click(screen.getByTestId("order-refund-open"));
+
+    expect(onOpenRefund).toHaveBeenCalledTimes(1);
   });
 });

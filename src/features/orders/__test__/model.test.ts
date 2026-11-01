@@ -1,13 +1,21 @@
 import { describe, expect, it } from "vitest";
 
 import type {
+  OrderDetail,
   OrderFulfillmentDetail,
   OrderItemDetail,
 } from "@/orpc/schema/order";
 
 import {
+  archiveErrorKey,
+  canArchive,
   canCancel,
+  cancelErrorKey,
+  cancelNeedsRefund,
+  cancelReasonLabel,
   canFulfill,
+  canRefund,
+  EMPTY_REFUND_DRAFT,
   FINANCIAL_TONE,
   formatItemCount,
   formatMoney,
@@ -17,14 +25,23 @@ import {
   fulfillItemsOf,
   FULFILLMENT_TONE,
   refundableOf,
+  refundErrorKey,
+  refundReasonLabel,
+  refundRestockOf,
+  remainingRefundOf,
+  restockableLines,
+  resultingFinancialStatus,
   resultingFulfillmentStatus,
   shipmentLinesOf,
   shipmentQuantityOf,
   shipmentsOf,
   STATUS_TONE,
   validateFulfillDraft,
+  validateRefundDraft,
 } from "../model";
 import type { FulfillDraft } from "../model";
+
+const t = (key: string): string => key;
 
 describe("order model", () => {
   it("has a tone for every status the contract can produce, and no others", () => {
@@ -299,5 +316,172 @@ describe("fulfil model", () => {
       "orders.fulfill.error_generic",
     );
     expect(fulfillErrorKey(null)).toBe("orders.fulfill.error_generic");
+  });
+});
+
+describe("cancel, refund and archive model", () => {
+  it("mirrors the server guards for the three critical actions", () => {
+    expect(canRefund("paid")).toBe(true);
+    expect(canRefund("partially_refunded")).toBe(true);
+    expect(canRefund("pending")).toBe(false);
+    expect(canRefund("refunded")).toBe(false);
+
+    expect(cancelNeedsRefund("paid")).toBe(true);
+    expect(cancelNeedsRefund("pending")).toBe(false);
+
+    expect(canArchive("open", "fulfilled", "paid")).toBe(true);
+    expect(canArchive("open", "fulfilled", "refunded")).toBe(true);
+    expect(canArchive("open", "partially_fulfilled", "paid")).toBe(false);
+    expect(canArchive("open", "fulfilled", "pending")).toBe(false);
+    expect(canArchive("cancelled", "fulfilled", "paid")).toBe(false);
+  });
+
+  it("translates a known reason code and shows anything else as written", () => {
+    expect(refundReasonLabel("damaged", t)).toBe(
+      "orders.refund.reason_damaged",
+    );
+    expect(refundReasonLabel("Hàng lỗi", t)).toBe("Hàng lỗi");
+    expect(refundReasonLabel(null, t)).toBe("—");
+    expect(cancelReasonLabel("fraud", t)).toBe("orders.cancel.reason_fraud");
+    expect(cancelReasonLabel("", t)).toBe("—");
+  });
+
+  it("computes the remaining balance from the server's totals", () => {
+    const detail = {
+      totalPrice: "450000.00",
+      refunds: [{ amount: "50000.00" }],
+    } as unknown as OrderDetail;
+
+    expect(remainingRefundOf(detail)).toBe(400000);
+  });
+
+  it("asks for the first thing missing in the refund form", () => {
+    const refundables = restockableLines(ITEMS);
+
+    expect(
+      validateRefundDraft(
+        { ...EMPTY_REFUND_DRAFT, amount: "" },
+        400000,
+        refundables,
+      ),
+    ).toBe("amount_required");
+    expect(
+      validateRefundDraft(
+        { ...EMPTY_REFUND_DRAFT, amount: "0" },
+        400000,
+        refundables,
+      ),
+    ).toBe("amount_positive");
+    expect(
+      validateRefundDraft(
+        { ...EMPTY_REFUND_DRAFT, amount: "400001" },
+        400000,
+        refundables,
+      ),
+    ).toBe("over_remaining");
+  });
+
+  it("will not restock without a warehouse, nor more than shipped", () => {
+    const lines = restockableLines([
+      item({ id: LINE_A, quantity: 3, fulfilledQuantity: 2 }),
+    ]);
+
+    expect(
+      validateRefundDraft(
+        {
+          ...EMPTY_REFUND_DRAFT,
+          amount: "100000",
+          restock: true,
+          restockQuantities: { [LINE_A]: 1 },
+        },
+        400000,
+        lines,
+      ),
+    ).toBe("restock_location_required");
+
+    expect(
+      validateRefundDraft(
+        {
+          ...EMPTY_REFUND_DRAFT,
+          amount: "100000",
+          restock: true,
+          restockLocationId: LOCATION_ID,
+          restockQuantities: { [LINE_A]: 3 },
+        },
+        400000,
+        lines,
+      ),
+    ).toBe("restock_over_shipped");
+
+    expect(
+      validateRefundDraft(
+        {
+          ...EMPTY_REFUND_DRAFT,
+          amount: "400000",
+          restock: true,
+          restockLocationId: LOCATION_ID,
+          restockQuantities: { [LINE_A]: 2 },
+        },
+        400000,
+        lines,
+      ),
+    ).toBeNull();
+  });
+
+  it("only restocks lines that shipped, and only when the toggle is on", () => {
+    const shipped = item({ id: LINE_A, quantity: 3, fulfilledQuantity: 2 });
+    const notShipped = item({ id: LINE_B, quantity: 2, fulfilledQuantity: 0 });
+    const lines = restockableLines([shipped, notShipped]);
+
+    expect(lines.map((line) => line.orderItemId)).toEqual([LINE_A]);
+    expect(lines[0].shipped).toBe(2);
+
+    const draft = {
+      ...EMPTY_REFUND_DRAFT,
+      amount: "100000",
+      restockLocationId: LOCATION_ID,
+      restockQuantities: { [LINE_A]: 2 },
+    };
+
+    expect(
+      refundRestockOf({ ...draft, restock: false }, lines),
+    ).toBeUndefined();
+    expect(refundRestockOf({ ...draft, restock: true }, lines)).toEqual([
+      { orderItemId: LINE_A, locationId: LOCATION_ID, quantity: 2 },
+    ]);
+  });
+
+  it("predicts the payment status the procedure will set", () => {
+    expect(
+      resultingFinancialStatus(400000, {
+        ...EMPTY_REFUND_DRAFT,
+        amount: "400000",
+      }),
+    ).toBe("refunded");
+    expect(
+      resultingFinancialStatus(400000, {
+        ...EMPTY_REFUND_DRAFT,
+        amount: "100000",
+      }),
+    ).toBe("partially_refunded");
+  });
+
+  it("maps each refusal to its own message per action", () => {
+    expect(cancelErrorKey({ data: { code: "INVALID_STATE_TRANSITION" } })).toBe(
+      "orders.cancel.error_state",
+    );
+    expect(cancelErrorKey({ data: { code: "FORBIDDEN" } })).toBe(
+      "orders.cancel.error_forbidden",
+    );
+    expect(refundErrorKey({ data: { code: "UNPROCESSABLE_CONTENT" } })).toBe(
+      "orders.refund.error_cap",
+    );
+    expect(refundErrorKey({ data: { code: "NOT_FOUND" } })).toBe(
+      "orders.refund.error_not_found",
+    );
+    expect(
+      archiveErrorKey({ data: { code: "INVALID_STATE_TRANSITION" } }),
+    ).toBe("orders.archive.error_state");
+    expect(archiveErrorKey("nope")).toBe("orders.archive.error_generic");
   });
 });
