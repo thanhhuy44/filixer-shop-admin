@@ -1,0 +1,232 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 850" width="1200" height="850" style="background:#F9FAFB; font-family:'Geist', sans-serif;">
+  <style>
+    .card { fill:#FFFFFF; stroke:#E5E7EB; stroke-width:1; rx:8px; }
+    .title { font-size: 22px; font-weight: 700; fill: #111827; }
+    .subtitle { font-size: 13px; fill: #6B7280; }
+    .tab { font-size: 13px; font-weight: 500; fill: #6B7280; }
+    .tab-active { font-size: 13px; font-weight: 600; fill: #111827; }
+    .section-h { font-size: 15px; font-weight: 600; fill: #111827; }
+    .th { font-size: 11px; font-weight: 600; fill: #6B7280; letter-spacing: 0.5px; }
+    .td-txt { font-size: 12px; font-weight: 500; fill: #111827; }
+    .td-mono { font-family: monospace; font-size: 12px; fill: #4B5563; }
+    .td-price { font-family: monospace; font-size: 12px; font-weight: 700; fill: #111827; text-anchor: end; }
+    .badge-gray { fill: #F3F4F6; stroke: #E5E7EB; rx: 4px; }
+    .badge-gray-t { fill: #4B5563; font-size: 10px; font-weight: 600; }
+    .badge-blue { fill: #EFF6FF; stroke: #BFDBFE; rx: 4px; }
+    .badge-blue-t { fill: #1E40AF; font-size: 10px; font-weight: 600; }
+    .badge-amber { fill: #FEF3C7; stroke: #FDE68A; rx: 4px; }
+    .badge-amber-t { fill: #B45309; font-size: 10px; font-weight: 600; }
+    .badge-green { fill: #DCFCE7; stroke: #86EFAC; rx: 4px; }
+    .badge-green-t { fill: #15803D; font-size: 10px; font-weight: 600; }
+    .input-box { fill: #FFFFFF; stroke: #94A3B8; stroke-width: 1.5; rx: 4px; }
+  </style>
+
+  <!-- Header -->
+  <text x="32" y="44" class="title">Settings — Logistics, Fiscal &amp; Payment Configuration</text>
+  <text x="32" y="66" class="subtitle">Configure delivery zones, tiered shipping rates, regional tax policy, and payment gateways</text>
+
+  <!-- Horizontal Settings Navigation Tabs -->
+  <rect x="32" y="86" width="1136" height="40" class="card" />
+  <text x="56" y="111" class="tab">General</text>
+  <text x="135" y="111" class="tab">Locations</text>
+  
+  <!-- Active Tab: Shipping & Delivery -->
+  <rect x="220" y="94" width="156" height="26" rx="4" fill="#F3F4F6" />
+  <text x="236" y="111" class="tab-active">Shipping &amp; Delivery</text>
+  
+  <text x="405" y="111" class="tab">Taxes</text>
+  <text x="475" y="111" class="tab">Payments</text>
+  <text x="565" y="111" class="tab">Staff &amp; Permissions</text>
+
+  <!-- LEFT COLUMN (Width: 620px): SHIPPING & TAX -->
+  
+  <!-- Section 1: Shipping Zones & Tiered Rates -->
+  <rect x="32" y="142" width="620" height="380" class="card" />
+  <text x="52" y="172" class="section-h">Shipping Zones &amp; Rates</text>
+  <text x="52" y="190" font-size="12" fill="#6B7280">Domestic and international delivery brackets based on price and weight</text>
+  
+  <rect x="520" y="156" width="112" height="28" rx="5" fill="#0F172A" />
+  <text x="536" y="174" font-size="11" fill="#FFFFFF" font-weight="600">+ Add Zone</text>
+  <line x1="32" y1="206" x2="652" y2="206" stroke="#E5E7EB" />
+
+  <!-- Zone Card: Vietnam Domestic -->
+  <rect x="48" y="218" width="588" height="288" rx="6" fill="#F9FAFB" stroke="#E5E7EB" />
+  <text x="64" y="242" font-size="13" font-weight="700" fill="#111827">Vietnam (Domestic - Nationwide)</text>
+  <rect x="290" y="230" width="65" height="18" class="badge-gray" />
+  <text x="298" y="243" class="badge-gray-t">63 Provinces</text>
+
+  <rect x="530" y="228" width="90" height="22" rx="4" fill="#FFFFFF" stroke="#D1D5DB" />
+  <text x="542" y="243" font-size="11" font-weight="600" fill="#374151">+ Add Rate</text>
+
+  <!-- Table Header -->
+  <rect x="48" y="260" width="588" height="30" fill="#F1F5F9" />
+  <text x="64" y="279" class="th">RATE NAME</text>
+  <text x="220" y="279" class="th">CRITERIA / BRACKET</text>
+  <text x="440" y="279" class="th" text-anchor="end">PRICE</text>
+  <text x="560" y="279" class="th" text-anchor="middle">ACTION</text>
+
+  <!-- Rate 1: Standard Flat -->
+  <line x1="48" y1="290" x2="636" y2="290" stroke="#E5E7EB" />
+  <text x="64" y="311" class="td-txt">Standard Delivery</text>
+  <rect x="220" y="299" width="38" height="18" class="badge-gray" />
+  <text x="226" y="312" class="badge-gray-t">Flat</text>
+  <text x="266" y="312" class="td-mono">All order items</text>
+  <text x="440" y="312" class="td-price">30.000 ₫</text>
+  <text x="560" y="312" font-size="11" fill="#2563EB" font-weight="600" text-anchor="middle">Edit</text>
+
+  <!-- Rate 2: Free Shipping Tier -->
+  <line x1="48" y1="330" x2="636" y2="330" stroke="#E5E7EB" />
+  <text x="64" y="351" class="td-txt">Free Shipping Tier</text>
+  <rect x="220" y="339" width="72" height="18" class="badge-blue" />
+  <text x="226" y="352" class="badge-blue-t">Price Tier</text>
+  <text x="300" y="352" class="td-mono">≥ 500.000 ₫</text>
+  <text x="440" y="352" class="td-price" fill="#15803D">0 ₫ (Free)</text>
+  <text x="560" y="352" font-size="11" fill="#2563EB" font-weight="600" text-anchor="middle">Edit</text>
+
+  <!-- Rate 3: Heavy Weight Bracket (Inline Edit Mode Example) -->
+  <line x1="48" y1="370" x2="636" y2="370" stroke="#E5E7EB" />
+  <rect x="49" y="371" width="586" height="42" fill="#EFF6FF" />
+  
+  <rect x="56" y="378" width="130" height="26" class="input-box" />
+  <text x="64" y="395" font-size="11" fill="#111827">Heavy Bulky Cargo</text>
+
+  <rect x="194" y="378" width="90" height="26" class="input-box" />
+  <text x="202" y="395" font-size="11" fill="#1E40AF">Weight Tier</text>
+
+  <rect x="290" y="378" width="96" height="26" class="input-box" />
+  <text x="296" y="395" font-size="11" font-family="monospace" fill="#111827">5.0 - 20.0 kg</text>
+
+  <rect x="394" y="378" width="80" height="26" class="input-box" />
+  <text x="466" y="395" font-size="11" font-family="monospace" fill="#111827" text-anchor="end">85.000 ₫</text>
+
+  <!-- Save / Cancel Inline Buttons -->
+  <rect x="484" y="378" width="46" height="26" rx="4" fill="#0F172A" />
+  <text x="496" y="395" font-size="11" fill="#FFFFFF" font-weight="600">Save</text>
+  <rect x="536" y="378" width="46" height="26" rx="4" fill="#FFFFFF" stroke="#D1D5DB" />
+  <text x="546" y="395" font-size="11" fill="#4B5563">Cancel</text>
+
+  <!-- Inline validation hint -->
+  <text x="56" y="432" font-size="11" fill="#6B7280">Press Enter to save or Esc to discard rate adjustment.</text>
+
+  <!-- Section 2: Regional Tax Configuration -->
+  <rect x="32" y="538" width="620" height="236" class="card" />
+  <text x="52" y="568" class="section-h">Tax Policy &amp; Regional VAT</text>
+  <text x="52" y="586" font-size="12" fill="#6B7280">Control product price tax inclusivity and regional fiscal percentages</text>
+  <line x1="32" y1="602" x2="652" y2="602" stroke="#E5E7EB" />
+
+  <!-- Tax Inclusivity Toggles -->
+  <rect x="52" y="616" width="36" height="20" rx="10" fill="#0F172A" />
+  <circle cx="78" cy="626" r="8" fill="#FFFFFF" />
+  <text x="98" y="630" font-size="12" font-weight="600" fill="#111827">All product prices include tax (VAT inclusive)</text>
+
+  <rect x="52" y="644" width="36" height="20" rx="10" fill="#E5E7EB" />
+  <circle cx="62" cy="654" r="8" fill="#FFFFFF" />
+  <text x="98" y="658" font-size="12" font-weight="500" fill="#4B5563">Charge tax on shipping rates</text>
+
+  <!-- Tax Rates Table -->
+  <rect x="52" y="674" width="580" height="26" fill="#F1F5F9" />
+  <text x="64" y="691" class="th">TAX NAME</text>
+  <text x="240" y="691" class="th">COUNTRY / REGION</text>
+  <text x="430" y="691" class="th" text-anchor="end">RATE %</text>
+  <text x="540" y="691" class="th" text-anchor="middle">ACTION</text>
+
+  <line x1="52" y1="700" x2="632" y2="700" stroke="#E5E7EB" />
+  <text x="64" y="720" class="td-txt">Standard Value Added Tax (VAT)</text>
+  <text x="240" y="720" class="td-mono">Vietnam (Nationwide)</text>
+  <text x="430" y="720" class="td-price">10.00%</text>
+  <text x="540" y="720" font-size="11" fill="#2563EB" font-weight="600" text-anchor="middle">Edit</text>
+
+  <line x1="52" y1="734" x2="632" y2="734" stroke="#E5E7EB" />
+  <text x="64" y="752" class="td-txt">Incentive Technology Goods VAT</text>
+  <text x="240" y="752" class="td-mono">Vietnam (Nationwide)</text>
+  <text x="430" y="752" class="td-price">8.00%</text>
+  <text x="540" y="752" font-size="11" fill="#2563EB" font-weight="600" text-anchor="middle">Edit</text>
+
+  <!-- RIGHT COLUMN (Width: 496px): PAYMENT GATEWAYS -->
+  <rect x="672" y="142" width="496" height="632" class="card" />
+  <text x="694" y="172" class="section-h">Payment Methods &amp; Gateways</text>
+  <text x="694" y="190" font-size="12" fill="#6B7280">Enable payment processing channels and set up client checkout instructions</text>
+  <line x1="672" y1="206" x2="1168" y2="206" stroke="#E5E7EB" />
+
+  <!-- Method 1: Cash on Delivery (COD) -->
+  <rect x="692" y="218" width="456" height="96" rx="6" fill="#F9FAFB" stroke="#E5E7EB" />
+  <text x="712" y="242" font-size="13" font-weight="700" fill="#111827">Cash on Delivery (COD)</text>
+  <rect x="860" y="230" width="56" height="18" class="badge-green" />
+  <text x="868" y="243" class="badge-green-t">Active</text>
+
+  <!-- Toggle Switch ON -->
+  <rect x="1090" y="230" width="38" height="20" rx="10" fill="#0F172A" />
+  <circle cx="1118" cy="240" r="8" fill="#FFFFFF" />
+
+  <text x="712" y="270" font-size="11" fill="#4B5563">Checkout Note: Customer pays in cash upon package physical delivery.</text>
+  <text x="712" y="288" font-size="11" fill="#9CA3AF">Instructions show up on order invoice and confirmation email.</text>
+
+  <!-- Method 2: Bank Transfer & VietQR -->
+  <rect x="692" y="326" width="456" height="184" rx="6" fill="#F9FAFB" stroke="#E5E7EB" />
+  <text x="712" y="350" font-size="13" font-weight="700" fill="#111827">Direct Bank Transfer &amp; VietQR</text>
+  <rect x="910" y="338" width="56" height="18" class="badge-green" />
+  <text x="918" y="351" class="badge-green-t">Active</text>
+
+  <!-- Toggle Switch ON -->
+  <rect x="1090" y="338" width="38" height="20" rx="10" fill="#0F172A" />
+  <circle cx="1118" cy="348" r="8" fill="#FFFFFF" />
+
+  <!-- Bank details preview grid -->
+  <rect x="712" y="370" width="280" height="124" rx="4" fill="#FFFFFF" stroke="#E5E7EB" />
+  <text x="724" y="392" font-size="11" fill="#6B7280">Bank:</text>
+  <text x="780" y="392" font-size="11" font-weight="600" fill="#111827">Vietcombank (VCB)</text>
+  <text x="724" y="414" font-size="11" fill="#6B7280">Account No:</text>
+  <text x="780" y="414" font-size="11" font-family="monospace" font-weight="700" fill="#111827">19036789999999</text>
+  <text x="724" y="436" font-size="11" fill="#6B7280">Holder:</text>
+  <text x="780" y="436" font-size="11" font-weight="600" fill="#111827">FILIXER COMMERCE LTD</text>
+  <text x="724" y="458" font-size="11" fill="#6B7280">Syntax:</text>
+  <text x="780" y="458" font-size="11" font-family="monospace" fill="#2563EB">DH{order_number}</text>
+
+  <!-- VietQR Mock Thumbnail -->
+  <rect x="1010" y="370" width="118" height="124" rx="4" fill="#FFFFFF" stroke="#CBD5E1" />
+  <rect x="1025" y="380" width="88" height="88" fill="#F1F5F9" stroke="#94A3B8" stroke-dasharray="2,2" />
+  <text x="1069" y="428" font-size="10" font-weight="600" fill="#64748B" text-anchor="middle">VietQR 247</text>
+  <text x="1069" y="482" font-size="9" fill="#94A3B8" text-anchor="middle">Auto-generated</text>
+
+  <!-- Method 3: VNPay Payment Gateway -->
+  <rect x="692" y="522" width="456" height="236" rx="6" fill="#F9FAFB" stroke="#E5E7EB" />
+  <text x="712" y="546" font-size="13" font-weight="700" fill="#111827">VNPay Payment Gateway</text>
+  <rect x="880" y="534" width="56" height="18" class="badge-green" />
+  <text x="888" y="547" class="badge-green-t">Active</text>
+
+  <!-- Toggle Switch ON -->
+  <rect x="1090" y="534" width="38" height="20" rx="10" fill="#0F172A" />
+  <circle cx="1118" cy="544" r="8" fill="#FFFFFF" />
+
+  <!-- Security Callout (Server Secret Guarantee) -->
+  <rect x="712" y="562" width="416" height="42" rx="4" fill="#EFF6FF" stroke="#BFDBFE" />
+  <text x="724" y="578" font-size="10" font-weight="700" fill="#1E40AF">SECURITY CONTRACT NOTICE</text>
+  <text x="724" y="594" font-size="10" fill="#1E3A8A">VNPAY_HASH_SECRET is stored in Server Env only and never exposed to UI.</text>
+
+  <text x="712" y="626" font-size="11" font-weight="600" fill="#374151">Merchant Terminal ID (vnp_TmnCode)</text>
+  <rect x="712" y="634" width="220" height="28" class="input-box" />
+  <text x="724" y="652" font-size="12" font-family="monospace" fill="#111827">FILIXER01</text>
+
+  <rect x="946" y="638" width="36" height="20" rx="10" fill="#0F172A" />
+  <circle cx="972" cy="648" r="8" fill="#FFFFFF" />
+  <text x="990" y="652" font-size="11" fill="#4B5563">Sandbox Mode</text>
+
+  <!-- IPN Webhook URL Clipboard Box -->
+  <text x="712" y="684" font-size="11" font-weight="600" fill="#374151">IPN Webhook Callback URL</text>
+  <rect x="712" y="692" width="416" height="32" rx="4" fill="#F1F5F9" stroke="#CBD5E1" />
+  <text x="724" y="712" font-size="11" font-family="monospace" fill="#0F172A">https://shop.filixer.uk/api/vnpay/ipn</text>
+  <rect x="1054" y="696" width="66" height="24" rx="4" fill="#0F172A" />
+  <text x="1087" y="712" font-size="11" fill="#FFFFFF" font-weight="600" text-anchor="middle">Copy</text>
+  <text x="712" y="744" font-size="10" fill="#6B7280">Register this URL in VNPay Merchant Portal for automated payment reconciliation.</text>
+
+  <!-- STICKY BOTTOM FORM FOOTER (Dirty State) -->
+  <rect x="0" y="796" width="1200" height="54" fill="#FFFFFF" stroke="#E5E7EB" />
+  <circle cx="48" cy="823" r="5" fill="#B45309" />
+  <text x="64" y="827" font-size="13" font-weight="500" fill="#4B5563">You have unsaved changes in Logistics &amp; Payments settings.</text>
+
+  <rect x="980" y="808" width="86" height="32" rx="5" fill="#FFFFFF" stroke="#D1D5DB" />
+  <text x="1004" y="828" font-size="12" font-weight="600" fill="#374151">Discard</text>
+
+  <rect x="1076" y="808" width="92" height="32" rx="5" fill="#0F172A" />
+  <text x="1098" y="828" font-size="12" font-weight="600" fill="#FFFFFF">Save All</text>
+</svg>
