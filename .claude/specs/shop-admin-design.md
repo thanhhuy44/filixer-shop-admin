@@ -379,7 +379,7 @@ The sidebar operates on a 240px fixed width desktop shell (`lg:w-60`), collapsib
 
 ### 4.8 Screen 8: Store Settings & Staff RBAC (`/admin/settings`)
 
-- **Sub-navigation Tabs**: `General` | `Locations` | `Shipping & Delivery` | `Payments` | `Staff & Permissions (RBAC)`.
+- **Sub-navigation Tabs**: `General` (`settings.tab_general`) | `Locations` (`settings.tab_locations`) | `Shipping & Delivery` (`settings.tab_shipping`) | `Taxes` (`settings.tab_tax`) | `Payments` (`settings.tab_payments`) | `Staff & Permissions (RBAC)` (`settings.tab_staff`).
 - **Staff & Permissions (RBAC)**:
   - Table of active staff members (40px standard row height):
     - Col 1: Avatar + Tên + Email (`font-mono text-xs text-muted-foreground`).
@@ -777,6 +777,192 @@ The sidebar operates on a 240px fixed width desktop shell (`lg:w-60`), collapsib
 - **Empty States**:
   - Khi chưa có đơn hàng: Icon `ShoppingBag` / `Receipt` trong vòng tròn `bg-muted/60`, tiêu đề "Chưa có đơn hàng nào", phụ đề "Đơn hàng mới từ các kênh bán hàng sẽ tự động xuất hiện tại đây.", nút CTA `+ Tạo đơn hàng đầu tiên`.
   - Khi tìm kiếm/lọc không có kết quả: "Không tìm thấy đơn hàng phù hợp" kèm nút "Xoá bộ lọc".
+
+### 4.17 Screen 17: Store Logistics, Fiscal & Payment Configuration (`/admin/settings?tab=shipping|tax|payments`)
+
+- **Purpose**: Cấu hình toàn diện hạ tầng vận hành hậu cần (Logistics Zones & Tiered Rates), chính sách thuế quan địa phương (Regional VAT & Inclusivity Rules), và cổng thanh toán giao dịch (COD, VietQR Bank Transfer, VNPay Gateway).
+- **Wireframe Reference**: `.claude/specs/shop-admin-design/10-settings-logistics.svg`
+- **Navigation & URL Contract (`settingsTabSchema`)**:
+  - Tích hợp trực tiếp vào hệ thống sub-navigation tabs ngang tại `/admin/settings` (không dựng thanh tab riêng biệt):
+    - `general`: Thông tin chung cửa hàng (`settings.tab_general`).
+    - `locations`: Hệ thống kho bãi & địa điểm (`settings.tab_locations`).
+    - `shipping`: Vận chuyển & Giao nhận (`settings.tab_shipping`).
+    - `tax`: Thuế quan khu vực (`settings.tab_tax`).
+    - `payments`: Phương thức thanh toán (`settings.tab_payments`).
+    - `staff`: Nhân sự & Phân quyền RBAC (`settings.tab_staff`).
+  - **Đồng bộ URL Search Params (Anti-useState)**:
+    - Tham số `?tab=shipping`, `?tab=tax`, `?tab=payments` điều khiển active tab qua router search params. Mặc định giữ nguyên tab mặc định (`staff` hoặc `general`) nếu không có query param.
+    - Chuyển tab cập nhật URL không gây tải lại trang: `navigate({ search: (prev) => ({ ...prev, tab: nextTab }) })`.
+    - Khi các tab có nội dung thật, gỡ bỏ chúng khỏi vòng lặp placeholder `SETTINGS_TABS.filter(value !== "staff")` để tránh Base UI render đúp hai `TabsContent` cùng value.
+  - **RBAC Enforcement**:
+    - `Owner`: Toàn quyền xem và chỉnh sửa tất cả các tab Shipping, Tax, Payments, Staff.
+    - `Manager`: Được xem cấu hình Shipping/Tax/Payments; quyền chỉnh sửa bị giới hạn hoặc yêu cầu uỷ quyền.
+    - `Fulfillment`: Bị chặn hoàn toàn menu Cài đặt (`403 Forbidden` - chỉ thao tác xem/giao đơn hàng và điều chuyển kho).
+    - `Marketing`: Bị chặn hoàn toàn menu Cài đặt (`403 Forbidden`).
+
+---
+
+#### 1. Tab Vận chuyển & Giao nhận (`settings.tab_shipping` - `?tab=shipping`)
+
+- **Bố cục**: Dạng Card danh sách phân khu vực địa lý (Shipping Zones) kèm bảng biểu phí đa tầng (Tiered Rates Table) chuẩn 40px row (`h-10 py-0`).
+- **Header Section**:
+  - Title: "Khu vực & Biểu phí vận chuyển" (`Shipping Zones & Delivery Rates`).
+  - Subtitle: "Quản lý các khu vực địa lý áp dụng giao hàng và bảng giá cước theo trọng lượng hoặc giá trị đơn hàng."
+  - Primary Action: `+ Thêm khu vực vận chuyển` (`+ Add shipping zone`) -> Mở Dialog tạo khu vực mới (`name`, danh sách quốc gia/tỉnh thành `countries`).
+- **Shipping Zone Card Container (`shipping_zones`)**:
+  - Mỗi Zone đại diện cho 1 phạm vi giao hàng (e.g. "Toàn quốc (Nội địa Việt Nam)", "Nội thành Hà Nội & TP.HCM", "Quốc tế - Đông Nam Á").
+  - Zone Header:
+    - Tên khu vực: `text-sm font-semibold text-foreground`.
+    - Badge phạm vi: Danh sách cờ/mã quốc gia (`VN`) hoặc số lượng vùng áp dụng (`font-mono text-xs text-muted-foreground`).
+    - Action Menu: `+ Thêm biểu phí` (Outline button nhỏ) | `Sửa khu vực` | `Xoá khu vực` (Mở `AlertDialog` xác nhận 2 bước).
+  - **Shipping Rates Table (`shipping_rates`)** - Chuẩn dòng 40px (`h-10 py-0`):
+    - **Col 1 (Tên biểu phí - Rate Name)**:
+      - `text-sm font-medium text-foreground` (e.g. "Giao hàng tiêu chuẩn", "Chuyển phát hoả tốc 2H", "Miễn phí vận chuyển đơn VIP").
+    - **Col 2 (Loại biểu phí & Điều kiện - Rate Type & Bracket Conditions)**:
+      - Badge loại biểu phí semantic:
+        - `flat`: `border-border bg-surface-raised text-fg-secondary font-medium text-xs` ("Đồng giá").
+        - `price_based`: `border-accent/40 bg-accent-soft text-accent font-medium text-xs` ("Theo giá trị đơn").
+        - `weight_based`: `border-warning/40 bg-warning-soft text-warning font-medium text-xs` ("Theo trọng lượng").
+      - Điều kiện ngưỡng (`min_value` – `max_value`):
+        - Nếu `flat`: Hiển thị "Áp dụng cho mọi đơn hàng".
+        - Nếu `price_based`: `font-mono text-xs text-muted-foreground` (e.g. `0 ₫ – 500.000 ₫` hoặc `≥ 500.000 ₫ (Không giới hạn)`).
+        - Nếu `weight_based`: `font-mono text-xs text-muted-foreground` (e.g. `0.00 kg – 5.00 kg` hoặc `> 5.00 kg`).
+    - **Col 3 (Cước phí - Rate Price)**:
+      - Cột căn phải: `font-mono text-xs font-semibold text-foreground text-right pr-4` (e.g. `30.000 ₫`, `50.000 ₫` hoặc `0 ₫` kèm badge `Miễn phí` `border-success/40 bg-success-soft text-success text-2xs`).
+    - **Col 4 (Thao tác - Actions)**:
+      - Căn phải: Nút `Sửa` (kích hoạt chế độ **Inline Edit Row**) và Nút icon thùng rác `Xoá` (mở `AlertDialog` 2 bước).
+- **Cơ chế Inline Edit Shipping Rate**:
+  - Khi bấm `Sửa`, hàng hiện tại chuyển trạng thái tại chỗ thành form chỉnh sửa trực tiếp không điều hướng (Inline editing row):
+    - Input `name`: `h-8 text-xs font-medium`.
+    - Select `type`: `h-8 text-xs` (`flat`, `price_based`, `weight_based`).
+    - Dual Input `min_value` / `max_value`: Disable khi chọn `flat`; hiện ô nhập số khi chọn `price_based` (₫) hoặc `weight_based` (kg). Ô `max_value` có thể để trống (tương đương vô cực).
+    - Input `price`: `h-8 text-xs font-mono text-right` (đơn vị ₫).
+    - Action Buttons: Nút `✓ Lưu` (`size-8 p-0 bg-primary text-primary-foreground`) và Nút `✕ Huỷ` (`size-8 p-0 variant-ghost`).
+- **Trạng thái lỗi từng trường (Field Error Validation States)**:
+  - `name`:
+    - Trống: `border-destructive`, hiện `Tên biểu phí không được để trống` (`text-destructive text-xs mt-1`).
+    - Quá dài: `Tên biểu phí tối đa 100 ký tự`.
+  - `price`:
+    - Giá trị âm: `Mức phí vận chuyển phải lớn hơn hoặc bằng 0 ₫`.
+    - Sai định dạng: `Cước phí phải là số nguyên dương`.
+  - `min_value`:
+    - Giá trị âm: `Ngưỡng tối thiểu phải lớn hơn hoặc bằng 0`.
+  - `max_value`:
+    - Nhỏ hơn hoặc bằng `min_value`: `Ngưỡng tối đa phải lớn hơn ngưỡng tối thiểu ({min_value})`.
+- **Empty States**:
+  - Chưa có Zone nào: Icon `Truck` / `MapPin` trong vòng tròn `bg-muted/60`, tiêu đề "Chưa có khu vực vận chuyển nào", phụ đề "Thiết lập các khu vực và mức phí để khách hàng có thể chọn phương thức giao hàng khi thanh toán.", CTA `+ Thêm khu vực đầu tiên`.
+  - Zone chưa có biểu phí: Callout cảnh báo nhỏ trong card: "Khu vực này chưa có cước phí. Khách hàng tại vùng này sẽ không thể đặt hàng cho đến khi có ít nhất một biểu phí hợp lệ." kèm nút `+ Thêm mức cước`.
+
+---
+
+#### 2. Tab Thuế quan khu vực (`settings.tab_tax` - `?tab=tax`)
+
+- **Bố cục**: 2 Phân vùng chính: (1) Card Quy tắc tính thuế tổng thể cửa hàng, (2) Bảng thuế suất chi tiết theo vùng lãnh thổ.
+- **Card 1: Quy tắc tính thuế cửa hàng (Tax Inclusivity & Shipping Rules)**:
+  - **Switch 1**: `all_prices_include_tax` ("Giá niêm yết sản phẩm đã bao gồm thuế GTGT/VAT"):
+    - _Mô tả_: "Khi bật, số tiền thuế sẽ được bóc tách từ tổng giá bán sản phẩm hiển thị trên gian hàng. Khi tắt, thuế sẽ được tính cộng thêm vào tổng đơn khi thanh toán."
+    - _State_: Toggle Switch chuẩn `role="switch"`.
+  - **Switch 2**: `charge_tax_on_shipping` ("Áp dụng thuế trên cước phí vận chuyển"):
+    - _Mô tả_: "Tính thuế suất mặc định của khu vực nhận hàng lên toàn bộ cước vận chuyển."
+    - _State_: Toggle Switch chuẩn `role="switch"`.
+- **Card 2: Bảng thuế suất vùng lãnh thổ (`tax_rates`)** - Chuẩn dòng 40px (`h-10 py-0`):
+  - Header: Tiêu đề "Thuế suất theo vùng lãnh thổ" + Action `+ Thêm thuế suất` (`+ Add Tax Rate`) -> Thêm dòng mới hoặc mở Dialog.
+  - Cột bảng:
+    - **Col 1 (Tên sắc thuế - Tax Name)**: `text-sm font-medium text-foreground` (e.g. "VAT Tiêu chuẩn (10%)", "VAT Ưu đãi phục hồi (8%)", "Thuế tiêu thụ đặc biệt").
+    - **Col 2 (Vùng lãnh thổ áp dụng - Country / Region)**:
+      - `text-xs font-semibold text-foreground` (e.g. "Việt Nam (VN) - Toàn quốc" hoặc tỉnh thành cụ thể như "Hà Nội", "TP. Hồ Chí Minh").
+    - **Col 3 (Thuế suất - Tax Rate %)**:
+      - Căn phải: `font-mono text-xs font-bold text-foreground text-right pr-4` (e.g. `10.00%`, `8.00%`, `5.00%`). Lưu trữ dưới dạng thập phân `numeric(5,4)` (e.g. `0.1000` = 10%).
+    - **Col 4 (Tính chất thuế - Tax Properties)**:
+      - Badge phân loại:
+        - `Standard`: `border-border bg-surface-raised text-fg-secondary text-xs` ("Thuế đơn").
+        - `Compound`: `border-warning/40 bg-warning-soft text-warning text-xs font-semibold` ("Thuế luỹ kế / Thuế kép").
+    - **Col 5 (Thao tác - Actions)**:
+      - Nút `Sửa` (Inline Edit) và Nút `Xoá` (AlertDialog 2 bước).
+- **Cơ chế Inline Edit Tax Rate**:
+  - Dòng thuế suất chuyển thành các ô nhập liệu tại chỗ:
+    - Input `name`: `h-8 text-xs`.
+    - Select `country` & `province`: Chọn quốc gia và tỉnh thành.
+    - Input `rate`: `h-8 text-xs font-mono text-right` (Nhập số phần trăm, e.g. `10` -> lưu `0.1000`).
+    - Checkbox `is_compound`: "Tính thuế luỹ kế (Compound)".
+    - Action: `✓ Lưu` & `✕ Huỷ`.
+- **Trạng thái lỗi từng trường (Field Error Validation States)**:
+  - `name`:
+    - Trống: `Tên loại thuế không được để trống`.
+  - `country`:
+    - Trống: `Vui lòng chọn quốc gia áp dụng thuế`.
+  - `rate`:
+    - Giá trị âm: `Thuế suất phải lớn hơn hoặc bằng 0%`.
+    - Vượt ngưỡng: `Thuế suất không được vượt quá 100% (nhập từ 0 đến 100)`.
+    - Định dạng: `Thuế suất tối đa 2 chữ số thập phân`.
+- **Empty States**:
+  - Khi chưa có dòng thuế suất nào: Icon `Percent` / `FileSpreadsheet` trong vòng tròn `bg-muted/60`, tiêu đề "Chưa cấu hình thuế suất", phụ đề "Thêm các mức thuế suất theo khu vực để hệ thống tự động bóc tách hoặc tính thuế cho đơn hàng.", nút CTA `+ Thêm thuế suất đầu tiên`.
+
+---
+
+#### 3. Tab Phương thức thanh toán (`settings.tab_payments` - `?tab=payments`)
+
+- **Bố cục**: 3 Card cấu hình độc lập tương ứng với 3 nhà cung cấp thanh toán được hỗ trợ trong MVP: (1) COD, (2) Chuyển khoản VietQR, (3) Cổng VNPay.
+- **Card 1: Thanh toán khi giao hàng (COD - Cash on Delivery)**:
+  - Header: Icon `Banknote` + Title "Thanh toán tiền mặt khi giao hàng (COD)" + Switch `is_enabled`.
+  - Trạng thái kích hoạt:
+    - Khi Bật: Badge `Đang kích hoạt` (`border-success/40 bg-success-soft text-success`).
+    - Khi Tắt: Badge `Tạm dừng` (`border-border bg-muted text-muted-foreground`).
+  - Form Fields:
+    - Textarea `instructions`: "Hướng dẫn thanh toán cho khách hàng" (Placeholder: "Khách hàng kiểm tra hàng và thanh toán tiền mặt trực tiếp cho nhân viên giao hàng khi nhận bưu kiện.").
+    - Helper text: "Đoạn hướng dẫn này sẽ hiển thị trên trang thanh toán và trong email xác nhận đơn hàng."
+  - Lỗi field:
+    - `instructions` vượt quá 500 ký tự -> `text-destructive text-xs`: "Hướng dẫn thanh toán tối đa 500 ký tự".
+- **Card 2: Chuyển khoản ngân hàng trực tiếp & VietQR (Bank Transfer)**:
+  - Header: Icon `Building2` / `QrCode` + Title "Chuyển khoản qua tài khoản ngân hàng & Mã VietQR" + Switch `is_enabled`.
+  - Trạng thái kích hoạt:
+    - Khi Bật: Form cấu hình chi tiết tài khoản thụ hưởng hiển thị dạng lưới 2 cột.
+  - Form Fields (`settings_json`):
+    - `bank_name` (Select ngân hàng theo danh sách chuẩn NAPAS, e.g. Vietcombank, Techcombank, MB Bank, ACB, VPBank, etc.).
+    - `account_number` (Input `font-mono`, chỉ chứa chữ số, e.g. `19036789999999`).
+    - `account_holder` (Input uppercase font-mono, e.g. `NGUYEN VAN A`).
+    - `branch` (Input text, tuỳ chọn, e.g. "Chi nhánh Hội Sở - Hà Nội").
+    - `transfer_syntax` (Input `font-mono`, e.g. `DH{order_number}` - với chú thích: "Sử dụng token `{order_number}` để tự động điền mã đơn hàng vào nội dung chuyển khoản.").
+  - **VietQR Interactive Live Mockup**:
+    - Khung xem trước thẻ VietQR động bên cạnh form:
+      - Hiển thị logo ngân hàng được chọn, khung QR chuẩn thanh toán nhanh 247, số tài khoản, chủ tài khoản và cú pháp mẫu (`DH1001`).
+      - Cung cấp cái nhìn trực quan chính xác như khách hàng sẽ thấy tại trang checkout.
+  - Lỗi field:
+    - `bank_name`: "Vui lòng chọn ngân hàng thụ hưởng".
+    - `account_number`:
+      - Trống: "Số tài khoản không được để trống khi bật phương thức".
+      - Chứa ký tự không phải số: "Số tài khoản chỉ bao gồm các chữ số".
+      - Độ dài: "Số tài khoản từ 6 đến 20 chữ số".
+    - `account_holder`: "Tên chủ tài khoản không được để trống (viết hoa không dấu)".
+    - `transfer_syntax`: "Cú pháp chuyển khoản phải chứa token {order_number}".
+- **Card 3: Cổng thanh toán điện tử VNPay (VNPay Payment Gateway)**:
+  - Header: Icon `CreditCard` + Title "Cổng thanh toán điện tử VNPay (Thẻ ATM, QR, Visa/Mastercard)" + Switch `is_enabled`.
+  - **Security Callout (Bất biến bảo mật)**:
+    - Callout an ninh màu xanh Accent (`border-accent/40 bg-accent-soft text-accent`):
+      - Icon `ShieldCheck`.
+      - Nội dung: "Bảo mật thông tin thanh toán: Mã khóa bí mật (`VNPAY_HASH_SECRET`) được lưu trữ an toàn trong biến môi trường máy chủ và **không bao giờ được xuất ra giao diện hoặc API phía client**. Giao diện chỉ quản lý các thông số công khai của đơn vị kết nối."
+  - Form Fields (`settings_json`):
+    - Input `vnp_TmnCode` (Mã định danh website/Terminal ID do VNPay cấp, e.g. `FILIXER01`).
+    - Switch `is_sandbox` ("Chế độ kiểm thử Sandbox"):
+      - Khi bật: Endpoint trỏ về `https://sandbox.vnpayment.vn/paymentv2/vpcpay.html`.
+      - Khi tắt: Endpoint trỏ về cổng thanh toán chính thức của VNPay.
+    - **IPN Webhook URL Clipboard Box**:
+      - Ô hiển thị URL cố định dạng `font-mono text-xs bg-muted border p-2.5 rounded-md flex items-center justify-between`:
+        `https://<domain>/api/vnpay/ipn` kèm Nút `[ Sao chép ]` (Copy to clipboard với Toast feedback).
+      - Hướng dẫn kỹ thuật: "Cung cấp URL này cho kỹ thuật viên VNPay để nhận tín hiệu IPN tự động cập nhật trạng thái đơn hàng khi giao dịch thành công."
+  - Lỗi field:
+    - `vnp_TmnCode`:
+      - Trống khi bật: "Mã website (vnp_TmnCode) là bắt buộc khi kích hoạt cổng VNPay".
+      - Độ dài / Định dạng sai: "Mã TmnCode gồm đúng 8 ký tự chữ và số do VNPay cấp".
+
+---
+
+#### 4. Thanh thao tác gắn đáy (Sticky Bottom Settings Footer)
+
+- Tương tự form Product Editor và Discount Editor, khi có bất kỳ thay đổi nào chưa lưu ở các trường input (`formState.isDirty`):
+  - Thanh footer trượt lên từ đáy màn hình (`fixed bottom-0 inset-x-0 bg-background/95 backdrop-blur border-t border-border z-40 p-4`):
+    - Trái: "Có thay đổi cấu hình chưa được lưu." (`text-sm text-muted-foreground font-medium`).
+    - Phải: Nút `Huỷ bỏ` (`variant-outline`) và Nút `Lưu thay đổi` (`variant-default`, hiển thị spinner loading khi đang mutate).
 
 ---
 
