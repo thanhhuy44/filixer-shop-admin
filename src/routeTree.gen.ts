@@ -34,6 +34,7 @@ import { Route as AuthedAdminDiscountsNewRouteImport } from './routes/_authed.ad
 import { Route as AuthedAdminOrdersOrderIdRouteImport } from './routes/_authed.admin.orders_.$orderId'
 import { Route as AuthedAdminProductsProductIdRouteImport } from './routes/_authed.admin.products_.$productId'
 import { Route as AuthedAdminProductsNewRouteImport } from './routes/_authed.admin.products_.new'
+import { Route as ApiPaymentsVnpayIpnRouteImport } from './routes/api.payments.vnpay.ipn'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -165,6 +166,11 @@ const AuthedAdminProductsNewRoute = AuthedAdminProductsNewRouteImport.update({
   path: '/admin/products/new',
   getParentRoute: () => AuthedRoute,
 } as any)
+const ApiPaymentsVnpayIpnRoute = ApiPaymentsVnpayIpnRouteImport.update({
+  id: '/api/payments/vnpay/ipn',
+  path: '/api/payments/vnpay/ipn',
+  getParentRoute: () => rootRouteImport,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
@@ -191,6 +197,7 @@ export interface FileRoutesByFullPath {
   '/admin/orders/$orderId': typeof AuthedAdminOrdersOrderIdRoute
   '/admin/products/$productId': typeof AuthedAdminProductsProductIdRoute
   '/admin/products/new': typeof AuthedAdminProductsNewRoute
+  '/api/payments/vnpay/ipn': typeof ApiPaymentsVnpayIpnRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
@@ -217,6 +224,7 @@ export interface FileRoutesByTo {
   '/admin/orders/$orderId': typeof AuthedAdminOrdersOrderIdRoute
   '/admin/products/$productId': typeof AuthedAdminProductsProductIdRoute
   '/admin/products/new': typeof AuthedAdminProductsNewRoute
+  '/api/payments/vnpay/ipn': typeof ApiPaymentsVnpayIpnRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -245,6 +253,7 @@ export interface FileRoutesById {
   '/_authed/admin/orders_/$orderId': typeof AuthedAdminOrdersOrderIdRoute
   '/_authed/admin/products_/$productId': typeof AuthedAdminProductsProductIdRoute
   '/_authed/admin/products_/new': typeof AuthedAdminProductsNewRoute
+  '/api/payments/vnpay/ipn': typeof ApiPaymentsVnpayIpnRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -273,6 +282,7 @@ export interface FileRouteTypes {
     | '/admin/orders/$orderId'
     | '/admin/products/$productId'
     | '/admin/products/new'
+    | '/api/payments/vnpay/ipn'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
@@ -299,6 +309,7 @@ export interface FileRouteTypes {
     | '/admin/orders/$orderId'
     | '/admin/products/$productId'
     | '/admin/products/new'
+    | '/api/payments/vnpay/ipn'
   id:
     | '__root__'
     | '/'
@@ -326,6 +337,7 @@ export interface FileRouteTypes {
     | '/_authed/admin/orders_/$orderId'
     | '/_authed/admin/products_/$productId'
     | '/_authed/admin/products_/new'
+    | '/api/payments/vnpay/ipn'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -335,6 +347,7 @@ export interface RootRouteChildren {
   ApiSplatRoute: typeof ApiSplatRoute
   ApiAuthSplatRoute: typeof ApiAuthSplatRoute
   ApiRpcSplatRoute: typeof ApiRpcSplatRoute
+  ApiPaymentsVnpayIpnRoute: typeof ApiPaymentsVnpayIpnRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -514,6 +527,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthedAdminProductsNewRouteImport
       parentRoute: typeof AuthedRoute
     }
+    '/api/payments/vnpay/ipn': {
+      id: '/api/payments/vnpay/ipn'
+      path: '/api/payments/vnpay/ipn'
+      fullPath: '/api/payments/vnpay/ipn'
+      preLoaderRoute: typeof ApiPaymentsVnpayIpnRouteImport
+      parentRoute: typeof rootRouteImport
+    }
   }
 }
 
@@ -572,6 +592,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiSplatRoute: ApiSplatRoute,
   ApiAuthSplatRoute: ApiAuthSplatRoute,
   ApiRpcSplatRoute: ApiRpcSplatRoute,
+  ApiPaymentsVnpayIpnRoute: ApiPaymentsVnpayIpnRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)
