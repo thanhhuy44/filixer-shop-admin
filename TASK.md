@@ -4,8 +4,8 @@
 >
 > - **Remote**: `origin` -> `https://github.com/thanhhuy44/filixer-shop-admin` (private)
 > - **Default Branch**: `master` (production / release branch; currently at `a465283`)
-> - **Integration Branch**: `dev` (active integration branch; currently at `16cb995`)
-> - **Current Working Baseline**: `dev` @ `16cb995` (PR #52 through PR #110 merged into dev; `bun run verify` passing 70 files / 643 tests [+5 files / +29 tests skipped]; `bun run ui:gate` passing 52 files / 421 tests [+2 files / +6 tests skipped]; `bun run test:db` 29 passed on live Postgres; e2e suite 100% green with 8 order scenarios; `master` currently at `a465283`)
+> - **Integration Branch**: `dev` (active integration branch; currently at `150710c`)
+> - **Current Working Baseline**: `dev` @ `150710c` (PR #52 through PR #118 merged into dev; `bun run verify` passing 80 files / 727 tests [+7 files / +34 tests skipped]; `bun run ui:gate` passing 56 files / 452 tests [+2 files / +6 tests skipped]; `bun run test:db` 29 passed on live Postgres; e2e suite 100% green with discounts 5 + orders 8 scenarios; `master` currently at `a465283`)
 > - **Branch Flow**: Feature / Chore branch (`feature/<phase>-<task-id>` or `chore/<name>` or `fix/<name>`) -> PR targeting `dev` integration branch. Only Chief merges PRs into `dev`. Master receives release PRs (`dev` -> `master`) opened by Chief for user self-testing and approval.
 > - **Pre-push Gate**: `bun run verify` is enforced by git hook before pushing.
 >
@@ -25,7 +25,7 @@
 | **Phase 5**   | Customers & Address Book Management                       | 3           | Backend, Frontend, QC           | `[x] completed (2026-11-01)` |
 | **Phase 6**   | Discounts & Vouchers Engine                               | 4           | Backend, Frontend, QC, Designer | `[x] completed (2026-11-01)` |
 | **Phase 7**   | Orders & Fulfillment State Machine                        | 5           | Backend, Frontend, QC, BA       | `[x] completed (2026-11-02)` |
-| **Phase 8**   | Shipping Zones, Regional Tax & Payment Gateways           | 3           | Backend, Frontend               | `[ ] pending`                |
+| **Phase 8**   | Shipping Zones, Regional Tax & Payment Gateways           | 3           | Backend, Frontend, QC           | `[x] completed (2026-11-02)` |
 | **Phase 9**   | Marketing Campaigns & Promotional Banners                 | 3           | Backend, Frontend, Designer     | `[ ] pending`                |
 | **Phase 10**  | Store Dashboard Analytics & Administrative Audit Trail    | 3           | Backend, Frontend               | `[ ] pending`                |
 | **Phase 11**  | Production Hardening, Performance Gate & Launch Readiness | 3           | QC, Frontend, Backend           | `[ ] pending`                |
@@ -607,6 +607,10 @@
 12. **Shipment Cancellation / Return Flow**: Chưa hỗ trợ huỷ hoặc hoàn trả từng kiện hàng (shipment/fulfillment) đã tạo; đơn đã fulfilled một phần hoặc toàn phần chỉ xử lý qua luồng refund/restock.
 13. **Inventory Reservation & Committed Quantities**: MVP chưa có tồn cam kết (`committed = 0`, `available = on_hand`); tồn kho được trừ trực tiếp khi fulfill và hoàn kho khi refund. Tồn cam kết giữ chỗ khi đặt hàng sẽ được phát triển ở phase sau.
 14. **Line-Item Restock Ceiling Tracking (`order_refund_items`)**: Procedure `orders.refund` hiện đang áp dụng quy tắc an toàn 'mỗi đơn chỉ được restock tối đa 1 lần' (hoàn tiền lần sau có restock bị từ chối 422). Để hỗ trợ hoàn kho nhiều đợt chính xác theo từng sản phẩm cần bổ sung bảng `order_refund_items` (`refund_id`, `order_item_id`, `quantity`), do ledger `inventory_adjustments` hiện chỉ lưu `reference_id` trỏ về `order_refunds.id` chứ không gắn với `order_item_id`.
+15. **VNPay IPN Invalid Merchant Message Response**: Khi request IPN gửi sai hoặc thiếu `vnp_TmnCode`, server trả về đúng mã `RspCode = "04"`, nhưng trường `Message` hiện vẫn là `"Invalid amount"` thay vì `"Invalid merchant"` (cần cập nhật message string cho chính xác khi vận hành và kiểm toán log).
+16. **Store-Level `all_prices_include_tax` Setting**: Bảng `stores` hiện không có cột `all_prices_include_tax` (đã bỏ khỏi giao diện Settings để đơn giản hoá MVP; hiện tại chế độ thuế gồm trong giá hay cộng thêm được xác định theo cờ `is_inclusive` của từng dòng `tax_rates`).
+17. **Compound Tax Rates UI Configuration (`is_compound`)**: Cột `is_compound` đã được định nghĩa trong schema database `tax_rates`, nhưng hiện chưa render điều khiển cấu hình trên UI tab thuế (do MVP áp dụng mô hình thuế VAT đơn giản không tính thuế lũy kế; giá trị `is_compound` được bảo lưu nguyên vẹn khi lưu từ UI).
+18. **Weight-Based Shipping Rate Nullable Variant Weight Handling**: Cách tính cước vận chuyển theo cân nặng (`weight_based`) phụ thuộc vào cột `product_variants.weight` vốn đang nullable. Khi variant có `weight = NULL` hoặc giỏ hàng trộn sản phẩm có cân và không cân, server xử lý an toàn bằng cách ném lỗi 422 `missing_weight` (thay vì tự động cộng bừa 1 kg). Cần bổ sung quy chuẩn bắt buộc nhập weight khi tạo sản phẩm nếu merchant áp dụng bảng cước theo cân nặng.
 
 ### Fixed Bugs & Completed Debts Registry:
 
@@ -617,6 +621,8 @@
 5. **Discounts Target Picker Dialog (PR #94 @ `c0bb4e1`)**: Đã xây dựng `TargetPickerDialog` multi-select cho `specific_collections` và `specific_products` trong discount editor, bật lại 2 option phạm vi kèm validation chặn rỗng ở draft.
 6. **Product Editor Route (PR #99 @ `df3e0d8`)**: Đã tạo route `/admin/products/$productId` hiển thị giao diện chỉnh sửa sản phẩm đã có, kết nối nút Edit từ menu dòng của danh sách sản phẩm.
 7. **HTTP 422 Standard Error Code (PR #105 @ `5fe6463`)**: Thay thế toàn bộ mã `VALIDATION_FAILED` thành `UNPROCESSABLE_CONTENT` (HTTP 422) trên products và orders procedures theo chuẩn REST/oRPC.
+8. **Initial Owner Account Idempotent Bootstrap (PR #114 @ `a8d3649`)**: Seed initial owner account vào PostgreSQL bằng câu lệnh idempotent `ON CONFLICT DO NOTHING`, khắc phục tình trạng thiếu tài khoản owner ban đầu trong cơ sở dữ liệu clone sạch.
+9. **VNPay IPN C12 URI Decode & Single-Pass Fallback Removal (PR #118 @ `150710c`)**: Đóng 2 lỗ hổng bảo mật trong xử lý IPN: (1) `vnp_TxnRef` được decode đúng 1 lần (`decodeURIComponent`) trong `try/catch` để ánh xạ chính xác định dạng `#1001` trong database, không double-decode làm lọt chuỗi lạ; (2) loại bỏ hoàn toàn nhánh fallback decode chữ ký (chỉ chấp nhận HMAC-SHA512 trên raw query string), bảo vệ cơ chế chữ ký nguyên bản tuyệt đối chống giả mạo query.
 
 ---
 
@@ -1100,47 +1106,83 @@
 
 ---
 
-## Phase 8: Shipping Zones, Regional Tax & Payment Gateways Configuration
+## Phase 8: Shipping Zones, Regional Tax & Payment Gateways Configuration [COMPLETED 2026-11-02]
 
-### [ ] TASK-8.1: Shipping & Regional Tax Database Schema & Procedures
+### [x] TASK-8.1: Shipping & Regional Tax Database Schema & Calculation Engine [COMPLETED 2026-11-02]
 
 - **Owner**: Backend
+- **Size**: L
+- **Dependencies**: Phase 1, Phase 7
+- **Files**:
+  - Create: `drizzle/0011_brief_sinister_six.sql`, `src/orpc/router/shipping.ts`, `src/orpc/router/tax.ts`, `src/orpc/router/payments.ts`, `src/orpc/schema/shipping.ts`, `src/orpc/schema/tax.ts`, `src/orpc/schema/payment.ts`
+  - Modify: `src/db/schema.ts`, `src/orpc/router/index.ts`, `src/orpc/router/orders.ts`, `src/orpc/schema/order.ts`
+  - Tests: `src/orpc/__test__/shipping-tax-procedures.test.ts`, `src/orpc/__test__/shipping-calculation.test.ts`, `src/orpc/__test__/shipping-tax.db.test.ts`, `src/orpc/__test__/tax-calculation.test.ts`, `src/orpc/__test__/payment-procedures.test.ts`, `src/orpc/__test__/orders-shipping-tax.test.ts`
+- **Description**: Schema definitions, Drizzle migration `drizzle/0011_brief_sinister_six.sql`, oRPC procedures, and automatic fee calculation engine:
+  - PR #115 (`8252634`): Tables `shipping_zones`, `shipping_rates`, `tax_rates`, `payment_methods`. Check constraints enforcing `price >= 0`, `min_value >= 0`, `max_value >= min_value`, flat rate threshold ban, and tax rate range `[0.0000, 1.0000]`. oRPC CRUD procedures for zones, rates, tax, and payments. Secret stripping in `payments.getConfig/updateMethod` via serialized JSON inspection.
+  - PR #117 (`838dedc`): Connected automatic shipping and regional tax calculation directly into `orders.create`:
+    - Shipping engine (`shipping.calculateFee`): prioritizes narrow band over wide band, applies deterministic tie-break (`price ASC, min_value DESC`, timestamp ASC), typed 422 errors (`no_rate`, `missing_weight` when variant weight is NULL).
+    - Regional tax engine (`tax.calculateTax`): computes inclusive tax (`subtotal - subtotal / (1 + rate)`) and exclusive tax (`subtotal * rate`), with province fallback to national rate.
+    - Security & Data Integrity: `orders.create` strictly ignores client-supplied shipping/tax fees and computes verified totals server-side.
+- **Acceptance Criteria**:
+  - Drizzle migration 0011 executes cleanly with valid check constraints.
+  - Shipping rate selection matches specifications with zero ambiguity under overlapping tiers.
+  - Tax calculation handles both inclusive and exclusive rates with mathematical precision.
+  - `orders.create` ignores client-submitted price fields and rejects missing rates with typed 422.
+- **Gate**: `bun run verify` (Exit code: 0).
+- **Verification Evidence (2026-11-02)**:
+  - PR #115 (`8252634`) and PR #117 (`838dedc`) merged into `dev`.
+  - Gate: `bunx tsc --noEmit` (Exit 0), `bun run verify` (Exit 0, 75 passed + 7 skipped (82 files) / 679 passed + 34 skipped), `bun run test:db` (29 passed). QC PASS: 11/11 test cases passed on live PostgreSQL clone.
+
+### [x] TASK-8.2: Payment Gateway Configurations & Zero-Trust VNPay IPN Verification [COMPLETED 2026-11-02]
+
+- **Owner**: Backend & QC
 - **Size**: M
 - **Dependencies**: Phase 1, Phase 7
 - **Files**:
-  - Modify: `src/db/schema.ts`
-  - Create: `src/orpc/router/shipping-tax.ts`
-- **Description**: Define tables: `shipping_zones`, `shipping_rates` (flat rate, price-tiered, weight-tiered), `tax_rates` (country, region, percentage, inclusive). Implement oRPC CRUD procedures.
+  - Create: `src/routes/api.payments.vnpay.ipn.ts`, `src/lib/vnpay-ipn.ts`, `src/lib/__test__/vnpay-ipn.test.ts`
+  - Modify: `src/routeTree.gen.ts`
+- **Description**: Robust VNPay IPN webhook endpoint with zero-trust cryptographic verification, single-pass decode, and idempotent state machine transitions:
+  - PR #118 (`150710c`):
+    - Zero-Trust Cryptographic Verification: HMAC-SHA512 computed strictly over raw query string (stripped hash params, alphabetically sorted keys, unmodified raw values) using `crypto.timingSafeEqual`. Signature fallback decoding completely removed to prevent query tampering.
+    - Single-Pass URI Decode: `vnp_TxnRef` decoded exactly once via `decodeURIComponent` wrapped in `try/catch` to map `#1001` order format in database; double-decode vulnerability prevented.
+    - Concurrency & Idempotency: `SELECT ... FOR UPDATE` row lock on orders table. Repeated IPN calls return `02` (`Order already confirmed`) without modifying order timestamps or status. Parallel IPN requests serialize safely.
+    - Amount & Merchant Verification: strict comparison `round(total_price * 100) == vnp_Amount`; missing or mismatched `vnp_TmnCode` returns `04`; unconfigured server environment returns `99` (`Merchant configuration error`).
+    - Standard Response Contract: Always returns HTTP 200 with JSON payload `{ RspCode, Message }`. Transitions order to `paid` only on valid signature and `vnp_ResponseCode === "00"` (and `vnp_TransactionStatus === "00"`).
 - **Acceptance Criteria**:
-  - Validates rates cannot be negative.
-- **Gate**: `bun run verify` (Exit code: 0).
+  - HMAC-SHA512 signature verified on raw params; secret keys never leaked in logs or error responses.
+  - IPN endpoint returns HTTP 200 across all error conditions (`00`, `01`, `02`, `04`, `97`, `99`).
+  - Concurrent and duplicate IPNs execute idempotently under database row locks.
+- **Gate**: `bun run test src/lib/__test__/vnpay-ipn.test.ts && bun run verify` (Exit code: 0).
+- **Verification Evidence (2026-11-02)**:
+  - PR #118 (`150710c`) merged into `dev`.
+  - Gate: `bunx tsc --noEmit` (Exit 0), `bun run verify` (Exit 0, 80 passed + 7 skipped (87 files) / 727 passed + 34 skipped), `bun run ui:gate` (Exit 0, 56 passed + 2 skipped (58 files) / 452 passed + 6 skipped).
+  - QC PASS: 17/17 VNPay IPN test cases passed (including C1, C2, C9 concurrent, C11 fallback removal, C12 TxnRef decode, X1a/X1b merchant code verification).
 
-### [ ] TASK-8.2: Payment Gateway Configurations & VNPay IPN Verification
-
-- **Owner**: Backend
-- **Size**: M
-- **Dependencies**: Phase 1
-- **Files**:
-  - Modify: `src/db/schema.ts`
-  - Create: `src/orpc/router/payments.ts`
-- **Description**: Define table `payment_methods` (provider enum: `cod`, `bank_transfer`, `vnpay`, is_enabled, settings_json). Stripe is excluded. Implement procedures `getPaymentConfig`, `updatePaymentConfig`, and `verifyVnpayIpn`.
-- **Acceptance Criteria**:
-  - `verifyVnpayIpn` strictly verifies HMAC-SHA512 checksum using `VNPAY_HASH_SECRET` matching `vnp_SecureHash`.
-  - Secrets (`VNPAY_HASH_SECRET`) are never returned in plain text to frontend queries.
-  - Setting payment status transitions orders accurately via transaction.
-- **Gate**: `bun run verify` (Exit code: 0).
-
-### [ ] TASK-8.3: Shipping, Tax & Payment Settings UI
+### [x] TASK-8.3: Shipping, Tax & Payment Settings UI [COMPLETED 2026-11-02]
 
 - **Owner**: Frontend
-- **Size**: M
+- **Size**: L
 - **Dependencies**: TASK-8.1, TASK-8.2
 - **Files**:
-  - Create: `src/features/settings/components/shipping-zones.tsx`, `src/features/settings/components/tax-rules.tsx`, `src/features/settings/components/payment-providers.tsx`
-- **Description**: Tabbed interface under Settings allowing configuration of shipping rules, regional taxes, and toggling payment methods.
+  - Create: `src/features/settings/components/shipping-zones.tsx`, `src/features/settings/components/tax-rules.tsx`, `src/features/settings/components/payment-providers.tsx`, `src/features/settings/model.ts`, `src/features/settings/query.ts`, `src/features/settings/schema.ts`
+  - Modify: `src/features/settings/index.tsx`, `src/routes/_authed.admin.settings.tsx`, `src/i18n/locales/en.json`, `src/i18n/locales/vi.json`
+  - Tests: `src/features/settings/__test__/shipping-zones.test.tsx`, `src/features/settings/__test__/tax-rules.test.tsx`, `src/features/settings/__test__/payment-providers.test.tsx`, `src/features/settings/__test__/settings-model.test.ts`, `src/features/settings/__test__/settings.test.tsx`
+- **Description**: Comprehensive Settings management interface for logistics, regional tax brackets, and payment providers conforming to Design Spec §4.17:
+  - PR #116 (`3bae8a2`):
+    - URL-Driven Settings Navigation: Tabs synced with URL search param `?tab=shipping|tax|payments`, with automatic filter-out of placeholder tabs to prevent duplicate rendering.
+    - Shipping Zones & Rates: In-place editing of zones and rate tiers. Dynamic threshold inputs (hidden for `flat`, visible for `price_based` / `weight_based`). Inline validation prevents `max < min` before form submission.
+    - Regional Tax Rules: Inline tax rate table with 2-decimal percentage validation (`8.33%` stored as `0.0833`, rejecting 3rd decimal at input). `is_inclusive` row toggle; `is_compound` preserved on save.
+    - Payment Providers: Cards for COD, Bank Transfer/VietQR, and VNPay with enable switches. Read-only IPN path displayed as `/api/payments/vnpay/ipn`. Form inputs strictly mask secret keys; zero secrets returned or submitted from frontend.
+    - RBAC & Permissions: Fulfillment role restricted with 403 on tax/shipping mutations.
 - **Acceptance Criteria**:
-  - Inline editing of shipping rates and tax rates with validation.
+  - Threshold fields dynamically toggle based on selected rate type.
+  - Invalid rate tiers (`max < min`) and invalid tax precision (>2 decimals) disable Save button with localized error feedback.
+  - Payment configuration cards render without exposing cryptographic secrets.
 - **Gate**: `bun run ui:gate && bun run verify` (Exit code: 0).
+- **Verification Evidence (2026-11-02)**:
+  - PR #116 (`3bae8a2`) merged into `dev`.
+  - Gate: `bunx tsc --noEmit` (Exit 0), `bun run verify` (Exit 0, 79 passed + 7 skipped (86 files) / 710 passed + 34 skipped), `bun run ui:gate` (Exit 0, 56 passed + 2 skipped (58 files) / 452 passed + 6 skipped).
+  - QC PASS: 4/4 behavioral checks verified (flat threshold toggle, max < min validation, tax 2-decimal precision, zero secret exposure).
 
 ---
 
