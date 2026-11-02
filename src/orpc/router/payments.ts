@@ -4,6 +4,7 @@ import { z } from "zod";
 
 import { db } from "@/db/index.ts";
 import { paymentMethods } from "@/db/schema.ts";
+import { serverEnv } from "@/env/server.ts";
 import { requireModule } from "@/orpc/procedure.ts";
 import {
   PaymentMethodOutputSchema,
@@ -75,7 +76,9 @@ export const sanitizeSettingsJson = (
 ): Record<string, unknown> => {
   const allowedKeys = ALLOWED_KEYS_BY_PROVIDER[provider] ?? [];
   const sanitized: Record<string, unknown> = {};
-  const serverSecret = process.env.VNPAY_HASH_SECRET?.trim();
+  const serverSecret = (
+    serverEnv.VNPAY_HASH_SECRET ?? process.env.VNPAY_HASH_SECRET
+  )?.trim();
 
   for (const [key, value] of Object.entries(settings)) {
     // 1. Strict allowlist check: drop any unexpected key (e.g. vnpayHashSecret, secureSecret, etc.)
@@ -83,12 +86,9 @@ export const sanitizeSettingsJson = (
       continue;
     }
 
-    // 2. Secret value inspection: if value matches server secret, reject/strip it!
-    if (
-      serverSecret &&
-      typeof value === "string" &&
-      value.trim() === serverSecret
-    ) {
+    // 2. Secret value inspection: check scalar or nested object representations
+    const serialized = String(JSON.stringify(value));
+    if (serverSecret && serialized.includes(serverSecret)) {
       console.warn(
         `[payments] Security warning: Key "${key}" contained active VNPAY_HASH_SECRET. Stripped from persistence.`,
       );

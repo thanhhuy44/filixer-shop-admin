@@ -41,4 +41,20 @@ describe("Payment Methods & Secret Isolation", () => {
 
     delete process.env.VNPAY_HASH_SECRET;
   });
+
+  it("strips fields even if active secret is nested inside an object structure", () => {
+    const testSecret = "QcTestSecretValue-2026!";
+    process.env.VNPAY_HASH_SECRET = testSecret;
+
+    const bankInput = {
+      bankName: { note: testSecret },
+      accountNumber: "1234567890",
+    };
+
+    const sanitized = sanitizeSettingsJson("bank_transfer", bankInput);
+    expect(sanitized.bankName).toBeUndefined();
+    expect(sanitized.accountNumber).toBe("1234567890");
+
+    delete process.env.VNPAY_HASH_SECRET;
+  });
 });

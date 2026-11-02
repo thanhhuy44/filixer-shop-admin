@@ -290,6 +290,25 @@ describe.skipIf(!TEST_URL)("shipping & tax (real PostgreSQL)", () => {
     );
     expect(codDb.rows[0].settings_json.instructions).toBeUndefined();
 
+    // 3. Post nested object containing active secret: bankName = { note: testSecret }
+    await updateMethodProc({
+      provider: "bank_transfer",
+      settingsJson: {
+        bankName: { note: testSecret },
+        accountNumber: "0123456789",
+      },
+    });
+
+    const bankConfig = await getConfigProc({ provider: "bank_transfer" });
+    expect(bankConfig.settingsJson.bankName).toBeUndefined();
+    expect(bankConfig.settingsJson.accountNumber).toBe("0123456789");
+
+    const bankDb = await sql!.query(
+      `select settings_json from payment_methods where provider = 'bank_transfer'`,
+    );
+    expect(bankDb.rows[0].settings_json.bankName).toBeUndefined();
+    expect(bankDb.rows[0].settings_json.accountNumber).toBe("0123456789");
+
     delete process.env.VNPAY_HASH_SECRET;
   });
 });
