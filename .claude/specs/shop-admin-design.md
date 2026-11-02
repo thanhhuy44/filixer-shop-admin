@@ -857,34 +857,30 @@ The sidebar operates on a 240px fixed width desktop shell (`lg:w-60`), collapsib
 
 #### 2. Tab Thuế quan khu vực (`settings.tab_tax` - `?tab=tax`)
 
-- **Bố cục**: 2 Phân vùng chính: (1) Card Quy tắc tính thuế tổng thể cửa hàng, (2) Bảng thuế suất chi tiết theo vùng lãnh thổ.
-- **Card 1: Quy tắc tính thuế cửa hàng (Tax Inclusivity & Shipping Rules)**:
-  - **Switch 1**: `all_prices_include_tax` ("Giá niêm yết sản phẩm đã bao gồm thuế GTGT/VAT"):
-    - _Mô tả_: "Khi bật, số tiền thuế sẽ được bóc tách từ tổng giá bán sản phẩm hiển thị trên gian hàng. Khi tắt, thuế sẽ được tính cộng thêm vào tổng đơn khi thanh toán."
-    - _State_: Toggle Switch chuẩn `role="switch"`.
-  - **Switch 2**: `charge_tax_on_shipping` ("Áp dụng thuế trên cước phí vận chuyển"):
-    - _Mô tả_: "Tính thuế suất mặc định của khu vực nhận hàng lên toàn bộ cước vận chuyển."
-    - _State_: Toggle Switch chuẩn `role="switch"`.
-- **Card 2: Bảng thuế suất vùng lãnh thổ (`tax_rates`)** - Chuẩn dòng 40px (`h-10 py-0`):
-  - Header: Tiêu đề "Thuế suất theo vùng lãnh thổ" + Action `+ Thêm thuế suất` (`+ Add Tax Rate`) -> Thêm dòng mới hoặc mở Dialog.
+- **Bố cục**: Bảng quản lý thuế suất vùng lãnh thổ (`tax_rates`) chuẩn dòng 40px (`h-10 py-0`), với cơ chế gộp thuế trực tiếp theo từng sắc thuế (Single source of truth: `tax_rates.is_inclusive`, không dùng switch cấu hình ảo cấp cửa hàng; `is_compound` lưu default `false` ở DB, không đưa lên UI).
+- **Header Section**:
+  - Title: "Thuế suất theo vùng lãnh thổ" (`Regional Tax Rates`).
+  - Subtitle: "Quản lý thuế suất GTGT/VAT và thuế tiêu thụ đặc biệt theo quốc gia và vùng lãnh thổ. Hỗ trợ thuế gộp (inclusive) hoặc thuế tính thêm (exclusive)."
+  - Primary Action: `+ Thêm thuế suất` (`+ Add Tax Rate`) -> Thêm dòng mới hoặc mở Dialog.
+- **Bảng thuế suất vùng lãnh thổ (`tax_rates`)** - Chuẩn dòng 40px (`h-10 py-0`):
   - Cột bảng:
-    - **Col 1 (Tên sắc thuế - Tax Name)**: `text-sm font-medium text-foreground` (e.g. "VAT Tiêu chuẩn (10%)", "VAT Ưu đãi phục hồi (8%)", "Thuế tiêu thụ đặc biệt").
+    - **Col 1 (Tên sắc thuế - Tax Name)**: `text-sm font-medium text-foreground` (e.g. "VAT Tiêu chuẩn (10%)", "VAT Ưu đãi công nghệ (8%)", "Thuế tiêu thụ đặc biệt").
     - **Col 2 (Vùng lãnh thổ áp dụng - Country / Region)**:
-      - `text-xs font-semibold text-foreground` (e.g. "Việt Nam (VN) - Toàn quốc" hoặc tỉnh thành cụ thể như "Hà Nội", "TP. Hồ Chí Minh").
+      - `text-xs font-semibold text-foreground` (e.g. "Việt Nam (VN) - Toàn quốc" hoặc tỉnh thành cụ thể như "Hà Nội", "TP. Hồ Chí Minh" từ `province`).
     - **Col 3 (Thuế suất - Tax Rate %)**:
-      - Căn phải: `font-mono text-xs font-bold text-foreground text-right pr-4` (e.g. `10.00%`, `8.00%`, `5.00%`). Lưu trữ dưới dạng thập phân `numeric(5,4)` (e.g. `0.1000` = 10%).
-    - **Col 4 (Tính chất thuế - Tax Properties)**:
-      - Badge phân loại:
-        - `Standard`: `border-border bg-surface-raised text-fg-secondary text-xs` ("Thuế đơn").
-        - `Compound`: `border-warning/40 bg-warning-soft text-warning text-xs font-semibold` ("Thuế luỹ kế / Thuế kép").
+      - Căn phải: `font-mono text-xs font-bold text-foreground text-right pr-4` (e.g. `10.00%`, `8.00%`, `5.00%`). Lưu trữ dưới dạng phân số thập phân `numeric(5,4)` (e.g. `0.1000` = 10%). Ô nhập giới hạn tối đa 2 chữ số thập phân (`8.33%` -> `0.0833`), chặn nhập quá 2 số lẻ.
+    - **Col 4 (Cơ chế tính thuế - Inclusivity Badge)**:
+      - Badge phân loại semantic theo `is_inclusive`:
+        - `is_inclusive = true`: `border-accent/40 bg-accent-soft text-accent text-xs font-medium` ("Gồm thuế / Inclusive" - thuế đã nằm trong giá bán, tính theo công thức `tax = price - price / (1 + rate)`).
+        - `is_inclusive = false`: `border-border bg-surface-raised text-fg-secondary text-xs` ("Cộng thêm / Exclusive" - thuế cộng thêm vào tổng đơn, tính theo công thức `tax = price * rate`).
     - **Col 5 (Thao tác - Actions)**:
       - Nút `Sửa` (Inline Edit) và Nút `Xoá` (AlertDialog 2 bước).
 - **Cơ chế Inline Edit Tax Rate**:
   - Dòng thuế suất chuyển thành các ô nhập liệu tại chỗ:
     - Input `name`: `h-8 text-xs`.
-    - Select `country` & `province`: Chọn quốc gia và tỉnh thành.
-    - Input `rate`: `h-8 text-xs font-mono text-right` (Nhập số phần trăm, e.g. `10` -> lưu `0.1000`).
-    - Checkbox `is_compound`: "Tính thuế luỹ kế (Compound)".
+    - Select `country` & `province`: Chọn quốc gia (`VN`) và tỉnh thành (hoặc "Toàn quốc").
+    - Input `rate`: `h-8 text-xs font-mono text-right` (Nhập số phần trăm, e.g. `10` -> lưu `0.1000`, tối đa 2 chữ số thập phân).
+    - Checkbox `is_inclusive`: "Đã bao gồm trong giá bán niêm yết (VAT inclusive)".
     - Action: `✓ Lưu` & `✕ Huỷ`.
 - **Trạng thái lỗi từng trường (Field Error Validation States)**:
   - `name`:
@@ -948,7 +944,7 @@ The sidebar operates on a 240px fixed width desktop shell (`lg:w-60`), collapsib
       - Khi tắt: Endpoint trỏ về cổng thanh toán chính thức của VNPay.
     - **IPN Webhook URL Clipboard Box**:
       - Ô hiển thị URL cố định dạng `font-mono text-xs bg-muted border p-2.5 rounded-md flex items-center justify-between`:
-        `https://<domain>/api/vnpay/ipn` kèm Nút `[ Sao chép ]` (Copy to clipboard với Toast feedback).
+        `https://<domain>/api/payments/vnpay/ipn` kèm Nút `[ Sao chép ]` (Copy to clipboard với Toast feedback).
       - Hướng dẫn kỹ thuật: "Cung cấp URL này cho kỹ thuật viên VNPay để nhận tín hiệu IPN tự động cập nhật trạng thái đơn hàng khi giao dịch thành công."
   - Lỗi field:
     - `vnp_TmnCode`:
