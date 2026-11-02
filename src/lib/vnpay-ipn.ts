@@ -56,7 +56,7 @@ export const buildVnpaySignature = (
 
 /**
  * Verifies VNPay IPN signature using timingSafeEqual to prevent timing side-channel attacks.
- * Verifies both verbatim raw query representation and decoded string representation.
+ * Verifies strictly on verbatim raw query representation without normalization.
  */
 export const verifyVnpayIpnChecksum = (
   params: Record<string, string>,
@@ -67,43 +67,15 @@ export const verifyVnpayIpnChecksum = (
     return false;
   }
 
-  // 1. Direct signature verification
   const calculatedHash = buildVnpaySignature(params, secret);
   const expectedBuf = Buffer.from(calculatedHash.toLowerCase(), "utf-8");
   const actualBuf = Buffer.from(secureHash.toLowerCase(), "utf-8");
 
-  if (
-    expectedBuf.length === actualBuf.length &&
-    timingSafeEqual(expectedBuf, actualBuf)
-  ) {
-    return true;
+  if (expectedBuf.length !== actualBuf.length) {
+    return false;
   }
 
-  // 2. Fallback check with decoded values (in case input was query-encoded)
-  const decoded: Record<string, string> = {};
-  let differs = false;
-  for (const [k, v] of Object.entries(params)) {
-    try {
-      const dec = decodeURIComponent(v.replace(/\+/g, " "));
-      decoded[k] = dec;
-      if (dec !== v) differs = true;
-    } catch {
-      decoded[k] = v;
-    }
-  }
-
-  if (differs) {
-    const decodedHash = buildVnpaySignature(decoded, secret);
-    const decodedBuf = Buffer.from(decodedHash.toLowerCase(), "utf-8");
-    if (
-      decodedBuf.length === actualBuf.length &&
-      timingSafeEqual(decodedBuf, actualBuf)
-    ) {
-      return true;
-    }
-  }
-
-  return false;
+  return timingSafeEqual(expectedBuf, actualBuf);
 };
 
 export interface ProcessVnpayIpnOptions {
@@ -142,25 +114,36 @@ export const processVnpayIpn = async (
     }
 
     const rawTxnRef = rawParams.vnp_TxnRef as string | undefined;
-    const txnRef = rawTxnRef ? rawTxnRef.trim() : "";
-    if (!txnRef) {
+    if (!rawTxnRef || !rawTxnRef.trim()) {
       return { RspCode: "01", Message: "Order not found" };
     }
 
-    // 2. Verify TMN code if configured
+    let decodedTxnRef: string;
+    try {
+      decodedTxnRef = decodeURIComponent(rawTxnRef.trim());
+    } catch {
+      return { RspCode: "01", Message: "Order not found" };
+    }
+
+    if (!decodedTxnRef) {
+      return { RspCode: "01", Message: "Order not found" };
+    }
+
+    // 2. Verify TMN code: if unconfigured -> 99; if request missing/mismatch -> 04
     const configuredTmnCode = (
       options?.tmnCode ??
       serverEnv.VNPAY_TMN_CODE ??
       process.env.VNPAY_TMN_CODE
     )?.trim();
 
+    if (!configuredTmnCode) {
+      console.warn("[vnpay-ipn] VNPAY_TMN_CODE is not configured");
+      return { RspCode: "99", Message: "Merchant configuration error" };
+    }
+
     const rawTmnCode = rawParams.vnp_TmnCode as string | undefined;
     const requestTmnCode = rawTmnCode ? rawTmnCode.trim() : "";
-    if (
-      configuredTmnCode &&
-      requestTmnCode &&
-      requestTmnCode !== configuredTmnCode
-    ) {
+    if (!requestTmnCode || requestTmnCode !== configuredTmnCode) {
       return { RspCode: "04", Message: "Invalid amount" };
     }
 
@@ -170,20 +153,20 @@ export const processVnpayIpn = async (
     return await database.transaction(async (tx) => {
       const isUuid =
         /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{4}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(
-          txnRef,
+          decodedTxnRef,
         );
 
       const conditions = [
-        eq(orders.orderNumber, txnRef),
-        eq(orders.orderNumber, `#${txnRef}`),
+        eq(orders.orderNumber, decodedTxnRef),
+        eq(orders.orderNumber, `#${decodedTxnRef}`),
       ];
 
-      if (txnRef.startsWith("#")) {
-        conditions.push(eq(orders.orderNumber, txnRef.slice(1)));
+      if (decodedTxnRef.startsWith("#")) {
+        conditions.push(eq(orders.orderNumber, decodedTxnRef.slice(1)));
       }
 
       if (isUuid) {
-        conditions.push(eq(orders.id, txnRef));
+        conditions.push(eq(orders.id, decodedTxnRef));
       }
 
       const orderRows = await tx
@@ -249,13 +232,6 @@ export const handleVnpayIpn = async (
   try {
     const url = new URL(request.url);
     const rawParams = parseRawQuery(url.search);
-
-    // Merge decoded params if missing from raw
-    url.searchParams.forEach((val, key) => {
-      if (!(key in rawParams)) {
-        rawParams[key] = val;
-      }
-    });
 
     const result = await processVnpayIpn(rawParams, options);
 

@@ -385,7 +385,7 @@ describe("VNPay IPN Verification & Settlement (TASK-8.2)", () => {
 
       const params = createSampleParams();
       const queryString = Object.entries(params)
-        .map(([k, v]) => `${k}=${encodeURIComponent(v)}`)
+        .map(([k, v]) => `${k}=${v}`)
         .join("&");
 
       const req = new Request(
@@ -406,6 +406,101 @@ describe("VNPay IPN Verification & Settlement (TASK-8.2)", () => {
 
       const body = await response.json();
       expect(body).toEqual({ RspCode: "00", Message: "Confirm Success" });
+    });
+
+    it("12. C12: vnp_TxnRef encoded as '%23QC118-C12' resolves order with '#QC118-C12' and transitions to paid", async () => {
+      const { mockDb, getCurrentOrder } = setupMockTx({
+        id: testOrderId,
+        orderNumber: "#QC118-C12",
+        financialStatus: "pending",
+        totalPrice: "845000.00",
+      });
+
+      // Raw param contains %23QC118-C12, signature is computed on the raw parameter
+      const params = createSampleParams({ vnp_TxnRef: "%23QC118-C12" });
+      const res = await processVnpayIpn(params, {
+        dbClient: mockDb,
+        secret: secretKey,
+        tmnCode,
+      });
+
+      expect(res.RspCode).toBe("00");
+      expect(res.Message).toBe("Confirm Success");
+      expect(getCurrentOrder().financialStatus).toBe("paid");
+    });
+
+    it("13. C11: Fallback removed: signature calculated on decoded params when raw query was sent must return RspCode: '97'", async () => {
+      const { mockDb, getCurrentOrder } = setupMockTx({
+        id: testOrderId,
+        orderNumber: testOrderNumber,
+        financialStatus: "pending",
+        totalPrice: "845000.00",
+      });
+
+      // Raw params has %23QC118-C12
+      const rawParams: Record<string, string> = {
+        vnp_Amount: "84500000",
+        vnp_ResponseCode: "00",
+        vnp_TmnCode: tmnCode,
+        vnp_TxnRef: "%23QC118-C12",
+      };
+
+      // Attacker or decoded client computes hash on decoded "#QC118-C12" instead of raw "%23QC118-C12"
+      const decodedParams = { ...rawParams, vnp_TxnRef: "#QC118-C12" };
+      rawParams.vnp_SecureHash = buildVnpaySignature(decodedParams, secretKey);
+
+      const res = await processVnpayIpn(rawParams, {
+        dbClient: mockDb,
+        secret: secretKey,
+        tmnCode,
+      });
+
+      expect(res.RspCode).toBe("97");
+      expect(res.Message).toBe("Invalid Checksum");
+      expect(getCurrentOrder().financialStatus).toBe("pending");
+    });
+
+    it("14. X1: Missing vnp_TmnCode when configured returns RspCode: '04'; unconfigured VNPAY_TMN_CODE returns RspCode: '99'", async () => {
+      const { mockDb: db1 } = setupMockTx({
+        id: testOrderId,
+        orderNumber: testOrderNumber,
+        financialStatus: "pending",
+        totalPrice: "845000.00",
+      });
+
+      // 14a. Request completely lacks vnp_TmnCode when server has configured tmnCode -> returns 04
+      const paramsWithoutTmn = createSampleParams();
+      delete (paramsWithoutTmn as any).vnp_TmnCode;
+      paramsWithoutTmn.vnp_SecureHash = buildVnpaySignature(
+        paramsWithoutTmn,
+        secretKey,
+      );
+
+      const res1 = await processVnpayIpn(paramsWithoutTmn, {
+        dbClient: db1,
+        secret: secretKey,
+        tmnCode,
+      });
+      expect(res1.RspCode).toBe("04");
+      expect(res1.Message).toBe("Invalid amount");
+
+      // 14b. Server has no VNPAY_TMN_CODE configured -> returns 99 without mutating order
+      const { mockDb: db2, getCurrentOrder: getOrder2 } = setupMockTx({
+        id: testOrderId,
+        orderNumber: testOrderNumber,
+        financialStatus: "pending",
+        totalPrice: "845000.00",
+      });
+
+      const validParams = createSampleParams();
+      const res2 = await processVnpayIpn(validParams, {
+        dbClient: db2,
+        secret: secretKey,
+        tmnCode: "", // Server unconfigured
+      });
+      expect(res2.RspCode).toBe("99");
+      expect(res2.Message).toBe("Merchant configuration error");
+      expect(getOrder2().financialStatus).toBe("pending");
     });
   });
 });
