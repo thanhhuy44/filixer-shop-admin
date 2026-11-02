@@ -87,7 +87,7 @@ export const sanitizeSettingsJson = (
     }
 
     // 2. Secret value inspection: check scalar or nested object representations
-    const serialized = String(JSON.stringify(value));
+    const serialized = (JSON.stringify(value) as string | undefined) ?? "";
     if (serverSecret && serialized.includes(serverSecret)) {
       console.warn(
         `[payments] Security warning: Key "${key}" contained active VNPAY_HASH_SECRET. Stripped from persistence.`,
