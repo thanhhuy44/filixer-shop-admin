@@ -23,7 +23,7 @@
     "db:push": "drizzle-kit push",
     "db:pull": "drizzle-kit pull",
     "db:studio": "drizzle-kit studio",
-    "db:seed": "tsx src/db/seed.ts",
+    "db:seed": "bun src/db/seed-cli.ts",
     "verify": "bun run check && bun run lint && bun run build && bun run test",
     "test:db": "node -e \"if (!process.env.QC_TEST_DATABASE_URL) { console.error('❌ QC_TEST_DATABASE_URL is required for test:db'); process.exit(1); }\" && vitest run conflict-mapping address-once inventory-concurrency db.test",
     "ui:gate": "bun run test src/features/",

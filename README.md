@@ -9,6 +9,20 @@ bun install
 bun dev
 ```
 
+## First-Time Setup & Database Bootstrap
+
+To initialize a new database and bootstrap the initial owner account without manual SQL commands:
+
+```bash
+# 1. Apply database migrations
+bun run db:migrate
+
+# 2. Seed initial store, warehouse location, and owner account (idempotent)
+OWNER_EMAIL="ban@example.com" OWNER_PASSWORD="MatKhau-2026!" bun run db:seed
+```
+
+Then start the server (default `PORT=4333`) and sign in at `/sign-in` with the seeded credentials.
+
 # Building For Production
 
 To build this application for production:
