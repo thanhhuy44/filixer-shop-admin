@@ -92,7 +92,8 @@ describe("Order Schemas Validation (TASK-7.2 PR A)", () => {
       ],
     });
     expect(valid.currency).toBe("VND");
-    expect(valid.shippingFee).toBe(0);
+    expect((valid as Record<string, unknown>).shippingFee).toBeUndefined();
+    expect((valid as Record<string, unknown>).taxFee).toBeUndefined();
   });
 
   it("validates MarkOrderPaidInputSchema requiring uuid", () => {

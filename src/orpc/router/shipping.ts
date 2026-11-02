@@ -34,7 +34,7 @@ export const matchShippingRates = (
   rates: RateEvaluationItem[],
   params: {
     subtotal: number;
-    weightKg: number;
+    weightKg?: number;
     hasMissingWeight?: boolean;
   },
 ): {
@@ -61,7 +61,7 @@ export const matchShippingRates = (
     }
 
     // type === "weight_based"
-    if (hasMissingWeight) {
+    if (hasMissingWeight || weightKg === undefined) {
       missingWeightEncountered = true;
       continue;
     }
@@ -73,6 +73,28 @@ export const matchShippingRates = (
   }
 
   return { matchingRates, missingWeightEncountered };
+};
+
+/**
+ * Deterministic rate tie-breaker according to architecture specification:
+ * 1. price ASC (lowest cost wins)
+ * 2. min_value DESC (more specific threshold wins)
+ * 3. created_at ASC (older configuration wins over newer)
+ * 4. id ASC (lexicographical stable tie-break)
+ */
+export const sortShippingRates = (
+  rates: RateEvaluationItem[],
+): RateEvaluationItem[] => {
+  return [...rates].sort((a, b) => {
+    if (a.price !== b.price) return a.price - b.price;
+    const aMin = a.minValue ?? 0;
+    const bMin = b.minValue ?? 0;
+    if (aMin !== bMin) return bMin - aMin; // DESC
+    const aTime = a.createdAt?.getTime() ?? 0;
+    const bTime = b.createdAt?.getTime() ?? 0;
+    if (aTime !== bTime) return aTime - bTime; // ASC
+    return a.id.localeCompare(b.id); // ASC
+  });
 };
 
 export const listShippingZones = requireModule("settings")
@@ -431,33 +453,17 @@ export const calculateShippingFee = requireModule("settings")
       }
     }
 
-    const matchingRates: RateEvaluationItem[] = [];
-    let hasWeightBased = false;
-
-    for (const rate of candidates) {
-      if (rate.type === "flat") {
-        matchingRates.push(rate);
-      } else if (rate.type === "price_based") {
-        const min = rate.minValue ?? 0;
-        const max = rate.maxValue ?? Infinity;
-        if (input.subtotal >= min && input.subtotal <= max) {
-          matchingRates.push(rate);
-        }
-      } else {
-        // type === "weight_based"
-        hasWeightBased = true;
-        if (input.weightKg !== undefined) {
-          const min = rate.minValue ?? 0;
-          const max = rate.maxValue ?? Infinity;
-          if (input.weightKg >= min && input.weightKg <= max) {
-            matchingRates.push(rate);
-          }
-        }
-      }
-    }
+    const { matchingRates, missingWeightEncountered } = matchShippingRates(
+      candidates,
+      {
+        subtotal: input.subtotal,
+        weightKg: input.weightKg,
+        hasMissingWeight: input.weightKg === undefined,
+      },
+    );
 
     if (matchingRates.length === 0) {
-      if (hasWeightBased && input.weightKg === undefined) {
+      if (missingWeightEncountered && input.weightKg === undefined) {
         throw new ORPCError("UNPROCESSABLE_CONTENT", {
           status: 422,
           message: "Cart items contain variant with unspecified weight",
@@ -471,24 +477,13 @@ export const calculateShippingFee = requireModule("settings")
       });
     }
 
-    // Sort order: price ASC, min_value DESC, created_at ASC, id ASC
-    matchingRates.sort((a, b) => {
-      if (a.price !== b.price) return a.price - b.price;
-      const aMin = a.minValue ?? 0;
-      const bMin = b.minValue ?? 0;
-      if (aMin !== bMin) return bMin - aMin; // DESC
-      const aTime = a.createdAt?.getTime() ?? 0;
-      const bTime = b.createdAt?.getTime() ?? 0;
-      if (aTime !== bTime) return aTime - bTime; // ASC
-      return a.id.localeCompare(b.id); // ASC
-    });
-
-    const chosenRate = matchingRates[0];
+    const sortedRates = sortShippingRates(matchingRates);
+    const chosenRate = sortedRates[0];
 
     return {
       rateId: chosenRate.id,
       fee: chosenRate.price,
-      rates: matchingRates.map((r) => ({
+      rates: sortedRates.map((r) => ({
         id: r.id,
         name: r.name,
         type: r.type,

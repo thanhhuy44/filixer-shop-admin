@@ -182,8 +182,6 @@ export const CreateOrderInputSchema = z.object({
   items: z
     .array(CreateOrderItemInputSchema)
     .min(1, "Order must contain at least one item"),
-  shippingFee: z.number().min(0).default(0),
-  taxFee: z.number().min(0).default(0),
 });
 export type CreateOrderInput = z.infer<typeof CreateOrderInputSchema>;
 
