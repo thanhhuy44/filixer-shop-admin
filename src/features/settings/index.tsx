@@ -1,6 +1,8 @@
 import { useState } from "react";
 import type { ReactNode } from "react";
 
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+
 import { DestructiveConfirm } from "@/components/destructive-confirm";
 import { Button } from "@/components/ui/button";
 import {
@@ -11,30 +13,57 @@ import {
 } from "@/components/ui/empty";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useLocale } from "@/i18n/context";
+import { orpc } from "@/orpc/client";
+import type { PaymentProvider } from "@/orpc/schema/payment";
 
 import { InviteDialog } from "./components/invite-dialog";
+import { PaymentProviders } from "./components/payment-providers";
+import { ShippingZones } from "./components/shipping-zones";
 import { StaffTable } from "./components/staff-table";
+import { TaxRules } from "./components/tax-rules";
 import { useSettings } from "./context";
-import type { StaffMember } from "./model";
-import type { InviteValues } from "./schema";
+import { ratePayloadOf, settingsErrorKey, taxPayloadOf } from "./model";
+import type { RateDraft, StaffMember, TaxDraft } from "./model";
+import {
+  paymentMethodsQueryKey,
+  paymentMethodsQueryOptions,
+  shippingRatesQueryKey,
+  shippingRatesQueryOptions,
+  shippingZonesQueryKey,
+  shippingZonesQueryOptions,
+  taxRatesQueryKey,
+  taxRatesQueryOptions,
+} from "./query";
+import { SETTINGS_TAB_KEYS, SETTINGS_TABS } from "./schema";
+import type { InviteValues, SettingsSearch } from "./schema";
 
 /**
- * Store settings — spec §3.2. Horizontal sub-tabs; the Staff tab is the only one
- * with real content today (store/locations/shipping/payments forms belong to the
- * modules that own those contracts, so each shows an honest placeholder instead
- * of fake fields).
+ * Store settings — spec §3.2 and §4.17. Horizontal sub-tabs, URL-driven
+ * (`?tab=`), so a link to the tax table is a link to the tax table.
+ *
+ * `general` and `locations` stay honest placeholders: they belong to modules
+ * that own their contracts. `shipping`, `tax` and `payments` are real, and they
+ * are filtered **out** of the placeholder loop — leaving them in would render two
+ * `TabsContent` blocks with the same value and Base UI would paint both.
  */
 
-const SETTINGS_TABS = [
-  ["general", "settings.tab_general"],
-  ["locations", "settings.tab_locations"],
-  ["shipping", "settings.tab_shipping"],
-  ["payments", "settings.tab_payments"],
-  ["staff", "settings.tab_staff"],
-] as const;
+interface PendingDelete {
+  readonly kind: "rate" | "tax";
+  readonly id: string;
+}
 
-export const SettingsPage = (): ReactNode => {
-  const { t } = useLocale();
+export interface SettingsPageProps {
+  readonly search: SettingsSearch;
+  /** The route owns navigation; the feature stays a view. */
+  readonly onTabChange: (tab: SettingsSearch["tab"]) => void;
+}
+
+export const SettingsPage = ({
+  search,
+  onTabChange,
+}: SettingsPageProps): ReactNode => {
+  const { t, locale } = useLocale();
+  const queryClient = useQueryClient();
   const {
     members,
     sortKey,
@@ -49,37 +78,188 @@ export const SettingsPage = (): ReactNode => {
   const [pendingRemoval, setPendingRemoval] = useState<StaffMember | null>(
     null,
   );
+  const [pendingDelete, setPendingDelete] = useState<PendingDelete | null>(
+    null,
+  );
+
+  const zones = useQuery(shippingZonesQueryOptions());
+  const rates = useQuery(shippingRatesQueryOptions());
+  const taxRates = useQuery(taxRatesQueryOptions());
+  const methods = useQuery(paymentMethodsQueryOptions());
+
+  const invalidateRates = (): void => {
+    void queryClient.invalidateQueries({ queryKey: shippingRatesQueryKey() });
+    void queryClient.invalidateQueries({ queryKey: shippingZonesQueryKey() });
+  };
+
+  const invalidateTax = (): void => {
+    void queryClient.invalidateQueries({ queryKey: taxRatesQueryKey() });
+  };
+
+  const createZone = useMutation({
+    ...orpc.shipping.createZone.mutationOptions(),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: shippingZonesQueryKey() });
+    },
+  });
+
+  const createRate = useMutation({
+    ...orpc.shipping.createRate.mutationOptions(),
+    onSuccess: invalidateRates,
+  });
+
+  const updateRate = useMutation({
+    ...orpc.shipping.updateRate.mutationOptions(),
+    onSuccess: invalidateRates,
+  });
+
+  const deleteRate = useMutation({
+    ...orpc.shipping.deleteRate.mutationOptions(),
+    onSuccess: invalidateRates,
+  });
+
+  const createTax = useMutation({
+    ...orpc.tax.createRate.mutationOptions(),
+    onSuccess: invalidateTax,
+  });
+
+  const updateTax = useMutation({
+    ...orpc.tax.updateRate.mutationOptions(),
+    onSuccess: invalidateTax,
+  });
+
+  const deleteTax = useMutation({
+    ...orpc.tax.deleteRate.mutationOptions(),
+    onSuccess: invalidateTax,
+  });
+
+  const updateMethod = useMutation({
+    ...orpc.payments.updateMethod.mutationOptions(),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({
+        queryKey: paymentMethodsQueryKey(),
+      });
+    },
+  });
 
   const confirmRemoval = (): void => {
     if (pendingRemoval) remove(pendingRemoval);
     setPendingRemoval(null);
   };
 
+  const confirmDelete = (): void => {
+    if (!pendingDelete) return;
+
+    if (pendingDelete.kind === "rate") {
+      deleteRate.mutate({ id: pendingDelete.id });
+    } else {
+      deleteTax.mutate({ id: pendingDelete.id });
+    }
+
+    setPendingDelete(null);
+  };
+
+  const rateError = createRate.error ?? updateRate.error ?? deleteRate.error;
+  const taxError = createTax.error ?? updateTax.error ?? deleteTax.error;
+  const zoneError = createZone.error ?? rateError;
+  const savingRates =
+    createZone.isPending ||
+    createRate.isPending ||
+    updateRate.isPending ||
+    deleteRate.isPending;
+
   return (
     <section className="flex flex-col gap-4" data-testid="settings-page">
-      <Tabs defaultValue="staff">
+      <Tabs
+        value={search.tab}
+        onValueChange={(value) => onTabChange(value as SettingsSearch["tab"])}
+      >
         <TabsList>
-          {SETTINGS_TABS.map(([value, labelKey]) => (
+          {SETTINGS_TABS.map((value) => (
             <TabsTrigger key={value} value={value}>
-              {t(labelKey)}
+              {t(SETTINGS_TAB_KEYS[value])}
             </TabsTrigger>
           ))}
         </TabsList>
 
-        {SETTINGS_TABS.filter(([value]) => value !== "staff").map(
-          ([value, labelKey]) => (
-            <TabsContent key={value} value={value}>
-              <Empty>
-                <EmptyHeader>
-                  <EmptyTitle>{t(labelKey)}</EmptyTitle>
-                  <EmptyDescription>
-                    {t(`settings.tab_pending.${value}`)}
-                  </EmptyDescription>
-                </EmptyHeader>
-              </Empty>
-            </TabsContent>
-          ),
-        )}
+        {SETTINGS_TABS.filter(
+          (value) => value === "general" || value === "locations",
+        ).map((value) => (
+          <TabsContent key={value} value={value}>
+            <Empty>
+              <EmptyHeader>
+                <EmptyTitle>{t(SETTINGS_TAB_KEYS[value])}</EmptyTitle>
+                <EmptyDescription>
+                  {t(`settings.tab_pending.${value}`)}
+                </EmptyDescription>
+              </EmptyHeader>
+            </Empty>
+          </TabsContent>
+        ))}
+
+        <TabsContent value="shipping">
+          <ShippingZones
+            zones={zones.data ?? []}
+            rates={rates.data ?? []}
+            locale={locale}
+            t={t}
+            saving={savingRates}
+            error={zoneError ? t(settingsErrorKey(zoneError)) : null}
+            onCreateZone={(input) =>
+              createZone.mutate({
+                name: input.name,
+                countries: [...input.countries],
+              })
+            }
+            onSaveRate={(zoneId, rateId, draft: RateDraft) => {
+              const payload = ratePayloadOf(draft);
+
+              if (rateId === null) {
+                createRate.mutate({ zoneId, ...payload });
+              } else {
+                updateRate.mutate({ id: rateId, ...payload });
+              }
+            }}
+            onDeleteRate={(id) => setPendingDelete({ kind: "rate", id })}
+          />
+        </TabsContent>
+
+        <TabsContent value="tax">
+          <TaxRules
+            rates={taxRates.data ?? []}
+            t={t}
+            saving={
+              createTax.isPending || updateTax.isPending || deleteTax.isPending
+            }
+            error={taxError ? t(settingsErrorKey(taxError)) : null}
+            onSave={(taxId, draft: TaxDraft) => {
+              const payload = taxPayloadOf(draft);
+
+              if (taxId === null) {
+                createTax.mutate(payload);
+              } else {
+                updateTax.mutate({ id: taxId, ...payload });
+              }
+            }}
+            onDelete={(id) => setPendingDelete({ kind: "tax", id })}
+          />
+        </TabsContent>
+
+        <TabsContent value="payments">
+          <PaymentProviders
+            methods={methods.data ?? []}
+            t={t}
+            saving={updateMethod.isPending}
+            error={
+              updateMethod.error
+                ? t(settingsErrorKey(updateMethod.error))
+                : null
+            }
+            onUpdate={(provider: PaymentProvider, patch) =>
+              updateMethod.mutate({ provider, ...patch })
+            }
+          />
+        </TabsContent>
 
         <TabsContent value="staff" className="flex flex-col gap-3">
           <div className="flex items-center justify-between">
@@ -120,6 +300,22 @@ export const SettingsPage = (): ReactNode => {
         confirmLabel={t("settings.remove_member")}
         t={t}
         onConfirm={confirmRemoval}
+      />
+
+      <DestructiveConfirm
+        open={pendingDelete !== null}
+        onOpenChange={(next) => {
+          if (!next) setPendingDelete(null);
+        }}
+        title={t("settings.delete_title")}
+        body={
+          pendingDelete?.kind === "tax"
+            ? t("settings.delete_body_tax")
+            : t("settings.delete_body_rate")
+        }
+        confirmLabel={t("settings.delete_confirm")}
+        t={t}
+        onConfirm={confirmDelete}
       />
     </section>
   );
