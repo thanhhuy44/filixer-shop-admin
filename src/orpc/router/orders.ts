@@ -25,9 +25,17 @@ import {
   orders,
   products,
   productVariants,
+  shippingRates,
+  taxRates,
 } from "@/db/schema.ts";
 import { handleOrderDbError } from "@/orpc/db-error.ts";
 import { requireModule, requireOrderManage } from "@/orpc/procedure.ts";
+import {
+  matchShippingRates,
+  sortShippingRates,
+} from "@/orpc/router/shipping.ts";
+import type { RateEvaluationItem } from "@/orpc/router/shipping.ts";
+import { computeTaxBreakdown } from "@/orpc/router/tax.ts";
 import {
   ArchiveOrderInputSchema,
   ArchiveOrderOutputSchema,
@@ -322,22 +330,21 @@ export const createOrder = requireOrderManage
         const customerPhone = input.customerPhone?.trim() || cust.phone || null;
         const customerEmail = input.customerEmail?.trim() || cust.email || null;
 
-        // 3. Resolve shipping address
+        // 3. Resolve shipping address, destinationCountry, and destinationProvince
         let shippingAddress = input.shippingAddress?.trim();
-        if (!shippingAddress) {
-          const defaultAddresses = await tx
-            .select()
-            .from(customerAddresses)
-            .where(
-              and(
-                eq(customerAddresses.customerId, cust.id),
-                eq(customerAddresses.isDefault, true),
-              ),
-            )
-            .limit(1);
+        let destinationCountry = "VN";
+        let destinationProvince: string | null = null;
 
-          if (defaultAddresses.length > 0) {
-            const defaultAddr = defaultAddresses[0];
+        const customerAddrRows = await tx
+          .select()
+          .from(customerAddresses)
+          .where(eq(customerAddresses.customerId, cust.id))
+          .orderBy(desc(customerAddresses.isDefault))
+          .limit(1);
+
+        if (customerAddrRows.length > 0) {
+          const defaultAddr = customerAddrRows[0];
+          if (!shippingAddress) {
             shippingAddress = [
               defaultAddr.addressLine1,
               defaultAddr.addressLine2,
@@ -347,6 +354,24 @@ export const createOrder = requireOrderManage
             ]
               .filter(Boolean)
               .join(", ");
+          }
+          if (defaultAddr.country) {
+            destinationCountry = defaultAddr.country;
+          }
+          if (defaultAddr.province) {
+            destinationProvince = defaultAddr.province;
+          }
+        }
+
+        if (shippingAddress) {
+          const parts = shippingAddress.split(",").map((p) => p.trim());
+          const lastPart = parts[parts.length - 1];
+          if (
+            lastPart &&
+            lastPart.length === 2 &&
+            /^[a-zA-Z]{2}$/.test(lastPart)
+          ) {
+            destinationCountry = lastPart.toUpperCase();
           }
         }
 
@@ -364,6 +389,7 @@ export const createOrder = requireOrderManage
             id: productVariants.id,
             sku: productVariants.sku,
             price: productVariants.price,
+            weight: productVariants.weight,
             variantTitle: productVariants.title,
             productTitle: products.title,
             productStatus: products.status,
@@ -384,11 +410,21 @@ export const createOrder = requireOrderManage
 
         // 5. Calculate financials strictly from catalog variant price (no client price override)
         let subtotal = 0;
+        let totalWeightKg = 0;
+
+        const hasMissingWeight = input.items.some(
+          (item) => variantMap.get(item.variantId)?.weight === null,
+        );
+
         const itemInserts = input.items.map((item) => {
           const v = variantMap.get(item.variantId)!;
           const unitPrice = Math.round(parseFloat(v.price) * 100) / 100;
           const lineTotal = Math.round(unitPrice * item.quantity * 100) / 100;
           subtotal = Math.round((subtotal + lineTotal) * 100) / 100;
+
+          if (v.weight !== null) {
+            totalWeightKg += Number(v.weight) * item.quantity;
+          }
 
           return {
             variantId: v.id,
@@ -402,13 +438,115 @@ export const createOrder = requireOrderManage
           };
         });
 
+        const finalWeightKg = hasMissingWeight ? undefined : totalWeightKg;
         const totalDiscounts = 0;
-        const totalTax = Math.round(input.taxFee * 100) / 100;
-        const totalShipping = Math.round(input.shippingFee * 100) / 100;
+
+        // 6. Automatic server-side Shipping Fee Calculation via Shipping Zones & Rates
+        const countryCode = destinationCountry.toUpperCase();
+        const allZones = await tx.query.shippingZones.findMany({
+          with: {
+            rates: {
+              orderBy: [
+                asc(shippingRates.price),
+                desc(shippingRates.minValue),
+                asc(shippingRates.createdAt),
+                asc(shippingRates.id),
+              ],
+            },
+          },
+        });
+
+        const matchingZones = allZones.filter((zone) =>
+          zone.countries.map((c) => c.toUpperCase()).includes(countryCode),
+        );
+
+        if (matchingZones.length === 0) {
+          throw new ORPCError("UNPROCESSABLE_CONTENT", {
+            status: 422,
+            message: "No shipping rates found for destination country",
+            data: { field: "shipping", reason: "no_rate" },
+          });
+        }
+
+        const candidates: RateEvaluationItem[] = [];
+        for (const zone of matchingZones) {
+          for (const rate of zone.rates) {
+            candidates.push({
+              id: rate.id,
+              name: rate.name,
+              type: rate.type,
+              price: Number(rate.price),
+              minValue: rate.minValue != null ? Number(rate.minValue) : null,
+              maxValue: rate.maxValue != null ? Number(rate.maxValue) : null,
+              createdAt: rate.createdAt,
+            });
+          }
+        }
+
+        const { matchingRates, missingWeightEncountered } = matchShippingRates(
+          candidates,
+          {
+            subtotal,
+            weightKg: finalWeightKg,
+            hasMissingWeight,
+          },
+        );
+
+        if (matchingRates.length === 0) {
+          if (missingWeightEncountered && hasMissingWeight) {
+            throw new ORPCError("UNPROCESSABLE_CONTENT", {
+              status: 422,
+              message: "Cart items contain variant with unspecified weight",
+              data: { field: "shipping", reason: "missing_weight" },
+            });
+          }
+          throw new ORPCError("UNPROCESSABLE_CONTENT", {
+            status: 422,
+            message: "No shipping rate matches cart subtotal and weight",
+            data: { field: "shipping", reason: "no_rate" },
+          });
+        }
+
+        const sortedRates = sortShippingRates(matchingRates);
+        const chosenRate = sortedRates[0];
+        const totalShipping = chosenRate.price;
+
+        // 7. Automatic server-side Tax Calculation via Regional Tax Rates
+        const activeTaxRates = await tx.query.taxRates.findMany({
+          where: eq(taxRates.isActive, true),
+          orderBy: [asc(taxRates.country), asc(taxRates.name)],
+        });
+
+        const taxBreakdown = computeTaxBreakdown(
+          activeTaxRates.map((t) => ({
+            id: t.id,
+            name: t.name,
+            rate: Number(t.rate),
+            country: t.country,
+            province: t.province,
+            isCompound: t.isCompound,
+            isInclusive: t.isInclusive,
+            isActive: t.isActive,
+          })),
+          {
+            country: destinationCountry,
+            province: destinationProvince,
+            taxableAmount: subtotal,
+          },
+        );
+
+        const totalTax = taxBreakdown.totalTax;
+        let exclusiveTax = 0;
+        for (const rate of taxBreakdown.appliedRates) {
+          if (!rate.isInclusive) {
+            exclusiveTax = Math.round((exclusiveTax + rate.amount) * 100) / 100;
+          }
+        }
+
         const totalPrice = Math.max(
           0,
           Math.round(
-            (subtotal - totalDiscounts + totalShipping + totalTax) * 100,
+            (subtotal - totalDiscounts + totalShipping + exclusiveTax) * 100,
           ) / 100,
         );
 

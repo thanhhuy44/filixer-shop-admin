@@ -35,6 +35,7 @@ describe.skipIf(!TEST_URL)(
       lvl2: randomUUID(),
       order1: randomUUID(),
       order2: randomUUID(),
+      zone: randomUUID(),
     };
 
     let sql: Client | undefined;
@@ -110,6 +111,19 @@ describe.skipIf(!TEST_URL)(
         `insert into inventory_levels (id, variant_id, location_id, quantity)
          values ($1, $2, $3, 10), ($4, $5, $3, 10)`,
         [ids.lvl1, ids.variant1, ids.location, ids.lvl2, ids.variant2],
+      );
+
+      // 4b. Seed shipping zone and rates for Vietnam
+      await client.query(
+        `insert into shipping_zones (id, name, countries)
+         values ($1, 'Orders DB Test Zone', array['VN'])`,
+        [ids.zone],
+      );
+      await client.query(
+        `insert into shipping_rates (id, zone_id, name, type, price, min_value, max_value)
+         values ($1, $2, 'Orders DB Tier 500k-1M', 'price_based', 30000, 500000, 1000000),
+                ($3, $2, 'Orders DB Free Under 500k', 'price_based', 0, 0, 499999.99)`,
+        [randomUUID(), ids.zone, randomUUID()],
       );
 
       // 5. Initialize procedure clients with staff context
@@ -192,6 +206,7 @@ describe.skipIf(!TEST_URL)(
           ids.product,
         ]);
         await sql.query(`delete from products where id = $1`, [ids.product]);
+        await sql.query(`delete from shipping_zones where id = $1`, [ids.zone]);
         await sql.query(`delete from staff_members where id = $1`, [ids.staff]);
         await sql.query(`delete from "user" where id = $1`, [ids.user]);
         await sql.query(`delete from stores where id = $1`, [ids.store]);
@@ -280,8 +295,6 @@ describe.skipIf(!TEST_URL)(
           { variantId: ids.variant1, quantity: 3 }, // 3 * 150,000 = 450,000
           { variantId: ids.variant2, quantity: 1 }, // 1 * 200,000 = 200,000 (strictly from catalog variant price)
         ],
-        shippingFee: 30000,
-        taxFee: 0,
         notes: "Real DB test order",
       });
 
@@ -394,7 +407,6 @@ describe.skipIf(!TEST_URL)(
           { variantId: ids.variant1, quantity: 2 },
           { variantId: ids.variant2, quantity: 1 },
         ],
-        shippingFee: 20000,
       });
 
       const item1 = order.items.find(
