@@ -1,21 +1,10 @@
-import { config } from "dotenv";
 import { and, eq } from "drizzle-orm";
-import { resolve } from "node:path";
 
 import { db } from "@/db/index.ts";
 import { locations, staffMembers, stores } from "@/db/schema.ts";
 import { auth } from "@/lib/auth.ts";
 
-// Preload .env.local before importing modules that validate serverEnv
-config({
-  path: [
-    resolve(process.cwd(), ".env.local"),
-    resolve(process.cwd(), ".env"),
-    resolve(process.cwd(), "..", ".env.local"),
-    resolve(process.cwd(), "..", "..", ".env.local"),
-  ],
-  quiet: true,
-});
+import "./seed-env.ts";
 
 export interface SeedOptions {
   ownerEmail?: string;
@@ -43,16 +32,23 @@ export interface SeedResult {
  *
  * Fully idempotent: re-running against an existing database detects already existing
  * records and performs no duplicate inserts. Never logs sensitive credentials.
+ * Mandatory environment variables: OWNER_EMAIL and OWNER_PASSWORD (no hardcoded defaults).
  */
 export const seed = async (opts?: SeedOptions): Promise<SeedResult> => {
   const ownerEmail =
-    opts?.ownerEmail || process.env.OWNER_EMAIL?.trim() || "owner@example.com";
-  const ownerPassword =
-    opts?.ownerPassword || process.env.OWNER_PASSWORD || "Owner-2026!";
+    opts?.ownerEmail?.trim() || process.env.OWNER_EMAIL?.trim();
+  const ownerPassword = opts?.ownerPassword || process.env.OWNER_PASSWORD;
+
+  if (!ownerEmail || !ownerPassword) {
+    throw new Error(
+      "OWNER_EMAIL and OWNER_PASSWORD are required to run the seeder",
+    );
+  }
+
   const ownerName =
-    opts?.ownerName || process.env.OWNER_NAME?.trim() || "Shop Owner";
+    opts?.ownerName?.trim() || process.env.OWNER_NAME?.trim() || "Chủ shop";
   const storeName =
-    opts?.storeName || process.env.STORE_NAME?.trim() || "Shop của tôi";
+    opts?.storeName?.trim() || process.env.STORE_NAME?.trim() || "Shop của tôi";
 
   // 1. Ensure default store
   let store = await db.query.stores.findFirst();
@@ -180,19 +176,3 @@ export const seed = async (opts?: SeedOptions): Promise<SeedResult> => {
     createdNewUser,
   };
 };
-
-// Auto-run if executed directly via CLI
-if (
-  import.meta.url === `file://${process.argv[1]}` ||
-  process.argv[1]?.endsWith("seed.ts")
-) {
-  seed()
-    .then(() => {
-      console.log("[seed] Database seeding completed successfully");
-      process.exit(0);
-    })
-    .catch((err: unknown) => {
-      console.error("[seed] Failed:", err);
-      process.exit(1);
-    });
-}
