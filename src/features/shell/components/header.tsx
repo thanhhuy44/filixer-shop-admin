@@ -190,7 +190,7 @@ export const Header = ({
           </DropdownMenuGroup>
           <DropdownMenuSeparator />
           <DropdownMenuItem
-            render={<Link to="/admin/settings" />}
+            render={<Link to="/admin/settings" search={{ tab: "staff" }} />}
             disabled={role !== "owner" && role !== "manager"}
           >
             {t("shell.account_settings")}
