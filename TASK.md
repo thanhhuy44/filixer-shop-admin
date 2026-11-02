@@ -5,7 +5,7 @@
 > - **Remote**: `origin` -> `https://github.com/thanhhuy44/filixer-shop-admin` (private)
 > - **Default Branch**: `master` (production / release branch; currently at `a465283`)
 > - **Integration Branch**: `dev` (active integration branch; currently at `150710c`)
-> - **Current Working Baseline**: `dev` @ `150710c` (PR #52 through PR #118 merged into dev; `bun run verify` passing 80 files / 727 tests [+7 files / +34 tests skipped]; `bun run ui:gate` passing 56 files / 452 tests [+2 files / +6 tests skipped]; `bun run test:db` 29 passed on live Postgres; e2e suite 100% green with discounts 5 + orders 8 scenarios; `master` currently at `a465283`)
+> - **Current Working Baseline**: `dev` @ `150710c` (PR #52 through PR #118 merged into dev; `bun run verify` passing 80 files / 727 tests [+7 files / +34 tests skipped]; `bun run ui:gate` passing 56 files / 452 tests [+2 files / +6 tests skipped]; `bun run test:db` 34 passed (7 test files) on live Postgres; e2e suite 100% green with discounts 5 + orders 8 scenarios; `master` currently at `a465283`)
 > - **Branch Flow**: Feature / Chore branch (`feature/<phase>-<task-id>` or `chore/<name>` or `fix/<name>`) -> PR targeting `dev` integration branch. Only Chief merges PRs into `dev`. Master receives release PRs (`dev` -> `master`) opened by Chief for user self-testing and approval.
 > - **Pre-push Gate**: `bun run verify` is enforced by git hook before pushing.
 >
@@ -1131,7 +1131,7 @@
 - **Gate**: `bun run verify` (Exit code: 0).
 - **Verification Evidence (2026-11-02)**:
   - PR #115 (`8252634`) and PR #117 (`838dedc`) merged into `dev`.
-  - Gate: `bunx tsc --noEmit` (Exit 0), `bun run verify` (Exit 0, 75 passed + 7 skipped (82 files) / 679 passed + 34 skipped), `bun run test:db` (29 passed). QC PASS: 11/11 test cases passed on live PostgreSQL clone.
+  - Gate: `bunx tsc --noEmit` (Exit 0), `bun run verify` (Exit 0, 75 passed + 7 skipped (82 files) / 679 passed + 34 skipped), `bun run test:db` (34 passed (7 test files)). QC PASS: 11/11 test cases passed on live PostgreSQL clone.
 
 ### [x] TASK-8.2: Payment Gateway Configurations & Zero-Trust VNPay IPN Verification [COMPLETED 2026-11-02]
 
