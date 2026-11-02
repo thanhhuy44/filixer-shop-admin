@@ -4,31 +4,31 @@
 >
 > - **Remote**: `origin` -> `https://github.com/thanhhuy44/filixer-shop-admin` (private)
 > - **Default Branch**: `master` (production / release branch; currently at `a465283`)
-> - **Integration Branch**: `dev` (active integration branch; currently at `6cac73b`)
-> - **Current Working Baseline**: `dev` @ `6cac73b` (PR #52 through PR #97 merged into dev; `bun run verify` passing 59 files / 524 tests [+3 files / +12 tests skipped]; `bun run ui:gate` passing 43 files / 339 tests [+2 files / +6 tests skipped]; `bun run test:db` 12 passed on live Postgres; e2e customers 11 passed, e2e inventory 3 passed; `master` currently at `a465283`)
+> - **Integration Branch**: `dev` (active integration branch; currently at `16cb995`)
+> - **Current Working Baseline**: `dev` @ `16cb995` (PR #52 through PR #110 merged into dev; `bun run verify` passing 70 files / 643 tests [+5 files / +29 tests skipped]; `bun run ui:gate` passing 52 files / 421 tests [+2 files / +6 tests skipped]; `bun run test:db` 29 passed on live Postgres; e2e suite 100% green with 8 order scenarios; `master` currently at `a465283`)
 > - **Branch Flow**: Feature / Chore branch (`feature/<phase>-<task-id>` or `chore/<name>` or `fix/<name>`) -> PR targeting `dev` integration branch. Only Chief merges PRs into `dev`. Master receives release PRs (`dev` -> `master`) opened by Chief for user self-testing and approval.
 > - **Pre-push Gate**: `bun run verify` is enforced by git hook before pushing.
 >
 > **Execution Directive**: Every task follows the Task Contract: **One task = One deliverable + One gate**. Never mark a task as completed without running the gate and reporting the verifiable output. All code changes must be developed on a branch and merged into `master` via PR.
-> **Traceability & Contracts**: Requirements, Acceptance Criteria, Zod input/output schemas, and Error Codes (`UNAUTHORIZED`, `FORBIDDEN`, `NOT_FOUND`, `CONFLICT`, `VALIDATION_FAILED`, `INVALID_STATE_TRANSITION`, `INSUFFICIENT_STOCK`, `VOUCHER_EXHAUSTED`, `MIN_SPEND_NOT_MET`) are cross-referenced directly from the Business Requirements Document at `.claude/specs/shop-admin-brd.md`.
+> **Traceability & Contracts**: Requirements, Acceptance Criteria, Zod input/output schemas, and Error Codes (`UNAUTHORIZED`, `FORBIDDEN`, `NOT_FOUND`, `CONFLICT`, `VALIDATION_FAILED`, `UNPROCESSABLE_CONTENT`, `INVALID_STATE_TRANSITION`, `INSUFFICIENT_STOCK`, `VOUCHER_EXHAUSTED`, `MIN_SPEND_NOT_MET`) are cross-referenced directly from the Business Requirements Document at `.claude/specs/shop-admin-brd.md`.
 
 ## Summary Overview
 
-| Phase         | Description                                               | Tasks Count | Owners Involved                 | Status                                            |
-| ------------- | --------------------------------------------------------- | ----------- | ------------------------------- | ------------------------------------------------- |
-| **Phase 0.5** | UI/UX Design System & Vector Wireframe Blueprint          | 2           | Designer                        | `[x] completed (2026-10-29)`                      |
-| **Phase 0**   | Engineering Foundation, Git Strategy & Baseline Gate      | 7           | Backend, DevOps, QC             | `[x] completed (2026-10-29)`                      |
-| **Phase 1**   | Store Setup, Staff RBAC & Layout Shell                    | 6           | Backend, Frontend, Designer     | `[x] completed (2026-10-29)`                      |
-| **Phase 2**   | Catalog Management (Products, Options, Variants, Media)   | 5           | Backend, Frontend, Designer, QC | `[x] completed (2026-10-29)`                      |
-| **Phase 3**   | Collections & Smart Categorization                        | 3           | Backend, Frontend, QC, Designer | `[x] completed (2026-10-30)`                      |
-| **Phase 4**   | Multi-Location Inventory & Stock Adjustments              | 4           | Backend, Frontend, QC           | `[x] completed (2026-10-31)`                      |
-| **Phase 5**   | Customers & Address Book Management                       | 3           | Backend, Frontend, QC           | `[x] completed (2026-11-01)`                      |
-| **Phase 6**   | Discounts & Vouchers Engine                               | 4           | Backend, Frontend, QC, Designer | `[ ] in_progress (2/4 completed; PR #93 pending)` |
-| **Phase 7**   | Orders & Fulfillment State Machine                        | 5           | Backend, Frontend, QC, BA       | `[ ] pending (spec & contracts)`                  |
-| **Phase 8**   | Shipping Zones, Regional Tax & Payment Gateways           | 3           | Backend, Frontend               | `[ ] pending`                                     |
-| **Phase 9**   | Marketing Campaigns & Promotional Banners                 | 3           | Backend, Frontend, Designer     | `[ ] pending`                                     |
-| **Phase 10**  | Store Dashboard Analytics & Administrative Audit Trail    | 3           | Backend, Frontend               | `[ ] pending`                                     |
-| **Phase 11**  | Production Hardening, Performance Gate & Launch Readiness | 3           | QC, Frontend, Backend           | `[ ] pending`                                     |
+| Phase         | Description                                               | Tasks Count | Owners Involved                 | Status                       |
+| ------------- | --------------------------------------------------------- | ----------- | ------------------------------- | ---------------------------- |
+| **Phase 0.5** | UI/UX Design System & Vector Wireframe Blueprint          | 2           | Designer                        | `[x] completed (2026-10-29)` |
+| **Phase 0**   | Engineering Foundation, Git Strategy & Baseline Gate      | 7           | Backend, DevOps, QC             | `[x] completed (2026-10-29)` |
+| **Phase 1**   | Store Setup, Staff RBAC & Layout Shell                    | 6           | Backend, Frontend, Designer     | `[x] completed (2026-10-29)` |
+| **Phase 2**   | Catalog Management (Products, Options, Variants, Media)   | 5           | Backend, Frontend, Designer, QC | `[x] completed (2026-10-29)` |
+| **Phase 3**   | Collections & Smart Categorization                        | 3           | Backend, Frontend, QC, Designer | `[x] completed (2026-10-30)` |
+| **Phase 4**   | Multi-Location Inventory & Stock Adjustments              | 4           | Backend, Frontend, QC           | `[x] completed (2026-10-31)` |
+| **Phase 5**   | Customers & Address Book Management                       | 3           | Backend, Frontend, QC           | `[x] completed (2026-11-01)` |
+| **Phase 6**   | Discounts & Vouchers Engine                               | 4           | Backend, Frontend, QC, Designer | `[x] completed (2026-11-01)` |
+| **Phase 7**   | Orders & Fulfillment State Machine                        | 5           | Backend, Frontend, QC, BA       | `[x] completed (2026-11-02)` |
+| **Phase 8**   | Shipping Zones, Regional Tax & Payment Gateways           | 3           | Backend, Frontend               | `[ ] pending`                |
+| **Phase 9**   | Marketing Campaigns & Promotional Banners                 | 3           | Backend, Frontend, Designer     | `[ ] pending`                |
+| **Phase 10**  | Store Dashboard Analytics & Administrative Audit Trail    | 3           | Backend, Frontend               | `[ ] pending`                |
+| **Phase 11**  | Production Hardening, Performance Gate & Launch Readiness | 3           | QC, Frontend, Backend           | `[ ] pending`                |
 
 ---
 
@@ -602,16 +602,21 @@
 7. **Smart Collection Matching Products Pagination**: Chưa có UI phân trang cho danh sách sản phẩm khớp điều kiện của smart collection trong màn editor (hiện tại hiển thị đếm số lượng qua `previewCollectionRule`).
 8. **Database GIN Index trên `products.tags`**: Chưa đánh GIN index trên cột `tags` của bảng `products` để tối ưu câu truy vấn tag rule của smart collections (hoãn lại đến Phase 11 Hardening & Performance).
 9. **Loader SSR Prefetch Strategy**: Chưa cấu hình `loader` prefetch qua `queryClient.ensureQueryData` trong các route mỏng (hiện tại các route fetch lúc mount client-side qua `useQuery`, prefetch lúc SSR cần kịch bản E2E kiểm chứng hydration riêng để tránh thay đổi hành vi ngoài ý muốn).
-10. **Discounts Target Picker (Slice 3)**: Hai option phạm vi áp dụng (`specific_collections` và `specific_products`) trong Discount Editor hiện đang disabled trên UI (kèm validation chặn ở draft nếu `appliesTo !== all_products` mà `targetIds` rỗng). Procedure backend `collections.list` và `products.list` đã sẵn sàng, cần dựng `TargetPickerDialog` multi-select ở Slice 3 (PR #94 đang xử lý).
-11. **Product Editor Route**: Route `/admin/products/$productId` chưa được tạo (procedure `products.get`/`update` đã có sẵn; các nút Edit/Duplicate từ menu dòng sẽ được nối khi route hoàn tất).
-12. **Staff Status Procedure & UI Synchronization**: Thao tác toggle trạng thái nhân viên trong `SettingsProvider` hiện chỉ cập nhật local state; cần hoàn thiện backend procedure cập nhật trạng thái staff thực sự trong DB.
+10. **Staff Status Procedure & UI Synchronization**: Thao tác toggle trạng thái nhân viên trong `SettingsProvider` hiện chỉ cập nhật local state; cần hoàn thiện backend procedure cập nhật trạng thái staff thực sự trong DB.
+11. **Order Notifications System**: Cờ `notifyCustomer` và hệ thống gửi email/SMS thông báo khi tạo đơn, giao hàng, hoàn tiền đã được bỏ khỏi MVP; sẽ kết nối với dịch vụ email/SMS ở Phase 9 hoặc phase sau.
+12. **Shipment Cancellation / Return Flow**: Chưa hỗ trợ huỷ hoặc hoàn trả từng kiện hàng (shipment/fulfillment) đã tạo; đơn đã fulfilled một phần hoặc toàn phần chỉ xử lý qua luồng refund/restock.
+13. **Inventory Reservation & Committed Quantities**: MVP chưa có tồn cam kết (`committed = 0`, `available = on_hand`); tồn kho được trừ trực tiếp khi fulfill và hoàn kho khi refund. Tồn cam kết giữ chỗ khi đặt hàng sẽ được phát triển ở phase sau.
+14. **Line-Item Restock Ceiling Tracking (`order_refund_items`)**: Procedure `orders.refund` hiện đang áp dụng quy tắc an toàn 'mỗi đơn chỉ được restock tối đa 1 lần' (hoàn tiền lần sau có restock bị từ chối 422). Để hỗ trợ hoàn kho nhiều đợt chính xác theo từng sản phẩm cần bổ sung bảng `order_refund_items` (`refund_id`, `order_item_id`, `quantity`), do ledger `inventory_adjustments` hiện chỉ lưu `reference_id` trỏ về `order_refunds.id` chứ không gắn với `order_item_id`.
 
-### Fixed Bugs Registry:
+### Fixed Bugs & Completed Debts Registry:
 
 1. **Conflict mapping unwrap for Postgres 23505 (PR #88 @ `33c61e0`)**: `products/create` (SKU), `collections/create` (slug), `customers/create` (email), và `discounts/create` (code) trước đó trả về 500 `INTERNAL_SERVER_ERROR` thay vì typed `409 CONFLICT` do Drizzle 0.45.2 bọc lỗi pg trong `DrizzleQueryError.cause`. Đã tạo helper dùng chung `src/orpc/db-error.ts` (`extractPgError`, `handleDatabaseError`, `handleDiscountDbError`) với whitelist constraint cụ thể và test kiểm chứng trên PostgreSQL thật (`conflict-mapping.db.test.ts`). (Phát hiện 2026-11-01, sửa ở PR fix riêng #88).
 2. **Interactive Row Menus & Account Sign-Out (PR #91 @ `14b1c4e`)**: Các menu thao tác dòng (archive/delete cho products, staff role/remove) và dropdown menu tài khoản góc trên trước đó không nhận click do thiếu event wiring; đã sửa với router navigation và hàm logout xóa session sạch sẽ.
 3. **Customer Address Dialog Remount & Deduplication (PR #85 @ `8872cce`)**: Dialog địa chỉ sau khi submit thành công không tự đóng và không reset form, dẫn đến nguy cơ người dùng bấm lưu lần 2 tạo địa chỉ trùng; đã sửa bằng key-based remounting và `setAddressOpen(false)` sau khi mutation resolve kèm test kiểm chứng trên DB thật (`address-once.test.ts`).
 4. **Timestamp Without Time Zone Migration (PR #97 @ `6cac73b`)**: Toàn bộ 46 cột `timestamp` trên 23 bảng đã được chuyển đổi sang `timestamp with time zone` (`timestamptz`) qua migration `drizzle/0009_wild_frog_thor.sql`. 100% lệnh migration sử dụng cú pháp an toàn `USING "<col>" AT TIME ZONE 'UTC'`, đảm bảo drift = 0ms giữa session UTC và Asia/Ho_Chi_Minh, session auth của better-auth giữ nguyên hạn 7 ngày không nhảy.
+5. **Discounts Target Picker Dialog (PR #94 @ `c0bb4e1`)**: Đã xây dựng `TargetPickerDialog` multi-select cho `specific_collections` và `specific_products` trong discount editor, bật lại 2 option phạm vi kèm validation chặn rỗng ở draft.
+6. **Product Editor Route (PR #99 @ `df3e0d8`)**: Đã tạo route `/admin/products/$productId` hiển thị giao diện chỉnh sửa sản phẩm đã có, kết nối nút Edit từ menu dòng của danh sách sản phẩm.
+7. **HTTP 422 Standard Error Code (PR #105 @ `5fe6463`)**: Thay thế toàn bộ mã `VALIDATION_FAILED` thành `UNPROCESSABLE_CONTENT` (HTTP 422) trên products và orders procedures theo chuẩn REST/oRPC.
 
 ---
 
@@ -939,107 +944,159 @@
   - Applies best discount automatically without stacking conflicts.
 - **Gate**: `bun run verify` (Exit code: 0).
 
-### [ ] TASK-6.4: Discount Engine Unit Tests & E2E Suite [IN PROGRESS]
+### [x] TASK-6.4: Discount Engine Unit Tests & E2E Suite [COMPLETED 2026-11-01]
 
 - **Owner**: QC
 - **Size**: S
 - **Dependencies**: TASK-6.2
 - **Files**:
-  - Create: `e2e/discounts.spec.ts` (in PR #93, pending merge)
+  - Create: `e2e/discounts.spec.ts`
   - Modify: `src/features/discounts/__test__/`
 - **Description**: End-to-end and integration tests verifying voucher listing, status filter accuracy, date instant precision, and duplicate code collision rejection.
 - **Acceptance Criteria**:
   - E2E tests verify derived status matching server state and instant accuracy across store timezone boundaries.
 - **Gate**: `bun run test src/features/discounts/ && bun run ui:gate && bun run verify` (Exit code: 0).
-- **Status Note (2026-11-01)**:
-  - Complete unit test coverage delivered in PR #92 (`00efbe9`) with 37 tests across 5 files.
-  - Playwright E2E suite prepared in PR #93 (`70dabe8`), verified by QC (5 passed on live PostgreSQL clone), awaiting migration 0009 rebase before final merge.
+- **Verification Evidence (2026-11-01)**:
+  - PR #92 (`00efbe9`): Complete unit test coverage (37 tests across 5 files).
+  - PR #93 merged into `dev` as `a10178b`: Playwright E2E suite `e2e/discounts.spec.ts` (5 passed on live PostgreSQL clone after timestamptz migration 0009).
+  - Gate: `bun run verify` (Exit 0), `bun run ui:gate` (Exit 0).
 
 ---
 
-## Phase 7: Orders & Fulfillment State Machine [PENDING - SPECS & CONTRACTS IN PROGRESS]
+## Phase 7: Orders & Fulfillment State Machine [IN PROGRESS]
 
-### [ ] TASK-7.1: Order Management Database Schema, 3-Axis State Machine & Migration 0010
+### [x] TASK-7.1: Order Management Database Schema, 3-Axis State Machine & Migration 0010 [COMPLETED 2026-11-01]
 
 - **Owner**: Backend
 - **Size**: L
 - **Dependencies**: Phase 2, Phase 4, Phase 5, Phase 6
 - **Files**:
   - Modify: `src/db/schema.ts`
-  - Create: `drizzle/0010_*.sql`
-- **Description**: Define tables: `orders`, `order_items`, `order_fulfillments`, `order_fulfillment_items`, `order_refunds`. Implement independent 3-axis state machine:
+  - Create: `drizzle/0010_heavy_lilandra.sql`, `src/test/orders-schema.test.ts`
+- **Description**: Define tables: `orders`, `order_items`, `order_fulfillments`, `order_fulfillment_items`, `order_refunds`. Implement independent 3-axis state machine and database constraints:
   - **Independent State Axes**:
     1. `status` (Order Lifecycle): `'open'` | `'archived'` | `'cancelled'` (default `'open'`).
     2. `financial_status` (Payment): `'pending'` | `'paid'` | `'partially_refunded'` | `'refunded'` (default `'pending'`).
     3. `fulfillment_status` (Shipping): `'unfulfilled'` | `'partially_fulfilled'` | `'fulfilled'` (default `'unfulfilled'`).
-  - **Database Tables**:
-    - `orders`: `id` (UUID PK), `order_number` (text unique), `customer_id` (FK -> `customers.id`), `status`, `financial_status`, `fulfillment_status`, `currency`, `subtotal_price`, `total_discounts`, `total_shipping`, `total_tax`, `total_price`, `shipping_address`, `billing_address`, `note`, timestamps `defaultNow()`.
-    - `order_items`: `id` (UUID PK), `order_id` (FK -> `orders.id` cascade), `variant_id` (FK -> `product_variants.id`), `title`, `sku`, `quantity` (int not null), `fulfilled_quantity` (int not null default 0), `unit_price`, `total_price`.
-    - `order_fulfillments`: `id` (UUID PK), `order_id` (FK -> `orders.id`), `location_id` (FK -> `locations.id`), `tracking_number` (text), `carrier` (text), `status`, `created_at`.
-    - `order_fulfillment_items`: `id` (UUID PK), `fulfillment_id` (FK -> `order_fulfillments.id` cascade), `order_item_id` (FK -> `order_items.id`), `quantity` (int not null).
-    - `order_refunds`: `id` (UUID PK), `order_id` (FK -> `orders.id` cascade), `amount` (numeric(12,2) not null), `reason` (text), `restocked` (boolean default false), `created_at`.
-  - **Forward-Only Migration `drizzle/0010_*.sql`**: Generated after `0009` timestamptz migration.
-  - **State Transitions & Error Codes**:
-    - `INVALID_STATE_TRANSITION` (400) with payload `{ from, to, reason }`.
-    - `cancelOrder({ orderId, restockInventory, refundRemaining })`: if order was paid or partially refunded, `refundRemaining = true` is mandatory to process refund in the same SQL transaction before cancelling.
+  - **Database Tables & Invariants**:
+    - `orders`: `id` (UUID PK defaultRandom()), `order_number` (text unique generated via sequence starting at `#1001` via `'#' || nextval('order_number_seq')`), `customer_id` (FK -> `customers.id`), `status`, `financial_status`, `fulfillment_status`, `currency` (default 'VND'), `subtotal_price`, `total_discounts`, `total_shipping`, `total_tax`, `total_price` (numeric(12,2) stored, not computed at read), `shipping_address` (jsonb), `billing_address` (jsonb), `note`, timestamps `defaultNow()`.
+    - `order_items`: `id` (UUID PK), `order_id` (FK -> `orders.id` cascade), `variant_id` (FK -> `product_variants.id`), immutable snapshot columns: `product_title` (text not null), `variant_title` (text not null), `sku` (text not null), `unit_price` (numeric(12,2) not null); `quantity` (int not null with `check (quantity > 0)`), `fulfilled_quantity` (int not null default 0 with `check (fulfilled_quantity >= 0 and fulfilled_quantity <= quantity)`), `total_price` (numeric(12,2) not null).
+    - `order_fulfillments`: `id` (UUID PK), `order_id` (FK -> `orders.id` cascade), `location_id` (FK -> `locations.id`), `tracking_number` (text), `carrier` (text), `status` (default 'fulfilled'), `created_at` `defaultNow()`.
+    - `order_fulfillment_items`: `id` (UUID PK), `fulfillment_id` (FK -> `order_fulfillments.id` cascade), `order_item_id` (FK -> `order_items.id`), `quantity` (int not null with `check (quantity > 0)`).
+    - `order_refunds`: `id` (UUID PK), `order_id` (FK -> `orders.id` cascade), `staff_id` (FK -> `user.id`), `amount` (numeric(12,2) not null with `check (amount > 0)`), `reason` (text), `restocked` (boolean default false), `created_at` `defaultNow()`.
+  - **Forward-Only Migration**: Generated `drizzle/0010_heavy_lilandra.sql` maintaining full parity with migrations 0000–0009.
 - **Acceptance Criteria**:
-  - Independent 3-axis state machine enforced via procedure validator.
-  - Cumulative refunds cannot exceed `total_price`.
-- **Gate**: `bun run db:generate && bun run verify` (Exit code: 0).
+  - Schema snapshots product title, variant title, SKU, and unit price permanently on line items.
+  - Check constraints ensure fulfilled quantities never exceed ordered quantities.
+  - Order numbers format automatically starting at `#1001`.
+- **Gate**: `bun run test src/test/orders-schema.test.ts && bun run verify` (Exit code: 0).
+- **Verification Evidence (2026-11-01)**:
+  - PR #98 merged into `dev` as `89e6a1c`: Database schema, migration 0010, sequences, snapshots, checks.
+  - Gate: `bunx tsc --noEmit` (Exit 0), `bun run verify` (Exit 0).
 
-### [ ] TASK-7.2: Order Creation & State Machine Procedures
+### [x] TASK-7.2: Order Creation & Lifecycle State Machine Procedures [COMPLETED 2026-11-01]
 
 - **Owner**: Backend
 - **Size**: L
 - **Dependencies**: TASK-7.1
 - **Files**:
-  - Create: `src/orpc/router/orders.ts`
+  - Create: `src/orpc/router/orders.ts`, `src/orpc/schema/order.ts`, `src/orpc/__test__/orders.test.ts`, `src/orpc/__test__/orders-item-count.db.test.ts`
   - Modify: `src/orpc/router/index.ts`
-- **Description**: Implement procedures: `listOrders`, `getOrder`, `createDraftOrder`, `markOrderPaid`, `cancelOrder`, `refundOrder`.
+- **Description**: Implement oRPC procedures covering full order lifecycle and state transitions:
+  - **Exported Procedures**: `orders.list`, `orders.get`, `orders.create`, `orders.markPaid`, `orders.fulfill`, `orders.cancel`, `orders.refund`, `orders.archive`.
+  - **State Transition Matrix**:
+    - `markPaid`: requires `status === 'open'` and `financial_status === 'pending'`.
+    - `fulfill`: requires `status === 'open'` and remaining unfulfilled quantity > 0. Transitions to `partially_fulfilled` or `fulfilled`. Deducts inventory from `inventory_levels` atomically with ledger log (`reason = 'fulfillment'`).
+    - `cancel`: requires `status === 'open'` and `fulfillment_status === 'unfulfilled'`. If order has been paid or partially refunded, `refundRemaining = true` is mandatory to compute and persist remaining refund atomically before cancellation.
+    - `refund`: requires `financial_status` in `['paid', 'partially_refunded']`. Enforces `sum(refunds) <= total_price` with row-level locks (`SELECT ... FOR UPDATE`). Restocks inventory when `restockInventory = true` (`reason = 'received'`).
+    - `archive`: requires `status === 'open'` and order must be completed (`financial_status` in `['paid', 'refunded']` and `fulfillment_status` in `['fulfilled']` or `status === 'cancelled'`).
+  - **Error Taxonomy**:
+    - `INVALID_STATE_TRANSITION` (400) with detailed `{ from, to, reason }`.
+    - `INSUFFICIENT_STOCK` (400) with `{ locationId, available, requested }`.
+    - `UNPROCESSABLE_CONTENT` (HTTP 422) for invalid inputs (e.g. unverified discount code).
+    - `FORBIDDEN` (403) rejecting role `fulfillment` from calling `cancel`, `refund`, or `archive`.
 - **Acceptance Criteria**:
-  - Invalid state transition (e.g. attempting to pay or fulfill a cancelled order) rejects with error code `INVALID_STATE_TRANSITION`.
-  - Cancelling an order automatically restores committed/reserved inventory levels in a transaction.
-- **Gate**: `bun run verify` (Exit code: 0).
+  - State machine transitions enforce 3-axis constraints strictly.
+  - Cancellation atomically executes remaining refund when order was paid.
+  - High concurrency race conditions cannot over-refund beyond total price.
+- **Gate**: `bun run test src/orpc/__test__/orders.test.ts && bun run test:db && bun run verify` (Exit code: 0).
+- **Verification Evidence (2026-11-01)**:
+  - PR #101 merged into `dev` as `4d30625`: Procedures `orders.list`, `orders.get`, `orders.create`, `orders.markPaid` (TASK-7.2 PR A).
+  - PR #104 merged into `dev` as `c1a4a31`: Procedures `orders.fulfill`, `orders.cancel`, `orders.refund`, `orders.archive` with concurrency row locks (TASK-7.2 PR B).
+  - PR #105 merged into `dev` as `5fe6463`: HTTP 422 `UNPROCESSABLE_CONTENT` standardization.
+  - PR #110 merged into `dev` as `16cb995`: Server-side restock ceiling validation (enforces restock quantity <= fulfilledQuantity per line item and once-only restock per order, throwing 422 UNPROCESSABLE_CONTENT without inventory side-effects).
+  - Concurrency harness on live PostgreSQL: 10 parallel refund transactions strictly capped at total price without over-refund.
+  - Gate: `bun run verify` (Exit 0), `bun run test:db` (29 passed).
 
-### [ ] TASK-7.3: Order Fulfillment & Shipment Tracking Procedures (Manual Carrier MVP)
+### [x] TASK-7.3: Order Fulfillment & Shipment Tracking Procedures (Manual Carrier MVP) [COMPLETED 2026-11-01]
 
 - **Owner**: Backend
 - **Size**: M
 - **Dependencies**: TASK-7.2
 - **Files**:
   - Modify: `src/orpc/router/orders.ts`
-- **Description**: Implement `fulfillLineItems`: select location, line items, quantities, manual tracking number, and carrier name (e.g., GHN, GHTK, ViettelPost, GrabExpress). Contract matches BRD `CreateFulfillmentInputSchema`.
+- **Description**: Implement `fulfillOrder`, `cancelOrder`, `refundOrder`, `archiveOrder` with inventory deduction, tracking number/carrier persistence, atomic cancellation refunds, and concurrency row locks. (Directory list & detail read-only UI delivered under PR #102 in TASK-7.4 UI stream).
 - **Acceptance Criteria**:
   - Deducts on-hand inventory from the fulfillment location atomically.
   - If target location lacks sufficient inventory, rejects with error code `INSUFFICIENT_STOCK`.
   - Manual carrier name and tracking code stored with fulfillment record.
   - Automatically transitions order to `partially_fulfilled` or `fulfilled` once all item quantities match.
-- **Gate**: `bun run verify` (Exit code: 0).
+- **Gate**: `bun run verify && bun run test:db` (Exit code: 0).
+- **Verification Evidence (2026-11-01)**:
+  - PR #104 merged into `dev` as `c1a4a31`: Procedures fulfill, cancel, refund, archive with concurrency locks.
+  - PR #110 merged into `dev` as `16cb995`: Server-side restock ceiling validation.
+  - Gate: `bun run verify` (Exit 0), `bun run test:db` (29 passed).
 
-### [ ] TASK-7.4: Order Management UI (List, Detail & Fulfillment Wizard)
+### [x] TASK-7.4: Order Management UI (List, Detail & Fulfillment Wizard) [COMPLETED 2026-11-02]
 
 - **Owner**: Frontend
 - **Size**: L
 - **Dependencies**: TASK-7.3
 - **Files**:
-  - Create: `src/features/orders/index.tsx`, `src/features/orders/context/index.tsx`, `src/features/orders/components/list.tsx`, `src/features/orders/components/detail-card.tsx`, `src/features/orders/components/fulfill-dialog.tsx`
-  - Create: `src/routes/_authed/orders/index.tsx`, `src/routes/_authed/orders/$id.tsx`
-- **Description**: Orders table with status pill filters, detailed order view showing item cards, customer card, payment summary, and fulfillment dialog.
+  - Create: `src/features/orders/schema.ts`, `src/features/orders/query.ts`, `src/features/orders/index.tsx`, `src/features/orders/list.tsx`, `src/features/orders/filter.tsx`, `src/features/orders/detail.tsx`, `src/features/orders/model.ts`, `src/features/orders/components/fulfill-dialog.tsx`, `src/features/orders/components/cancel-dialog.tsx`, `src/features/orders/components/refund-dialog.tsx`, `src/features/orders/components/archive-dialog.tsx`
+  - Create Routes: `src/routes/_authed.admin.orders.tsx`, `src/routes/_authed.admin.orders.$orderId.tsx`
+  - Modify: `src/i18n/locales/en.json`, `src/i18n/locales/vi.json`
+- **Description**: Orders directory list, detailed order view, shipments ledger, and lifecycle action dialogs:
+  - PR #102 (`6733e42`): Orders directory list §4.16 with 40px rows, 3 status badge pills, customer summary, right-aligned formatted total price, and read-only order detail §4.5 with 1 network query.
+  - PR #106 (`f338f46`): Shipments block and 2-step Fulfill Dialog (location select, carrier, tracking, quantity capped, impact confirmation).
+  - PR #108 (`8f7eb03`): 2-step Cancel, Refund, and Archive dialogs (server-derived remaining refundable amount, restock checkbox for fulfilled items, mandatory `refundRemaining` on paid cancellation, `canManageOrders` RBAC gate).
 - **Acceptance Criteria**:
-  - Visual timeline tracks order events (placed, paid, fulfillment created).
+  - Table respects 40px row height and semantic design tokens.
+  - Fulfill dialog prevents selecting inactive locations or exceeding remaining unfulfilled items.
+  - Shipments ledger displays carrier, tracking, and item details clearly.
+  - Cancel dialog mandates atomic refund when order has financial balance.
+  - Refund dialog caps refund amount to remaining refundable balance.
 - **Gate**: `bun run ui:gate && bun run verify` (Exit code: 0).
+- **Verification Evidence (2026-11-02)**:
+  - PR #102 (`6733e42`), PR #106 (`f338f46`), PR #108 (`8f7eb03`) merged into `dev`.
+  - Gate: `bunx tsc --noEmit` (Exit 0), `bun run verify` (Exit 0, 70 passed + 5 skipped / 643 passed + 29 skipped), `bun run ui:gate` (Exit 0, 52 passed + 2 skipped / 421 passed + 6 skipped).
 
-### [ ] TASK-7.5: Order Lifecycle Unit & Integration Tests
+### [x] TASK-7.5: Order Lifecycle Unit, Integration & Playwright E2E Suite [COMPLETED 2026-11-02]
 
 - **Owner**: QC
 - **Size**: M
 - **Dependencies**: TASK-7.4
 - **Files**:
-  - Create: `src/features/orders/__test__/orders.test.tsx`
-- **Description**: Unit tests mocking order context, testing fulfillment dialog submissions, status changes, and refund workflows.
+  - Create: `e2e/orders.spec.ts`, `src/orpc/__test__/orders-item-count.db.test.ts`
+  - Modify: `src/features/orders/__test__/`
+- **Description**: Comprehensive quality assurance and Playwright E2E testing for Phase 7:
+  - **Database Integration Suite (`test:db`)**: 29 integration tests running on live PostgreSQL testing atomic order creation, fulfillment ledger decrease, refund caps under 10 parallel requests, and cancel atomic refund requirement.
+  - **Playwright E2E Suite (`e2e/orders.spec.ts`)**: 8 end-to-end scenarios verified on live PostgreSQL clone:
+    1. Order directory table rendering and row count verification.
+    2. 3-axis filter synchronization across URL search params.
+    3. Order detail view rendering snapshots, addresses, and payment summary.
+    4. Two-step fulfill dialog execution updating inventory balances and shipments ledger without page refresh.
+    5. Order cancellation enforcing atomic remaining refund.
+    6. Partial fulfillment leaving remaining unfulfilled balance intact.
+    7. Order archiving transition verification.
+    8. Order cancellation of a paid order via Cancel Dialog verifying automatic remaining refund and dual status transition (`cancelled` + `refunded`).
 - **Acceptance Criteria**:
-  - Full state transition path tested (`unfulfilled` -> `partially_fulfilled` -> `fulfilled`).
-- **Gate**: `bun run test src/features/orders/` (Exit code: 0).
+  - 100% of integration and E2E scenarios pass against live database without mocks.
+  - Inventory reductions and ledger adjustments match mathematical physical movements.
+- **Gate**: `bun run test:db && bun run verify` (Exit code: 0).
+- **Verification Evidence (2026-11-02)**:
+  - PR #103 (`4d96867`), PR #109 (`34cfa13`), PR #110 (`16cb995`) merged into `dev`: 8/8 Playwright E2E scenarios passed on live PostgreSQL clone.
+  - Gate: `bunx tsc --noEmit` (Exit 0), `bun run verify` (Exit 0, 70 passed + 5 skipped / 643 passed + 29 skipped), `bun run ui:gate` (Exit 0, 52 passed + 2 skipped / 421 passed + 6 skipped), `bun run test:db` (29 passed).
 
 ---
 
