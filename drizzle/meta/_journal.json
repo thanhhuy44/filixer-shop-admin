@@ -78,6 +78,13 @@
       "when": 1793531852913,
       "tag": "0010_heavy_lilandra",
       "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "7",
+      "when": 1793624101337,
+      "tag": "0011_same_spirit",
+      "breakpoints": true
     }
   ]
 }
