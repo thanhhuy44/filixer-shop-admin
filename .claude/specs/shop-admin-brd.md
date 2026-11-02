@@ -101,20 +101,41 @@ This Business Requirements Document (BRD) formalizes the end-to-end specificatio
 - **Integrity Rule 2 (Refund Cap)**: The cumulative sum of `order_refunds.amount` for an order cannot exceed `orders.total_price`. When cumulative refund equals `total_price`, `orders.financial_status` transitions automatically to `refunded`. If greater than 0 but less than `total_price`, status transitions to `partially_refunded`.
 - **Integrity Rule 3 (Cancellation Guard & Mandatory Refund)**: An order can only be cancelled when `fulfillment_status == 'unfulfilled'`. If `financial_status` is `paid` or `partially_refunded`, cancellation requires full refund of the remaining balance in the same database transaction (`refundRemaining: true`), transitioning `financial_status -> 'refunded'` and `status -> 'cancelled'`. Attempting to cancel a paid/partially paid order without `refundRemaining: true` is strictly rejected with `INVALID_STATE_TRANSITION`.
 
-### 7. Shipping, Taxes, Stores & Staff RBAC
+### 7. Stores & Staff RBAC
 
 - `stores`: `id` (UUID), `name` (text, not null), `contact_email` (text), `currency` (varchar(3), default 'VND'), `locale` (varchar(5), default 'vi-VN'), `timezone` (text, default 'Asia/Ho_Chi_Minh'), `weight_unit` (`kg`, `g`, `lb`, default 'kg'), `dimension_unit` (`cm`, `m`, `in`, default 'cm'), `created_at` (timestamptz, default now()), `updated_at` (timestamptz, default now()).
 - `staff_members`: `id` (UUID), `user_id` (text, not null, FK -> better-auth `user.id`, CASCADE), `store_id` (UUID, not null, FK -> stores.id, CASCADE), `role` (`owner`, `manager`, `fulfillment`, `marketing`), `status` (`active`, `invited`, `suspended`, default 'active'), `created_at` (timestamptz, default now()), `updated_at` (timestamptz, default now()). Unique constraint `(user_id, store_id)`.
-- `shipping_zones`: `id` (UUID), `name` (text), `countries` (text[]).
-- `shipping_rates`: `id` (UUID), `zone_id` (FK -> shipping_zones.id, CASCADE), `name` (text), `type` (`price_based`, `weight_based`), `min_value` (numeric(10,2)), `max_value` (numeric(10,2), nullable), `price` (numeric(10,2)).
-- `tax_rates`: `id` (UUID), `name` (text), `rate` (numeric(5,4), e.g. 0.0800 for 8%), `country` (text), `province` (text, nullable), `is_compound` (boolean).
 
-### 8. Marketing Campaigns & Banners
+### 8. Shipping Zones & Rates Engine
+
+- `shipping_zones`: `id` (UUID PK), `name` (text, not null), `countries` (text[], default `['VN']`), `created_at` (timestamptz, default now()), `updated_at` (timestamptz, default now()).
+- `shipping_rates`: `id` (UUID PK), `zone_id` (FK -> shipping_zones.id, CASCADE), `name` (text, not null), `type` (`flat`, `price_based`, `weight_based`), `price` (numeric(12,2), not null), `min_value` (numeric(12,2), nullable), `max_value` (numeric(12,2), nullable), `created_at` (timestamptz, default now()), `updated_at` (timestamptz, default now()).
+- **Integrity Rule 1 (Shipping Rate Constraints)**:
+  - `price >= 0`.
+  - When `type == 'flat'`: `min_value` and `max_value` must be `NULL`.
+  - When `type == 'price_based'`: `min_value` (in VND) >= 0; if `max_value != NULL`, `max_value >= min_value`. Evaluated against order subtotal (`subtotal_price - total_discounts`).
+  - When `type == 'weight_based'`: `min_value` (in kg) >= 0; if `max_value != NULL`, `max_value >= min_value`. Evaluated against total order weight.
+
+### 9. Regional Taxes & Brackets
+
+- `tax_rates`: `id` (UUID PK), `name` (text, not null, e.g. "VAT 8%", "VAT 10%"), `rate` (numeric(5,4), not null, e.g. `0.0800` for 8%; `0 <= rate <= 1.0000`), `country` (varchar(2), not null, default 'VN'), `province` (text, nullable; null = nationwide), `is_compound` (boolean, default false), `is_inclusive` (boolean, default false), `is_active` (boolean, default true), `created_at` (timestamptz, default now()), `updated_at` (timestamptz, default now()).
+- **Integrity Rule 1 (Tax Computation)**: When `is_inclusive == true`, list prices already contain the tax amount (`tax = price - price / (1 + rate)`). When `is_inclusive == false`, tax is added on top of taxable subtotal (`tax = price * rate`).
+
+### 10. Payment Providers & Gateway Webhooks (VNPay)
+
+- `payment_methods`: `id` (UUID PK), `provider` (`cod`, `bank_transfer`, `vnpay`, unique), `title` (text, not null), `description` (text, nullable), `is_enabled` (boolean, not null, default false), `settings_json` (jsonb, not null, default `'{}'`), `created_at` (timestamptz, default now()), `updated_at` (timestamptz, default now()).
+- **Integrity Rule 1 (Strict Secret Isolation)**: `payment_methods.settings_json` contains public configuration only (e.g. Bank Account details, VietQR template parameters, VNPay TMN Code, instructions for buyers). Sensitive gateway secrets (specifically `VNPAY_HASH_SECRET`) MUST NEVER be stored in the database or serialized to client queries; they reside strictly in `serverEnv` (`process.env`).
+- **Integrity Rule 2 (VNPay IPN Verification & Constant-Time Comparison)**:
+  - Incoming IPN signatures MUST be verified by sorting parameters alphabetically, excluding `vnp_SecureHash` and `vnp_SecureHashType`, calculating HMAC-SHA512 with `VNPAY_HASH_SECRET`, and comparing with `crypto.timingSafeEqual` to eliminate timing attack vectors.
+  - Verification requires matching payment amount: `Number(vnp_Amount) === Math.round(Number(order.total_price) * 100)`. Mismatches reject with `RspCode: "04"`.
+  - IPN processing MUST be idempotent: duplicate calls for an order already marked `paid` return `RspCode: "02"` without duplicate state mutations.
+
+### 11. Marketing Campaigns & Banners
 
 - `campaigns`: `id` (UUID), `title` (text), `status` (`scheduled`, `active`, `ended`), `starts_at` (timestamptz), `ends_at` (timestamptz), `utm_source` (text), `utm_campaign` (text), `budget` (numeric(12,2)).
 - `banners`: `id` (UUID), `campaign_id` (FK -> campaigns.id, SET NULL), `title` (text), `image_url` (text), `link_url` (text), `placement` (`home_hero`, `category_top`, `cart_drawer`), `is_active` (boolean), `starts_at` (timestamptz), `ends_at` (timestamptz).
 
-### 9. Governance & Audit Logging
+### 12. Governance & Audit Logging
 
 - `audit_logs`: `id` (UUID), `actor_id` (FK -> users.id), `actor_email` (text), `action` (text, e.g. `product.update_price`, `inventory.adjust`, `order.refund`), `entity_type` (text), `entity_id` (text), `old_values` (jsonb), `new_values` (jsonb), `ip_address` (text), `created_at` (timestamptz, default now()).
 
@@ -140,6 +161,10 @@ This Business Requirements Document (BRD) formalizes the end-to-end specificatio
 | **REQ-AUD-01** | Immutable audit trail                     | Must     | Backend            | All price changes, inventory adjustments, and refunds automatically append an entry to `audit_logs`.                                                                                                                                                                                                            | OBJ-5        |
 | **REQ-MKT-01** | Banner scheduling                         | Could    | Frontend / Backend | Banner becomes active only when `now() >= starts_at && now() <= ends_at`.                                                                                                                                                                                                                                       | OBJ-3        |
 | **REQ-ANL-01** | Real-time metric aggregation              | Should   | Backend / Frontend | Dashboard calculates gross sales, total orders, and average order value (AOV) over selectable date ranges (Today, 7D, 30D, Custom).                                                                                                                                                                             | OBJ-1        |
+| **REQ-SHP-01** | Shipping zones & multi-tiered rates       | Must     | Backend / Frontend | Store owner/manager configures shipping zones and tiered rates (Flat rate, Price-based, Weight-based). Negative prices/thresholds or inverted intervals (`min > max`) are rejected with `VALIDATION_FAILED`.                                                                                                    | OBJ-1        |
+| **REQ-TAX-01** | Regional tax rates & inclusive/exclusive  | Must     | Backend / Frontend | Tax rates configured per country/province with support for compound rates and tax-inclusive catalog pricing. Rate strictly bounded `0 <= rate <= 1.0000`.                                                                                                                                                       | OBJ-1        |
+| **REQ-PAY-01** | Payment methods toggle & secret isolation | Must     | Backend / Frontend | Store enables/disables payment methods (`cod`, `bank_transfer`, `vnpay`) and edits public configurations. Server secrets (`VNPAY_HASH_SECRET`) are never saved in DB or returned in API responses.                                                                                                              | OBJ-5        |
+| **REQ-PAY-02** | VNPay IPN verification & settlement       | Must     | Backend            | VNPay IPN webhook verifies HMAC-SHA512 using `crypto.timingSafeEqual`, validates amount matching `order.total_price * 100`, transitions order to `paid` idempotently, and returns standard response codes (`00`, `02`, `04`, `97`).                                                                             | OBJ-4, OBJ-5 |
 
 ---
 
@@ -300,6 +325,61 @@ This Business Requirements Document (BRD) formalizes the end-to-end specificatio
   - **Given** an authenticated user with role `Fulfillment`,
   - **When** sending a request to `updateStoreSettings` or `deleteStaffMember`,
   - **Then** oRPC throws `FORBIDDEN` (HTTP 403 equivalent) and logs the unauthorized attempt.
+
+---
+
+### Domain 6: Shipping, Taxes & Payment Gateways
+
+#### Story US-SHP-01: Multi-tiered Shipping Zone & Rate Configuration
+
+> **As a** Shop Owner or Store Manager,  
+> **I want to** configure shipping zones with flat, price-tiered, or weight-tiered rates,  
+> **So that** customer orders are assessed realistic shipping fees based on destination and package profile.
+
+- **Priority**: Must
+- **Owner**: Shop Owner
+- **Traceability**: REQ-SHP-01, OBJ-1
+- **Acceptance Criteria**:
+  - **Given** an authenticated user with `owner` or `manager` role,
+  - **When** creating a rate with `type = 'price_based'`, `min_value = 500,000`, `price = 0` (free shipping on orders over 500k),
+  - **Then** the shipping rate is saved and correctly applied when evaluating orders above 500,000 VND.
+  - **When** creating a rate with `min_value = 500,000` and `max_value = 200,000` (inverted),
+  - **Then** the procedure rejects with `VALIDATION_FAILED`.
+
+#### Story US-TAX-01: Regional Tax Rate Management
+
+> **As a** Shop Owner,  
+> **I want to** establish standard tax rates (e.g. VAT 8% or 10%) and choose whether product catalog prices are tax-inclusive,  
+> **So that** fiscal and tax reporting standards are strictly respected.
+
+- **Priority**: Must
+- **Owner**: Shop Owner
+- **Traceability**: REQ-TAX-01, OBJ-1
+- **Acceptance Criteria**:
+  - **Given** a tax rate of 8% with `is_inclusive = true`,
+  - **When** an order contains a 108,000 VND item,
+  - **Then** the calculated tax portion is exactly 8,000 VND (`108,000 - 108,000 / 1.08`).
+  - **Given** a tax rate of 8% with `is_inclusive = false`,
+  - **When** an order contains a 100,000 VND item,
+  - **Then** the calculated tax added to the total is 8,000 VND.
+
+#### Story US-PAY-01: Secure VNPay IPN Webhook Processing
+
+> **As a** Store Operator,  
+> **I want** online VNPay customer payments to be verified securely and settled automatically,  
+> **So that** fulfillment can proceed without manual bank reconciliation.
+
+- **Priority**: Must
+- **Owner**: Backend / Operator
+- **Traceability**: REQ-PAY-01, REQ-PAY-02, OBJ-4, OBJ-5
+- **Acceptance Criteria**:
+  - **Given** an incoming VNPay IPN request with invalid checksum `vnp_SecureHash`,
+  - **When** verified using constant-time comparison against HMAC-SHA512 of sorted query parameters,
+  - **Then** the procedure returns `{ RspCode: "97", Message: "Invalid Checksum" }` without mutating the order.
+  - **Given** an incoming IPN request where `vnp_Amount` does not equal `order.total_price * 100`,
+  - **Then** the procedure returns `{ RspCode: "04", Message: "Invalid amount" }`.
+  - **Given** a valid IPN request for an order that has already been marked `paid`,
+  - **Then** the procedure returns `{ RspCode: "02", Message: "Order already confirmed" }` (idempotent).
 
 ---
 
@@ -596,25 +676,238 @@ export const GeneratePresignedUrlOutputSchema = z.object({
 });
 ```
 
-#### Payments: `verifyVnpayIpn` (VNPay Gateway Webhook / IPN)
+#### Payments: `verifyVnpayIpn` (VNPay Gateway Webhook / IPN) & Configuration
 
 ```typescript
+export const PaymentProviderSchema = z.enum(["cod", "bank_transfer", "vnpay"]);
+export type PaymentProvider = z.infer<typeof PaymentProviderSchema>;
+
+export const PaymentMethodOutputSchema = z.object({
+  id: z.string().uuid(),
+  provider: PaymentProviderSchema,
+  title: z.string(),
+  description: z.string().nullable(),
+  isEnabled: z.boolean(),
+  settingsJson: z.record(z.string(), z.unknown()), // Public tenant config only; NEVER exposes VNPAY_HASH_SECRET
+  updatedAt: z.string(),
+});
+
+export const UpdatePaymentMethodInputSchema = z.object({
+  provider: PaymentProviderSchema,
+  title: z.string().min(1).optional(),
+  description: z.string().nullable().optional(),
+  isEnabled: z.boolean().optional(),
+  settingsJson: z.record(z.string(), z.unknown()).optional(),
+});
+
+export const CreateVnpayPaymentUrlInputSchema = z.object({
+  orderId: z.string().uuid(),
+  ipAddress: z.string().default("127.0.0.1"),
+  bankCode: z.string().optional(),
+  locale: z.enum(["vn", "en"]).default("vn"),
+});
+
+export const CreateVnpayPaymentUrlOutputSchema = z.object({
+  paymentUrl: z.string().url(),
+  orderId: z.string().uuid(),
+  txnRef: z.string(),
+});
+
 export const VnpayIpnInputSchema = z.object({
-  vnp_TxnRef: z.string().min(1),
+  vnp_TmnCode: z.string().optional(),
   vnp_Amount: z.string().min(1),
-  vnp_ResponseCode: z.string().min(2).max(2),
-  vnp_TransactionNo: z.string().optional(),
   vnp_BankCode: z.string().optional(),
+  vnp_BankTranNo: z.string().optional(),
+  vnp_CardType: z.string().optional(),
   vnp_PayDate: z.string().optional(),
   vnp_OrderInfo: z.string().optional(),
+  vnp_TransactionNo: z.string().optional(),
+  vnp_ResponseCode: z.string().min(2).max(2),
+  vnp_TransactionStatus: z.string().optional(),
+  vnp_TxnRef: z.string().min(1),
+  vnp_SecureHashType: z.string().optional(),
   vnp_SecureHash: z.string().min(1),
 });
 
 export const VnpayIpnOutputSchema = z.object({
-  RspCode: z.enum(["00", "01", "02", "04", "97", "99"]), // '00': Success, '97': Checksum failed
+  RspCode: z.enum(["00", "01", "02", "04", "97", "99"]),
   Message: z.string(),
 });
 ```
+
+#### Shipping: Zones & Calculation Procedures
+
+```typescript
+export const ShippingRateTypeSchema = z.enum([
+  "flat",
+  "price_based",
+  "weight_based",
+]);
+export type ShippingRateType = z.infer<typeof ShippingRateTypeSchema>;
+
+export const CreateShippingZoneInputSchema = z.object({
+  name: z.string().min(1, "Zone name is required").max(100),
+  countries: z
+    .array(
+      z
+        .string()
+        .length(2, "Country code must be 2 characters (ISO-3166 alpha-2)"),
+    )
+    .min(1, "At least one country is required"),
+});
+
+export const UpdateShippingZoneInputSchema = z.object({
+  id: z.string().uuid(),
+  name: z.string().min(1).max(100).optional(),
+  countries: z.array(z.string().length(2)).min(1).optional(),
+});
+
+export const ShippingZoneOutputSchema = z.object({
+  id: z.string().uuid(),
+  name: z.string(),
+  countries: z.array(z.string()),
+  ratesCount: z.number().int().default(0),
+  createdAt: z.string(),
+  updatedAt: z.string(),
+});
+
+export const CreateShippingRateInputSchema = z
+  .object({
+    zoneId: z.string().uuid(),
+    name: z.string().min(1, "Rate name is required").max(100),
+    type: ShippingRateTypeSchema,
+    price: z.number().min(0, "Shipping fee must be non-negative"),
+    minValue: z.number().min(0).nullable().optional(),
+    maxValue: z.number().min(0).nullable().optional(),
+  })
+  .refine(
+    (data) => {
+      if (data.type === "flat") {
+        return data.minValue == null && data.maxValue == null;
+      }
+      if (data.minValue != null && data.maxValue != null) {
+        return data.maxValue >= data.minValue;
+      }
+      return true;
+    },
+    {
+      message:
+        "Flat rates cannot have thresholds; tiered rates require maxValue >= minValue",
+      path: ["maxValue"],
+    },
+  );
+
+export const UpdateShippingRateInputSchema = z.object({
+  id: z.string().uuid(),
+  name: z.string().min(1).max(100).optional(),
+  type: ShippingRateTypeSchema.optional(),
+  price: z.number().min(0).optional(),
+  minValue: z.number().min(0).nullable().optional(),
+  maxValue: z.number().min(0).nullable().optional(),
+});
+
+export const ShippingRateOutputSchema = z.object({
+  id: z.string().uuid(),
+  zoneId: z.string().uuid(),
+  name: z.string(),
+  type: ShippingRateTypeSchema,
+  price: z.number(),
+  minValue: z.number().nullable(),
+  maxValue: z.number().nullable(),
+  createdAt: z.string(),
+  updatedAt: z.string(),
+});
+
+export const CalculateShippingFeeInputSchema = z.object({
+  country: z.string().length(2).default("VN"),
+  subtotal: z.number().min(0),
+  weightKg: z.number().min(0).default(0),
+});
+
+export const CalculateShippingFeeOutputSchema = z.object({
+  rates: z.array(
+    z.object({
+      id: z.string().uuid(),
+      name: z.string(),
+      type: ShippingRateTypeSchema,
+      price: z.number(),
+    }),
+  ),
+});
+```
+
+#### Taxes: Regional Rates & Calculation Procedures
+
+```typescript
+export const TaxRateOutputSchema = z.object({
+  id: z.string().uuid(),
+  name: z.string(),
+  rate: z.number().min(0).max(1),
+  country: z.string().length(2),
+  province: z.string().nullable(),
+  isCompound: z.boolean(),
+  isInclusive: z.boolean(),
+  isActive: z.boolean(),
+  createdAt: z.string(),
+  updatedAt: z.string(),
+});
+
+export const CreateTaxRateInputSchema = z.object({
+  name: z.string().min(1, "Tax rate name is required").max(100),
+  rate: z
+    .number()
+    .min(0, "Rate must be non-negative")
+    .max(1, "Rate cannot exceed 100%"),
+  country: z.string().length(2).default("VN"),
+  province: z.string().nullable().optional(),
+  isCompound: z.boolean().default(false),
+  isInclusive: z.boolean().default(false),
+  isActive: z.boolean().default(true),
+});
+
+export const UpdateTaxRateInputSchema = z.object({
+  id: z.string().uuid(),
+  name: z.string().min(1).max(100).optional(),
+  rate: z.number().min(0).max(1).optional(),
+  country: z.string().length(2).optional(),
+  province: z.string().nullable().optional(),
+  isCompound: z.boolean().optional(),
+  isInclusive: z.boolean().optional(),
+  isActive: z.boolean().optional(),
+});
+
+export const CalculateTaxInputSchema = z.object({
+  country: z.string().length(2).default("VN"),
+  province: z.string().optional(),
+  taxableAmount: z.number().min(0),
+});
+
+export const CalculateTaxOutputSchema = z.object({
+  totalTax: z.number(),
+  appliedRates: z.array(
+    z.object({
+      id: z.string().uuid(),
+      name: z.string(),
+      rate: z.number(),
+      amount: z.number(),
+      isInclusive: z.boolean(),
+    }),
+  ),
+});
+```
+
+### 4. VNPay IPN Reconciliation & Idempotency Specification
+
+The VNPay IPN (Instant Payment Notification) endpoint operates under a zero-trust webhook model:
+
+| Check / Condition              | VNPay RspCode            | Order State Effect           | Audit Log Action                     | Notes & Security Requirements                                                                           |
+| ------------------------------ | ------------------------ | ---------------------------- | ------------------------------------ | ------------------------------------------------------------------------------------------------------- |
+| Checksum Mismatch              | `"97"`                   | None (Unchanged)             | `payment.vnpay_checksum_failed`      | Evaluated with `crypto.timingSafeEqual` over HMAC-SHA512. Rejects forged requests.                      |
+| Order Not Found                | `"01"`                   | None (Unchanged)             | `payment.vnpay_order_not_found`      | Order with `order_number == vnp_TxnRef` or `id == vnp_TxnRef` not present in database.                  |
+| Order Already Confirmed        | `"02"`                   | None (Idempotent)            | `payment.vnpay_idempotent_duplicate` | Order already marked `financial_status == 'paid'`. Prevents duplicate inventory or financial mutations. |
+| Amount Mismatch                | `"04"`                   | None (Unchanged)             | `payment.vnpay_amount_mismatch`      | `Number(vnp_Amount) !== Math.round(Number(total_price) * 100)`. Prevents underpayment attacks.          |
+| Gateway Processing Failure     | `"99"` _(or any non-00)_ | None (Pending)               | `payment.vnpay_gateway_failed`       | Customer cancelled or card payment failed at gateway. Order remains pending for retry.                  |
+| Valid Signature & Amount Match | `"00"`                   | `financial_status -> 'paid'` | `payment.vnpay_success`              | Full settlement confirmed. Updates order within transaction and records payment reference.              |
 
 #### Staff & Session: `staff.me` (Current Staff Profile, Store & Accessible Modules)
 
