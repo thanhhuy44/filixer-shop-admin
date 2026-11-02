@@ -41,3 +41,6 @@ export type StaffMeOutput = z.infer<typeof StaffMeOutputSchema>;
 export * from "./schema/product.ts";
 export * from "./schema/collection.ts";
 export * from "./schema/order.ts";
+export * from "./schema/shipping.ts";
+export * from "./schema/tax.ts";
+export * from "./schema/payment.ts";

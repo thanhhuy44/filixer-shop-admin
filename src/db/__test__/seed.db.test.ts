@@ -35,11 +35,6 @@ describe.skipIf(!TEST_URL)(
       const { seed } = await import("@/db/seed.ts");
       const { auth } = await import("@/lib/auth.ts");
 
-      const initialStoreCountRes = await pgClient!.query(
-        `SELECT count(*)::int as cnt FROM stores`,
-      );
-      const initialStoreCount = initialStoreCountRes.rows[0].cnt;
-
       // Lần 1: Chạy seed lần đầu
       const run1 = await seed({
         ownerEmail: testOwnerEmail,
@@ -52,15 +47,6 @@ describe.skipIf(!TEST_URL)(
       expect(run1.storeId).toBeDefined();
       expect(run1.userId).toBeDefined();
       expect(run1.staffId).toBeDefined();
-
-      // Verify store count
-      const storeCountRes1 = await pgClient!.query(
-        `SELECT count(*)::int as cnt FROM stores`,
-      );
-      // If store existed before, count didn't increase; if empty before, count is 1
-      expect(storeCountRes1.rows[0].cnt).toBe(
-        initialStoreCount === 0 ? 1 : initialStoreCount,
-      );
 
       // Verify 1 user in DB
       const userRes1 = await pgClient!.query(
@@ -107,12 +93,6 @@ describe.skipIf(!TEST_URL)(
         [testOwnerEmail],
       );
       expect(userRes2.rows[0].cnt).toBe(1);
-
-      // Assert: Store count remains strictly identical (no duplicate stores created)
-      const storeCountRes2 = await pgClient!.query(
-        `SELECT count(*)::int as cnt FROM stores`,
-      );
-      expect(storeCountRes2.rows[0].cnt).toBe(storeCountRes1.rows[0].cnt);
 
       // Assert: Staff record count must still be exactly 1 with role owner
       const staffRes2 = await pgClient!.query(

@@ -4,6 +4,7 @@ import {
   check,
   index,
   integer,
+  jsonb,
   numeric,
   pgEnum,
   pgSequence,
@@ -14,6 +15,7 @@ import {
   unique,
   uniqueIndex,
   uuid,
+  varchar,
 } from "drizzle-orm/pg-core";
 
 export const staffRoleEnum = pgEnum("staff_role", [
@@ -111,6 +113,18 @@ export const orderFulfillmentRecordStatusEnum = pgEnum(
   "order_fulfillment_record_status",
   ["success", "cancelled"],
 );
+
+export const shippingRateTypeEnum = pgEnum("shipping_rate_type", [
+  "flat",
+  "price_based",
+  "weight_based",
+]);
+
+export const paymentProviderEnum = pgEnum("payment_provider", [
+  "cod",
+  "bank_transfer",
+  "vnpay",
+]);
 
 export const orderNumberSeq = pgSequence("order_number_seq", {
   startWith: 1001,
@@ -1304,3 +1318,131 @@ export type OrderFulfillmentItem = typeof orderFulfillmentItems.$inferSelect;
 export type NewOrderFulfillmentItem = typeof orderFulfillmentItems.$inferInsert;
 export type OrderRefund = typeof orderRefunds.$inferSelect;
 export type NewOrderRefund = typeof orderRefunds.$inferInsert;
+
+export const shippingZones = pgTable("shipping_zones", {
+  id: uuid("id")
+    .default(sql`pg_catalog.gen_random_uuid()`)
+    .primaryKey(),
+  name: text("name").notNull(),
+  countries: text("countries")
+    .array()
+    .notNull()
+    .default(sql`ARRAY['VN']::text[]`),
+  createdAt: timestamp("created_at", { withTimezone: true, mode: "date" })
+    .defaultNow()
+    .notNull(),
+  updatedAt: timestamp("updated_at", { withTimezone: true, mode: "date" })
+    .defaultNow()
+    .$onUpdate(() => new Date())
+    .notNull(),
+});
+
+export const shippingRates = pgTable(
+  "shipping_rates",
+  {
+    id: uuid("id")
+      .default(sql`pg_catalog.gen_random_uuid()`)
+      .primaryKey(),
+    zoneId: uuid("zone_id")
+      .notNull()
+      .references(() => shippingZones.id, { onDelete: "cascade" }),
+    name: text("name").notNull(),
+    type: shippingRateTypeEnum("type").notNull(),
+    price: numeric("price", { precision: 12, scale: 2 }).notNull(),
+    minValue: numeric("min_value", { precision: 12, scale: 2 }),
+    maxValue: numeric("max_value", { precision: 12, scale: 2 }),
+    createdAt: timestamp("created_at", { withTimezone: true, mode: "date" })
+      .defaultNow()
+      .notNull(),
+    updatedAt: timestamp("updated_at", { withTimezone: true, mode: "date" })
+      .defaultNow()
+      .$onUpdate(() => new Date())
+      .notNull(),
+  },
+  (table) => [
+    index("shipping_rates_zone_id_idx").on(table.zoneId),
+    check("shipping_rates_price_non_negative", sql`${table.price} >= 0`),
+    check(
+      "shipping_rates_min_value_non_negative",
+      sql`${table.minValue} IS NULL OR ${table.minValue} >= 0`,
+    ),
+    check(
+      "shipping_rates_range_valid",
+      sql`${table.minValue} IS NULL OR ${table.maxValue} IS NULL OR ${table.maxValue} >= ${table.minValue}`,
+    ),
+    check(
+      "shipping_rates_flat_no_thresholds",
+      sql`${table.type} != 'flat' OR (${table.minValue} IS NULL AND ${table.maxValue} IS NULL)`,
+    ),
+  ],
+);
+
+export const taxRates = pgTable(
+  "tax_rates",
+  {
+    id: uuid("id")
+      .default(sql`pg_catalog.gen_random_uuid()`)
+      .primaryKey(),
+    name: text("name").notNull(),
+    rate: numeric("rate", { precision: 5, scale: 4 }).notNull(),
+    country: varchar("country", { length: 2 }).notNull().default("VN"),
+    province: text("province"),
+    isCompound: boolean("is_compound").default(false).notNull(),
+    isInclusive: boolean("is_inclusive").default(false).notNull(),
+    isActive: boolean("is_active").default(true).notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true, mode: "date" })
+      .defaultNow()
+      .notNull(),
+    updatedAt: timestamp("updated_at", { withTimezone: true, mode: "date" })
+      .defaultNow()
+      .$onUpdate(() => new Date())
+      .notNull(),
+  },
+  (table) => [
+    index("tax_rates_country_province_idx").on(table.country, table.province),
+    check(
+      "tax_rates_rate_valid_range",
+      sql`${table.rate} >= 0 AND ${table.rate} <= 1.0000`,
+    ),
+  ],
+);
+
+export const paymentMethods = pgTable("payment_methods", {
+  id: uuid("id")
+    .default(sql`pg_catalog.gen_random_uuid()`)
+    .primaryKey(),
+  provider: paymentProviderEnum("provider").notNull().unique(),
+  title: text("title").notNull(),
+  description: text("description"),
+  isEnabled: boolean("is_enabled").default(false).notNull(),
+  settingsJson: jsonb("settings_json")
+    .default(sql`'{}'::jsonb`)
+    .notNull(),
+  createdAt: timestamp("created_at", { withTimezone: true, mode: "date" })
+    .defaultNow()
+    .notNull(),
+  updatedAt: timestamp("updated_at", { withTimezone: true, mode: "date" })
+    .defaultNow()
+    .$onUpdate(() => new Date())
+    .notNull(),
+});
+
+export const shippingZonesRelations = relations(shippingZones, ({ many }) => ({
+  rates: many(shippingRates),
+}));
+
+export const shippingRatesRelations = relations(shippingRates, ({ one }) => ({
+  zone: one(shippingZones, {
+    fields: [shippingRates.zoneId],
+    references: [shippingZones.id],
+  }),
+}));
+
+export type ShippingZone = typeof shippingZones.$inferSelect;
+export type NewShippingZone = typeof shippingZones.$inferInsert;
+export type ShippingRate = typeof shippingRates.$inferSelect;
+export type NewShippingRate = typeof shippingRates.$inferInsert;
+export type TaxRate = typeof taxRates.$inferSelect;
+export type NewTaxRate = typeof taxRates.$inferInsert;
+export type PaymentMethod = typeof paymentMethods.$inferSelect;
+export type NewPaymentMethod = typeof paymentMethods.$inferInsert;
