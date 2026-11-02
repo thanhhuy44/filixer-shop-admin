@@ -1,5 +1,5 @@
 import { ORPCError } from "@orpc/server";
-import { asc, count, eq, sql } from "drizzle-orm";
+import { asc, count, desc, eq, sql } from "drizzle-orm";
 import { z } from "zod";
 
 import { db } from "@/db/index.ts";
@@ -23,6 +23,7 @@ export interface RateEvaluationItem {
   price: number;
   minValue: number | null;
   maxValue: number | null;
+  createdAt?: Date;
 }
 
 /**
@@ -389,16 +390,31 @@ export const calculateShippingFee = requireModule("settings")
   .handler(async ({ input }) => {
     const countryCode = input.country.toUpperCase();
 
-    // Query zones containing country
+    // Query zones containing country with rates ordered by tie-breaker rules
     const allZones = await db.query.shippingZones.findMany({
       with: {
-        rates: true,
+        rates: {
+          orderBy: [
+            asc(shippingRates.price),
+            desc(shippingRates.minValue),
+            asc(shippingRates.createdAt),
+            asc(shippingRates.id),
+          ],
+        },
       },
     });
 
     const matchingZones = allZones.filter((zone) =>
       zone.countries.map((c) => c.toUpperCase()).includes(countryCode),
     );
+
+    if (matchingZones.length === 0) {
+      throw new ORPCError("UNPROCESSABLE_CONTENT", {
+        status: 422,
+        message: "No shipping rates found for destination country",
+        data: { field: "shipping", reason: "no_rate" },
+      });
+    }
 
     const candidates: RateEvaluationItem[] = [];
     for (const zone of matchingZones) {
@@ -410,17 +426,68 @@ export const calculateShippingFee = requireModule("settings")
           price: Number(rate.price),
           minValue: rate.minValue != null ? Number(rate.minValue) : null,
           maxValue: rate.maxValue != null ? Number(rate.maxValue) : null,
+          createdAt: rate.createdAt,
         });
       }
     }
 
-    const { matchingRates } = matchShippingRates(candidates, {
-      subtotal: input.subtotal,
-      weightKg: input.weightKg,
-      hasMissingWeight: false,
+    const matchingRates: RateEvaluationItem[] = [];
+    let hasWeightBased = false;
+
+    for (const rate of candidates) {
+      if (rate.type === "flat") {
+        matchingRates.push(rate);
+      } else if (rate.type === "price_based") {
+        const min = rate.minValue ?? 0;
+        const max = rate.maxValue ?? Infinity;
+        if (input.subtotal >= min && input.subtotal <= max) {
+          matchingRates.push(rate);
+        }
+      } else {
+        // type === "weight_based"
+        hasWeightBased = true;
+        if (input.weightKg !== undefined) {
+          const min = rate.minValue ?? 0;
+          const max = rate.maxValue ?? Infinity;
+          if (input.weightKg >= min && input.weightKg <= max) {
+            matchingRates.push(rate);
+          }
+        }
+      }
+    }
+
+    if (matchingRates.length === 0) {
+      if (hasWeightBased && input.weightKg === undefined) {
+        throw new ORPCError("UNPROCESSABLE_CONTENT", {
+          status: 422,
+          message: "Cart items contain variant with unspecified weight",
+          data: { field: "shipping", reason: "missing_weight" },
+        });
+      }
+      throw new ORPCError("UNPROCESSABLE_CONTENT", {
+        status: 422,
+        message: "No shipping rate matches cart subtotal and weight",
+        data: { field: "shipping", reason: "no_rate" },
+      });
+    }
+
+    // Sort order: price ASC, min_value DESC, created_at ASC, id ASC
+    matchingRates.sort((a, b) => {
+      if (a.price !== b.price) return a.price - b.price;
+      const aMin = a.minValue ?? 0;
+      const bMin = b.minValue ?? 0;
+      if (aMin !== bMin) return bMin - aMin; // DESC
+      const aTime = a.createdAt?.getTime() ?? 0;
+      const bTime = b.createdAt?.getTime() ?? 0;
+      if (aTime !== bTime) return aTime - bTime; // ASC
+      return a.id.localeCompare(b.id); // ASC
     });
 
+    const chosenRate = matchingRates[0];
+
     return {
+      rateId: chosenRate.id,
+      fee: chosenRate.price,
       rates: matchingRates.map((r) => ({
         id: r.id,
         name: r.name,

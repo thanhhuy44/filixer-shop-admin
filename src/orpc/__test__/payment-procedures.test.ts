@@ -3,34 +3,42 @@ import { describe, expect, it } from "vitest";
 import { sanitizeSettingsJson } from "@/orpc/router/payments.ts";
 
 describe("Payment Methods & Secret Isolation", () => {
-  it("strictly strips any secret keys from settingsJson", () => {
-    const inputSettings = {
-      vnp_TmnCode: "FILIXER01",
-      is_sandbox: true,
-      vnp_HashSecret: "SUPER_SECRET_KEY_123",
-      hashSecret: "ANOTHER_SECRET",
-      secret: "TOP_SECRET",
-      hash_secret: "SENSITIVE",
-      bank_name: "Vietcombank",
-      account_number: "19036789999999",
+  it("strictly enforces provider key allowlist and drops unapproved keys", () => {
+    const vnpayInput = {
+      tmnCode: "DEMOV210",
+      isSandbox: true,
+      vnpayHashSecret: "qc-should-not-survive",
+      secureSecret: "another-secret",
+      unknownField: "malicious-data",
     };
 
-    const sanitized = sanitizeSettingsJson(inputSettings);
+    const sanitized = sanitizeSettingsJson("vnpay", vnpayInput);
 
-    expect(sanitized.vnp_TmnCode).toBe("FILIXER01");
-    expect(sanitized.is_sandbox).toBe(true);
-    expect(sanitized.bank_name).toBe("Vietcombank");
-    expect(sanitized.account_number).toBe("19036789999999");
+    expect(sanitized.tmnCode).toBe("DEMOV210");
+    expect(sanitized.isSandbox).toBe(true);
 
-    // All secret keys must be completely removed
-    expect(sanitized.vnp_HashSecret).toBeUndefined();
-    expect(sanitized.hashSecret).toBeUndefined();
-    expect(sanitized.secret).toBeUndefined();
-    expect(sanitized.hash_secret).toBeUndefined();
+    // Unlisted keys are stripped
+    expect(sanitized.vnpayHashSecret).toBeUndefined();
+    expect(sanitized.secureSecret).toBeUndefined();
+    expect(sanitized.unknownField).toBeUndefined();
+  });
 
-    // Verify string representation does not leak any secret values
-    const stringified = JSON.stringify(sanitized);
-    expect(stringified).not.toContain("SUPER_SECRET_KEY_123");
-    expect(stringified).not.toContain("ANOTHER_SECRET");
+  it("strips any field value matching the active VNPAY_HASH_SECRET environment variable", () => {
+    const testSecret = "QcTestSecretValue-2026!";
+    process.env.VNPAY_HASH_SECRET = testSecret;
+
+    const codInput = {
+      instructions: testSecret,
+      note: "some innocent note",
+    };
+
+    const sanitized = sanitizeSettingsJson("cod", codInput);
+
+    // Note is not in COD allowlist -> dropped
+    expect(sanitized.note).toBeUndefined();
+    // Instructions contained the exact active secret -> stripped!
+    expect(sanitized.instructions).toBeUndefined();
+
+    delete process.env.VNPAY_HASH_SECRET;
   });
 });

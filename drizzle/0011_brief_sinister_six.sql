@@ -22,7 +22,10 @@ CREATE TABLE "shipping_rates" (
 	"max_value" numeric(12, 2),
 	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
 	"updated_at" timestamp with time zone DEFAULT now() NOT NULL,
-	CONSTRAINT "shipping_rates_price_non_negative" CHECK ("shipping_rates"."price" >= 0)
+	CONSTRAINT "shipping_rates_price_non_negative" CHECK ("shipping_rates"."price" >= 0),
+	CONSTRAINT "shipping_rates_min_value_non_negative" CHECK ("shipping_rates"."min_value" IS NULL OR "shipping_rates"."min_value" >= 0),
+	CONSTRAINT "shipping_rates_range_valid" CHECK ("shipping_rates"."min_value" IS NULL OR "shipping_rates"."max_value" IS NULL OR "shipping_rates"."max_value" >= "shipping_rates"."min_value"),
+	CONSTRAINT "shipping_rates_flat_no_thresholds" CHECK ("shipping_rates"."type" != 'flat' OR ("shipping_rates"."min_value" IS NULL AND "shipping_rates"."max_value" IS NULL))
 );
 --> statement-breakpoint
 CREATE TABLE "shipping_zones" (

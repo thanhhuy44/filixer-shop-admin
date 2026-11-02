@@ -123,13 +123,15 @@ export type ShippingRateOutput = z.infer<typeof ShippingRateOutputSchema>;
 export const CalculateShippingFeeInputSchema = z.object({
   country: z.string().length(2).default("VN"),
   subtotal: z.number().min(0),
-  weightKg: z.number().min(0).default(0),
+  weightKg: z.number().min(0).optional(),
 });
 export type CalculateShippingFeeInput = z.infer<
   typeof CalculateShippingFeeInputSchema
 >;
 
 export const CalculateShippingFeeOutputSchema = z.object({
+  rateId: z.string().uuid(),
+  fee: z.number(),
   rates: z.array(
     z.object({
       id: z.string().uuid(),

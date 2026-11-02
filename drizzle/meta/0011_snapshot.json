@@ -1,5 +1,5 @@
 {
-  "id": "5e5ec3a9-3dc3-49d1-ad8a-28c527a15fbe",
+  "id": "3f40cf8e-ba31-4c2c-8600-a7307c4e2588",
   "prevId": "44af25d7-3827-4202-8276-f369557e9402",
   "version": "7",
   "dialect": "postgresql",
@@ -3182,6 +3182,18 @@
         "shipping_rates_price_non_negative": {
           "name": "shipping_rates_price_non_negative",
           "value": "\"shipping_rates\".\"price\" >= 0"
+        },
+        "shipping_rates_min_value_non_negative": {
+          "name": "shipping_rates_min_value_non_negative",
+          "value": "\"shipping_rates\".\"min_value\" IS NULL OR \"shipping_rates\".\"min_value\" >= 0"
+        },
+        "shipping_rates_range_valid": {
+          "name": "shipping_rates_range_valid",
+          "value": "\"shipping_rates\".\"min_value\" IS NULL OR \"shipping_rates\".\"max_value\" IS NULL OR \"shipping_rates\".\"max_value\" >= \"shipping_rates\".\"min_value\""
+        },
+        "shipping_rates_flat_no_thresholds": {
+          "name": "shipping_rates_flat_no_thresholds",
+          "value": "\"shipping_rates\".\"type\" != 'flat' OR (\"shipping_rates\".\"min_value\" IS NULL AND \"shipping_rates\".\"max_value\" IS NULL)"
         }
       },
       "isRLSEnabled": false

@@ -138,8 +138,8 @@ describe.skipIf(!TEST_URL)("shipping & tax (real PostgreSQL)", () => {
       weightKg: 1.0,
     });
     expect(feeRes800k.rates.length).toBe(2);
-    expect(feeRes800k.rates.some((r: any) => r.price === 0)).toBe(true);
-    expect(feeRes800k.rates.some((r: any) => r.price === 30000)).toBe(true);
+    expect(feeRes800k.fee).toBe(0);
+    expect(feeRes800k.rateId).toBe(freeRate.id);
 
     // 5. Calculate fee for 200k order: only matches flat rate
     const feeRes200k = await calculateShippingProc({
@@ -148,7 +148,8 @@ describe.skipIf(!TEST_URL)("shipping & tax (real PostgreSQL)", () => {
       weightKg: 1.0,
     });
     expect(feeRes200k.rates.length).toBe(1);
-    expect(feeRes200k.rates[0].price).toBe(30000);
+    expect(feeRes200k.fee).toBe(30000);
+    expect(feeRes200k.rateId).toBe(flatRate.id);
 
     // 6. Delete zone (verifying cascade delete on rates)
     const delRes = await deleteZoneProc({ id: zone.id });
@@ -185,5 +186,110 @@ describe.skipIf(!TEST_URL)("shipping & tax (real PostgreSQL)", () => {
     // 3. Delete tax rate
     const del = await deleteTaxProc({ id: tax.id });
     expect(del.success).toBe(true);
+  });
+
+  it("enforces database check constraints on shipping rates (rejects invalid intervals with 23514)", async () => {
+    const zoneRes = await sql!.query(
+      `insert into shipping_zones (name, countries) values ('Constraint Zone', ARRAY['VN']) returning id`,
+    );
+    const zoneId = zoneRes.rows[0].id;
+
+    // 1. Inverted threshold min=1000 max=500 -> must throw 23514
+    await expect(
+      sql!.query(
+        `insert into shipping_rates (zone_id, name, type, price, min_value, max_value)
+         values ($1, 'Inverted', 'price_based', 10000, 1000, 500)`,
+        [zoneId],
+      ),
+    ).rejects.toMatchObject({ code: "23514" });
+
+    // 2. Negative threshold min=-100 -> must throw 23514
+    await expect(
+      sql!.query(
+        `insert into shipping_rates (zone_id, name, type, price, min_value, max_value)
+         values ($1, 'Negative Min', 'price_based', 10000, -100, 500)`,
+        [zoneId],
+      ),
+    ).rejects.toMatchObject({ code: "23514" });
+
+    // 3. min=0 max=0 is valid (max >= min) -> must succeed
+    const validRes = await sql!.query(
+      `insert into shipping_rates (zone_id, name, type, price, min_value, max_value)
+       values ($1, 'Zero Point', 'price_based', 10000, 0, 0)
+       returning id`,
+      [zoneId],
+    );
+    expect(validRes.rows.length).toBe(1);
+
+    await sql!.query(`delete from shipping_zones where id = $1`, [zoneId]);
+  });
+
+  it("strictly drops unapproved keys and active server secret values via payment procedures", async () => {
+    const paymentsModule = await import("@/orpc/router/payments.ts");
+    const updateMethodProc = createProcedureClient(
+      paymentsModule.updatePaymentMethod,
+      {
+        context: {
+          user: {
+            id: ids.user,
+            email: `logistics-${ids.user}@filixer.test`,
+            name: "Logistics Staff Tester",
+          },
+        },
+      },
+    );
+    const getConfigProc = createProcedureClient(
+      paymentsModule.getPaymentConfig,
+      {
+        context: {
+          user: {
+            id: ids.user,
+            email: `logistics-${ids.user}@filixer.test`,
+            name: "Logistics Staff Tester",
+          },
+        },
+      },
+    );
+
+    const testSecret = "QcTestSecretValue-2026!";
+    process.env.VNPAY_HASH_SECRET = testSecret;
+
+    // 1. Post unapproved key 'vnpayHashSecret' to vnpay provider -> must be stripped
+    await updateMethodProc({
+      provider: "vnpay",
+      settingsJson: {
+        tmnCode: "DEMOV210",
+        isSandbox: true,
+        vnpayHashSecret: "qc-should-not-survive",
+      },
+    });
+
+    const vnpayConfig = await getConfigProc({ provider: "vnpay" });
+    expect(vnpayConfig.settingsJson.tmnCode).toBe("DEMOV210");
+    expect(vnpayConfig.settingsJson.vnpayHashSecret).toBeUndefined();
+
+    // Verify DB directly
+    const vnpayDb = await sql!.query(
+      `select settings_json from payment_methods where provider = 'vnpay'`,
+    );
+    expect(vnpayDb.rows[0].settings_json.vnpayHashSecret).toBeUndefined();
+
+    // 2. Post exact active server secret value into an allowed field (instructions in cod) -> must be stripped!
+    await updateMethodProc({
+      provider: "cod",
+      settingsJson: {
+        instructions: testSecret,
+      },
+    });
+
+    const codConfig = await getConfigProc({ provider: "cod" });
+    expect(codConfig.settingsJson.instructions).toBeUndefined();
+
+    const codDb = await sql!.query(
+      `select settings_json from payment_methods where provider = 'cod'`,
+    );
+    expect(codDb.rows[0].settings_json.instructions).toBeUndefined();
+
+    delete process.env.VNPAY_HASH_SECRET;
   });
 });

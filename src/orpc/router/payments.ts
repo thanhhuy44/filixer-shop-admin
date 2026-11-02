@@ -49,26 +49,52 @@ const DEFAULT_METHODS = [
   },
 ];
 
+const ALLOWED_KEYS_BY_PROVIDER: Record<string, readonly string[]> = {
+  cod: ["instructions"],
+  bank_transfer: [
+    "bankName",
+    "bank_name",
+    "accountNumber",
+    "account_number",
+    "accountHolder",
+    "account_holder",
+    "branch",
+    "transferSyntax",
+    "transfer_syntax",
+  ],
+  vnpay: ["tmnCode", "vnp_TmnCode", "isSandbox", "is_sandbox"],
+};
+
 /**
- * Sanitizes settingsJson to guarantee that no secret keys (like VNPAY_HASH_SECRET)
- * are ever stored in database or serialized to client responses.
+ * Sanitizes settingsJson via strict per-provider key allowlisting, and strips
+ * any value exactly matching active VNPAY_HASH_SECRET to guarantee zero leakage.
  */
 export const sanitizeSettingsJson = (
+  provider: string,
   settings: Record<string, unknown>,
 ): Record<string, unknown> => {
+  const allowedKeys = ALLOWED_KEYS_BY_PROVIDER[provider] ?? [];
   const sanitized: Record<string, unknown> = {};
-  const forbiddenKeys = [
-    "hashsecret",
-    "vnp_hashsecret",
-    "hash_secret",
-    "secret",
-    "vnpay_hash_secret",
-  ];
+  const serverSecret = process.env.VNPAY_HASH_SECRET?.trim();
 
   for (const [key, value] of Object.entries(settings)) {
-    if (forbiddenKeys.includes(key.toLowerCase())) {
+    // 1. Strict allowlist check: drop any unexpected key (e.g. vnpayHashSecret, secureSecret, etc.)
+    if (!allowedKeys.includes(key)) {
       continue;
     }
+
+    // 2. Secret value inspection: if value matches server secret, reject/strip it!
+    if (
+      serverSecret &&
+      typeof value === "string" &&
+      value.trim() === serverSecret
+    ) {
+      console.warn(
+        `[payments] Security warning: Key "${key}" contained active VNPAY_HASH_SECRET. Stripped from persistence.`,
+      );
+      continue;
+    }
+
     sanitized[key] = value;
   }
 
@@ -101,6 +127,7 @@ export const listPaymentMethods = requireModule("settings")
       description: pm.description,
       isEnabled: pm.isEnabled,
       settingsJson: sanitizeSettingsJson(
+        pm.provider,
         pm.settingsJson as Record<string, unknown>,
       ),
       updatedAt: pm.updatedAt.toISOString(),
@@ -139,6 +166,7 @@ export const getPaymentConfig = requireModule("settings")
       description: method.description,
       isEnabled: method.isEnabled,
       settingsJson: sanitizeSettingsJson(
+        method.provider,
         method.settingsJson as Record<string, unknown>,
       ),
       updatedAt: method.updatedAt.toISOString(),
@@ -155,7 +183,10 @@ export const updatePaymentMethod = requireModule("settings")
       updates.description = input.description;
     if (input.isEnabled !== undefined) updates.isEnabled = input.isEnabled;
     if (input.settingsJson !== undefined) {
-      updates.settingsJson = sanitizeSettingsJson(input.settingsJson);
+      updates.settingsJson = sanitizeSettingsJson(
+        input.provider,
+        input.settingsJson,
+      );
     }
 
     // Upsert method by provider
@@ -182,6 +213,7 @@ export const updatePaymentMethod = requireModule("settings")
       description: record.description,
       isEnabled: record.isEnabled,
       settingsJson: sanitizeSettingsJson(
+        record.provider,
         record.settingsJson as Record<string, unknown>,
       ),
       updatedAt: record.updatedAt.toISOString(),

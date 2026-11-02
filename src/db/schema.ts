@@ -1362,6 +1362,18 @@ export const shippingRates = pgTable(
   (table) => [
     index("shipping_rates_zone_id_idx").on(table.zoneId),
     check("shipping_rates_price_non_negative", sql`${table.price} >= 0`),
+    check(
+      "shipping_rates_min_value_non_negative",
+      sql`${table.minValue} IS NULL OR ${table.minValue} >= 0`,
+    ),
+    check(
+      "shipping_rates_range_valid",
+      sql`${table.minValue} IS NULL OR ${table.maxValue} IS NULL OR ${table.maxValue} >= ${table.minValue}`,
+    ),
+    check(
+      "shipping_rates_flat_no_thresholds",
+      sql`${table.type} != 'flat' OR (${table.minValue} IS NULL AND ${table.maxValue} IS NULL)`,
+    ),
   ],
 );
 
