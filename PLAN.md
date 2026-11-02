@@ -249,14 +249,35 @@ The Shop Admin application empowers store operators, inventory clerks, fulfillme
 
 ### Phase 8: Shipping Zones, Regional Tax & Payment Gateways Configuration
 
-- **Objective**: Store settings for shipping zones (rates by weight/flat rate), tax calculation rules (inclusive/exclusive), and payment provider credentials.
+- **Objective**: Store settings for shipping zones (flat, price-tiered, weight-tiered), tax calculation rules (inclusive/exclusive), payment provider configurations (VNPay, COD, Bank Transfer/VietQR), and zero-trust VNPay IPN verification endpoint.
+- **Status**: **DONE (2026-11-02)**. Delivered on `dev` via PR #112 (`1afa358`), PR #113 (`6ebe2aa`), PR #114 (`a8d3649`), PR #115 (`8252634`), PR #117 (`838dedc`), PR #116 (`3bae8a2`), PR #118 (`150710c`).
 - **Prerequisites**: Phase 1, Phase 7 completed.
 - **Deliverables**:
-  - Drizzle tables: `shipping_zones`, `shipping_rates`, `tax_rates`, `payment_gateway_configs`.
-  - oRPC procedures: `getShippingConfig`, `updateShippingConfig`, `getTaxConfig`, `updateTaxConfig`, `getPaymentConfig`, `updatePaymentConfig`.
-  - Feature UI: `src/features/settings/` tabbed configuration forms.
-  - Unit tests in `src/features/settings/__test__/`.
-- **Gate Criteria**: `bun run verify` exits with code 0.
+  - Drizzle tables & Enums: `shipping_zones`, `shipping_rates`, `tax_rates`, `payment_methods` with migration `drizzle/0011_brief_sinister_six.sql`.
+  - Database Constraints & Invariants:
+    - Check constraints: non-negative shipping prices (`price >= 0`), non-negative thresholds (`min_value >= 0`), valid threshold ranges (`max_value >= min_value`), flat rates forbid thresholds (`type != 'flat' or (min_value is null and max_value is null)`), tax rate bounded (`rate >= 0 and rate <= 1.0000`).
+    - Payment provider uniqueness (`unique(provider)`), secret-stripping serialization inspection to prevent secret leakage in queries.
+  - Calculation Engines:
+    - Shipping fee engine (`shipping.calculateFee` & `orders.create`): prioritized matching (narrow band wins over wide band, tie-break by `price ASC, min_value DESC`, creation timestamp tie-break, typed 422 errors for `no_rate` and `missing_weight` when variant weight is NULL).
+    - Regional tax calculation engine (`tax.calculateTax` & `orders.create`): inclusive VAT (`subtotal - subtotal / (1 + rate)`) vs exclusive tax (`subtotal * rate`), province fallback to national rate, 2-decimal percentage precision (`8.33%` -> `0.0833`).
+  - VNPay IPN Verification Endpoint (`src/routes/api.payments.vnpay.ipn.ts`, `src/lib/vnpay-ipn.ts`):
+    - Zero-trust raw query HMAC-SHA512 verification (`crypto.timingSafeEqual`) without fallback decoding.
+    - Single-pass URI decode for `vnp_TxnRef` matching order `#1001`.
+    - Concurrency row locking: `SELECT FOR UPDATE` on orders table.
+    - Idempotent execution: duplicate IPN returns `02` without state modification.
+    - Strict amount verification: `round(total_price * 100) == vnp_Amount`.
+    - Deterministic responses: `00` (success), `01` (not found), `02` (already paid), `04` (invalid amount/merchant), `97` (invalid signature), `99` (merchant config error).
+  - Feature UI: `src/features/settings/` tabbed configuration forms (`?tab=shipping`, `?tab=tax`, `?tab=payments`):
+    - Shipping zones & rates management with in-place editing, threshold inputs toggle, and `max < min` inline validation blocking save.
+    - Regional tax rates table with 2-decimal percentage validation, `is_inclusive` row toggle, and `is_compound` preservation.
+    - Payment provider cards with status toggles, credential masking, and IPN path display `/api/payments/vnpay/ipn`.
+    - RBAC enforcement: Fulfillment role blocked with 403 on tax/rate mutations.
+  - Unit & Integration Tests:
+    - Shipping & tax calculations and procedures (6 files, 314 DB tests).
+    - Orders automatic shipping & tax calculation suite (570 tests).
+    - VNPay IPN test suite (17 comprehensive test cases).
+    - Settings UI unit tests (5 files in `src/features/settings/__test__/`).
+- **Gate Criteria**: `bun run verify` exits with code 0 (80 files passed + 7 skipped / 727 passed + 34 skipped); `bun run ui:gate` exits with code 0 (56 passed + 2 skipped / 452 passed + 6 skipped). Passed.
 
 ### Phase 9: Marketing Campaigns & Promotional Banners
 
