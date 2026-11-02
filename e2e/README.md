@@ -20,10 +20,9 @@ docker run -d --name qc-pg-test -e POSTGRES_PASSWORD=qcpass \
 
 # 2. schema + fixture data
 DATABASE_URL=postgres://postgres:qcpass@127.0.0.1:55432/shop_admin bun run db:migrate
-# create the staff user once (better-auth owns the password hash):
-#   curl -X POST http://localhost:4340/api/auth/sign-up/email \
-#     -H 'content-type: application/json' \
-#     -d '{"email":"qc-review@filixer.test","password":"QcReview-2026!","name":"QC Review"}'
+# bootstrap initial owner account via seeder:
+DATABASE_URL=postgres://postgres:qcpass@127.0.0.1:55432/shop_admin \
+  OWNER_EMAIL="qc-review@filixer.test" OWNER_PASSWORD="QcReview-2026!" bun run db:seed
 psql "postgres://postgres:qcpass@127.0.0.1:55432/shop_admin" -f e2e/fixtures/seed-real-data.sql
 
 # 3. run
