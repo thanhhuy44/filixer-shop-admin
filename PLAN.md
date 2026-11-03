@@ -52,6 +52,7 @@ The Shop Admin application empowers store operators, inventory clerks, fulfillme
 10. **Marketing Campaigns & Banners (Phase 9)**: Campaign scheduler, promotional banner placement, marketing webhook hooks.
 11. **Dashboard Analytics & Audit Logging (Phase 10)**: Real-time sales, order volume, AOV, top products, low stock alerts, administrative action audit trail.
 12. **Production Readiness & Hardening (Phase 11)**: Performance benchmarking, a11y compliance, payload budgets, DB indexes, seed data verification.
+13. **Storefront Public API (Phase 12 - Prioritized Fast-Track)**: Public catalog, collections, and product detail API for external storefront (`aodai-shop`) via contract-first oRPC 1.15.0 with pure contract file, server-to-server API key authentication, and real-time inventory availability.
 
 ---
 
@@ -312,6 +313,24 @@ The Shop Admin application empowers store operators, inventory clerks, fulfillme
   - Complete README and deployment runbook.
 - **Gate Criteria**: Full `bun run verify` PASS, zero ESLint/TypeScript warnings, test coverage > 85% on feature business logic.
 
+### Phase 12: Storefront Public API (namespace `storefront.*`) — Contract-First oRPC [PRIORITIZED FAST-TRACK]
+
+- **Objective**: Expose public catalog, collections, and product detail API for external web storefront (`aodai-shop` on TanStack Start + oRPC 1.15.0). Prioritized to execute immediately before Phase 9–11 per user directive.
+- **Prerequisites**: Phase 2 (Catalog), Phase 3 (Collections), Phase 4 (Inventory) completed.
+- **Deliverables**:
+  - Pure oRPC contract: `src/orpc/contract/storefront.ts` importing strictly `@orpc/contract` (`oc`), `zod`, and local pure modules `./*`. Shared constants extracted to `src/orpc/constants.ts` (e.g. `MAX_VARIANTS_PER_PRODUCT`). Zero server imports, zero `process.env`, zero `node:*`.
+  - Purity unit test: `src/orpc/__test__/storefront-contract-purity.test.ts` scanning contract source to assert absolute purity against forbidden imports.
+  - Server-to-server security: `STOREFRONT_API_KEY` contract in `src/env/server.ts` (min 32 characters) + `.env.example`. Middleware `storefrontProcedure` validating `x-storefront-key` header with `crypto.timingSafeEqual`, rejecting with typed 401 `UNAUTHORIZED`.
+  - Router implementation: `src/orpc/router/storefront.ts` mounted at `/api/rpc/storefront/...`:
+    - `storefront.catalog.list`: paginated `StorefrontProductCard` items, filtered strictly by `products.status = 'active'`, price range `[priceMin, priceMax]`, tags, collection slug, sanitized search query `q` (escaped ILIKE), sorting (`newest`, `price-asc`, `price-desc`). Zero leakage of internal fields (`costPrice`, `barcode`, `sku`, `vendor`, `weight`).
+    - `storefront.catalog.bySlug`: `StorefrontProductDetail` with sorted options, variants with `optionValues` map (`{ 'Màu': '...', 'Size': '...' }`), media with `variantId`, and `available` derived from live inventory (`exists(inventory_levels where variant_id and quantity > 0)`). Returns typed 404 `NOT_FOUND` if missing or inactive.
+    - `storefront.collections.list`: published collections (`collections.isPublished = true`).
+    - `storefront.collections.bySlug`: published collection with paginated product cards (manual sorted by `collection_products.position`, smart evaluated via `buildSmartCollectionWhereClause`).
+  - Database schema & migration: Table `product_variant_option_values (variant_id, option_value_id)` with composite PK, migration `drizzle/0012_*.sql`, persistence in `createProduct` / `updateProduct`, and one-time title backfill with audit logging.
+  - Public media asset verification: audit `product_media.url` and `collections.image_url` for public client readability (bucket policy or CDN domain).
+  - Áo dài staging seed: realistic active Áo dài products with `Màu` and `Size` options, media, and inventory stock in `src/db/seed.ts`.
+- **Gate Criteria**: `bun run verify` exits with code 0; contract purity test PASS; RPCHandler integration tests verify 401 without key, 200 with valid key, zero internal field leaks, and active-only visibility.
+
 ---
 
 ## 4. Critical Path & Dependency Graph
@@ -325,17 +344,18 @@ Phase 0: Engineering Foundation & Git Setup (BASELINE GATE GREEN)
    ▼
 Phase 1: Store Setup & Staff RBAC (Implementation of Shell & Auth Guard)
    │
-   ├───► Phase 2: Catalog & Media ───────► Phase 3: Collections
-   │        │                                    │
-   │        ├───► Phase 4: Inventory & Locations  │
-   │        │                                    ▼
-   │        ▼                              Phase 9: Campaigns
-   ├───► Phase 5: Customers
-   │        │
-   │        ▼
-   ├───► Phase 6: Discounts & Vouchers
-   │        │
-   │        ▼
+   ├───► Phase 2: Catalog & Media ───────► Phase 3: Collections ───────► Phase 12: Storefront Public API (FAST-TRACK)
+   │        │                                    │                                  │
+   │        ├───► Phase 4: Inventory & Locations ─┘                                  │
+   │        │                                    │                                  ▼
+   │        │                                    ▼                              Phase 9: Campaigns
+   │        ▼                              Phase 9: Campaigns                       │
+   ├───► Phase 5: Customers                                                         │
+   │        │                                                                       ▼
+   │        ▼                                                                   Phase 10: Dashboard Analytics
+   ├───► Phase 6: Discounts & Vouchers                                              │
+   │        │                                                                       ▼
+   │        ▼                                                                   Phase 11: Production Hardening
    └─────► Phase 7: Orders & Fulfillment
             │
             ├───► Phase 8: Shipping, Tax, Payments

@@ -14,21 +14,22 @@
 
 ## Summary Overview
 
-| Phase         | Description                                               | Tasks Count | Owners Involved                 | Status                       |
-| ------------- | --------------------------------------------------------- | ----------- | ------------------------------- | ---------------------------- |
-| **Phase 0.5** | UI/UX Design System & Vector Wireframe Blueprint          | 2           | Designer                        | `[x] completed (2026-10-29)` |
-| **Phase 0**   | Engineering Foundation, Git Strategy & Baseline Gate      | 7           | Backend, DevOps, QC             | `[x] completed (2026-10-29)` |
-| **Phase 1**   | Store Setup, Staff RBAC & Layout Shell                    | 6           | Backend, Frontend, Designer     | `[x] completed (2026-10-29)` |
-| **Phase 2**   | Catalog Management (Products, Options, Variants, Media)   | 5           | Backend, Frontend, Designer, QC | `[x] completed (2026-10-29)` |
-| **Phase 3**   | Collections & Smart Categorization                        | 3           | Backend, Frontend, QC, Designer | `[x] completed (2026-10-30)` |
-| **Phase 4**   | Multi-Location Inventory & Stock Adjustments              | 4           | Backend, Frontend, QC           | `[x] completed (2026-10-31)` |
-| **Phase 5**   | Customers & Address Book Management                       | 3           | Backend, Frontend, QC           | `[x] completed (2026-11-01)` |
-| **Phase 6**   | Discounts & Vouchers Engine                               | 4           | Backend, Frontend, QC, Designer | `[x] completed (2026-11-01)` |
-| **Phase 7**   | Orders & Fulfillment State Machine                        | 5           | Backend, Frontend, QC, BA       | `[x] completed (2026-11-02)` |
-| **Phase 8**   | Shipping Zones, Regional Tax & Payment Gateways           | 3           | Backend, Frontend, QC           | `[x] completed (2026-11-02)` |
-| **Phase 9**   | Marketing Campaigns & Promotional Banners                 | 3           | Backend, Frontend, Designer     | `[ ] pending`                |
-| **Phase 10**  | Store Dashboard Analytics & Administrative Audit Trail    | 3           | Backend, Frontend               | `[ ] pending`                |
-| **Phase 11**  | Production Hardening, Performance Gate & Launch Readiness | 3           | QC, Frontend, Backend           | `[ ] pending`                |
+| Phase         | Description                                               | Tasks Count | Owners Involved                 | Status                         |
+| ------------- | --------------------------------------------------------- | ----------- | ------------------------------- | ------------------------------ |
+| **Phase 0.5** | UI/UX Design System & Vector Wireframe Blueprint          | 2           | Designer                        | `[x] completed (2026-10-29)`   |
+| **Phase 0**   | Engineering Foundation, Git Strategy & Baseline Gate      | 7           | Backend, DevOps, QC             | `[x] completed (2026-10-29)`   |
+| **Phase 1**   | Store Setup, Staff RBAC & Layout Shell                    | 6           | Backend, Frontend, Designer     | `[x] completed (2026-10-29)`   |
+| **Phase 2**   | Catalog Management (Products, Options, Variants, Media)   | 5           | Backend, Frontend, Designer, QC | `[x] completed (2026-10-29)`   |
+| **Phase 3**   | Collections & Smart Categorization                        | 3           | Backend, Frontend, QC, Designer | `[x] completed (2026-10-30)`   |
+| **Phase 4**   | Multi-Location Inventory & Stock Adjustments              | 4           | Backend, Frontend, QC           | `[x] completed (2026-10-31)`   |
+| **Phase 5**   | Customers & Address Book Management                       | 3           | Backend, Frontend, QC           | `[x] completed (2026-11-01)`   |
+| **Phase 6**   | Discounts & Vouchers Engine                               | 4           | Backend, Frontend, QC, Designer | `[x] completed (2026-11-01)`   |
+| **Phase 7**   | Orders & Fulfillment State Machine                        | 5           | Backend, Frontend, QC, BA       | `[x] completed (2026-11-02)`   |
+| **Phase 8**   | Shipping Zones, Regional Tax & Payment Gateways           | 3           | Backend, Frontend, QC           | `[x] completed (2026-11-02)`   |
+| **Phase 9**   | Marketing Campaigns & Promotional Banners                 | 3           | Backend, Frontend, Designer     | `[ ] pending`                  |
+| **Phase 10**  | Store Dashboard Analytics & Administrative Audit Trail    | 3           | Backend, Frontend               | `[ ] pending`                  |
+| **Phase 11**  | Production Hardening, Performance Gate & Launch Readiness | 3           | QC, Frontend, Backend           | `[ ] pending`                  |
+| **Phase 12**  | Storefront Public API (Contract-First oRPC 1.15.0)        | 7           | Backend, QC, DevOps             | `[ ] in_progress (fast-track)` |
 
 ---
 
@@ -1309,3 +1310,139 @@
 - **Acceptance Criteria**:
   - Full output of `bun run verify` pasted into delivery report.
 - **Gate**: `bun run verify` (Exit code: 0).
+
+---
+
+## Phase 12: Storefront Public API (namespace `storefront.*`) — Contract-First oRPC [PRIORITIZED FAST-TRACK]
+
+> **Context & Fast-Track Directive**: Prioritized to run ahead of Phase 9–11 to unblock the external storefront web application (`aodai-shop` built on TanStack Start + oRPC 1.15.0).
+> **Execution Directives & Constraints**:
+>
+> - Branch policy: `feat/phase12-<task>` targeting `dev` integration branch via reviewed PR.
+> - oRPC Version: Strictly use oRPC v1 (1.15.0) documentation at `https://v1.orpc.dev`. Do NOT use v2 beta (`https://orpc.dev`).
+> - Option Naming Conventions (locked with BA & Chief):
+>   1. Contract does NOT hard-code option names or regex rules. Swatch color extraction rule lives strictly on the router: selects option whose `name` matches `/(màu|mau|color|colour)/i` after unaccent and trim; if multiple match, takes smallest `position`; if none, `colors = []`.
+>   2. `variants[].optionValues` is `Record<string, string>` where keys are the actual database option names (e.g. `{ "Màu sắc": "Đỏ nhung", "Kích cỡ": "M" }`).
+>   3. Seed uses Vietnamese option names `Màu sắc` and `Kích cỡ` with sample values.
+> - Availability: `available` is derived from real physical stock in `inventory_levels` (`quantity > 0`).
+
+### [ ] TASK-12.1: Pure oRPC Contract Definition & Shared Constants Isolation (S-1)
+
+- **Owner**: Backend
+- **Size**: S
+- **Dependencies**: Phase 2, Phase 3
+- **Files**:
+  - Create: `src/orpc/contract/storefront.ts`, `src/orpc/constants.ts`, `src/orpc/__test__/storefront-contract-purity.test.ts`
+  - Modify: `src/db/schema.ts`, `src/orpc/schema/product.ts`
+- **Description**: Define pure, isomorphic oRPC contract for storefront consumption and isolate shared constants:
+  - Create pure contract `src/orpc/contract/storefront.ts` importing strictly `@orpc/contract` (`oc`), `zod`, and local pure `./*` modules. Zero imports from `@/db/*`, `@/lib/*`, `@/env/*`, `process.env`, or `node:*`.
+  - Extract `MAX_VARIANTS_PER_PRODUCT` from `src/db/schema.ts` to `src/orpc/constants.ts`; both `src/db/schema.ts` and contract import from there.
+  - Export schemas: `StorefrontProductCard`, `StorefrontProductDetail`, `StorefrontCollection`, and contract definition `storefrontContract` with `catalog.list`, `catalog.bySlug`, `collections.list`, `collections.bySlug`.
+  - Create contract purity test `src/orpc/__test__/storefront-contract-purity.test.ts` reading source file AST to verify zero forbidden imports or node/env references.
+- **Acceptance Criteria**:
+  - `src/orpc/contract/storefront.ts` has zero server dependencies and can be safely copied to external frontend repository.
+  - Purity test passes with 0 violations.
+- **Gate**: `bun run test src/orpc/__test__/storefront-contract-purity.test.ts && bun run verify` (Exit code: 0).
+
+### [ ] TASK-12.2: Storefront Public Router Implementation & Data Sanitization (S-2)
+
+- **Owner**: Backend
+- **Size**: M
+- **Dependencies**: TASK-12.1, TASK-12.3, TASK-12.4, TASK-12.6
+- **Files**:
+  - Create: `src/orpc/router/storefront.ts`, `src/orpc/__test__/storefront.test.ts`
+  - Modify: `src/orpc/router/index.ts`
+- **Description**: Implement `storefrontContract` using `implement(storefrontContract)` mounted under `storefront` key at `/api/rpc/storefront/...`:
+  - `catalog.list`: public product cards, strictly filtering `products.status = 'active'`, price range `[priceMin, priceMax]`, tags, collection slug, search `q` (escaped ILIKE pattern), and sorting (`newest`, `price-asc`, `price-desc`). Router-side visual swatch color extraction rule: inspects options for `name` matching `/(màu|mau|color|colour)/i` after unaccent/trim; if multiple match, picks lowest `position`; returns `colors: []` if no match.
+  - `catalog.bySlug`: full product detail by `slug`. Throws typed 404 `NOT_FOUND` if product is missing or inactive. Options sorted by `position`. Variants include `optionValues` map (`Record<string, string>` using actual DB option names). Media sorted by `position`.
+  - `collections.list`: published collections (`collections.isPublished = true`).
+  - `collections.bySlug`: published collection with paginated product cards (manual collections ordered by `collection_products.position`; smart collections evaluated via `buildSmartCollectionWhereClause`).
+  - Data Sanitization: strictly excludes internal fields (`costPrice`, `barcode`, `sku`, `vendor`, `weight`, staff/store internals). Asserted via Vitest `Object.keys()`.
+- **Acceptance Criteria**:
+  - Draft and archived products, and unpublished collections, are completely inaccessible.
+  - No internal or financial fields are exposed in response bodies.
+  - Router swatch rule correctly handles size-only products (`colors: []`), unaccented names, and position tie-breaks.
+- **Gate**: `bun run test src/orpc/__test__/storefront.test.ts && bun run verify` (Exit code: 0).
+
+### [ ] TASK-12.3: Server-to-Server Authentication Middleware & RPCHandler Verification (S-3)
+
+- **Owner**: Backend & QC
+- **Size**: S
+- **Dependencies**: Phase 1
+- **Files**:
+  - Modify: `src/env/server.ts`, `.env.example`, `src/orpc/procedure.ts`
+  - Create: `src/orpc/__test__/storefront-auth.test.ts`
+- **Description**: Server-to-server API key authentication middleware:
+  - Add `STOREFRONT_API_KEY` (string, min 32 characters) to `src/env/server.ts` and document in `.env.example`.
+  - Create `storefrontProcedure` middleware reading `x-storefront-key` from `context.headers` and verifying in constant time via `crypto.timingSafeEqual`. Missing or invalid key throws typed 401 `UNAUTHORIZED`.
+  - Integration test via `RPCHandler` asserting real HTTP request behavior: 401 without header, 401 with wrong key, 200 with valid key.
+- **Acceptance Criteria**:
+  - Constant-time comparison eliminates timing side-channel attacks.
+  - Unauthorized requests are rejected immediately at the procedure boundary.
+- **Gate**: `bun run test src/orpc/__test__/storefront-auth.test.ts && bun run verify` (Exit code: 0).
+
+### [ ] TASK-12.4: Variant ↔ Option Value Many-to-Many Schema & Backfill (S-4)
+
+- **Owner**: Backend
+- **Size**: M
+- **Dependencies**: Phase 2
+- **Files**:
+  - Create: `drizzle/0012_*.sql`, `src/orpc/__test__/variant-option-values.test.ts`
+  - Modify: `src/db/schema.ts`, `src/orpc/router/products.ts`, `src/orpc/schema/product.ts`
+- **Description**: Relational join table for variant option value links:
+  - Define table `product_variant_option_values` (`variant_id uuid`, `option_value_id uuid`, composite primary key, cascade delete) with foreign keys to `product_variants` and `product_option_values`.
+  - Generate Drizzle migration `drizzle/0012_*.sql`.
+  - Update `createProduct` and `updateProduct` procedures to persist relations atomically in transaction when variants are created or updated.
+  - One-time title backfill parsing existing variant titles (e.g. "Đỏ / M") to link matching option values, with warning logs for unmatched records.
+- **Acceptance Criteria**:
+  - Migration executes cleanly with valid foreign key constraints.
+  - Querying variant option values returns exact relational links without string parsing.
+- **Gate**: `bun run verify` (Exit code: 0).
+
+### [ ] TASK-12.5: Public Media URL Accessibility Audit (S-5)
+
+- **Owner**: DevOps & Backend
+- **Size**: S
+- **Dependencies**: Phase 2
+- **Files**:
+  - Modify: `docs/media-storage.md`
+- **Description**: Audit and confirm public client accessibility of media assets:
+  - Verify `product_media.url` and `collections.image_url` are publicly readable by external browser/storefront clients.
+  - Document bucket access policy or CDN public domain configuration in PR description and runbook.
+- **Acceptance Criteria**:
+  - Direct HTTP GET to media URLs returns 200 with valid image MIME type.
+- **Gate**: `bun run verify` (Exit code: 0).
+
+### [ ] TASK-12.6: Real Inventory Stock Availability Interop (S-6)
+
+- **Owner**: Backend
+- **Size**: S
+- **Dependencies**: Phase 4
+- **Files**:
+  - Modify: `src/orpc/router/storefront.ts`
+  - Create: `src/orpc/__test__/storefront-inventory.test.ts`
+- **Description**: Calculate real-time physical stock availability for storefront queries:
+  - Derive `available = exists(inventory_levels where variant_id and quantity > 0)`.
+  - Product card: `available = true` if any variant has positive inventory across any active warehouse.
+  - Product detail: each variant returns its real-time `available: boolean`.
+- **Acceptance Criteria**:
+  - Variants with 0 quantity or missing inventory levels return `available = false`.
+  - Variants with positive stock return `available = true`.
+- **Gate**: `bun run test src/orpc/__test__/storefront-inventory.test.ts && bun run verify` (Exit code: 0).
+
+### [ ] TASK-12.7: Staging Áo Dài Catalog Seed Data (S-7)
+
+- **Owner**: Backend
+- **Size**: S
+- **Dependencies**: TASK-12.2, TASK-12.4, TASK-12.6
+- **Files**:
+  - Modify: `src/db/seed.ts`
+- **Description**: Seed representative Vietnamese Áo Dài products for staging storefront testing:
+  - Products: `Áo Dài Truyền Thống`, `Áo Dài Cách Tân`, `Áo Dài Gấm`.
+  - Option names: `Màu sắc` (values: `Đỏ nhung`, `Xanh ngọc`, `Trắng sen`) and `Kích cỡ` (values: `S`, `M`, `L`, `XL`).
+  - Variants linked to option values via `product_variant_option_values`.
+  - Positive inventory stock allocated across active locations, and public sample image URLs attached.
+- **Acceptance Criteria**:
+  - `bun run db:seed` executes cleanly.
+  - Storefront catalog list and detail queries return complete Áo Dài products with color swatches, size options, and active stock.
+- **Gate**: `bun run db:seed && bun run verify` (Exit code: 0).
