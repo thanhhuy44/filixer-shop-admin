@@ -33,6 +33,9 @@ export const serverEnv = createEnv({
     VNPAY_TMN_CODE: z.string().min(1).optional(),
     VNPAY_HASH_SECRET: z.string().min(1).optional(),
     VNPAY_URL: z.url().optional(),
+
+    // Storefront server-to-server API key (TASK-12.3 / S-3).
+    STOREFRONT_API_KEY: z.string().min(32).optional(),
   },
   runtimeEnv: process.env,
   emptyStringAsUndefined: true,

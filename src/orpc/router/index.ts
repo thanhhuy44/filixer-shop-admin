@@ -62,6 +62,7 @@ import {
 } from "./products.ts";
 import { shippingRouter } from "./shipping.ts";
 import { staffRouter } from "./staff.ts";
+import { storefrontRouter } from "./storefront.ts";
 import { taxRouter } from "./tax.ts";
 import { addTodo, listTodos } from "./todos.ts";
 
@@ -79,6 +80,7 @@ export default {
   shipping: shippingRouter,
   tax: taxRouter,
   payments: paymentsRouter,
+  storefront: storefrontRouter,
   listOrders,
   getOrder,
   createOrder,
