@@ -68,57 +68,6 @@ export const extractProductColors = (
   return sortedValues.map((v) => v.value);
 };
 
-/**
- * Resolves option values dictionary for a variant.
- * Maps actual option names from DB to values.
- */
-export const resolveVariantOptionValues = (
-  variantTitle: string,
-  options: Array<{
-    name: string;
-    position: number;
-    values: Array<{ value: string; position: number }>;
-  }>,
-): Record<string, string> => {
-  if (options.length === 0 || variantTitle === "Default Title") {
-    return {};
-  }
-
-  const sortedOptions = [...options].sort((a, b) => a.position - b.position);
-  const parts = variantTitle.split(" / ").map((p) => p.trim());
-  const result: Record<string, string> = {};
-
-  if (parts.length === sortedOptions.length) {
-    sortedOptions.forEach((opt, idx) => {
-      const part = parts[idx];
-      if (part) {
-        result[opt.name] = part;
-      }
-    });
-    return result;
-  }
-
-  if (sortedOptions.length === 1 && parts.length === 1) {
-    const singleOpt = sortedOptions[0];
-    const part = parts[0];
-    if (part) {
-      result[singleOpt.name] = part;
-    }
-    return result;
-  }
-
-  for (const opt of sortedOptions) {
-    const matchedVal = opt.values.find((v) =>
-      parts.some((p) => p.toLowerCase() === v.value.toLowerCase()),
-    );
-    if (matchedVal) {
-      result[opt.name] = matchedVal.value;
-    }
-  }
-
-  return result;
-};
-
 const impl = implement(storefrontContract)
   .$context<ORPCContext>()
   .use(storefrontMiddleware);
@@ -290,6 +239,15 @@ export const storefrontRouter = impl.router({
           variants: {
             with: {
               inventoryLevels: true,
+              optionValues: {
+                with: {
+                  optionValue: {
+                    with: {
+                      option: true,
+                    },
+                  },
+                },
+              },
             },
             orderBy: [asc(productVariants.createdAt)],
           },
@@ -324,7 +282,12 @@ export const storefrontRouter = impl.router({
           0,
         );
         const available = totalStock > 0;
-        const optionValues = resolveVariantOptionValues(v.title, prod.options);
+        const optionValues: Record<string, string> = {};
+        for (const link of v.optionValues) {
+          if (link.optionValue.option.name && link.optionValue.value) {
+            optionValues[link.optionValue.option.name] = link.optionValue.value;
+          }
+        }
 
         return {
           id: v.id,

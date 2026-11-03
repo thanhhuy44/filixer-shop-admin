@@ -43,6 +43,11 @@ describe.skipIf(!TEST_URL)(
       invC: randomUUID(),
       invD: randomUUID(),
       manualCol: randomUUID(),
+      optA_color: randomUUID(),
+      optA_size: randomUUID(),
+      valA_red: randomUUID(),
+      valA_s: randomUUID(),
+      valA_m: randomUUID(),
     };
 
     const slugs = {
@@ -90,6 +95,28 @@ describe.skipIf(!TEST_URL)(
         `insert into inventory_levels (id, variant_id, location_id, quantity)
          values ($1, $2, $3, 10)`,
         [ids.invA, ids.varA1, ids.location],
+      );
+
+      // Seed options and option values for Prod A
+      await client.query(
+        `insert into product_options (id, product_id, name, position)
+         values ($1, $2, 'Màu sắc', 0),
+                ($3, $2, 'Kích cỡ', 1)`,
+        [ids.optA_color, ids.prodA, ids.optA_size],
+      );
+      await client.query(
+        `insert into product_option_values (id, option_id, value, position)
+         values ($1, $2, 'Lụa đỏ', 0),
+                ($3, $4, 'S', 0),
+                ($5, $4, 'M', 1)`,
+        [ids.valA_red, ids.optA_color, ids.valA_s, ids.optA_size, ids.valA_m],
+      );
+      // Link variants to option values in product_variant_option_values
+      await client.query(
+        `insert into product_variant_option_values (variant_id, option_value_id)
+         values ($1, $2), ($1, $3),
+                ($4, $2), ($4, $5)`,
+        [ids.varA1, ids.valA_red, ids.valA_s, ids.varA2, ids.valA_m],
       );
 
       // Prod B: min price 250k, max price 500k, available: true
@@ -370,6 +397,32 @@ describe.skipIf(!TEST_URL)(
       expect(prodA?.available).toBe(true);
       // Prod C has qty 0 on varC1 -> available: false
       expect(prodC?.available).toBe(false);
+    });
+
+    it("verifies catalog.bySlug returns exact optionValues from product_variant_option_values relational table", async () => {
+      const res = await callRpc("storefront/catalog/bySlug", {
+        slug: slugs.prodA,
+      });
+
+      expect(res?.status).toBe(200);
+      const data = await res?.json();
+      expect(data.json.id).toBe(ids.prodA);
+      expect(data.json.slug).toBe(slugs.prodA);
+
+      const variants = data.json.variants;
+      expect(variants.length).toBe(2);
+
+      const var1 = variants.find((v: any) => v.id === ids.varA1);
+      const var2 = variants.find((v: any) => v.id === ids.varA2);
+
+      expect(var1?.optionValues).toEqual({
+        "Màu sắc": "Lụa đỏ",
+        "Kích cỡ": "S",
+      });
+      expect(var2?.optionValues).toEqual({
+        "Màu sắc": "Lụa đỏ",
+        "Kích cỡ": "M",
+      });
     });
   },
 );
