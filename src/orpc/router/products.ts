@@ -456,6 +456,18 @@ export const updateProduct = requireCatalogWrite
       });
     }
 
+    // Changing options requires variants to be provided to prevent orphaned or inconsistent variant links
+    if (input.options !== undefined && input.variants === undefined) {
+      throw new ORPCError("UNPROCESSABLE_CONTENT", {
+        status: 422,
+        message: "Variants must be supplied when updating product options",
+        data: {
+          field: "variants",
+          reason: "options_changed_without_variants",
+        },
+      });
+    }
+
     if (input.variants) {
       if (input.variants.length > MAX_VARIANTS_PER_PRODUCT) {
         throw new ORPCError("UNPROCESSABLE_CONTENT", {
