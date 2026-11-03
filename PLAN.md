@@ -330,7 +330,7 @@ The Shop Admin application empowers store operators, inventory clerks, fulfillme
   - Database schema & migration: Table `product_variant_option_values (variant_id, option_value_id)` with composite PK, migration `drizzle/0012_orange_the_executioner.sql`, persistence in `createProduct` / `updateProduct` with fail-closed 422 atomicity guard, and one-time title backfill with audit logging.
   - Public media asset verification: validated direct public readability of `product_media.url` and `collections.image_url` on S3 bucket.
   - Áo dài staging seed: 3 realistic active Áo dài products with `Màu sắc` and `Kích cỡ` options, 36 variants with option value junction links, positive stock, and validated media assets in `src/db/seed.ts`.
-- **Gate Criteria**: `bun run verify` exits with code 0 (85 files passed + 8 skipped / 768 passed + 42 skipped); `bun run ui:gate` exits with code 0 (56 passed + 2 skipped / 452 passed + 6 skipped); `bun run test:db` exits with code 0 (43 passed across 8 test files). Passed.
+- **Gate Criteria**: `bun run verify` exits with code 0 (85 files passed + 8 skipped / 768 passed + 42 skipped); `bun run ui:gate` exits with code 0 (56 passed + 2 skipped / 452 passed + 6 skipped); `bun run test:db` exits with code 0 (42 passed across 8 test files). Passed.
 
 ---
 

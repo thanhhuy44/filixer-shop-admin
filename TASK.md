@@ -5,7 +5,7 @@
 > - **Remote**: `origin` -> `https://github.com/thanhhuy44/filixer-shop-admin` (private)
 > - **Default Branch**: `master` (production / release branch; currently at `a465283`)
 > - **Integration Branch**: `dev` (active integration branch; currently at `559ca11`)
-> - **Current Working Baseline**: `dev` @ `559ca11` (PR #52 through PR #127 merged into dev; `bun run verify` passing 85 files / 768 tests [+8 files / +42 tests skipped]; `bun run ui:gate` passing 56 files / 452 tests [+2 files / +6 tests skipped]; `bun run test:db` 43 passed (8 test files, sequential execution via `--no-file-parallelism`) on live Postgres; e2e suite 100% green with discounts 5 + orders 8 scenarios; `master` currently at `a465283`)
+> - **Current Working Baseline**: `dev` @ `559ca11` (PR #52 through PR #127 merged into dev; `bun run verify` passing 85 files / 768 tests [+8 files / +42 tests skipped]; `bun run ui:gate` passing 56 files / 452 tests [+2 files / +6 tests skipped]; `bun run test:db` 42 passed (8 test files, sequential execution via `--no-file-parallelism`) on live Postgres; e2e suite 100% green with discounts 5 + orders 8 scenarios; `master` currently at `a465283`)
 > - **Branch Flow**: Feature / Chore branch (`feature/<phase>-<task-id>` or `chore/<name>` or `fix/<name>`) -> PR targeting `dev` integration branch. Only Chief merges PRs into `dev`. Master receives release PRs (`dev` -> `master`) opened by Chief for user self-testing and approval.
 > - **Pre-push Gate**: `bun run verify` is enforced by git hook before pushing.
 >
@@ -1488,4 +1488,4 @@
   - PR #127 (`559ca11`) merged into `dev`.
   - 8 placeholder image URLs verified via `web_fetch` (direct: image/jpeg).
   - Seed catalog tests pass (128 lines unit test, 127 lines DB test).
-  - Gate: `bunx tsc --noEmit` (Exit 0), `bun run verify` (Exit 0, 85 passed + 8 skipped (93 files) / 768 passed + 42 skipped), `bun run ui:gate` (Exit 0, 56 passed + 2 skipped (58 files) / 452 passed + 6 skipped), `bun run test:db` (Exit 0, 43 passed across 8 test files).
+  - Gate: `bunx tsc --noEmit` (Exit 0), `bun run verify` (Exit 0, 85 passed + 8 skipped (93 files) / 768 passed + 42 skipped), `bun run ui:gate` (Exit 0, 56 passed + 2 skipped (58 files) / 452 passed + 6 skipped), `bun run test:db` (Exit 0, 42 passed across 8 test files).
