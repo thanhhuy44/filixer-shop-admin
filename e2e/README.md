@@ -47,3 +47,7 @@ E2E_BACKEND_ERROR=1 bunx playwright test e2e/backend-error.spec.ts
 ```
 
 No database required.
+
+## Database Integration Tests (`test:db`)
+
+`bun run test:db` executes real PostgreSQL tests across procedures using `QC_TEST_DATABASE_URL`. The suite runs with `--no-file-parallelism` (tuần tự) because database test files share the database connection and fixtures.
