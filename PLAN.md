@@ -316,7 +316,7 @@ The Shop Admin application empowers store operators, inventory clerks, fulfillme
 ### Phase 12: Storefront Public API (namespace `storefront.*`) — Contract-First oRPC [PRIORITIZED FAST-TRACK]
 
 - **Objective**: Expose public catalog, collections, and product detail API for external web storefront (`aodai-shop` on TanStack Start + oRPC 1.15.0). Prioritized to execute immediately before Phase 9–11 per user directive.
-- **Status**: **IN PROGRESS (5/7 tasks completed)**. S-1, S-2, S-3, S-4, and S-6 delivered on `dev` via PR #121 (`2f48c9a`), PR #122 (`2877b54`), PR #124 (`34a88ba`), and PR #125 (`7b05896`). Remaining tasks: S-5 (media audit - blocked awaiting infra decision), S-7 (seed catalog in progress).
+- **Status**: **DONE (2026-11-03)**. Fully delivered on `dev` via PR #120 (`980f4df`), PR #121 (`2f48c9a`), PR #122 (`2877b54`), PR #123 (`7eaec29`), PR #124 (`34a88ba`), PR #125 (`7b05896`), PR #126 (`862c5d0`), and PR #127 (`559ca11`).
 - **Prerequisites**: Phase 2 (Catalog), Phase 3 (Collections), Phase 4 (Inventory) completed.
 - **Deliverables**:
   - Pure oRPC contract: `src/orpc/contract/storefront.ts` importing strictly `@orpc/contract` (`oc`), `zod`, and local pure modules `./*`. Shared constants extracted to `src/orpc/constants.ts` (e.g. `MAX_VARIANTS_PER_PRODUCT`). Zero server imports, zero `process.env`, zero `node:*`.
@@ -327,10 +327,10 @@ The Shop Admin application empowers store operators, inventory clerks, fulfillme
     - `storefront.catalog.bySlug`: `StorefrontProductDetail` with sorted options, variants with `optionValues` map (`{ 'Màu': '...', 'Size': '...' }`), media with `variantId`, and `available` derived from live inventory (`exists(inventory_levels where variant_id and quantity > 0)`). Returns typed 404 `NOT_FOUND` if missing or inactive.
     - `storefront.collections.list`: published collections (`collections.isPublished = true`).
     - `storefront.collections.bySlug`: published collection with paginated product cards (manual sorted by `collection_products.position`, smart evaluated via `buildSmartCollectionWhereClause`).
-  - Database schema & migration: Table `product_variant_option_values (variant_id, option_value_id)` with composite PK, migration `drizzle/0012_*.sql`, persistence in `createProduct` / `updateProduct`, and one-time title backfill with audit logging.
-  - Public media asset verification: audit `product_media.url` and `collections.image_url` for public client readability (bucket policy or CDN domain).
-  - Áo dài staging seed: realistic active Áo dài products with `Màu` and `Size` options, media, and inventory stock in `src/db/seed.ts`.
-- **Gate Criteria**: `bun run verify` exits with code 0; contract purity test PASS; RPCHandler integration tests verify 401 without key, 200 with valid key, zero internal field leaks, and active-only visibility.
+  - Database schema & migration: Table `product_variant_option_values (variant_id, option_value_id)` with composite PK, migration `drizzle/0012_orange_the_executioner.sql`, persistence in `createProduct` / `updateProduct` with fail-closed 422 atomicity guard, and one-time title backfill with audit logging.
+  - Public media asset verification: validated direct public readability of `product_media.url` and `collections.image_url` on S3 bucket.
+  - Áo dài staging seed: 3 realistic active Áo dài products with `Màu sắc` and `Kích cỡ` options, 36 variants with option value junction links, positive stock, and validated media assets in `src/db/seed.ts`.
+- **Gate Criteria**: `bun run verify` exits with code 0 (85 files passed + 8 skipped / 768 passed + 42 skipped); `bun run ui:gate` exits with code 0 (56 passed + 2 skipped / 452 passed + 6 skipped); `bun run test:db` exits with code 0 (43 passed across 8 test files). Passed.
 
 ---
 

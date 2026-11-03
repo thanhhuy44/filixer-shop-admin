@@ -4,8 +4,8 @@
 >
 > - **Remote**: `origin` -> `https://github.com/thanhhuy44/filixer-shop-admin` (private)
 > - **Default Branch**: `master` (production / release branch; currently at `a465283`)
-> - **Integration Branch**: `dev` (active integration branch; currently at `7b05896`)
-> - **Current Working Baseline**: `dev` @ `7b05896` (PR #52 through PR #125 merged into dev; `bun run verify` passing 84 files / 761 tests [+8 files / +41 tests skipped]; `bun run ui:gate` passing 56 files / 452 tests [+2 files / +6 tests skipped]; `bun run test:db` 41 passed (8 test files, sequential execution via `--no-file-parallelism`) on live Postgres; e2e suite 100% green with discounts 5 + orders 8 scenarios; `master` currently at `a465283`)
+> - **Integration Branch**: `dev` (active integration branch; currently at `559ca11`)
+> - **Current Working Baseline**: `dev` @ `559ca11` (PR #52 through PR #127 merged into dev; `bun run verify` passing 85 files / 768 tests [+8 files / +42 tests skipped]; `bun run ui:gate` passing 56 files / 452 tests [+2 files / +6 tests skipped]; `bun run test:db` 43 passed (8 test files, sequential execution via `--no-file-parallelism`) on live Postgres; e2e suite 100% green with discounts 5 + orders 8 scenarios; `master` currently at `a465283`)
 > - **Branch Flow**: Feature / Chore branch (`feature/<phase>-<task-id>` or `chore/<name>` or `fix/<name>`) -> PR targeting `dev` integration branch. Only Chief merges PRs into `dev`. Master receives release PRs (`dev` -> `master`) opened by Chief for user self-testing and approval.
 > - **Pre-push Gate**: `bun run verify` is enforced by git hook before pushing.
 >
@@ -14,22 +14,22 @@
 
 ## Summary Overview
 
-| Phase         | Description                                               | Tasks Count | Owners Involved                 | Status                            |
-| ------------- | --------------------------------------------------------- | ----------- | ------------------------------- | --------------------------------- |
-| **Phase 0.5** | UI/UX Design System & Vector Wireframe Blueprint          | 2           | Designer                        | `[x] completed (2026-10-29)`      |
-| **Phase 0**   | Engineering Foundation, Git Strategy & Baseline Gate      | 7           | Backend, DevOps, QC             | `[x] completed (2026-10-29)`      |
-| **Phase 1**   | Store Setup, Staff RBAC & Layout Shell                    | 6           | Backend, Frontend, Designer     | `[x] completed (2026-10-29)`      |
-| **Phase 2**   | Catalog Management (Products, Options, Variants, Media)   | 5           | Backend, Frontend, Designer, QC | `[x] completed (2026-10-29)`      |
-| **Phase 3**   | Collections & Smart Categorization                        | 3           | Backend, Frontend, QC, Designer | `[x] completed (2026-10-30)`      |
-| **Phase 4**   | Multi-Location Inventory & Stock Adjustments              | 4           | Backend, Frontend, QC           | `[x] completed (2026-10-31)`      |
-| **Phase 5**   | Customers & Address Book Management                       | 3           | Backend, Frontend, QC           | `[x] completed (2026-11-01)`      |
-| **Phase 6**   | Discounts & Vouchers Engine                               | 4           | Backend, Frontend, QC, Designer | `[x] completed (2026-11-01)`      |
-| **Phase 7**   | Orders & Fulfillment State Machine                        | 5           | Backend, Frontend, QC, BA       | `[x] completed (2026-11-02)`      |
-| **Phase 8**   | Shipping Zones, Regional Tax & Payment Gateways           | 3           | Backend, Frontend, QC           | `[x] completed (2026-11-02)`      |
-| **Phase 9**   | Marketing Campaigns & Promotional Banners                 | 3           | Backend, Frontend, Designer     | `[ ] pending`                     |
-| **Phase 10**  | Store Dashboard Analytics & Administrative Audit Trail    | 3           | Backend, Frontend               | `[ ] pending`                     |
-| **Phase 11**  | Production Hardening, Performance Gate & Launch Readiness | 3           | QC, Frontend, Backend           | `[ ] pending`                     |
-| **Phase 12**  | Storefront Public API (Contract-First oRPC 1.15.0)        | 7           | Backend, QC, DevOps             | `[ ] in_progress (5/7 completed)` |
+| Phase         | Description                                               | Tasks Count | Owners Involved                 | Status                       |
+| ------------- | --------------------------------------------------------- | ----------- | ------------------------------- | ---------------------------- |
+| **Phase 0.5** | UI/UX Design System & Vector Wireframe Blueprint          | 2           | Designer                        | `[x] completed (2026-10-29)` |
+| **Phase 0**   | Engineering Foundation, Git Strategy & Baseline Gate      | 7           | Backend, DevOps, QC             | `[x] completed (2026-10-29)` |
+| **Phase 1**   | Store Setup, Staff RBAC & Layout Shell                    | 6           | Backend, Frontend, Designer     | `[x] completed (2026-10-29)` |
+| **Phase 2**   | Catalog Management (Products, Options, Variants, Media)   | 5           | Backend, Frontend, Designer, QC | `[x] completed (2026-10-29)` |
+| **Phase 3**   | Collections & Smart Categorization                        | 3           | Backend, Frontend, QC, Designer | `[x] completed (2026-10-30)` |
+| **Phase 4**   | Multi-Location Inventory & Stock Adjustments              | 4           | Backend, Frontend, QC           | `[x] completed (2026-10-31)` |
+| **Phase 5**   | Customers & Address Book Management                       | 3           | Backend, Frontend, QC           | `[x] completed (2026-11-01)` |
+| **Phase 6**   | Discounts & Vouchers Engine                               | 4           | Backend, Frontend, QC, Designer | `[x] completed (2026-11-01)` |
+| **Phase 7**   | Orders & Fulfillment State Machine                        | 5           | Backend, Frontend, QC, BA       | `[x] completed (2026-11-02)` |
+| **Phase 8**   | Shipping Zones, Regional Tax & Payment Gateways           | 3           | Backend, Frontend, QC           | `[x] completed (2026-11-02)` |
+| **Phase 9**   | Marketing Campaigns & Promotional Banners                 | 3           | Backend, Frontend, Designer     | `[ ] pending`                |
+| **Phase 10**  | Store Dashboard Analytics & Administrative Audit Trail    | 3           | Backend, Frontend               | `[ ] pending`                |
+| **Phase 11**  | Production Hardening, Performance Gate & Launch Readiness | 3           | QC, Frontend, Backend           | `[ ] pending`                |
+| **Phase 12**  | Storefront Public API (Contract-First oRPC 1.15.0)        | 7           | Backend, QC, DevOps             | `[x] completed (2026-11-03)` |
 
 ---
 
@@ -612,6 +612,8 @@
 16. **Store-Level `all_prices_include_tax` Setting**: Bảng `stores` hiện không có cột `all_prices_include_tax` (đã bỏ khỏi giao diện Settings để đơn giản hoá MVP; hiện tại chế độ thuế gồm trong giá hay cộng thêm được xác định theo cờ `is_inclusive` của từng dòng `tax_rates`).
 17. **Compound Tax Rates UI Configuration (`is_compound`)**: Cột `is_compound` đã được định nghĩa trong schema database `tax_rates`, nhưng hiện chưa render điều khiển cấu hình trên UI tab thuế (do MVP áp dụng mô hình thuế VAT đơn giản không tính thuế lũy kế; giá trị `is_compound` được bảo lưu nguyên vẹn khi lưu từ UI).
 18. **Weight-Based Shipping Rate Nullable Variant Weight Handling**: Cách tính cước vận chuyển theo cân nặng (`weight_based`) phụ thuộc vào cột `product_variants.weight` vốn đang nullable. Khi variant có `weight = NULL` hoặc giỏ hàng trộn sản phẩm có cân và không cân, server xử lý an toàn bằng cách ném lỗi 422 `missing_weight` (thay vì tự động cộng bừa 1 kg). Cần bổ sung quy chuẩn bắt buộc nhập weight khi tạo sản phẩm nếu merchant áp dụng bảng cước theo cân nặng.
+19. **S3 Bucket Policy Prefix Scoping**: Policy hiện tại trên Neon storage bucket `assets` đang cấp quyền đọc ẩn danh toàn bucket (`arn:aws:s3:::assets/*` cho action `s3:GetObject`), do API `PutBucketPolicy` từ SDK trả về `NotImplemented`. Cần merchant/owner cập nhật qua Neon storage console để siết chặt `Resource` về đúng hai prefix `arn:aws:s3:::assets/products/*` và `arn:aws:s3:::assets/collections/*` nhằm ngăn chặn việc đọc ẩn danh các thư mục khác ngoài catalog.
+20. **Presigned POST Multipart Browser E2E Verification**: Do proxy sandbox của môi trường agent chặn egress direct HTTP POST multipart (`ERR_PROXY_TUNNEL 403`), phép kiểm tra upload S3 của QC mới xác nhận cấu trúc policy/fields và thực hiện upload qua SDK tại đúng key, chưa kiểm chứng cú POST form multipart trực tiếp từ browser. Cần kiểm chứng end-to-end flow upload của admin trên môi trường staging/production đầu tiên (Coolify không bị hạn chế proxy sandbox).
 
 ### Fixed Bugs & Completed Debts Registry:
 
@@ -1421,22 +1423,24 @@
   - Relations verified via live procedure: create links properly, update reconciles links and drops obsolete values, zero orphan links.
   - Gate: `bunx tsc --noEmit` (Exit 0), `bun run verify` (Exit 0, 84 passed + 8 skipped (92 files) / 761 passed + 41 skipped), `bun run test:db` (Exit 0, 41 passed on live PostgreSQL clone).
 
-### [ ] TASK-12.5: Public Media URL Accessibility Audit (S-5) [BLOCKED]
+### [x] TASK-12.5: Public Media URL Accessibility Audit (S-5) [COMPLETED 2026-11-03]
 
-- **Owner**: DevOps & Backend
+- **Owner**: DevOps & Backend & QC
 - **Size**: S
 - **Dependencies**: Phase 2
 - **Files**:
   - Modify: `docs/media-storage.md`
-- **Description**: Audit and confirm public client accessibility of media assets:
-  - Status: **BLOCKED** — Chưa có bằng chứng đọc ẩn danh cho media bucket hiện tại (S3 presigned POST không gán public ACL; bucket trả về 403 khi truy cập không có presigned token/cookie).
-  - Đang chờ quyết định hạ tầng từ user/owner:
-    - (a) Cấu hình Bucket Policy cho phép public read ẩn danh trên prefix `products/` và `collections/`.
-    - (b) Xây dựng backend proxy route `GET /api/media/<key>` stream từ S3 kèm cache header `public, max-age=...`.
-  - Task chưa được tick; `StorefrontProductCard.thumbnailUrl` tạm thời cần placeholder ngoài (đã kiểm chứng qua `web_fetch` trả `image/*`) trong khi chờ quyết định hạ tầng.
+- **Description**: Audit and confirm public client accessibility of media assets under option (a):
+  - Architecture Decision (a): Storefront consumers (`StorefrontProductCard.thumbnailUrl` và `StorefrontProductDetail.media[].url`) sử dụng trực tiếp URL S3 gốc từ `product_media.url` (`${endpoint}/${bucket}/${key}`) và `collections.image_url`. Phương án (b) route proxy không merge, nhánh `feat/storefront-media-proxy` được lưu giữ dự phòng cho CDN/private streaming sau này.
+  - Key Construction: Key upload hoàn toàn do server dựng (`products|collections/<id>/<uuid>-<file>`) với giới hạn 10MB và ép đúng MIME type; ký tự traversal `../` được làm sạch triệt để; `scope` lạ bị chặn với 400 `BAD_REQUEST`.
+  - Public Read Verification: Kiểm chứng thực tế qua request ẩn danh (không cookie, không credential): `web_fetch` tải trực tiếp object trả về `direct: image/png 66B`. Cả `catalog.bySlug` và `catalog.list` trả đúng URL S3 gốc.
+  - Ghi nhận 2 khoản chưa đóng trong Technical Debts Registry: (1) policy bucket hiện đang phủ `assets/*` (chờ owner siết ở Neon console), (2) cú POST multipart presigned fields từ browser chưa được chứng minh do sandbox egress proxy chặn (sẽ verify trên Coolify).
 - **Acceptance Criteria**:
-  - Direct HTTP GET to media URLs returns 200 with valid image MIME type.
-- **Gate**: `bun run verify` (Exit code: 0).
+  - URL media đọc ẩn danh trực tiếp trả về 200 với MIME type `image/*`.
+  - Server-side key generation ngăn chặn ghi ngoài phạm vi `products/` và `collections/`.
+- **Gate**: `web_fetch` trả về `direct: image/png` và `bun run verify` (Exit code: 0).
+- **Verification Evidence (2026-11-03)**:
+  - QC verified 8/8 behavioral checks: URL S3 gốc trả về `direct: image/png 66B` không cần auth/cookies; path traversal bị sanitize (`../../private/evil.png` -> `products/...-____private_evil.png`); scope lạ trả 400.
 
 ### [x] TASK-12.6: Real Inventory Stock Availability Interop (S-6) [COMPLETED 2026-11-03]
 
@@ -1459,19 +1463,29 @@
   - Live PostgreSQL tests in `src/orpc/__test__/storefront.db.test.ts` confirm `available` accurately reflects positive inventory in `inventory_levels` without static hardcoding.
   - Gate: `bunx tsc --noEmit` (Exit 0), `bun run verify` (Exit 0, 83 passed + 8 skipped (91 files) / 752 passed + 40 skipped).
 
-### [ ] TASK-12.7: Staging Áo Dài Catalog Seed Data (S-7)
+### [x] TASK-12.7: Staging Áo Dài Catalog Seed Data (S-7) [COMPLETED 2026-11-03]
 
-- **Owner**: Backend
+- **Owner**: Backend & QC
 - **Size**: S
 - **Dependencies**: TASK-12.2, TASK-12.4, TASK-12.6
 - **Files**:
-  - Modify: `src/db/seed.ts`
+  - Create: `src/db/seed-catalog.ts`, `src/db/__test__/seed-catalog.test.ts`
+  - Modify: `src/db/seed.ts`, `src/db/__test__/seed.db.test.ts`
 - **Description**: Seed representative Vietnamese Áo Dài products for staging storefront testing:
-  - Products: `Áo Dài Truyền Thống`, `Áo Dài Cách Tân`, `Áo Dài Gấm`.
-  - Option names: `Màu sắc` (values: `Đỏ nhung`, `Xanh ngọc`, `Trắng sen`) and `Kích cỡ` (values: `S`, `M`, `L`, `XL`).
-  - Variants linked to option values via `product_variant_option_values`.
-  - Positive inventory stock allocated across active locations, and public sample image URLs attached.
+  - Products: 3 active Áo Dài products (`Áo Dài Truyền Thống`, `Áo Dài Cách Tân`, `Áo Dài Gấm`).
+  - Option names: `Màu sắc` (values: `Đỏ nhung`, `Xanh ngọc`, `Trắng sen`) and `Kích cỡ` (values: `S`, `M`, `L`, `XL`), 36 variants với SKU duy nhất (`ADTT-*`, `ADCT-*`, `ADG-*`).
+  - Variants liên kết với option values qua bảng nối `product_variant_option_values`.
+  - Tồn kho dương (25 units/product) tại kho active, ghi ledger `inventory_adjustments` (`received`), `available` trên storefront trả về `true`.
+  - Media URLs: ảnh placeholder dùng chung đã kiểm chứng qua `web_fetch` trả `image/jpeg` (77KB - 212KB) với ít nhất 2 ảnh/sản phẩm (thumbnail và hover).
+  - Published collection: `Bộ Sưu Tập Áo Dài Tết` (`ao-dai-tet`), `is_published: true`.
+  - Tính idempotent: chạy `seed()` nhiều lần liên tiếp không sinh trùng bất kỳ bản ghi nào.
 - **Acceptance Criteria**:
   - `bun run db:seed` executes cleanly.
   - Storefront catalog list and detail queries return complete Áo Dài products with color swatches, size options, and active stock.
-- **Gate**: `bun run db:seed && bun run verify` (Exit code: 0).
+  - Seed script is strictly idempotent.
+- **Gate**: `bun run test src/db/__test__/seed-catalog.test.ts && bun run verify` (Exit code: 0).
+- **Verification Evidence (2026-11-03)**:
+  - PR #127 (`559ca11`) merged into `dev`.
+  - 8 placeholder image URLs verified via `web_fetch` (direct: image/jpeg).
+  - Seed catalog tests pass (128 lines unit test, 127 lines DB test).
+  - Gate: `bunx tsc --noEmit` (Exit 0), `bun run verify` (Exit 0, 85 passed + 8 skipped (93 files) / 768 passed + 42 skipped), `bun run ui:gate` (Exit 0, 56 passed + 2 skipped (58 files) / 452 passed + 6 skipped), `bun run test:db` (Exit 0, 43 passed across 8 test files).
