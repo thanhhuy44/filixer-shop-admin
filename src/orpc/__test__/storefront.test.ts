@@ -3,11 +3,11 @@ import { describe, expect, it, vi } from "vitest";
 
 import { db } from "@/db/index.ts";
 import router from "@/orpc/router/index.ts";
+import { buildVariantOptionValueLinks } from "@/orpc/router/products.ts";
 import {
   extractProductColors,
   isColorOption,
   normalizeOptionName,
-  resolveVariantOptionValues,
 } from "@/orpc/router/storefront.ts";
 
 const VALID_API_KEY = "mock-storefront-api-key-min-32-characters-long";
@@ -156,44 +156,46 @@ describe("Storefront Public API (Phase 12 / TASK-12.1..12.3)", () => {
       expect(extractProductColors(options2)).toEqual(["Chàm"]);
     });
 
-    it("maps variant title into optionValues dictionary correctly", () => {
+    it("links variant to option values by option values mapping or title fallback", () => {
       const options = [
         {
           name: "Màu sắc",
-          position: 0,
           values: [
-            { value: "Đỏ", position: 0 },
-            { value: "Xanh", position: 1 },
+            { id: "val-red", value: "Đỏ" },
+            { id: "val-blue", value: "Xanh" },
           ],
         },
         {
           name: "Kích cỡ",
-          position: 1,
           values: [
-            { value: "S", position: 0 },
-            { value: "M", position: 1 },
+            { id: "val-s", value: "S" },
+            { id: "val-m", value: "M" },
           ],
         },
       ];
 
-      const mapped = resolveVariantOptionValues("Đỏ / M", options);
-      expect(mapped).toEqual({
-        "Màu sắc": "Đỏ",
-        "Kích cỡ": "M",
-      });
-
-      const singleOpt = [
+      const variants = [
         {
-          name: "Kích cỡ",
-          position: 0,
-          values: [{ value: "XL", position: 0 }],
+          id: "var-1",
+          title: "Đỏ / M",
+          optionValues: {
+            "Màu sắc": "Đỏ",
+            "Kích cỡ": "M",
+          },
+        },
+        {
+          id: "var-2",
+          title: "Xanh / S",
         },
       ];
-      expect(resolveVariantOptionValues("XL", singleOpt)).toEqual({
-        "Kích cỡ": "XL",
-      });
 
-      expect(resolveVariantOptionValues("Default Title", [])).toEqual({});
+      const mapped = buildVariantOptionValueLinks(options, variants);
+      expect(mapped).toEqual([
+        { variantId: "var-1", optionValueId: "val-red" },
+        { variantId: "var-1", optionValueId: "val-m" },
+        { variantId: "var-2", optionValueId: "val-blue" },
+        { variantId: "var-2", optionValueId: "val-s" },
+      ]);
     });
   });
 
@@ -356,6 +358,20 @@ describe("Storefront Public API (Phase 12 / TASK-12.1..12.3)", () => {
             sku: "AD-TH-XN-S",
             barcode: "8931234567891",
             inventoryLevels: [{ quantity: 3 }],
+            optionValues: [
+              {
+                optionValue: {
+                  value: "Xanh ngọc",
+                  option: { name: "Màu sắc" },
+                },
+              },
+              {
+                optionValue: {
+                  value: "S",
+                  option: { name: "Kích cỡ" },
+                },
+              },
+            ],
           },
         ],
         media: [

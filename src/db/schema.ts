@@ -440,6 +440,31 @@ export const productVariants = pgTable(
   ],
 );
 
+export const productVariantOptionValues = pgTable(
+  "product_variant_option_values",
+  {
+    variantId: uuid("variant_id")
+      .notNull()
+      .references(() => productVariants.id, { onDelete: "cascade" }),
+    optionValueId: uuid("option_value_id")
+      .notNull()
+      .references(() => productOptionValues.id, { onDelete: "cascade" }),
+    createdAt: timestamp("created_at", { withTimezone: true, mode: "date" })
+      .defaultNow()
+      .notNull(),
+  },
+  (table) => [
+    primaryKey({
+      name: "product_variant_option_values_variant_id_option_value_id_pk",
+      columns: [table.variantId, table.optionValueId],
+    }),
+    index("product_variant_option_values_variant_id_idx").on(table.variantId),
+    index("product_variant_option_values_option_value_id_idx").on(
+      table.optionValueId,
+    ),
+  ],
+);
+
 export const productMedia = pgTable(
   "product_media",
   {
@@ -490,11 +515,12 @@ export const productOptionsRelations = relations(
 
 export const productOptionValuesRelations = relations(
   productOptionValues,
-  ({ one }) => ({
+  ({ one, many }) => ({
     option: one(productOptions, {
       fields: [productOptionValues.optionId],
       references: [productOptions.id],
     }),
+    variantOptionValues: many(productVariantOptionValues),
   }),
 );
 
@@ -508,6 +534,21 @@ export const productVariantsRelations = relations(
     media: many(productMedia),
     inventoryLevels: many(inventoryLevels),
     adjustments: many(inventoryAdjustments),
+    optionValues: many(productVariantOptionValues),
+  }),
+);
+
+export const productVariantOptionValuesRelations = relations(
+  productVariantOptionValues,
+  ({ one }) => ({
+    variant: one(productVariants, {
+      fields: [productVariantOptionValues.variantId],
+      references: [productVariants.id],
+    }),
+    optionValue: one(productOptionValues, {
+      fields: [productVariantOptionValues.optionValueId],
+      references: [productOptionValues.id],
+    }),
   }),
 );
 
@@ -530,6 +571,10 @@ export type ProductOptionValue = typeof productOptionValues.$inferSelect;
 export type NewProductOptionValue = typeof productOptionValues.$inferInsert;
 export type ProductVariant = typeof productVariants.$inferSelect;
 export type NewProductVariant = typeof productVariants.$inferInsert;
+export type ProductVariantOptionValue =
+  typeof productVariantOptionValues.$inferSelect;
+export type NewProductVariantOptionValue =
+  typeof productVariantOptionValues.$inferInsert;
 export type ProductMedia = typeof productMedia.$inferSelect;
 export type NewProductMedia = typeof productMedia.$inferInsert;
 

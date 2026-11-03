@@ -8,6 +8,7 @@ import {
   productOptions,
   productOptionValues,
   products,
+  productVariantOptionValues,
   productVariants,
 } from "@/db/schema.ts";
 import { handleProductDbError } from "@/orpc/db-error.ts";
@@ -210,6 +211,67 @@ export const getProduct = staffProcedure
     };
   });
 
+export const buildVariantOptionValueLinks = (
+  options: Array<{
+    name: string;
+    values: Array<{ id: string; value: string }>;
+  }>,
+  variants: Array<{
+    id: string;
+    title: string;
+    optionValues?: Record<string, string>;
+  }>,
+): Array<{ variantId: string; optionValueId: string }> => {
+  const links: Array<{ variantId: string; optionValueId: string }> = [];
+  const optionMap = new Map<string, Map<string, string>>();
+
+  for (const opt of options) {
+    const valMap = new Map<string, string>();
+    for (const v of opt.values) {
+      valMap.set(v.value.trim().toLowerCase(), v.id);
+    }
+    optionMap.set(opt.name.trim().toLowerCase(), valMap);
+  }
+
+  for (const v of variants) {
+    if (v.optionValues && Object.keys(v.optionValues).length > 0) {
+      for (const [optName, valStr] of Object.entries(v.optionValues)) {
+        const valMap = optionMap.get(optName.trim().toLowerCase());
+        const valId = valMap?.get(valStr.trim().toLowerCase());
+        if (valId) {
+          links.push({ variantId: v.id, optionValueId: valId });
+        }
+      }
+    } else if (options.length > 0 && v.title !== "Default Title") {
+      const parts = v.title.split(" / ").map((p) => p.trim());
+      if (parts.length === options.length) {
+        options.forEach((opt, idx) => {
+          const part = parts[idx];
+          if (part) {
+            const valId = optionMap
+              .get(opt.name.trim().toLowerCase())
+              ?.get(part.toLowerCase());
+            if (valId) {
+              links.push({ variantId: v.id, optionValueId: valId });
+            }
+          }
+        });
+      } else {
+        for (const opt of options) {
+          const valEntry = opt.values.find((val) =>
+            parts.some((p) => p.toLowerCase() === val.value.toLowerCase()),
+          );
+          if (valEntry) {
+            links.push({ variantId: v.id, optionValueId: valEntry.id });
+          }
+        }
+      }
+    }
+  }
+
+  return links;
+};
+
 export const createProduct = requireCatalogWrite
   .input(CreateProductInputSchema)
   .output(ProductMutationOutputSchema)
@@ -265,6 +327,11 @@ export const createProduct = requireCatalogWrite
         const insertedProduct = insertedList[0];
 
         // Insert options and values
+        const createdOptions: Array<{
+          name: string;
+          values: Array<{ id: string; value: string }>;
+        }> = [];
+
         for (const opt of input.options) {
           const insertedOptionList = await tx
             .insert(productOptions)
@@ -277,38 +344,72 @@ export const createProduct = requireCatalogWrite
 
           if (insertedOptionList.length > 0 && opt.values.length > 0) {
             const insertedOption = insertedOptionList[0];
-            await tx.insert(productOptionValues).values(
-              opt.values.map((val, valIdx) => ({
-                optionId: insertedOption.id,
-                value: val.trim(),
-                position: valIdx,
+            const insertedValueList = await tx
+              .insert(productOptionValues)
+              .values(
+                opt.values.map((val, valIdx) => ({
+                  optionId: insertedOption.id,
+                  value: val.trim(),
+                  position: valIdx,
+                })),
+              )
+              .returning();
+
+            createdOptions.push({
+              name: insertedOption.name,
+              values: insertedValueList.map((v) => ({
+                id: v.id,
+                value: v.value,
               })),
-            );
+            });
           }
         }
 
         // Insert variants
-        await tx.insert(productVariants).values(
-          input.variants.map((v) => ({
-            productId: insertedProduct.id,
-            title: v.title.trim(),
-            sku: v.sku.trim(),
-            barcode: v.barcode?.trim() ?? null,
-            price: v.price.toFixed(2),
-            compareAtPrice:
-              v.compareAtPrice !== undefined && v.compareAtPrice !== null
-                ? v.compareAtPrice.toFixed(2)
-                : null,
-            costPrice:
-              v.costPrice !== undefined && v.costPrice !== null
-                ? v.costPrice.toFixed(2)
-                : null,
-            weight:
-              v.weight !== undefined && v.weight !== null
-                ? v.weight.toFixed(2)
-                : null,
-          })),
-        );
+        const insertedVariants = await tx
+          .insert(productVariants)
+          .values(
+            input.variants.map((v) => ({
+              productId: insertedProduct.id,
+              title: v.title.trim(),
+              sku: v.sku.trim(),
+              barcode: v.barcode?.trim() ?? null,
+              price: v.price.toFixed(2),
+              compareAtPrice:
+                v.compareAtPrice !== undefined && v.compareAtPrice !== null
+                  ? v.compareAtPrice.toFixed(2)
+                  : null,
+              costPrice:
+                v.costPrice !== undefined && v.costPrice !== null
+                  ? v.costPrice.toFixed(2)
+                  : null,
+              weight:
+                v.weight !== undefined && v.weight !== null
+                  ? v.weight.toFixed(2)
+                  : null,
+            })),
+          )
+          .returning();
+
+        // Connect variants to option values in product_variant_option_values
+        if (createdOptions.length > 0 && insertedVariants.length > 0) {
+          const variantsWithData = insertedVariants.map((iv, idx) => ({
+            id: iv.id,
+            title: iv.title,
+            optionValues: input.variants[idx]?.optionValues,
+          }));
+
+          const links = buildVariantOptionValueLinks(
+            createdOptions,
+            variantsWithData,
+          );
+          if (links.length > 0) {
+            await tx
+              .insert(productVariantOptionValues)
+              .values(links)
+              .onConflictDoNothing();
+          }
+        }
 
         // Insert media if provided
         if (input.media.length > 0) {
@@ -408,11 +509,17 @@ export const updateProduct = requireCatalogWrite
         }
         const updatedProduct = updatedList[0];
 
+        let optionsForLinks: Array<{
+          name: string;
+          values: Array<{ id: string; value: string }>;
+        }> | null = null;
+
         if (input.options !== undefined) {
           await tx
             .delete(productOptions)
             .where(eq(productOptions.productId, input.id));
 
+          optionsForLinks = [];
           for (const opt of input.options) {
             const insertedOptionList = await tx
               .insert(productOptions)
@@ -425,43 +532,103 @@ export const updateProduct = requireCatalogWrite
 
             if (insertedOptionList.length > 0 && opt.values.length > 0) {
               const insertedOption = insertedOptionList[0];
-              await tx.insert(productOptionValues).values(
-                opt.values.map((val, valIdx) => ({
-                  optionId: insertedOption.id,
-                  value: val.trim(),
-                  position: valIdx,
+              const insertedValues = await tx
+                .insert(productOptionValues)
+                .values(
+                  opt.values.map((val, valIdx) => ({
+                    optionId: insertedOption.id,
+                    value: val.trim(),
+                    position: valIdx,
+                  })),
+                )
+                .returning();
+
+              optionsForLinks.push({
+                name: insertedOption.name,
+                values: insertedValues.map((iv) => ({
+                  id: iv.id,
+                  value: iv.value,
                 })),
-              );
+              });
             }
           }
         }
+
+        let variantsForLinks: Array<{
+          id: string;
+          title: string;
+          optionValues?: Record<string, string>;
+        }> | null = null;
 
         if (input.variants !== undefined) {
           await tx
             .delete(productVariants)
             .where(eq(productVariants.productId, input.id));
 
-          await tx.insert(productVariants).values(
-            input.variants.map((v) => ({
-              productId: input.id,
-              title: v.title.trim(),
-              sku: v.sku.trim(),
-              barcode: v.barcode?.trim() ?? null,
-              price: v.price.toFixed(2),
-              compareAtPrice:
-                v.compareAtPrice !== undefined && v.compareAtPrice !== null
-                  ? v.compareAtPrice.toFixed(2)
-                  : null,
-              costPrice:
-                v.costPrice !== undefined && v.costPrice !== null
-                  ? v.costPrice.toFixed(2)
-                  : null,
-              weight:
-                v.weight !== undefined && v.weight !== null
-                  ? v.weight.toFixed(2)
-                  : null,
-            })),
+          const insertedVariants = await tx
+            .insert(productVariants)
+            .values(
+              input.variants.map((v) => ({
+                productId: input.id,
+                title: v.title.trim(),
+                sku: v.sku.trim(),
+                barcode: v.barcode?.trim() ?? null,
+                price: v.price.toFixed(2),
+                compareAtPrice:
+                  v.compareAtPrice !== undefined && v.compareAtPrice !== null
+                    ? v.compareAtPrice.toFixed(2)
+                    : null,
+                costPrice:
+                  v.costPrice !== undefined && v.costPrice !== null
+                    ? v.costPrice.toFixed(2)
+                    : null,
+                weight:
+                  v.weight !== undefined && v.weight !== null
+                    ? v.weight.toFixed(2)
+                    : null,
+              })),
+            )
+            .returning();
+
+          variantsForLinks = insertedVariants.map((iv, idx) => ({
+            id: iv.id,
+            title: iv.title,
+            optionValues: input.variants![idx]?.optionValues,
+          }));
+        }
+
+        if (optionsForLinks !== null || variantsForLinks !== null) {
+          if (optionsForLinks === null) {
+            const existingOptions = await tx.query.productOptions.findMany({
+              where: eq(productOptions.productId, input.id),
+              with: { values: true },
+            });
+            optionsForLinks = existingOptions.map((o) => ({
+              name: o.name,
+              values: o.values.map((v) => ({ id: v.id, value: v.value })),
+            }));
+          }
+
+          if (variantsForLinks === null) {
+            const existingVariants = await tx.query.productVariants.findMany({
+              where: eq(productVariants.productId, input.id),
+            });
+            variantsForLinks = existingVariants.map((v) => ({
+              id: v.id,
+              title: v.title,
+            }));
+          }
+
+          const links = buildVariantOptionValueLinks(
+            optionsForLinks,
+            variantsForLinks,
           );
+          if (links.length > 0) {
+            await tx
+              .insert(productVariantOptionValues)
+              .values(links)
+              .onConflictDoNothing();
+          }
         }
 
         if (input.media !== undefined) {
