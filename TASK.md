@@ -4,8 +4,8 @@
 >
 > - **Remote**: `origin` -> `https://github.com/thanhhuy44/filixer-shop-admin` (private)
 > - **Default Branch**: `master` (production / release branch; currently at `a465283`)
-> - **Integration Branch**: `dev` (active integration branch; currently at `2877b54`)
-> - **Current Working Baseline**: `dev` @ `2877b54` (PR #52 through PR #122 merged into dev; `bun run verify` passing 83 files / 752 tests [+8 files / +40 tests skipped]; `bun run ui:gate` passing 56 files / 452 tests [+2 files / +6 tests skipped]; `bun run test:db` 40 passed (8 test files, sequential execution via `--no-file-parallelism`) on live Postgres; e2e suite 100% green with discounts 5 + orders 8 scenarios; `master` currently at `a465283`)
+> - **Integration Branch**: `dev` (active integration branch; currently at `7b05896`)
+> - **Current Working Baseline**: `dev` @ `7b05896` (PR #52 through PR #125 merged into dev; `bun run verify` passing 84 files / 761 tests [+8 files / +41 tests skipped]; `bun run ui:gate` passing 56 files / 452 tests [+2 files / +6 tests skipped]; `bun run test:db` 41 passed (8 test files, sequential execution via `--no-file-parallelism`) on live Postgres; e2e suite 100% green with discounts 5 + orders 8 scenarios; `master` currently at `a465283`)
 > - **Branch Flow**: Feature / Chore branch (`feature/<phase>-<task-id>` or `chore/<name>` or `fix/<name>`) -> PR targeting `dev` integration branch. Only Chief merges PRs into `dev`. Master receives release PRs (`dev` -> `master`) opened by Chief for user self-testing and approval.
 > - **Pre-push Gate**: `bun run verify` is enforced by git hook before pushing.
 >
@@ -29,7 +29,7 @@
 | **Phase 9**   | Marketing Campaigns & Promotional Banners                 | 3           | Backend, Frontend, Designer     | `[ ] pending`                     |
 | **Phase 10**  | Store Dashboard Analytics & Administrative Audit Trail    | 3           | Backend, Frontend               | `[ ] pending`                     |
 | **Phase 11**  | Production Hardening, Performance Gate & Launch Readiness | 3           | QC, Frontend, Backend           | `[ ] pending`                     |
-| **Phase 12**  | Storefront Public API (Contract-First oRPC 1.15.0)        | 7           | Backend, QC, DevOps             | `[ ] in_progress (4/7 completed)` |
+| **Phase 12**  | Storefront Public API (Contract-First oRPC 1.15.0)        | 7           | Backend, QC, DevOps             | `[ ] in_progress (5/7 completed)` |
 
 ---
 
@@ -625,6 +625,7 @@
 8. **Initial Owner Account Idempotent Bootstrap (PR #114 @ `a8d3649`)**: Seed initial owner account vào PostgreSQL bằng câu lệnh idempotent `ON CONFLICT DO NOTHING`, khắc phục tình trạng thiếu tài khoản owner ban đầu trong cơ sở dữ liệu clone sạch.
 9. **VNPay IPN C12 URI Decode & Single-Pass Fallback Removal (PR #118 @ `150710c`)**: Đóng 2 lỗ hổng bảo mật trong xử lý IPN: (1) `vnp_TxnRef` được decode đúng 1 lần (`decodeURIComponent`) trong `try/catch` để ánh xạ chính xác định dạng `#1001` trong database, không double-decode làm lọt chuỗi lạ; (2) loại bỏ hoàn toàn nhánh fallback decode chữ ký (chỉ chấp nhận HMAC-SHA512 trên raw query string), bảo vệ cơ chế chữ ký nguyên bản tuyệt đối chống giả mạo query.
 10. **Database Tests Concurrency Interleaved Failure (`test:db`) (PR #122 @ `2877b54`)**: Trước PR #122, lệnh `bun run test:db` chạy vitest song song các file test DB (`orders-item-count.db.test`, `storefront.db.test`, `shipping-tax.db.test`, `seed.db.test`...) trên cùng một cơ sở dữ liệu `QC_TEST_DATABASE_URL`, dẫn đến tranh chấp fixtures và xoá dữ liệu của nhau gây lỗi chập chờn (2 failed / 38 passed). Đã bổ sung cờ `--no-file-parallelism` vào script `test:db` trong `package.json` và cập nhật tài liệu `README.md` / `e2e/README.md`, đưa toàn bộ 8 file / 40 test DB thật về trạng thái pass 100% ổn định.
+11. **Atomicity & Fail-Closed Guard in `updateProduct` Options Update (PR #125 @ `7b05896`)**: Trước PR #125, khi gọi API `updateProduct` với `options` mới nhưng bỏ qua `variants`, procedure tiếp tục xử lý và chỉ dựng lại liên kết cho các variant title cũ còn trùng tên option, dẫn đến variant bị mất một phần option values trong bảng nối `product_variant_option_values` một cách âm thầm. Đã bổ sung guard fail-closed ném typed 422 `UNPROCESSABLE_CONTENT` (`field: "variants", reason: "options_changed_without_variants"`) nằm ngay trước khối `db.transaction`, đảm bảo tính nguyên tử all-or-nothing (toàn bộ options, variants, links và `updated_at` của sản phẩm được giữ nguyên vẹn).
 
 ---
 
@@ -1394,25 +1395,33 @@
   - 6 auth test cases passed on live HTTP handler: missing key returns 401, invalid key returns 401, valid key returns 200.
   - Gate: `bunx tsc --noEmit` (Exit 0), `bun run verify` (Exit 0, 83 passed + 8 skipped (91 files) / 752 passed + 40 skipped).
 
-### [ ] TASK-12.4: Variant ↔ Option Value Many-to-Many Schema & Backfill (S-4)
+### [x] TASK-12.4: Variant ↔ Option Value Many-to-Many Schema & Backfill (S-4) [COMPLETED 2026-11-03]
 
 - **Owner**: Backend
 - **Size**: M
 - **Dependencies**: Phase 2
 - **Files**:
-  - Create: `drizzle/0012_*.sql`, `src/orpc/__test__/variant-option-values.test.ts`
-  - Modify: `src/db/schema.ts`, `src/orpc/router/products.ts`, `src/orpc/schema/product.ts`
+  - Create: `drizzle/0012_orange_the_executioner.sql`, `src/db/backfill-variant-options.ts`, `src/orpc/__test__/variant-option-values.test.ts`
+  - Modify: `src/db/schema.ts`, `src/orpc/router/products.ts`, `src/orpc/router/storefront.ts`, `src/orpc/__test__/storefront.db.test.ts`
 - **Description**: Relational join table for variant option value links:
-  - Define table `product_variant_option_values` (`variant_id uuid`, `option_value_id uuid`, composite primary key, cascade delete) with foreign keys to `product_variants` and `product_option_values`.
-  - Generate Drizzle migration `drizzle/0012_*.sql`.
-  - Update `createProduct` and `updateProduct` procedures to persist relations atomically in transaction when variants are created or updated.
-  - One-time title backfill parsing existing variant titles (e.g. "Đỏ / M") to link matching option values, with warning logs for unmatched records.
+  - Table `product_variant_option_values` (`variant_id uuid`, `option_value_id uuid`, composite PK, cascade delete) with foreign keys to `product_variants` and `product_option_values`.
+  - Drizzle migration `drizzle/0012_orange_the_executioner.sql`.
+  - `createProduct` and `updateProduct` procedures persist relations atomically in transaction; fail-closed 422 guard if `options` changed without `variants` (PR #125).
+  - Completely dropped legacy `resolveVariantOptionValues` from `src/orpc/router/storefront.ts`: `catalog/bySlug` reads directly from relational junction table.
+  - Idempotent backfill script `src/db/backfill-variant-options.ts` (`onConflictDoNothing()`, warning log for unmatched titles without throwing).
 - **Acceptance Criteria**:
-  - Migration executes cleanly with valid foreign key constraints.
+  - Migration executes cleanly on fresh DB and upgrade from 0011 with existing legacy data.
+  - Backfill executes idempotently (0 new rows on re-run).
   - Querying variant option values returns exact relational links without string parsing.
-- **Gate**: `bun run verify` (Exit code: 0).
+- **Gate**: `bun run verify && bun run test:db` (Exit code: 0).
+- **Verification Evidence (2026-11-03)**:
+  - PR #124 (`34a88ba`) and PR #125 (`7b05896`) merged into `dev`.
+  - Both migration paths verified: fresh DB (13 migrations) and upgrade from 0011 preserving legacy variant data.
+  - Backfill idempotency verified: 4 created on first pass, 0 on second pass; warning log on unmatched variant.
+  - Relations verified via live procedure: create links properly, update reconciles links and drops obsolete values, zero orphan links.
+  - Gate: `bunx tsc --noEmit` (Exit 0), `bun run verify` (Exit 0, 84 passed + 8 skipped (92 files) / 761 passed + 41 skipped), `bun run test:db` (Exit 0, 41 passed on live PostgreSQL clone).
 
-### [ ] TASK-12.5: Public Media URL Accessibility Audit (S-5)
+### [ ] TASK-12.5: Public Media URL Accessibility Audit (S-5) [BLOCKED]
 
 - **Owner**: DevOps & Backend
 - **Size**: S
@@ -1420,8 +1429,11 @@
 - **Files**:
   - Modify: `docs/media-storage.md`
 - **Description**: Audit and confirm public client accessibility of media assets:
-  - Verify `product_media.url` and `collections.image_url` are publicly readable by external browser/storefront clients.
-  - Document bucket access policy or CDN public domain configuration in PR description and runbook.
+  - Status: **BLOCKED** — Chưa có bằng chứng đọc ẩn danh cho media bucket hiện tại (S3 presigned POST không gán public ACL; bucket trả về 403 khi truy cập không có presigned token/cookie).
+  - Đang chờ quyết định hạ tầng từ user/owner:
+    - (a) Cấu hình Bucket Policy cho phép public read ẩn danh trên prefix `products/` và `collections/`.
+    - (b) Xây dựng backend proxy route `GET /api/media/<key>` stream từ S3 kèm cache header `public, max-age=...`.
+  - Task chưa được tick; `StorefrontProductCard.thumbnailUrl` tạm thời cần placeholder ngoài (đã kiểm chứng qua `web_fetch` trả `image/*`) trong khi chờ quyết định hạ tầng.
 - **Acceptance Criteria**:
   - Direct HTTP GET to media URLs returns 200 with valid image MIME type.
 - **Gate**: `bun run verify` (Exit code: 0).
