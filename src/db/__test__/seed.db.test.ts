@@ -150,24 +150,29 @@ describe.skipIf(!TEST_URL)(
 
     it("verifies seeded catalog queries cleanly through storefront router (RPCHandler integration)", async () => {
       const { RPCHandler } = await import("@orpc/server/fetch");
-      const { storefrontRouter } = await import("@/orpc/router/storefront.ts");
+      const routerModule = await import("@/orpc/router/index.ts");
 
-      const handler = new RPCHandler(storefrontRouter);
-      const callRpc = async (path: string, body?: unknown) => {
+      const handler = new RPCHandler(routerModule.default);
+      const callRpc = async (path: string, body: Record<string, any> = {}) => {
         const req = new Request(`http://localhost:3000/api/rpc/${path}`, {
           method: "POST",
           headers: {
-            "Content-Type": "application/json",
+            "content-type": "application/json",
             "x-storefront-key": STOREFRONT_KEY,
           },
-          body: body !== undefined ? JSON.stringify(body) : undefined,
+          body: JSON.stringify({ json: body }),
         });
-        const res = await handler.handle(req, { prefix: "/api/rpc" });
+        const res = await handler.handle(req, {
+          prefix: "/api/rpc",
+          context: {
+            headers: req.headers,
+          },
+        });
         if (!res.matched) {
           throw new Error(`RPC route did not match: ${path}`);
         }
         const data = await res.response.json();
-        return { status: res.response.status, body: data };
+        return { status: res.response.status, body: data.json ?? data };
       };
 
       // 1. storefront/catalog/list returns the seeded Áo Dài products
