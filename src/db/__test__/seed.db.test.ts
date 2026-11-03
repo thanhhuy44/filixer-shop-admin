@@ -221,8 +221,8 @@ describe.skipIf(!TEST_URL)(
         limit: 10,
       });
       expect(colRes.status).toBe(200);
-      expect(colRes.body.collection.title).toBe("Bộ Sưu Tập Áo Dài Tết");
-      expect(colRes.body.items).toHaveLength(3);
+      expect(colRes.body.title).toBe("Bộ Sưu Tập Áo Dài Tết");
+      expect(colRes.body.products.items).toHaveLength(3);
     });
   },
 );
