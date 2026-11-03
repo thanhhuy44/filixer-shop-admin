@@ -316,7 +316,7 @@ The Shop Admin application empowers store operators, inventory clerks, fulfillme
 ### Phase 12: Storefront Public API (namespace `storefront.*`) — Contract-First oRPC [PRIORITIZED FAST-TRACK]
 
 - **Objective**: Expose public catalog, collections, and product detail API for external web storefront (`aodai-shop` on TanStack Start + oRPC 1.15.0). Prioritized to execute immediately before Phase 9–11 per user directive.
-- **Status**: **IN PROGRESS (4/7 tasks completed)**. S-1, S-2, S-3, and S-6 delivered on `dev` via PR #121 (`2f48c9a`), and test suite concurrency fix via PR #122 (`2877b54`). Remaining tasks: S-4 (relation table), S-5 (media audit), S-7 (seed catalog).
+- **Status**: **IN PROGRESS (5/7 tasks completed)**. S-1, S-2, S-3, S-4, and S-6 delivered on `dev` via PR #121 (`2f48c9a`), PR #122 (`2877b54`), PR #124 (`34a88ba`), and PR #125 (`7b05896`). Remaining tasks: S-5 (media audit - blocked awaiting infra decision), S-7 (seed catalog in progress).
 - **Prerequisites**: Phase 2 (Catalog), Phase 3 (Collections), Phase 4 (Inventory) completed.
 - **Deliverables**:
   - Pure oRPC contract: `src/orpc/contract/storefront.ts` importing strictly `@orpc/contract` (`oc`), `zod`, and local pure modules `./*`. Shared constants extracted to `src/orpc/constants.ts` (e.g. `MAX_VARIANTS_PER_PRODUCT`). Zero server imports, zero `process.env`, zero `node:*`.
