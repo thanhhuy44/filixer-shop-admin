@@ -295,7 +295,15 @@
     "leave_title": "Rời trang mà không lưu?",
     "leave_body": "Sản phẩm này có thay đổi chưa lưu. Rời đi bây giờ sẽ mất các thay đổi đó.",
     "leave_confirm": "Rời đi",
-    "leave_stay": "Ở lại"
+    "leave_stay": "Ở lại",
+    "error_save_failed": "Không lưu được sản phẩm. Vui lòng thử lại.",
+    "variant_inventory_readonly": "Điều chỉnh tồn kho",
+    "variant_inventory_hint": "Tồn kho thay đổi qua sổ kho, không sửa từ màn này.",
+    "variant_error_not_in_product": "Phân loại này thuộc sản phẩm khác. Tải lại trang rồi thử lại.",
+    "variant_error_duplicate_id": "Cùng một phân loại xuất hiện hai lần trong form. Xoá bản trùng.",
+    "variant_error_unknown_id": "Phân loại này không còn tồn tại. Tải lại trang trước khi lưu.",
+    "variant_error_has_orders": "Phân loại này đã có đơn hàng nên không xoá được.",
+    "variant_error_has_inventory": "Phân loại này còn tồn kho hoặc còn lịch sử kho. Chuyển tồn kho ra trước."
   },
   "collections": {
     "title": "Danh mục sản phẩm",

@@ -21,7 +21,11 @@ import { MediaUploader } from "./components/form/media-uploader";
 import { OptionsSection } from "./components/form/options-section";
 import { SidebarCards } from "./components/form/sidebar-cards";
 import { VariantMatrix } from "./components/form/variant-matrix";
-import { buildVariantMatrix, validateVariants } from "./editor-model";
+import {
+  buildVariantMatrix,
+  validateVariants,
+  variantErrorFrom,
+} from "./editor-model";
 import type { OptionDraft, VariantDraft } from "./editor-model";
 import type { ProductStatus } from "./model";
 
@@ -38,6 +42,11 @@ export interface ProductEditorProps {
   readonly onSave?: (draft: EditorDraft) => void;
   readonly onDiscard?: () => void;
   readonly onUpload?: (file: File) => Promise<string>;
+  /**
+   * The raw failure from `products.update`, if any. The editor maps it to a row
+   * itself because it is the only place that knows the current variant keys.
+   */
+  readonly saveError?: unknown | null;
 }
 
 export interface EditorDraft {
@@ -78,6 +87,7 @@ export const ProductEditor = ({
   onSave,
   onDiscard,
   onUpload,
+  saveError = null,
 }: ProductEditorProps): ReactNode => {
   const { t } = useLocale();
 
@@ -91,7 +101,34 @@ export const ProductEditor = ({
 
   const isDirty = JSON.stringify(draft) !== savedSnapshot;
   const blocker = useUnsavedChanges(isDirty);
-  const errors = validateVariants(draft.variants);
+  const localErrors = validateVariants(draft.variants);
+  const variantError = variantErrorFrom(saveError, draft.variants);
+  // A variant-scoped refusal whose row is no longer in the form (the operator
+  // renamed an option value, so the old combination vanished) still has to say
+  // something: the row it points at does not exist to decorate.
+  const genericError =
+    saveError === null
+      ? null
+      : variantError === null
+        ? t("products.error_save_failed")
+        : variantError.key === null
+          ? t(variantError.messageKey)
+          : null;
+  // A row-level refusal from the server is an error too: it must block Save and
+  // mark the row, exactly like a local validation failure.
+  // A refusal that could not be pinned to a row still blocks Save: otherwise the
+  // operator presses the same button again and gets the same 409.
+  const serverBlocked = variantError !== null;
+  const errors =
+    variantError?.key == null
+      ? localErrors
+      : {
+          ...localErrors,
+          [variantError.key]: {
+            ...localErrors[variantError.key],
+            row: variantError.messageKey,
+          },
+        };
   const matrix = buildVariantMatrix(
     draft.baseSku,
     draft.options,
@@ -259,6 +296,16 @@ export const ProductEditor = ({
         </AlertDialogContent>
       </AlertDialog>
 
+      {genericError ? (
+        <p
+          role="alert"
+          data-testid="editor-save-error"
+          className="text-xs text-destructive"
+        >
+          {genericError}
+        </p>
+      ) : null}
+
       <div
         data-testid="product-editor-actions"
         className="fixed inset-x-0 bottom-0 flex items-center justify-end gap-2 border-t border-border bg-surface px-4 py-2"
@@ -276,7 +323,7 @@ export const ProductEditor = ({
         </Button>
         <Button
           onClick={save}
-          disabled={!isDirty || Object.keys(errors).length > 0}
+          disabled={!isDirty || serverBlocked || Object.keys(errors).length > 0}
           data-testid="editor-save"
         >
           {t("products.editor_save")}

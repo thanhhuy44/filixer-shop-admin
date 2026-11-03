@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
 
+import type { ProductDetail } from "@/orpc/schema/product";
+
 import {
   toCreateProductInput,
   toEditorDraft,
@@ -273,5 +275,73 @@ describe("toUpdateProductInput", () => {
       sku: "AT-001-S",
       price: 150000,
     });
+  });
+});
+
+describe("variant ids survive the editor round-trip", () => {
+  const VARIANT_ID = "22222222-2222-4222-8222-222222222222";
+
+  const draftWithId = (): EditorDraft => ({
+    ...DRAFT,
+    variants: [{ ...DRAFT.variants[0], id: VARIANT_ID }],
+  });
+
+  it("keeps the server id when seeding the editor", () => {
+    const detail: ProductDetail = {
+      id: "33333333-3333-4333-8333-333333333333",
+      title: "Áo thun cotton",
+      slug: "ao-thun-cotton",
+      description: null,
+      status: "active",
+      productType: null,
+      vendor: null,
+      tags: [],
+      options: [],
+      variants: [
+        {
+          id: VARIANT_ID,
+          productId: "33333333-3333-4333-8333-333333333333",
+          title: "S / Đỏ",
+          sku: "AT-S-DO",
+          barcode: null,
+          price: 150000,
+          compareAtPrice: null,
+          costPrice: null,
+          weight: null,
+          createdAt: "2026-10-01T10:00:00.000Z",
+          updatedAt: "2026-10-01T10:00:00.000Z",
+        },
+      ],
+      media: [],
+      createdAt: "2026-10-01T10:00:00.000Z",
+      updatedAt: "2026-10-01T10:00:00.000Z",
+    };
+
+    const seeded = toEditorDraft(detail);
+
+    expect(seeded.variants?.[0]?.id).toBe(VARIANT_ID);
+    // The row key is the joined option values the matrix rebuilds from, so an
+    // id and a key travel together and cannot be swapped by array position.
+    expect(seeded.variants?.[0]?.key).toBe("S / Đỏ");
+  });
+
+  it("sends the id when updating, so the procedure can reconcile in place", () => {
+    const payload = toUpdateProductInput(draftWithId(), "product-1");
+
+    expect(payload.variants?.[0]?.id).toBe(VARIANT_ID);
+  });
+
+  it("does not send an id on create, where there is nothing to reference", () => {
+    const payload = toCreateProductInput(draftWithId());
+
+    expect(payload.variants[0]).not.toHaveProperty("id");
+  });
+
+  it("never sends initial stock, which would reset the ledger balance", () => {
+    // The editor has no stock input; sending `initialStock` on an update would
+    // overwrite whatever the ledger says.
+    const payload = toUpdateProductInput(draftWithId(), "product-1");
+
+    expect(payload.variants?.[0]).not.toHaveProperty("initialStock");
   });
 });

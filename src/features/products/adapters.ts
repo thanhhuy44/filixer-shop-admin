@@ -7,6 +7,7 @@ import type {
 } from "@/orpc/schema/product";
 
 import type { EditorDraft } from "./editor";
+import type { VariantDraft } from "./editor-model";
 import type { Product } from "./model";
 import { normalizeTags } from "./model";
 
@@ -132,6 +133,9 @@ export const toEditorDraft = (
     })),
   variants: product.variants.map((variant) => ({
     key: variant.title,
+    // Kept so `toUpdateProductInput` can reconcile in place instead of
+    // replacing every row (see `VariantDraft.id`).
+    id: variant.id,
     sku: variant.sku,
     price: String(variant.price),
     compareAtPrice:
@@ -155,8 +159,35 @@ export const toEditorDraft = (
     })),
 });
 
-/** Editor draft → `updateProduct` input: the create payload plus the id. */
+/**
+ * Editor draft → `updateProduct` input: the create payload plus the product id
+ * **and** each variant's own id.
+ *
+ * `create` must not send variant ids (there is nothing to reference yet), so the
+ * ids are attached here rather than in `toCreateProductInput`. Matching is by
+ * `key` — the " / "-joined option values — not by array position, because the
+ * matrix rebuild can reorder rows.
+ */
 export const toUpdateProductInput = (
   draft: EditorDraft,
   id: string,
-): UpdateProductInput => ({ id, ...toCreateProductInput(draft) });
+): UpdateProductInput => {
+  const base = toCreateProductInput(draft);
+  const idByKey = new Map(
+    draft.variants
+      .filter((variant): variant is VariantDraft & { id: string } =>
+        Boolean(variant.id),
+      )
+      .map((variant) => [variant.key, variant.id]),
+  );
+
+  return {
+    ...base,
+    id,
+    variants: base.variants.map((variant) => {
+      const variantId = idByKey.get(variant.title);
+
+      return variantId ? { ...variant, id: variantId } : variant;
+    }),
+  };
+};

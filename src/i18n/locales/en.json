@@ -295,7 +295,15 @@
     "leave_title": "Leave without saving?",
     "leave_body": "This product has unsaved changes. Leaving now discards them.",
     "leave_confirm": "Leave",
-    "leave_stay": "Stay"
+    "leave_stay": "Stay",
+    "error_save_failed": "The product could not be saved. Please try again.",
+    "variant_inventory_readonly": "Adjust in inventory",
+    "variant_inventory_hint": "Stock is changed through the inventory ledger, not from this editor.",
+    "variant_error_not_in_product": "This variant belongs to another product. Reload the page and try again.",
+    "variant_error_duplicate_id": "The same variant appears twice in this form. Remove the duplicate.",
+    "variant_error_unknown_id": "This variant no longer exists. Reload the page before saving.",
+    "variant_error_has_orders": "This variant has been ordered and cannot be removed.",
+    "variant_error_has_inventory": "This variant still has stock or stock history. Move the stock out first."
   },
   "collections": {
     "title": "Collections",

@@ -17,7 +17,7 @@ import { MediaUploader } from "../components/form/media-uploader";
 import { OptionsSection } from "../components/form/options-section";
 import { VariantMatrix } from "../components/form/variant-matrix";
 import { ProductEditor } from "../editor";
-import type { OptionDraft, VariantDraft } from "../editor-model";
+import type { OptionDraft, VariantDraft, VariantErrors } from "../editor-model";
 import {
   buildVariantMatrix,
   combinations,
@@ -27,6 +27,7 @@ import {
   skuFor,
   slugify,
   validateVariants,
+  variantErrorFrom,
 } from "../editor-model";
 
 const t = (key: string): string => key;
@@ -427,5 +428,198 @@ describe("dirty exit guard", () => {
     const dirtyEvent = new Event("beforeunload", { cancelable: true });
     window.dispatchEvent(dirtyEvent);
     expect(dirtyEvent.defaultPrevented).toBe(true);
+  });
+});
+
+describe("variant matrix — stock and row errors", () => {
+  const renderMatrix = (
+    variants: readonly VariantDraft[],
+    errors: VariantErrors = {},
+  ): void => {
+    render(
+      <LocaleProvider>
+        <VariantMatrix
+          variants={variants}
+          errors={errors}
+          t={(key) => key}
+          onChange={() => {}}
+        />
+      </LocaleProvider>,
+    );
+  };
+
+  const variant = (overrides: Partial<VariantDraft> = {}): VariantDraft => ({
+    key: "S / Đỏ",
+    sku: "AT-S-DO",
+    price: "150000",
+    compareAtPrice: "",
+    cost: "90000",
+    barcode: "",
+    inventory: "5",
+    ...overrides,
+  });
+
+  it("shows stock as read-only text instead of an editable field", () => {
+    renderMatrix([variant({ id: "22222222-2222-4222-8222-222222222222" })]);
+
+    const stock = screen.getByTestId("variant-inventory");
+
+    expect(stock).toHaveTextContent("products.variant_inventory_readonly");
+    // It is a link to the screen that owns stock, filtered to this SKU.
+    expect(stock).toHaveAttribute("href", "/admin/inventory?q=AT-S-DO");
+    // No input may claim to edit stock: the editor does not send initialStock.
+    expect(
+      screen.queryByLabelText("products.variant_inventory 1"),
+    ).not.toBeInTheDocument();
+  });
+
+  it("renders a server refusal on the row it belongs to", () => {
+    renderMatrix([variant()], {
+      "S / Đỏ": { row: "products.variant_error_has_orders" },
+    });
+
+    expect(screen.getByTestId("variant-row-error")).toHaveTextContent(
+      "products.variant_error_has_orders",
+    );
+  });
+});
+
+describe("variantErrorFrom — server refusal lands on the right row", () => {
+  const rows: readonly VariantDraft[] = [
+    {
+      key: "S / Đỏ",
+      id: "22222222-2222-4222-8222-222222222222",
+      sku: "AT-S-DO",
+      price: "150000",
+      compareAtPrice: "",
+      cost: "",
+      barcode: "",
+      inventory: "0",
+    },
+    {
+      key: "M / Xanh",
+      id: "33333333-3333-4333-8333-333333333333",
+      sku: "AT-M-XANH",
+      price: "150000",
+      compareAtPrice: "",
+      cost: "",
+      barcode: "",
+      inventory: "0",
+    },
+  ];
+
+  it("finds the row by variant id", () => {
+    expect(
+      variantErrorFrom(
+        {
+          data: {
+            reason: "variant_has_orders",
+            variantId: "33333333-3333-4333-8333-333333333333",
+          },
+        },
+        rows,
+      ),
+    ).toEqual({
+      key: "M / Xanh",
+      messageKey: "products.variant_error_has_orders",
+    });
+  });
+
+  it("maps each reason the procedure can return", () => {
+    for (const reason of [
+      "variant_not_in_product",
+      "duplicate_variant_id",
+      "unknown_variant_id",
+      "variant_has_inventory",
+    ]) {
+      expect(variantErrorFrom({ data: { reason } }, rows)?.messageKey).toBe(
+        `products.variant_error_${reason.replace("variant_", "")}`,
+      );
+    }
+  });
+
+  it("returns null for anything that is not a variant refusal", () => {
+    expect(variantErrorFrom(new Error("boom"), rows)).toBeNull();
+    expect(variantErrorFrom(null, rows)).toBeNull();
+    expect(
+      variantErrorFrom({ data: { reason: "sku_taken" } }, rows),
+    ).toBeNull();
+  });
+});
+
+describe("variantErrorFrom — a refusal whose row is gone", () => {
+  const rows: readonly VariantDraft[] = [
+    {
+      key: "S / Đỏ đô",
+      id: "44444444-4444-4444-8444-444444444444",
+      sku: "AT-S-DO-DO",
+      price: "150000",
+      compareAtPrice: "",
+      cost: "",
+      barcode: "",
+      inventory: "0",
+    },
+  ];
+
+  it("keeps the reason when the variant is no longer in the form", () => {
+    // Renaming an option value makes the old combination disappear from the
+    // matrix, so the 409 points at an id with no row: the message must still be
+    // shown, not swallowed.
+    expect(
+      variantErrorFrom(
+        {
+          data: {
+            reason: "variant_has_inventory",
+            variantId: "55555555-5555-4555-8555-555555555555",
+          },
+        },
+        rows,
+      ),
+    ).toEqual({
+      key: null,
+      messageKey: "products.variant_error_has_inventory",
+    });
+  });
+});
+
+describe("ProductEditor — refuse to resend a refusal that has no row", () => {
+  const renderWithSaveError = async (): Promise<void> => {
+    const rootRoute = createRootRoute({
+      component: () => (
+        <LocaleProvider>
+          <ProductEditor
+            initial={{ title: "Áo thun", variants: [] }}
+            saveError={{
+              data: {
+                reason: "variant_has_inventory",
+                variantId: "66666666-6666-4666-8666-666666666666",
+              },
+            }}
+          />
+        </LocaleProvider>
+      ),
+    });
+    const router = createRouter({
+      routeTree: rootRoute,
+      context: {},
+      history: createMemoryHistory({ initialEntries: ["/admin/products/new"] }),
+    });
+
+    await router.load();
+    render(<RouterProvider router={router} />);
+  };
+
+  it("shows the reason and keeps Save disabled even without a row to mark", async () => {
+    await renderWithSaveError();
+
+    // Messages come from the dictionary, so assert on the rendered sentence.
+    expect(screen.getByTestId("editor-save-error")).toBeInTheDocument();
+
+    // Make the draft dirty: Save would otherwise be disabled for the wrong
+    // reason, and this test would prove nothing.
+    const title = screen.getByLabelText(label("products.field_title"));
+    await userEvent.type(title, "!");
+
+    expect(screen.getByTestId("editor-save")).toBeDisabled();
   });
 });
