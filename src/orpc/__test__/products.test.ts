@@ -735,6 +735,53 @@ describe("Database Operation & Conflict Mapping via Mocks", () => {
     findFirstSpy.mockRestore();
   });
 
+  it("updateProduct throws 422 UNPROCESSABLE_CONTENT when options are changed without supplying variants (all-or-nothing)", async () => {
+    const client = createProcedureClient(updateProduct, {
+      context: () => ({
+        user: mockUser,
+        staff: createMockStaff("owner"),
+        store: mockStore,
+      }),
+    });
+
+    const productId = crypto.randomUUID();
+    const findFirstSpy = vi
+      .spyOn(db.query.products, "findFirst")
+      .mockResolvedValueOnce({
+        id: productId,
+        title: "Áo Dài",
+        variants: [{ id: crypto.randomUUID(), title: "Đỏ / M" }],
+      } as any);
+
+    const txSpy = vi.spyOn(db, "transaction");
+
+    await expect(
+      client({
+        id: productId,
+        options: [
+          {
+            name: "Màu sắc",
+            position: 0,
+            values: ["Đỏ đô"],
+          },
+        ],
+      }),
+    ).rejects.toMatchObject({
+      code: "UNPROCESSABLE_CONTENT",
+      status: 422,
+      data: {
+        field: "variants",
+        reason: "options_changed_without_variants",
+      },
+    });
+
+    // Proves all-or-nothing: transaction was never initiated, DB untouched
+    expect(txSpy).not.toHaveBeenCalled();
+
+    findFirstSpy.mockRestore();
+    txSpy.mockRestore();
+  });
+
   it("archiveProduct updates status to archived", async () => {
     const client = createProcedureClient(archiveProduct, {
       context: () => ({
