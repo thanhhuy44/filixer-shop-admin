@@ -4,8 +4,8 @@
 >
 > - **Remote**: `origin` -> `https://github.com/thanhhuy44/filixer-shop-admin` (private)
 > - **Default Branch**: `master` (production / release branch; currently at `a465283`)
-> - **Integration Branch**: `dev` (active integration branch; currently at `150710c`)
-> - **Current Working Baseline**: `dev` @ `150710c` (PR #52 through PR #118 merged into dev; `bun run verify` passing 80 files / 727 tests [+7 files / +34 tests skipped]; `bun run ui:gate` passing 56 files / 452 tests [+2 files / +6 tests skipped]; `bun run test:db` 34 passed (7 test files) on live Postgres; e2e suite 100% green with discounts 5 + orders 8 scenarios; `master` currently at `a465283`)
+> - **Integration Branch**: `dev` (active integration branch; currently at `2877b54`)
+> - **Current Working Baseline**: `dev` @ `2877b54` (PR #52 through PR #122 merged into dev; `bun run verify` passing 83 files / 752 tests [+8 files / +40 tests skipped]; `bun run ui:gate` passing 56 files / 452 tests [+2 files / +6 tests skipped]; `bun run test:db` 40 passed (8 test files, sequential execution via `--no-file-parallelism`) on live Postgres; e2e suite 100% green with discounts 5 + orders 8 scenarios; `master` currently at `a465283`)
 > - **Branch Flow**: Feature / Chore branch (`feature/<phase>-<task-id>` or `chore/<name>` or `fix/<name>`) -> PR targeting `dev` integration branch. Only Chief merges PRs into `dev`. Master receives release PRs (`dev` -> `master`) opened by Chief for user self-testing and approval.
 > - **Pre-push Gate**: `bun run verify` is enforced by git hook before pushing.
 >
@@ -14,22 +14,22 @@
 
 ## Summary Overview
 
-| Phase         | Description                                               | Tasks Count | Owners Involved                 | Status                         |
-| ------------- | --------------------------------------------------------- | ----------- | ------------------------------- | ------------------------------ |
-| **Phase 0.5** | UI/UX Design System & Vector Wireframe Blueprint          | 2           | Designer                        | `[x] completed (2026-10-29)`   |
-| **Phase 0**   | Engineering Foundation, Git Strategy & Baseline Gate      | 7           | Backend, DevOps, QC             | `[x] completed (2026-10-29)`   |
-| **Phase 1**   | Store Setup, Staff RBAC & Layout Shell                    | 6           | Backend, Frontend, Designer     | `[x] completed (2026-10-29)`   |
-| **Phase 2**   | Catalog Management (Products, Options, Variants, Media)   | 5           | Backend, Frontend, Designer, QC | `[x] completed (2026-10-29)`   |
-| **Phase 3**   | Collections & Smart Categorization                        | 3           | Backend, Frontend, QC, Designer | `[x] completed (2026-10-30)`   |
-| **Phase 4**   | Multi-Location Inventory & Stock Adjustments              | 4           | Backend, Frontend, QC           | `[x] completed (2026-10-31)`   |
-| **Phase 5**   | Customers & Address Book Management                       | 3           | Backend, Frontend, QC           | `[x] completed (2026-11-01)`   |
-| **Phase 6**   | Discounts & Vouchers Engine                               | 4           | Backend, Frontend, QC, Designer | `[x] completed (2026-11-01)`   |
-| **Phase 7**   | Orders & Fulfillment State Machine                        | 5           | Backend, Frontend, QC, BA       | `[x] completed (2026-11-02)`   |
-| **Phase 8**   | Shipping Zones, Regional Tax & Payment Gateways           | 3           | Backend, Frontend, QC           | `[x] completed (2026-11-02)`   |
-| **Phase 9**   | Marketing Campaigns & Promotional Banners                 | 3           | Backend, Frontend, Designer     | `[ ] pending`                  |
-| **Phase 10**  | Store Dashboard Analytics & Administrative Audit Trail    | 3           | Backend, Frontend               | `[ ] pending`                  |
-| **Phase 11**  | Production Hardening, Performance Gate & Launch Readiness | 3           | QC, Frontend, Backend           | `[ ] pending`                  |
-| **Phase 12**  | Storefront Public API (Contract-First oRPC 1.15.0)        | 7           | Backend, QC, DevOps             | `[ ] in_progress (fast-track)` |
+| Phase         | Description                                               | Tasks Count | Owners Involved                 | Status                            |
+| ------------- | --------------------------------------------------------- | ----------- | ------------------------------- | --------------------------------- |
+| **Phase 0.5** | UI/UX Design System & Vector Wireframe Blueprint          | 2           | Designer                        | `[x] completed (2026-10-29)`      |
+| **Phase 0**   | Engineering Foundation, Git Strategy & Baseline Gate      | 7           | Backend, DevOps, QC             | `[x] completed (2026-10-29)`      |
+| **Phase 1**   | Store Setup, Staff RBAC & Layout Shell                    | 6           | Backend, Frontend, Designer     | `[x] completed (2026-10-29)`      |
+| **Phase 2**   | Catalog Management (Products, Options, Variants, Media)   | 5           | Backend, Frontend, Designer, QC | `[x] completed (2026-10-29)`      |
+| **Phase 3**   | Collections & Smart Categorization                        | 3           | Backend, Frontend, QC, Designer | `[x] completed (2026-10-30)`      |
+| **Phase 4**   | Multi-Location Inventory & Stock Adjustments              | 4           | Backend, Frontend, QC           | `[x] completed (2026-10-31)`      |
+| **Phase 5**   | Customers & Address Book Management                       | 3           | Backend, Frontend, QC           | `[x] completed (2026-11-01)`      |
+| **Phase 6**   | Discounts & Vouchers Engine                               | 4           | Backend, Frontend, QC, Designer | `[x] completed (2026-11-01)`      |
+| **Phase 7**   | Orders & Fulfillment State Machine                        | 5           | Backend, Frontend, QC, BA       | `[x] completed (2026-11-02)`      |
+| **Phase 8**   | Shipping Zones, Regional Tax & Payment Gateways           | 3           | Backend, Frontend, QC           | `[x] completed (2026-11-02)`      |
+| **Phase 9**   | Marketing Campaigns & Promotional Banners                 | 3           | Backend, Frontend, Designer     | `[ ] pending`                     |
+| **Phase 10**  | Store Dashboard Analytics & Administrative Audit Trail    | 3           | Backend, Frontend               | `[ ] pending`                     |
+| **Phase 11**  | Production Hardening, Performance Gate & Launch Readiness | 3           | QC, Frontend, Backend           | `[ ] pending`                     |
+| **Phase 12**  | Storefront Public API (Contract-First oRPC 1.15.0)        | 7           | Backend, QC, DevOps             | `[ ] in_progress (4/7 completed)` |
 
 ---
 
@@ -624,6 +624,7 @@
 7. **HTTP 422 Standard Error Code (PR #105 @ `5fe6463`)**: Thay thế toàn bộ mã `VALIDATION_FAILED` thành `UNPROCESSABLE_CONTENT` (HTTP 422) trên products và orders procedures theo chuẩn REST/oRPC.
 8. **Initial Owner Account Idempotent Bootstrap (PR #114 @ `a8d3649`)**: Seed initial owner account vào PostgreSQL bằng câu lệnh idempotent `ON CONFLICT DO NOTHING`, khắc phục tình trạng thiếu tài khoản owner ban đầu trong cơ sở dữ liệu clone sạch.
 9. **VNPay IPN C12 URI Decode & Single-Pass Fallback Removal (PR #118 @ `150710c`)**: Đóng 2 lỗ hổng bảo mật trong xử lý IPN: (1) `vnp_TxnRef` được decode đúng 1 lần (`decodeURIComponent`) trong `try/catch` để ánh xạ chính xác định dạng `#1001` trong database, không double-decode làm lọt chuỗi lạ; (2) loại bỏ hoàn toàn nhánh fallback decode chữ ký (chỉ chấp nhận HMAC-SHA512 trên raw query string), bảo vệ cơ chế chữ ký nguyên bản tuyệt đối chống giả mạo query.
+10. **Database Tests Concurrency Interleaved Failure (`test:db`) (PR #122 @ `2877b54`)**: Trước PR #122, lệnh `bun run test:db` chạy vitest song song các file test DB (`orders-item-count.db.test`, `storefront.db.test`, `shipping-tax.db.test`, `seed.db.test`...) trên cùng một cơ sở dữ liệu `QC_TEST_DATABASE_URL`, dẫn đến tranh chấp fixtures và xoá dữ liệu của nhau gây lỗi chập chờn (2 failed / 38 passed). Đã bổ sung cờ `--no-file-parallelism` vào script `test:db` trong `package.json` và cập nhật tài liệu `README.md` / `e2e/README.md`, đưa toàn bộ 8 file / 40 test DB thật về trạng thái pass 100% ổn định.
 
 ---
 
@@ -1326,7 +1327,7 @@
 >   3. Seed uses Vietnamese option names `Màu sắc` and `Kích cỡ` with sample values.
 > - Availability: `available` is derived from real physical stock in `inventory_levels` (`quantity > 0`).
 
-### [ ] TASK-12.1: Pure oRPC Contract Definition & Shared Constants Isolation (S-1)
+### [x] TASK-12.1: Pure oRPC Contract Definition & Shared Constants Isolation (S-1) [COMPLETED 2026-11-03]
 
 - **Owner**: Backend
 - **Size**: S
@@ -1343,14 +1344,18 @@
   - `src/orpc/contract/storefront.ts` has zero server dependencies and can be safely copied to external frontend repository.
   - Purity test passes with 0 violations.
 - **Gate**: `bun run test src/orpc/__test__/storefront-contract-purity.test.ts && bun run verify` (Exit code: 0).
+- **Verification Evidence (2026-11-03)**:
+  - PR #121 (`2f48c9a`) merged into `dev`.
+  - Contract AST purity verified across 7 unit tests with 5 mutation checks (fails on db, process.env, node:fs, export re-export, dynamic import).
+  - Gate: `bunx tsc --noEmit` (Exit 0), `bun run verify` (Exit 0, 83 passed + 8 skipped (91 files) / 752 passed + 40 skipped).
 
-### [ ] TASK-12.2: Storefront Public Router Implementation & Data Sanitization (S-2)
+### [x] TASK-12.2: Storefront Public Router Implementation & Data Sanitization (S-2) [COMPLETED 2026-11-03]
 
 - **Owner**: Backend
 - **Size**: M
 - **Dependencies**: TASK-12.1, TASK-12.3, TASK-12.4, TASK-12.6
 - **Files**:
-  - Create: `src/orpc/router/storefront.ts`, `src/orpc/__test__/storefront.test.ts`
+  - Create: `src/orpc/router/storefront.ts`, `src/orpc/__test__/storefront.test.ts`, `src/orpc/__test__/storefront.db.test.ts`
   - Modify: `src/orpc/router/index.ts`
 - **Description**: Implement `storefrontContract` using `implement(storefrontContract)` mounted under `storefront` key at `/api/rpc/storefront/...`:
   - `catalog.list`: public product cards, strictly filtering `products.status = 'active'`, price range `[priceMin, priceMax]`, tags, collection slug, search `q` (escaped ILIKE pattern), and sorting (`newest`, `price-asc`, `price-desc`). Router-side visual swatch color extraction rule: inspects options for `name` matching `/(màu|mau|color|colour)/i` after unaccent/trim; if multiple match, picks lowest `position`; returns `colors: []` if no match.
@@ -1363,8 +1368,12 @@
   - No internal or financial fields are exposed in response bodies.
   - Router swatch rule correctly handles size-only products (`colors: []`), unaccented names, and position tie-breaks.
 - **Gate**: `bun run test src/orpc/__test__/storefront.test.ts && bun run verify` (Exit code: 0).
+- **Verification Evidence (2026-11-03)**:
+  - PR #121 (`2f48c9a`) merged into `dev`.
+  - 28/28 behavioral checks verified on real RPCHandler and live PostgreSQL clone: active-only filter, price sorting across multi-variants, manual collection order, pagination, and zero internal data leaks.
+  - Gate: `bunx tsc --noEmit` (Exit 0), `bun run verify` (Exit 0, 83 passed + 8 skipped (91 files) / 752 passed + 40 skipped).
 
-### [ ] TASK-12.3: Server-to-Server Authentication Middleware & RPCHandler Verification (S-3)
+### [x] TASK-12.3: Server-to-Server Authentication Middleware & RPCHandler Verification (S-3) [COMPLETED 2026-11-03]
 
 - **Owner**: Backend & QC
 - **Size**: S
@@ -1380,6 +1389,10 @@
   - Constant-time comparison eliminates timing side-channel attacks.
   - Unauthorized requests are rejected immediately at the procedure boundary.
 - **Gate**: `bun run test src/orpc/__test__/storefront-auth.test.ts && bun run verify` (Exit code: 0).
+- **Verification Evidence (2026-11-03)**:
+  - PR #121 (`2f48c9a`) merged into `dev`.
+  - 6 auth test cases passed on live HTTP handler: missing key returns 401, invalid key returns 401, valid key returns 200.
+  - Gate: `bunx tsc --noEmit` (Exit 0), `bun run verify` (Exit 0, 83 passed + 8 skipped (91 files) / 752 passed + 40 skipped).
 
 ### [ ] TASK-12.4: Variant ↔ Option Value Many-to-Many Schema & Backfill (S-4)
 
@@ -1413,14 +1426,14 @@
   - Direct HTTP GET to media URLs returns 200 with valid image MIME type.
 - **Gate**: `bun run verify` (Exit code: 0).
 
-### [ ] TASK-12.6: Real Inventory Stock Availability Interop (S-6)
+### [x] TASK-12.6: Real Inventory Stock Availability Interop (S-6) [COMPLETED 2026-11-03]
 
 - **Owner**: Backend
 - **Size**: S
 - **Dependencies**: Phase 4
 - **Files**:
   - Modify: `src/orpc/router/storefront.ts`
-  - Create: `src/orpc/__test__/storefront-inventory.test.ts`
+  - Create: `src/orpc/__test__/storefront.db.test.ts`
 - **Description**: Calculate real-time physical stock availability for storefront queries:
   - Derive `available = exists(inventory_levels where variant_id and quantity > 0)`.
   - Product card: `available = true` if any variant has positive inventory across any active warehouse.
@@ -1428,7 +1441,11 @@
 - **Acceptance Criteria**:
   - Variants with 0 quantity or missing inventory levels return `available = false`.
   - Variants with positive stock return `available = true`.
-- **Gate**: `bun run test src/orpc/__test__/storefront-inventory.test.ts && bun run verify` (Exit code: 0).
+- **Gate**: `bun run test src/orpc/__test__/storefront.db.test.ts && bun run verify` (Exit code: 0).
+- **Verification Evidence (2026-11-03)**:
+  - PR #121 (`2f48c9a`) merged into `dev`.
+  - Live PostgreSQL tests in `src/orpc/__test__/storefront.db.test.ts` confirm `available` accurately reflects positive inventory in `inventory_levels` without static hardcoding.
+  - Gate: `bunx tsc --noEmit` (Exit 0), `bun run verify` (Exit 0, 83 passed + 8 skipped (91 files) / 752 passed + 40 skipped).
 
 ### [ ] TASK-12.7: Staging Áo Dài Catalog Seed Data (S-7)
 
