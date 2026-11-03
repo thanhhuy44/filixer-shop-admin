@@ -2,6 +2,7 @@ import { and, eq } from "drizzle-orm";
 
 import { db } from "@/db/index.ts";
 import { locations, staffMembers, stores } from "@/db/schema.ts";
+import { seedAoDaiCatalog } from "@/db/seed-catalog.ts";
 import { auth } from "@/lib/auth.ts";
 
 import "./seed-env.ts";
@@ -19,6 +20,8 @@ export interface SeedResult {
   userId: string;
   staffId: string;
   createdNewUser: boolean;
+  seededProducts: number;
+  seededVariants: number;
 }
 
 /**
@@ -168,11 +171,19 @@ export const seed = async (opts?: SeedOptions): Promise<SeedResult> => {
     );
   }
 
+  // 5. Ensure Áo Dài catalog exists for storefront staging testing (TASK-12.7 / S-7)
+  const catalogResult = await seedAoDaiCatalog(db, {
+    locationId: location.id,
+    staffId: staff.id,
+  });
+
   return {
     storeId: store.id,
     locationId: location.id,
     userId: userRecord.id,
     staffId: staff.id,
     createdNewUser,
+    seededProducts: catalogResult.seededProducts,
+    seededVariants: catalogResult.seededVariants,
   };
 };
