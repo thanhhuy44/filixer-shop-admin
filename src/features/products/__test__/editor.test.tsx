@@ -623,3 +623,47 @@ describe("ProductEditor — refuse to resend a refusal that has no row", () => {
     expect(screen.getByTestId("editor-save")).toBeDisabled();
   });
 });
+
+describe("variant matrix — initial stock on the create screen", () => {
+  const LOCATION_ID = "77777777-7777-4777-8777-777777777777";
+
+  const renderWithLocation = (): void => {
+    render(
+      <LocaleProvider>
+        <VariantMatrix
+          variants={[
+            {
+              key: "S / Đỏ",
+              sku: "AT-S-DO",
+              price: "150000",
+              compareAtPrice: "",
+              cost: "",
+              barcode: "",
+              inventory: "7",
+            },
+          ]}
+          errors={{}}
+          t={(key) => key}
+          onChange={() => {}}
+          stockLocation={{
+            locations: [{ id: LOCATION_ID, name: "Kho HCM" }],
+            locationId: LOCATION_ID,
+            onLocationChange: () => {},
+          }}
+        />
+      </LocaleProvider>,
+    );
+  };
+
+  it("offers the warehouse picker and an editable stock cell", () => {
+    renderWithLocation();
+
+    expect(screen.getByTestId("stock-location-picker")).toBeInTheDocument();
+    // Stock is typeable here because the server applies it through the ledger on
+    // insert; the edit screen keeps it read-only.
+    expect(screen.getByLabelText("products.variant_inventory 1")).toHaveValue(
+      7,
+    );
+    expect(screen.queryByTestId("variant-inventory")).not.toBeInTheDocument();
+  });
+});

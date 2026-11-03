@@ -303,7 +303,9 @@
     "variant_error_duplicate_id": "The same variant appears twice in this form. Remove the duplicate.",
     "variant_error_unknown_id": "This variant no longer exists. Reload the page before saving.",
     "variant_error_has_orders": "This variant has been ordered and cannot be removed.",
-    "variant_error_has_inventory": "This variant still has stock or stock history. Move the stock out first."
+    "variant_error_has_inventory": "This variant still has stock or stock history. Move the stock out first.",
+    "stock_location": "Initial stock warehouse",
+    "stock_location_hint": "Stock you type here is written to the inventory ledger as received. Leave a row at 0 to start it empty."
   },
   "collections": {
     "title": "Collections",

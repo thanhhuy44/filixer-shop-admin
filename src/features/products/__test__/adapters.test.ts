@@ -59,6 +59,7 @@ const DRAFT: EditorDraft = {
     { id: "img-1", url: "https://cdn.example/a.webp", primary: true },
     { id: "img-2", url: "https://cdn.example/b.webp", primary: false },
   ],
+  stockLocationId: "",
 };
 
 describe("toProductRows", () => {
@@ -343,5 +344,39 @@ describe("variant ids survive the editor round-trip", () => {
     const payload = toUpdateProductInput(draftWithId(), "product-1");
 
     expect(payload.variants?.[0]).not.toHaveProperty("initialStock");
+  });
+});
+
+describe("initial stock on create", () => {
+  const LOCATION_ID = "77777777-7777-4777-8777-777777777777";
+
+  const stocked = (inventory: string): EditorDraft => ({
+    ...DRAFT,
+    variants: [{ ...DRAFT.variants[0], id: undefined, inventory }],
+    stockLocationId: LOCATION_ID,
+  });
+
+  it("sends the warehouse and the quantity, which the server writes through the ledger", () => {
+    const payload = toCreateProductInput(stocked("7"), LOCATION_ID);
+
+    expect(payload.variants[0].initialStock).toEqual([
+      { locationId: LOCATION_ID, available: 7 },
+    ]);
+  });
+
+  it("sends nothing when no warehouse is chosen, so the server never guesses one", () => {
+    const payload = toCreateProductInput(stocked("7"), "");
+
+    expect(payload.variants[0]).not.toHaveProperty("initialStock");
+  });
+
+  it("still sends a zero row, so the variant shows up on the inventory screen", () => {
+    // `inventory.list` inner-joins `inventory_levels`: without a level row the
+    // variant is unfindable there, and nobody could ever add stock to it.
+    const payload = toCreateProductInput(stocked("0"), LOCATION_ID);
+
+    expect(payload.variants[0].initialStock).toEqual([
+      { locationId: LOCATION_ID, available: 0 },
+    ]);
   });
 });

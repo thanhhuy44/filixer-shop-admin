@@ -52,6 +52,11 @@ const numberOrZero = (value: string): number => numberOrNull(value) ?? 0;
  */
 export const toCreateProductInput = (
   draft: EditorDraft,
+  /**
+   * Warehouse the initial stock goes into. Empty means "send none": the server
+   * must not guess a location, and a product with no stock yet is valid.
+   */
+  stockLocationId = "",
 ): CreateProductInput => {
   const optionNames = draft.options.map((option) => option.name);
 
@@ -63,6 +68,9 @@ export const toCreateProductInput = (
       if (values[index]) optionValues[name] = values[index];
     });
 
+    const parsed = Number.parseInt(variant.inventory, 10);
+    const available = Number.isFinite(parsed) && parsed > 0 ? parsed : 0;
+
     return {
       title: variant.key,
       sku: variant.sku.trim(),
@@ -72,6 +80,14 @@ export const toCreateProductInput = (
       costPrice: numberOrNull(variant.cost),
       weight: null,
       optionValues,
+      // Every row gets an entry when a warehouse is selected, **including
+      // zero**: `inventory.list` inner-joins `inventory_levels`, so a variant with
+      // no level row never appears on the inventory screen and the operator could
+      // not find it to add stock. The server writes a level-0 row with no ledger
+      // entry for a zero, which is exactly what we want here.
+      ...(stockLocationId === ""
+        ? {}
+        : { initialStock: [{ locationId: stockLocationId, available }] }),
     };
   });
 
