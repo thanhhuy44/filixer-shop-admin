@@ -504,19 +504,21 @@
   - Contract strictly retains schema: `initialStock: z.array(z.object({ locationId: z.string().uuid(), available: z.number().int().min(0) })).optional()`. No relaxing `locationId` to optional. Backend does NOT autonomously pick location.
   - Fail-closed validation before transaction:
     - If `locationId` does not exist in `locations` or `is_active = false` -> 422 `UNPROCESSABLE_CONTENT` (`{ field: "variants", reason: "unknown_location" }`).
-    - If duplicate `(variant, locationId)` appears in payload -> 422 `UNPROCESSABLE_CONTENT` (`{ field: "variants", reason: "duplicate_location" }`).
+    - If duplicate `(variant, locationId)` appears in payload (tức cùng một variant gửi >= 2 entries trỏ tới cùng một `locationId`) -> 422 `UNPROCESSABLE_CONTENT` (`{ field: "variants", reason: "duplicate_location" }`). Chú ý: việc nhiều variants khác nhau cùng nhập về một `locationId` là hoàn toàn hợp lệ (sinh 1 dòng level tại kho đó cho mỗi variant).
     - Pre-transaction check guarantees zero DB mutation (`md5(products)` and `md5(product_variants)` unmodified).
   - Transaction execution:
     - For variants with `available > 0`: insert `inventory_levels` and record `inventory_adjustments` (`reason = 'received'`, `previous_quantity = 0`, `new_quantity = available`, `staff_id = context.staff.id`, `notes = "Initial stock on product creation"`).
     - For variants with `available = 0`: create `inventory_levels` with `quantity = 0`, zero rows in `inventory_adjustments`.
-  - Frontend UI:
+  - Frontend UI (Phương án B):
     - Add single "Kho nhập tồn ban đầu" selector above variant matrix on product creation form (`editor.tsx` and `components/form/variant-matrix.tsx`), defaulted to first active location from `inventory.listLocations`.
-    - Applies selected warehouse across all variant rows. If no active location exists, creation proceeds normally without sending `initialStock` (product with 0 stock remains valid).
+    - Applies selected warehouse across all variant rows: UI gửi một entry cho mỗi dòng variant khi đã chọn kho, kể cả dòng `available: 0` (nhờ vậy mọi variant đều có `inventory_levels` và hiện ra trên `/admin/inventory`, vì `inventory.list` inner join với `inventory_levels`).
+    - Chỉ khi cửa hàng hoàn toàn không có location active nào thì mới không gửi `initialStock` (sản phẩm tạo thành công với 0 tồn kho và 0 dòng level).
     - Edit product form keeps stock display read-only.
 - **Acceptance Criteria**:
   - `createProduct` with valid `initialStock` writes `inventory_levels` and `inventory_adjustments` with `staff_id = context.staff.id` and `reason = 'received'`.
-  - Pre-transaction 422 guards for unknown location or duplicate location in payload.
-  - Zero stock variants create level 0 without adjustment log.
+  - Pre-transaction 422 guards for unknown location or duplicate location per variant in payload (`(variant, locationId)` duplicate).
+  - Multiple distinct variants sharing the same `locationId` succeed with 1 level row each.
+  - Zero stock variants create level 0 without adjustment log and surface in `/admin/inventory` query.
 - **Gate**: `bun run test:db && bun run verify` (Exit code: 0).
 
 ---
@@ -1317,7 +1319,7 @@
   - Role check rejects fulfillment staff with 403.
 - **Gate**: `bun run test src/orpc/__test__/campaigns.test.ts && bun run verify` (Exit code: 0).
 
-### [ ] TASK-9.3: Campaign & Banner Directory Management UI
+### [ ] TASK-9.3: Campaign & Banner Directory Management UI (formerly TASK-9.4 in PR #130)
 
 - **Owner**: Frontend
 - **Size**: M
@@ -1343,7 +1345,7 @@
   - Active toggle updates banner state optimistically with toast feedback.
 - **Gate**: `bun run ui:gate && bun run verify` (Exit code: 0).
 
-### [ ] TASK-9.4: Campaign & Banner Editor Dialogs with Live Preview & UTM Builder
+### [ ] TASK-9.4: Campaign & Banner Editor Dialogs with Live Preview & UTM Builder (formerly TASK-9.5 in PR #130)
 
 - **Owner**: Frontend / Designer
 - **Size**: L
@@ -1368,7 +1370,7 @@
   - Submitting invalid date ranges is blocked with localized error feedback.
 - **Gate**: `bun run ui:gate && bun run verify` (Exit code: 0).
 
-### [ ] TASK-9.5: Campaign Lifecycle Integration & Playwright E2E Suite
+### [ ] TASK-9.5: Campaign Lifecycle Integration & Playwright E2E Suite (formerly TASK-9.6 in PR #130)
 
 - **Owner**: QC
 - **Size**: M
