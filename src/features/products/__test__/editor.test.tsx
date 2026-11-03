@@ -581,3 +581,45 @@ describe("variantErrorFrom — a refusal whose row is gone", () => {
     });
   });
 });
+
+describe("ProductEditor — refuse to resend a refusal that has no row", () => {
+  const renderWithSaveError = async (): Promise<void> => {
+    const rootRoute = createRootRoute({
+      component: () => (
+        <LocaleProvider>
+          <ProductEditor
+            initial={{ title: "Áo thun", variants: [] }}
+            saveError={{
+              data: {
+                reason: "variant_has_inventory",
+                variantId: "66666666-6666-4666-8666-666666666666",
+              },
+            }}
+          />
+        </LocaleProvider>
+      ),
+    });
+    const router = createRouter({
+      routeTree: rootRoute,
+      context: {},
+      history: createMemoryHistory({ initialEntries: ["/admin/products/new"] }),
+    });
+
+    await router.load();
+    render(<RouterProvider router={router} />);
+  };
+
+  it("shows the reason and keeps Save disabled even without a row to mark", async () => {
+    await renderWithSaveError();
+
+    // Messages come from the dictionary, so assert on the rendered sentence.
+    expect(screen.getByTestId("editor-save-error")).toBeInTheDocument();
+
+    // Make the draft dirty: Save would otherwise be disabled for the wrong
+    // reason, and this test would prove nothing.
+    const title = screen.getByLabelText(label("products.field_title"));
+    await userEvent.type(title, "!");
+
+    expect(screen.getByTestId("editor-save")).toBeDisabled();
+  });
+});

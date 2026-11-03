@@ -116,6 +116,9 @@ export const ProductEditor = ({
           : null;
   // A row-level refusal from the server is an error too: it must block Save and
   // mark the row, exactly like a local validation failure.
+  // A refusal that could not be pinned to a row still blocks Save: otherwise the
+  // operator presses the same button again and gets the same 409.
+  const serverBlocked = variantError !== null;
   const errors =
     variantError?.key == null
       ? localErrors
@@ -320,7 +323,7 @@ export const ProductEditor = ({
         </Button>
         <Button
           onClick={save}
-          disabled={!isDirty || Object.keys(errors).length > 0}
+          disabled={!isDirty || serverBlocked || Object.keys(errors).length > 0}
           data-testid="editor-save"
         >
           {t("products.editor_save")}
