@@ -297,7 +297,7 @@
     "leave_confirm": "Rời đi",
     "leave_stay": "Ở lại",
     "error_save_failed": "Không lưu được sản phẩm. Vui lòng thử lại.",
-    "variant_inventory_readonly": "qua sổ kho",
+    "variant_inventory_readonly": "Điều chỉnh tồn kho",
     "variant_inventory_hint": "Tồn kho thay đổi qua sổ kho, không sửa từ màn này.",
     "variant_error_not_in_product": "Phân loại này thuộc sản phẩm khác. Tải lại trang rồi thử lại.",
     "variant_error_duplicate_id": "Cùng một phân loại xuất hiện hai lần trong form. Xoá bản trùng.",

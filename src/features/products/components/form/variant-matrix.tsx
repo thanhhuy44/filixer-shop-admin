@@ -28,6 +28,17 @@ import type { VariantDraft, VariantErrors } from "../../editor-model";
  * as a toast, so the operator can see which variant has to change.
  */
 
+/**
+ * The stock of a variant is not editable here — it moves through the inventory
+ * ledger. This points at the screen that owns it, filtered to the SKU, so the
+ * hint is an action rather than a dead sentence.
+ *
+ * A plain anchor, not a router `Link`: the matrix is a pure view rendered in
+ * tests without a router, and this jump is a rare, deliberate context switch.
+ */
+const inventoryHref = (sku: string): string =>
+  `/admin/inventory?q=${encodeURIComponent(sku)}`;
+
 export interface VariantMatrixProps {
   readonly variants: readonly VariantDraft[];
   readonly errors: VariantErrors;
@@ -89,13 +100,14 @@ export const VariantMatrix = ({
                   if (field === "inventory") {
                     return (
                       <TableCell key={field} className="h-10 py-0">
-                        <span
+                        <a
                           data-testid="variant-inventory"
-                          className="font-mono text-xs text-fg-secondary"
+                          href={inventoryHref(variant.sku)}
                           title={t("products.variant_inventory_hint")}
+                          className="text-xs text-fg-secondary underline decoration-dotted underline-offset-2 hover:text-foreground"
                         >
                           {t("products.variant_inventory_readonly")}
-                        </span>
+                        </a>
                       </TableCell>
                     );
                   }

@@ -462,9 +462,11 @@ describe("variant matrix — stock and row errors", () => {
   it("shows stock as read-only text instead of an editable field", () => {
     renderMatrix([variant({ id: "22222222-2222-4222-8222-222222222222" })]);
 
-    expect(screen.getByTestId("variant-inventory")).toHaveTextContent(
-      "products.variant_inventory_readonly",
-    );
+    const stock = screen.getByTestId("variant-inventory");
+
+    expect(stock).toHaveTextContent("products.variant_inventory_readonly");
+    // It is a link to the screen that owns stock, filtered to this SKU.
+    expect(stock).toHaveAttribute("href", "/admin/inventory?q=AT-S-DO");
     // No input may claim to edit stock: the editor does not send initialStock.
     expect(
       screen.queryByLabelText("products.variant_inventory 1"),
@@ -542,5 +544,40 @@ describe("variantErrorFrom — server refusal lands on the right row", () => {
     expect(
       variantErrorFrom({ data: { reason: "sku_taken" } }, rows),
     ).toBeNull();
+  });
+});
+
+describe("variantErrorFrom — a refusal whose row is gone", () => {
+  const rows: readonly VariantDraft[] = [
+    {
+      key: "S / Đỏ đô",
+      id: "44444444-4444-4444-8444-444444444444",
+      sku: "AT-S-DO-DO",
+      price: "150000",
+      compareAtPrice: "",
+      cost: "",
+      barcode: "",
+      inventory: "0",
+    },
+  ];
+
+  it("keeps the reason when the variant is no longer in the form", () => {
+    // Renaming an option value makes the old combination disappear from the
+    // matrix, so the 409 points at an id with no row: the message must still be
+    // shown, not swallowed.
+    expect(
+      variantErrorFrom(
+        {
+          data: {
+            reason: "variant_has_inventory",
+            variantId: "55555555-5555-4555-8555-555555555555",
+          },
+        },
+        rows,
+      ),
+    ).toEqual({
+      key: null,
+      messageKey: "products.variant_error_has_inventory",
+    });
   });
 });

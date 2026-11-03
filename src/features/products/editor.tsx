@@ -103,10 +103,17 @@ export const ProductEditor = ({
   const blocker = useUnsavedChanges(isDirty);
   const localErrors = validateVariants(draft.variants);
   const variantError = variantErrorFrom(saveError, draft.variants);
+  // A variant-scoped refusal whose row is no longer in the form (the operator
+  // renamed an option value, so the old combination vanished) still has to say
+  // something: the row it points at does not exist to decorate.
   const genericError =
-    saveError !== null && variantError === null
-      ? t("products.error_save_failed")
-      : null;
+    saveError === null
+      ? null
+      : variantError === null
+        ? t("products.error_save_failed")
+        : variantError.key === null
+          ? t(variantError.messageKey)
+          : null;
   // A row-level refusal from the server is an error too: it must block Save and
   // mark the row, exactly like a local validation failure.
   const errors =
