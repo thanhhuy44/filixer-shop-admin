@@ -18,6 +18,8 @@ import {
   varchar,
 } from "drizzle-orm/pg-core";
 
+import { MAX_VARIANTS_PER_PRODUCT } from "@/orpc/constants.ts";
+
 export const staffRoleEnum = pgEnum("staff_role", [
   "owner",
   "manager",
@@ -131,11 +133,7 @@ export const orderNumberSeq = pgSequence("order_number_seq", {
   increment: 1,
 });
 
-/**
- * Hard ceiling on the number of variants a single product may own.
- * Enforced by procedure validation (TASK-2.2) to prevent Cartesian explosion.
- */
-export const MAX_VARIANTS_PER_PRODUCT = 100;
+export { MAX_VARIANTS_PER_PRODUCT };
 
 export const todos = pgTable("todos", {
   id: uuid().primaryKey().defaultRandom(),

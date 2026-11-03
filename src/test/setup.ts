@@ -11,6 +11,8 @@ process.env.DATABASE_URL = "postgresql://postgres:postgres@localhost:5432/test";
 process.env.BETTER_AUTH_SECRET =
   "unit-test-better-auth-secret-key-min-32-characters";
 process.env.BETTER_AUTH_URL = "http://localhost:3000";
+process.env.STOREFRONT_API_KEY =
+  "mock-storefront-api-key-min-32-characters-long";
 
 // Automatically clean up after each test
 afterEach(() => {

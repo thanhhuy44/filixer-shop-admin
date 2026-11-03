@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-import { MAX_VARIANTS_PER_PRODUCT } from "@/db/schema.ts";
+import { MAX_VARIANTS_PER_PRODUCT } from "@/orpc/constants.ts";
 
 export const ProductStatusSchema = z.enum(["draft", "active", "archived"]);
 export type ProductStatus = z.infer<typeof ProductStatusSchema>;
