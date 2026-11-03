@@ -14,22 +14,22 @@
 
 ## Summary Overview
 
-| Phase         | Description                                               | Tasks Count | Owners Involved                 | Status                       |
-| ------------- | --------------------------------------------------------- | ----------- | ------------------------------- | ---------------------------- |
-| **Phase 0.5** | UI/UX Design System & Vector Wireframe Blueprint          | 2           | Designer                        | `[x] completed (2026-10-29)` |
-| **Phase 0**   | Engineering Foundation, Git Strategy & Baseline Gate      | 7           | Backend, DevOps, QC             | `[x] completed (2026-10-29)` |
-| **Phase 1**   | Store Setup, Staff RBAC & Layout Shell                    | 6           | Backend, Frontend, Designer     | `[x] completed (2026-10-29)` |
-| **Phase 2**   | Catalog Management (Products, Options, Variants, Media)   | 5           | Backend, Frontend, Designer, QC | `[x] completed (2026-10-29)` |
-| **Phase 3**   | Collections & Smart Categorization                        | 3           | Backend, Frontend, QC, Designer | `[x] completed (2026-10-30)` |
-| **Phase 4**   | Multi-Location Inventory & Stock Adjustments              | 4           | Backend, Frontend, QC           | `[x] completed (2026-10-31)` |
-| **Phase 5**   | Customers & Address Book Management                       | 3           | Backend, Frontend, QC           | `[x] completed (2026-11-01)` |
-| **Phase 6**   | Discounts & Vouchers Engine                               | 4           | Backend, Frontend, QC, Designer | `[x] completed (2026-11-01)` |
-| **Phase 7**   | Orders & Fulfillment State Machine                        | 5           | Backend, Frontend, QC, BA       | `[x] completed (2026-11-02)` |
-| **Phase 8**   | Shipping Zones, Regional Tax & Payment Gateways           | 3           | Backend, Frontend, QC           | `[x] completed (2026-11-02)` |
-| **Phase 9**   | Marketing Campaigns & Promotional Banners                 | 3           | Backend, Frontend, Designer     | `[ ] pending`                |
-| **Phase 10**  | Store Dashboard Analytics & Administrative Audit Trail    | 3           | Backend, Frontend               | `[ ] pending`                |
-| **Phase 11**  | Production Hardening, Performance Gate & Launch Readiness | 3           | QC, Frontend, Backend           | `[ ] pending`                |
-| **Phase 12**  | Storefront Public API (Contract-First oRPC 1.15.0)        | 7           | Backend, QC, DevOps             | `[x] completed (2026-11-03)` |
+| Phase         | Description                                               | Tasks Count | Owners Involved                 | Status                            |
+| ------------- | --------------------------------------------------------- | ----------- | ------------------------------- | --------------------------------- |
+| **Phase 0.5** | UI/UX Design System & Vector Wireframe Blueprint          | 2           | Designer                        | `[x] completed (2026-10-29)`      |
+| **Phase 0**   | Engineering Foundation, Git Strategy & Baseline Gate      | 7           | Backend, DevOps, QC             | `[x] completed (2026-10-29)`      |
+| **Phase 1**   | Store Setup, Staff RBAC & Layout Shell                    | 6           | Backend, Frontend, Designer     | `[x] completed (2026-10-29)`      |
+| **Phase 2**   | Catalog Management (Products, Options, Variants, Media)   | 6           | Backend, Frontend, Designer, QC | `[ ] in_progress (5/6 completed)` |
+| **Phase 3**   | Collections & Smart Categorization                        | 3           | Backend, Frontend, QC, Designer | `[x] completed (2026-10-30)`      |
+| **Phase 4**   | Multi-Location Inventory & Stock Adjustments              | 4           | Backend, Frontend, QC           | `[x] completed (2026-10-31)`      |
+| **Phase 5**   | Customers & Address Book Management                       | 3           | Backend, Frontend, QC           | `[x] completed (2026-11-01)`      |
+| **Phase 6**   | Discounts & Vouchers Engine                               | 4           | Backend, Frontend, QC, Designer | `[x] completed (2026-11-01)`      |
+| **Phase 7**   | Orders & Fulfillment State Machine                        | 5           | Backend, Frontend, QC, BA       | `[x] completed (2026-11-02)`      |
+| **Phase 8**   | Shipping Zones, Regional Tax & Payment Gateways           | 3           | Backend, Frontend, QC           | `[x] completed (2026-11-02)`      |
+| **Phase 9**   | Marketing Campaigns, Banners & Automatic Promotions       | 6           | Backend, Frontend, Designer, QC | `[ ] pending`                     |
+| **Phase 10**  | Store Dashboard Analytics & Administrative Audit Trail    | 3           | Backend, Frontend               | `[ ] pending`                     |
+| **Phase 11**  | Production Hardening, Performance Gate & Launch Readiness | 3           | QC, Frontend, Backend           | `[ ] pending`                     |
+| **Phase 12**  | Storefront Public API (Contract-First oRPC 1.15.0)        | 7           | Backend, QC, DevOps             | `[x] completed (2026-11-03)`      |
 
 ---
 
@@ -491,6 +491,33 @@
   - PR #39 merged as `beed703`: Two-mode Playwright suite (`bun run e2e` 13 passed in 21.2s; `bun run e2e:stubbed` 13 passed in 10.9s).
   - PR #40 merged as `ab34aa5`: Master release commit incorporating all Phase 1 and Phase 2 PRs (#1 through #39).
   - Gate: `bunx tsc --noEmit` (Exit 0), `bun run verify` (Exit 0, 23 files / 187 tests passed), `bun run ui:gate` (Exit 0, 18 files / 126 tests passed), `bun run e2e` (Exit 0, 13 passed), `bun run e2e:stubbed` (Exit 0, 13 passed).
+
+### [ ] TASK-2.6: Product Creation Initial Stock Ledger Persistence (Fix/Chore)
+
+- **Owner**: Backend & Frontend
+- **Size**: S
+- **Dependencies**: PR #129 hotfix merged into `dev`
+- **Files**:
+  - Modify: `src/orpc/router/products.ts`, `src/features/products/editor-form.tsx` (or `variant-matrix.tsx`)
+  - Create: `src/orpc/__test__/product-initial-stock.db.test.ts`
+- **Description**: Implement initial stock persistence through inventory ledger in `createProduct` according to agreed Option 2:
+  - Contract strictly retains schema: `initialStock: z.array(z.object({ locationId: z.string().uuid(), available: z.number().int().min(0) })).optional()`. No relaxing `locationId` to optional. Backend does NOT autonomously pick location.
+  - Fail-closed validation before transaction:
+    - If `locationId` does not exist in `locations` or `is_active = false` -> 422 `UNPROCESSABLE_CONTENT` (`{ field: "variants", reason: "unknown_location" }`).
+    - If duplicate `(variant, locationId)` appears in payload -> 422 `UNPROCESSABLE_CONTENT` (`{ field: "variants", reason: "duplicate_location" }`).
+    - Pre-transaction check guarantees zero DB mutation (`md5(products)` and `md5(product_variants)` unmodified).
+  - Transaction execution:
+    - For variants with `available > 0`: insert `inventory_levels` and record `inventory_adjustments` (`reason = 'received'`, `previous_quantity = 0`, `new_quantity = available`, `staff_id = context.staff.id`, `notes = "Initial stock on product creation"`).
+    - For variants with `available = 0`: create `inventory_levels` with `quantity = 0`, zero rows in `inventory_adjustments`.
+  - Frontend UI:
+    - Add single "Kho nhập tồn ban đầu" selector above variant matrix on product creation form (`editor-form.tsx`), defaulted to first active location from `inventory.listLocations`.
+    - Applies selected warehouse across all variant rows. If no active location exists, creation proceeds normally without sending `initialStock` (product with 0 stock remains valid).
+    - Edit product form keeps stock display read-only.
+- **Acceptance Criteria**:
+  - `createProduct` with valid `initialStock` writes `inventory_levels` and `inventory_adjustments` with `staff_id = context.staff.id` and `reason = 'received'`.
+  - Pre-transaction 422 guards for unknown location or duplicate location in payload.
+  - Zero stock variants create level 0 without adjustment log.
+- **Gate**: `bun run test:db && bun run verify` (Exit code: 0).
 
 ---
 
@@ -1191,45 +1218,178 @@
 
 ---
 
-## Phase 9: Marketing Campaigns & Promotional Banners
+## Phase 9: Marketing Campaigns, Promotional Banners & Automatic Promotions
 
-### [ ] TASK-9.1: Campaign & Banner Database Schema & Procedures
+> **Phase Prerequisite & Strict Dependency**: Depends strictly on PR #129 (`fix/product-variant-reconcile`) and `TASK-2.6` (`fix/product-create-initial-stock`) being merged into `dev`. No developer starts code on Phase 9 until both prerequisites are merged.
+
+### [ ] TASK-9.1: Campaign & Banner Database Schema & Drizzle Migration
+
+- **Owner**: Backend
+- **Size**: S
+- **Dependencies**: PR #129 hotfix and TASK-2.6 merged into `dev`
+- **Files**:
+  - Modify: `src/db/schema.ts`
+  - Create: `drizzle/0013_*.sql`
+  - Tests: `src/test/campaign-schema.test.ts`
+- **Description**: Define database schema and generate migration for campaigns and promotional banners:
+  - Table `campaigns`:
+    - `id`: uuid primaryKey defaultRandom
+    - `store_id`: uuid not null references `stores.id` on delete cascade
+    - `title`: text not null
+    - `description`: text nullable
+    - `status`: pgEnum `campaign_status` (`'scheduled'`, `'active'`, `'ended'`) default `'scheduled'` not null
+    - `starts_at`: timestamptz not null
+    - `ends_at`: timestamptz nullable
+    - `budget`: numeric(12, 2) nullable with check constraint `budget >= 0`
+    - `utm_source`: text not null default `'shop_admin'`
+    - `utm_campaign`: text nullable
+    - `created_at`, `updated_at`: timestamptz default now not null
+    - Check constraint: `ends_at is null or ends_at >= starts_at`
+  - Table `campaign_banners`:
+    - `id`: uuid primaryKey defaultRandom
+    - `campaign_id`: uuid references `campaigns.id` on delete set null nullable
+    - `title`: text not null
+    - `image_url`: text not null
+    - `mobile_image_url`: text nullable
+    - `link_url`: text not null
+    - `placement`: pgEnum `banner_placement` (`'home_hero'`, `'category_top'`, `'cart_drawer'`) not null
+    - `position`: integer not null default 0
+    - `is_active`: boolean not null default true
+    - `starts_at`: timestamptz nullable
+    - `ends_at`: timestamptz nullable
+    - `created_at`, `updated_at`: timestamptz default now not null
+    - Check constraint: `ends_at is null or starts_at is null or ends_at >= starts_at`
+  - Relations & indexes: indexes on `campaign_banners.campaign_id`, `campaign_banners.placement`, `campaigns.status`, `campaigns.starts_at`.
+- **Acceptance Criteria**:
+  - `bun run db:generate` produces clean migration `drizzle/0013_*.sql` with zero drift.
+  - Schema check constraints enforce positive budget and valid start/end bounds.
+  - Foreign key constraints correctly handle cascade and set null.
+- **Gate**: `bun run test src/test/campaign-schema.test.ts && bun run verify` (Exit code: 0).
+
+### [ ] TASK-9.2: Campaign & Banner oRPC Router & Attribution Procedures
 
 - **Owner**: Backend
 - **Size**: M
-- **Dependencies**: Phase 3, Phase 6
-- **Files**:
-  - Modify: `src/db/schema.ts`
-  - Create: `src/orpc/router/campaigns.ts`
-- **Description**: Define tables: `campaigns`, `campaign_banners` (id, campaign_id, title, image_url, target_url, position, is_active). Implement procedures `listCampaigns`, `createCampaign`, `toggleBanner`.
-- **Acceptance Criteria**:
-  - Automatically filters active campaigns based on current timestamp window.
-- **Gate**: `bun run verify` (Exit code: 0).
-
-### [ ] TASK-9.2: Campaigns & Banner Scheduler UI
-
-- **Owner**: Frontend / Designer
-- **Size**: M
 - **Dependencies**: TASK-9.1
 - **Files**:
-  - Create: `src/features/campaigns/index.tsx`, `src/features/campaigns/context/index.tsx`, `src/features/campaigns/components/list.tsx`, `src/features/campaigns/components/banner-form.tsx`
-  - Create: `src/routes/_authed/campaigns/index.tsx`
-- **Description**: Visual calendar/timeline for campaigns and promotional banner editor with live preview card.
+  - Create: `src/orpc/router/campaigns.ts`, `src/orpc/schema/campaign.ts`
+  - Modify: `src/orpc/router/index.ts`, `src/orpc/schema.ts`
+  - Tests: `src/orpc/__test__/campaigns.test.ts`
+- **Description**: Implement oRPC CRUD procedures for campaigns, banners, and marketing attribution:
+  - Zod schemas in `src/orpc/schema/campaign.ts`: `CreateCampaignInputSchema`, `UpdateCampaignInputSchema`, `ListCampaignsInputSchema`, `CreateBannerInputSchema`, `UpdateBannerInputSchema`, `ReorderBannersInputSchema`.
+  - Procedures:
+    - `campaigns.list`: paginated list supporting search `q` (title/utm_campaign), status filter (`all`, `scheduled`, `active`, `ended`), date window filter, and sorting. Includes aggregated metrics: `attributedOrdersCount` (orders where customer/meta matches `utm_campaign`) and `revenueGenerated` (sum of total_price).
+    - `campaigns.get`: returns campaign detail with linked banners.
+    - `campaigns.create`: creates campaign with budget and date validations.
+    - `campaigns.update`: updates campaign fields with date bounds check.
+    - `campaigns.delete`: deletes campaign, setting `campaign_id = null` on linked banners.
+    - `campaigns.listBanners`: returns banners filtered by `placement` (`home_hero`, `category_top`, `cart_drawer`) and `isActive`.
+    - `campaigns.createBanner`: creates banner with placement, position, and optional campaign link.
+    - `campaigns.updateBanner`: updates banner properties, position, and active status.
+    - `campaigns.deleteBanner`: deletes banner record.
+    - `campaigns.reorderBanners`: atomic batch reordering updating `position` integers across array of banner IDs.
+  - RBAC: Allowed for `owner`, `manager`, `marketing`. Blocked with 403 `FORBIDDEN` for `fulfillment`.
 - **Acceptance Criteria**:
-  - Drag-and-drop or sequence input for banner order.
-- **Gate**: `bun run ui:gate && bun run verify` (Exit code: 0).
+  - Date validation rejects `endsAt < startsAt` with typed 422 `UNPROCESSABLE_CONTENT`.
+  - Reordering executes atomically in transaction.
+  - Role check rejects fulfillment staff with 403.
+- **Gate**: `bun run test src/orpc/__test__/campaigns.test.ts && bun run verify` (Exit code: 0).
 
-### [ ] TASK-9.3: Campaign Unit Tests
+### [ ] TASK-9.3: Automatic Discount Engine & Cart Evaluation Procedure
 
-- **Owner**: QC
-- **Size**: S
+- **Owner**: Backend
+- **Size**: M
+- **Dependencies**: TASK-9.1, Phase 6
+- **Files**:
+  - Create: `src/orpc/router/automatic-discounts.ts`, `src/orpc/schema/automatic-discount.ts`
+  - Modify: `src/orpc/router/discounts.ts`, `src/orpc/router/index.ts`
+  - Tests: `src/orpc/__test__/automatic-discounts.test.ts`
+- **Description**: Implement automatic cart-level discount evaluation procedure (completing deferred TASK-6.3 requirement):
+  - Procedure `discounts.evaluateCartPromotions`:
+    - Evaluates cart items against currently active automatic promotions (vouchers with empty code or automatic flag, and promotions linked to active campaigns within `starts_at`..`ends_at`).
+    - Applies minimum spend criteria (`min_spend`), customer eligibility, and collection/product target matching rules.
+    - Resolves highest value promotion among non-stackable discounts or combines stackable discounts deterministically.
+    - Returns calculated discount amount, line-item allocations, and active promotional banner callouts.
+- **Acceptance Criteria**:
+  - Automatically calculates correct deduction on cart payload without client submitting voucher code.
+  - Expired, scheduled, or spend-unmet promotions are safely bypassed.
+- **Gate**: `bun run test src/orpc/__test__/automatic-discounts.test.ts && bun run verify` (Exit code: 0).
+
+### [ ] TASK-9.4: Campaign & Banner Directory Management UI
+
+- **Owner**: Frontend
+- **Size**: M
 - **Dependencies**: TASK-9.2
 - **Files**:
-  - Create: `src/features/campaigns/__test__/campaigns.test.tsx`
-- **Description**: Tests covering banner form validation, date overlap warnings, and context state resets.
+  - Create: `src/features/campaigns/schema.ts`, `src/features/campaigns/query.ts`, `src/features/campaigns/index.tsx`, `src/features/campaigns/list.tsx`, `src/features/campaigns/components/banner-list.tsx`
+  - Create Route: `src/routes/_authed.admin.campaigns.tsx`
+  - Modify: `src/i18n/locales/en.json`, `src/i18n/locales/vi.json`
+  - Tests: `src/features/campaigns/__test__/campaigns-list.test.tsx`
+- **Description**: Build tabbed marketing directory interface according to Design Spec Screen 7 (§4.7):
+  - URL-driven navigation via search param: `?tab=campaigns|banners`.
+  - Campaigns View:
+    - 40px standard table rows (`h-10 py-0`).
+    - Columns: Title & UTM (`utm_campaign`), Status badge (`Scheduled`: amber, `Active`: emerald, `Ended`: muted), Date Window (`starts_at` - `ends_at`), Budget formatted VND, Attributed Orders, Revenue Generated.
+    - Row actions dropdown `...`: Edit, Delete (with 2-step confirmation).
+  - Banners View:
+    - Placement selector tabs: `Homepage Hero Carousel` (`home_hero`), `Category Top Banner` (`category_top`), `Cart Drawer Announcement` (`cart_drawer`).
+    - Banner card list displaying desktop + mobile thumbnails, title, link URL with UTM preview, active switch toggle, and position reorder controls (move up / down).
+  - RBAC: Accessible to `owner`, `manager`, `marketing`. Hidden / 403 card for `fulfillment`.
 - **Acceptance Criteria**:
-  - Test suite passes in < 30ms.
-- **Gate**: `bun run test src/features/campaigns/` (Exit code: 0).
+  - Tab state preserved in URL search params.
+  - Table rows strictly adhere to 40px height and semantic design tokens.
+  - Active toggle updates banner state optimistically with toast feedback.
+- **Gate**: `bun run ui:gate && bun run verify` (Exit code: 0).
+
+### [ ] TASK-9.5: Campaign & Banner Editor Dialogs with Live Preview & UTM Builder
+
+- **Owner**: Frontend / Designer
+- **Size**: L
+- **Dependencies**: TASK-9.4
+- **Files**:
+  - Create: `src/features/campaigns/components/campaign-dialog.tsx`, `src/features/campaigns/components/banner-dialog.tsx`, `src/features/campaigns/components/banner-preview.tsx`
+  - Tests: `src/features/campaigns/__test__/campaign-dialog.test.tsx`, `src/features/campaigns/__test__/banner-dialog.test.tsx`
+- **Description**: Author modal workflows for campaign and banner creation/editing:
+  - `CampaignDialog`:
+    - Fields: Title, Description, Date range picker (Starts At, Ends At), Budget input (formatted currency), UTM Campaign tag input.
+    - Validation: Title required, Budget >= 0, Ends At >= Starts At.
+  - `BannerDialog`:
+    - Fields: Title, Placement selector, Target URL link input with live UTM preview (`?utm_source=shop_admin&utm_campaign=...`).
+    - Media Dropzones: Desktop asset (1920x600 recommended) and Mobile asset (750x600) using presigned S3 upload.
+    - Scheduling: Active toggle and optional date window override.
+  - `BannerPreviewCard`:
+    - Live visual preview component rendering banner layout simulation across desktop and mobile viewports with placement proportions.
+  - 2-step destructive confirmation dialog for campaign and banner deletion.
+- **Acceptance Criteria**:
+  - Live preview reflects image uploads, title text, and placement dimensions in real time.
+  - Target URL preview displays correctly formatted UTM query string.
+  - Submitting invalid date ranges is blocked with localized error feedback.
+- **Gate**: `bun run ui:gate && bun run verify` (Exit code: 0).
+
+### [ ] TASK-9.6: Campaign Lifecycle Integration & Playwright E2E Suite
+
+- **Owner**: QC
+- **Size**: M
+- **Dependencies**: TASK-9.2, TASK-9.3, TASK-9.5
+- **Files**:
+  - Create: `e2e/campaigns.spec.ts`, `src/orpc/__test__/campaigns.db.test.ts`
+- **Description**: Quality assurance test suite for Phase 9 covering database constraints, procedures, and browser E2E flows:
+  - Database Integration Suite (`test:db`):
+    - Tests cascade deletion and set null foreign keys.
+    - Checks budget >= 0 and date interval constraints.
+    - Atomic banner reordering transaction verification.
+    - Automatic discount calculation against active campaign windows.
+  - Playwright E2E Suite (`e2e/campaigns.spec.ts`):
+    1. Create a scheduled marketing campaign with budget and date range.
+    2. Create a Homepage Hero banner linked to campaign with auto-generated UTM target URL.
+    3. Reorder banners within category top placement and verify persisted order.
+    4. Toggle banner active status and verify live preview state change.
+    5. Delete campaign and confirm linked banners remain with `campaign_id = null`.
+    6. RBAC verification: marketing role can access and create; fulfillment role receives 403 and sidebar link is hidden.
+- **Acceptance Criteria**:
+  - 100% of database tests and E2E scenarios pass against live database without mocks.
+  - Banner ordering and campaign links match relational database state.
+- **Gate**: `bun run test:db && bun run verify` (Exit code: 0).
 
 ---
 

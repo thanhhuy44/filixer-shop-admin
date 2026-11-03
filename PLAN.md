@@ -280,16 +280,18 @@ The Shop Admin application empowers store operators, inventory clerks, fulfillme
     - Settings UI unit tests (5 files in `src/features/settings/__test__/`).
 - **Gate Criteria**: `bun run verify` exits with code 0 (80 files passed + 7 skipped / 727 passed + 34 skipped); `bun run ui:gate` exits with code 0 (56 passed + 2 skipped / 452 passed + 6 skipped). Passed.
 
-### Phase 9: Marketing Campaigns & Promotional Banners
+### Phase 9: Marketing Campaigns, Promotional Banners & Automatic Promotions
 
-- **Objective**: Marketing calendar, promotional banner creation with target links, scheduled activation dates, and webhook hooks for external marketing automation.
-- **Prerequisites**: Phase 3, Phase 6 completed.
+- **Objective**: Marketing campaign management, promotional banner placement scheduler (homepage hero, category top, cart drawer) with automated UTM tracking, and automatic cart-level promotion engine.
+- **Prerequisites**: Phase 3 (Collections), Phase 6 (Discounts), and PR #129 hotfix (Product Variant Reconcile) completed on `dev`.
 - **Deliverables**:
-  - Drizzle tables: `campaigns`, `campaign_banners`.
-  - oRPC procedures: `listCampaigns`, `createCampaign`, `updateCampaign`, `toggleBannerStatus`.
-  - Feature UI: `src/features/campaigns/` with campaign list and visual banner scheduler.
-  - Unit tests in `src/features/campaigns/__test__/`.
-- **Gate Criteria**: `bun run verify` exits with code 0.
+  - Drizzle tables & Enums: `campaigns`, `campaign_banners` with migration `drizzle/0013_*.sql`. Invariants: non-negative budget (`budget >= 0`), valid date windows (`ends_at >= starts_at`), placement enum (`home_hero`, `category_top`, `cart_drawer`), cascade deletions and foreign keys to `stores` and `campaigns`.
+  - oRPC Procedures (`src/orpc/router/campaigns.ts`): `campaigns.list`, `get`, `create`, `update`, `delete`, `listBanners`, `createBanner`, `updateBanner`, `deleteBanner`, `reorderBanners`. Includes attributed orders and revenue metrics for campaigns.
+  - Automatic Cart Discount Engine (`src/orpc/router/discounts.ts`): `discounts.evaluateCartPromotions` executing automatic discounts without manual coupon codes (completing deferred TASK-6.3).
+  - Feature UI (`src/features/campaigns/`): Screen 7 (§4.7) with `Campaigns` | `Banners` tabs, 40px table rows, status badge pill (`Scheduled`, `Active`, `Ended`), banner placement manager with layout selector and mobile/desktop preview, campaign & banner editor dialogs with automatic UTM generator.
+  - RBAC: Marketing coordinator, manager, owner access. Fulfillment restricted (403 `FORBIDDEN`).
+  - Quality Gates & E2E: Database tests (`test:db`) and Playwright E2E suite (`e2e/campaigns.spec.ts`).
+- **Gate Criteria**: `bun run verify` exits with code 0; `bun run ui:gate` exits with code 0; `bun run test:db` passes.
 
 ### Phase 10: Store Dashboard Analytics & Administrative Audit Trail
 
