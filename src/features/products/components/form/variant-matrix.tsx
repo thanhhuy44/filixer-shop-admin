@@ -1,3 +1,4 @@
+import { Fragment } from "react";
 import type { ReactNode } from "react";
 
 import { Input } from "@/components/ui/input";
@@ -14,8 +15,17 @@ import type { VariantDraft, VariantErrors } from "../../editor-model";
 
 /**
  * Variant matrix — TASK-2.4. 40px rows (h-10 + py-0), inline inputs for SKU,
- * price, compare-at, cost, barcode and initial stock; SKU stays mono. Row-level
- * validation comes from `validateVariants` (empty SKU, negative money).
+ * price, compare-at, cost and barcode; SKU stays mono. Row-level validation
+ * comes from `validateVariants` (empty SKU, negative money).
+ *
+ * Stock is **read-only**: the editor does not send `initialStock`, and a saved
+ * variant has its stock moved only through the inventory ledger
+ * (`inventory.adjust` with a reason). Rendering an editable box here was a field
+ * that wrote nowhere — and on a reconcile-in-place update it would have invited
+ * a silent stock reset.
+ *
+ * A server refusal about a row (`variantErrorFrom`) is drawn under that row, not
+ * as a toast, so the operator can see which variant has to change.
  */
 
 export interface VariantMatrixProps {
@@ -66,43 +76,74 @@ export const VariantMatrix = ({
         </TableRow>
       </TableHeader>
       <TableBody>
-        {variants.map((variant, index) => (
-          <TableRow key={variant.key} className="h-10">
-            <TableCell className="h-10 py-0 font-mono text-xs text-fg-secondary">
-              {variant.key}
-            </TableCell>
-            {FIELDS.map(([field, labelKey, type]) => {
-              const rowErrors = errors[variant.key] ?? {};
-              const error = field === "sku" ? rowErrors.sku : rowErrors.price;
+        {variants.map((variant, index) => {
+          const rowErrors = errors[variant.key] ?? {};
 
-              return (
-                <TableCell key={field} className="h-10 py-0">
-                  <Input
-                    type={type}
-                    inputMode={type === "number" ? "decimal" : undefined}
-                    value={variant[field]}
-                    onChange={(event) =>
-                      onChange(variant.key, { [field]: event.target.value })
-                    }
-                    aria-label={`${t(labelKey)} ${index + 1}`}
-                    aria-invalid={Boolean(error)}
-                    className={`h-7 ${field === "sku" ? "font-mono" : ""}`}
-                  />
-                  {field === "sku" && rowErrors.sku ? (
-                    <span className="sr-only" role="alert">
-                      {t(rowErrors.sku)}
-                    </span>
-                  ) : null}
-                  {field === "price" && rowErrors.price ? (
-                    <span className="sr-only" role="alert">
-                      {t(rowErrors.price)}
-                    </span>
-                  ) : null}
+          return (
+            <Fragment key={variant.key}>
+              <TableRow className="h-10">
+                <TableCell className="h-10 py-0 font-mono text-xs text-fg-secondary">
+                  {variant.key}
                 </TableCell>
-              );
-            })}
-          </TableRow>
-        ))}
+                {FIELDS.map(([field, labelKey, type]) => {
+                  if (field === "inventory") {
+                    return (
+                      <TableCell key={field} className="h-10 py-0">
+                        <span
+                          data-testid="variant-inventory"
+                          className="font-mono text-xs text-fg-secondary"
+                          title={t("products.variant_inventory_hint")}
+                        >
+                          {t("products.variant_inventory_readonly")}
+                        </span>
+                      </TableCell>
+                    );
+                  }
+
+                  const error =
+                    field === "sku" ? rowErrors.sku : rowErrors.price;
+
+                  return (
+                    <TableCell key={field} className="h-10 py-0">
+                      <Input
+                        type={type}
+                        inputMode={type === "number" ? "decimal" : undefined}
+                        value={variant[field]}
+                        onChange={(event) =>
+                          onChange(variant.key, { [field]: event.target.value })
+                        }
+                        aria-label={`${t(labelKey)} ${index + 1}`}
+                        aria-invalid={Boolean(error)}
+                        className={`h-7 ${field === "sku" ? "font-mono" : ""}`}
+                      />
+                      {field === "sku" && rowErrors.sku ? (
+                        <span className="sr-only" role="alert">
+                          {t(rowErrors.sku)}
+                        </span>
+                      ) : null}
+                      {field === "price" && rowErrors.price ? (
+                        <span className="sr-only" role="alert">
+                          {t(rowErrors.price)}
+                        </span>
+                      ) : null}
+                    </TableCell>
+                  );
+                })}
+              </TableRow>
+
+              {rowErrors.row ? (
+                <TableRow data-testid="variant-row-error">
+                  <TableCell
+                    colSpan={FIELDS.length + 1}
+                    className="border-0 py-1 text-xs text-destructive"
+                  >
+                    {t(rowErrors.row)}
+                  </TableCell>
+                </TableRow>
+              ) : null}
+            </Fragment>
+          );
+        })}
       </TableBody>
     </Table>
   );

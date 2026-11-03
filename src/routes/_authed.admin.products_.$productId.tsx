@@ -92,6 +92,9 @@ const Page = (): ReactNode => {
     <ProductEditor
       initial={toEditorDraft(detail.data)}
       onUpload={upload}
+      // The editor turns a variant-scoped refusal into a row message; anything
+      // else becomes one line above the action bar.
+      saveError={update.error}
       onSave={save}
       onDiscard={() =>
         void navigate({
