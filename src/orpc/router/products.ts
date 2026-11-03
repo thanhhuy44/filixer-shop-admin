@@ -1,9 +1,22 @@
 import { ORPCError } from "@orpc/server";
-import { and, asc, count, desc, eq, ilike, or, sql } from "drizzle-orm";
+import {
+  and,
+  asc,
+  count,
+  desc,
+  eq,
+  ilike,
+  inArray,
+  or,
+  sql,
+} from "drizzle-orm";
 
 import { db } from "@/db/index.ts";
 import {
+  inventoryAdjustments,
+  inventoryLevels,
   MAX_VARIANTS_PER_PRODUCT,
+  orderItems,
   productMedia,
   productOptions,
   productOptionValues,
@@ -481,6 +494,58 @@ export const updateProduct = requireCatalogWrite
         });
       }
 
+      // 1. Check for duplicate variant IDs in the payload
+      const seenVariantIds = new Set<string>();
+      for (const v of input.variants) {
+        if (v.id) {
+          if (seenVariantIds.has(v.id)) {
+            throw new ORPCError("UNPROCESSABLE_CONTENT", {
+              status: 422,
+              message: `Duplicate variant id '${v.id}' in update payload`,
+              data: {
+                field: "variants",
+                reason: "duplicate_variant_id",
+                variantId: v.id,
+              },
+            });
+          }
+          seenVariantIds.add(v.id);
+        }
+      }
+
+      // 2. Validate variant IDs belong to the product being updated, or reject unknown/cross-product IDs
+      const existingVariantMap = new Map(
+        existing.variants.map((ev) => [ev.id, ev]),
+      );
+      for (const v of input.variants) {
+        if (v.id && !existingVariantMap.has(v.id)) {
+          const otherVariant = await db.query.productVariants.findFirst({
+            where: eq(productVariants.id, v.id),
+          });
+          if (otherVariant) {
+            throw new ORPCError("UNPROCESSABLE_CONTENT", {
+              status: 422,
+              message: `Variant '${v.id}' belongs to another product (${otherVariant.productId})`,
+              data: {
+                field: "variants",
+                reason: "variant_not_in_product",
+                variantId: v.id,
+              },
+            });
+          } else {
+            throw new ORPCError("UNPROCESSABLE_CONTENT", {
+              status: 422,
+              message: `Unknown variant id '${v.id}'`,
+              data: {
+                field: "variants",
+                reason: "unknown_variant_id",
+                variantId: v.id,
+              },
+            });
+          }
+        }
+      }
+
       const normalizedSkus = input.variants.map((v) =>
         v.sku.trim().toLowerCase(),
       );
@@ -573,40 +638,149 @@ export const updateProduct = requireCatalogWrite
         }> | null = null;
 
         if (input.variants !== undefined) {
-          await tx
-            .delete(productVariants)
-            .where(eq(productVariants.productId, input.id));
+          const currentVariants = await tx.query.productVariants.findMany({
+            where: eq(productVariants.productId, input.id),
+          });
 
-          const insertedVariants = await tx
-            .insert(productVariants)
-            .values(
-              input.variants.map((v) => ({
-                productId: input.id,
-                title: v.title.trim(),
-                sku: v.sku.trim(),
-                barcode: v.barcode?.trim() ?? null,
-                price: v.price.toFixed(2),
-                compareAtPrice:
-                  v.compareAtPrice !== undefined && v.compareAtPrice !== null
-                    ? v.compareAtPrice.toFixed(2)
-                    : null,
-                costPrice:
-                  v.costPrice !== undefined && v.costPrice !== null
-                    ? v.costPrice.toFixed(2)
-                    : null,
-                weight:
-                  v.weight !== undefined && v.weight !== null
-                    ? v.weight.toFixed(2)
-                    : null,
-              })),
-            )
-            .returning();
+          const inputVariantIdSet = new Set(
+            input.variants
+              .filter((v): v is typeof v & { id: string } => Boolean(v.id))
+              .map((v) => v.id),
+          );
 
-          variantsForLinks = insertedVariants.map((iv, idx) => ({
-            id: iv.id,
-            title: iv.title,
-            optionValues: input.variants![idx]?.optionValues,
-          }));
+          const omittedVariants = currentVariants.filter(
+            (cv) => !inputVariantIdSet.has(cv.id),
+          );
+
+          if (omittedVariants.length > 0) {
+            const omittedIds = omittedVariants.map((ov) => ov.id);
+
+            // 1. Guard against removing variants that have order items (FK RESTRICT)
+            const orderItemRef = await tx.query.orderItems.findFirst({
+              where: inArray(orderItems.variantId, omittedIds),
+            });
+            if (orderItemRef) {
+              throw new ORPCError("CONFLICT", {
+                status: 409,
+                message: "Cannot remove variant that has existing orders",
+                data: {
+                  field: "variants",
+                  reason: "variant_has_orders",
+                  variantId: orderItemRef.variantId,
+                },
+              });
+            }
+
+            // 2. Guard against removing variants with positive stock
+            const positiveStockRef = await tx.query.inventoryLevels.findFirst({
+              where: and(
+                inArray(inventoryLevels.variantId, omittedIds),
+                sql`${inventoryLevels.quantity} > 0`,
+              ),
+            });
+            if (positiveStockRef) {
+              throw new ORPCError("CONFLICT", {
+                status: 409,
+                message:
+                  "Cannot remove variant with positive inventory balance",
+                data: {
+                  field: "variants",
+                  reason: "variant_has_inventory",
+                  variantId: positiveStockRef.variantId,
+                },
+              });
+            }
+
+            // 3. Guard against removing variants with inventory history in ledger
+            const ledgerRef = await tx.query.inventoryAdjustments.findFirst({
+              where: inArray(inventoryAdjustments.variantId, omittedIds),
+            });
+            if (ledgerRef) {
+              throw new ORPCError("CONFLICT", {
+                status: 409,
+                message:
+                  "Cannot remove variant with existing inventory history",
+                data: {
+                  field: "variants",
+                  reason: "variant_has_inventory",
+                  variantId: ledgerRef.variantId,
+                },
+              });
+            }
+
+            // Safe to delete omitted variants (no orders, no stock, no ledger)
+            await tx
+              .delete(productVariants)
+              .where(inArray(productVariants.id, omittedIds));
+          }
+
+          // Reconcile variants: update existing variants in place, insert new ones
+          variantsForLinks = [];
+
+          for (const v of input.variants) {
+            if (v.id) {
+              // Update in place: preserve UUID, ignore initialStock
+              const [updated] = await tx
+                .update(productVariants)
+                .set({
+                  title: v.title.trim(),
+                  sku: v.sku.trim(),
+                  barcode: v.barcode?.trim() ?? null,
+                  price: v.price.toFixed(2),
+                  compareAtPrice:
+                    v.compareAtPrice !== undefined && v.compareAtPrice !== null
+                      ? v.compareAtPrice.toFixed(2)
+                      : null,
+                  costPrice:
+                    v.costPrice !== undefined && v.costPrice !== null
+                      ? v.costPrice.toFixed(2)
+                      : null,
+                  weight:
+                    v.weight !== undefined && v.weight !== null
+                      ? v.weight.toFixed(2)
+                      : null,
+                  updatedAt: new Date(),
+                })
+                .where(eq(productVariants.id, v.id))
+                .returning();
+
+              variantsForLinks.push({
+                id: updated.id,
+                title: updated.title,
+                optionValues: v.optionValues,
+              });
+            } else {
+              // Insert new variant
+              const [inserted] = await tx
+                .insert(productVariants)
+                .values({
+                  productId: input.id,
+                  title: v.title.trim(),
+                  sku: v.sku.trim(),
+                  barcode: v.barcode?.trim() ?? null,
+                  price: v.price.toFixed(2),
+                  compareAtPrice:
+                    v.compareAtPrice !== undefined && v.compareAtPrice !== null
+                      ? v.compareAtPrice.toFixed(2)
+                      : null,
+                  costPrice:
+                    v.costPrice !== undefined && v.costPrice !== null
+                      ? v.costPrice.toFixed(2)
+                      : null,
+                  weight:
+                    v.weight !== undefined && v.weight !== null
+                      ? v.weight.toFixed(2)
+                      : null,
+                })
+                .returning();
+
+              variantsForLinks.push({
+                id: inserted.id,
+                title: inserted.title,
+                optionValues: v.optionValues,
+              });
+            }
+          }
         }
 
         if (optionsForLinks !== null || variantsForLinks !== null) {
@@ -631,15 +805,24 @@ export const updateProduct = requireCatalogWrite
             }));
           }
 
-          const links = buildVariantOptionValueLinks(
-            optionsForLinks,
-            variantsForLinks,
-          );
-          if (links.length > 0) {
+          const targetVariantIds = variantsForLinks.map((v) => v.id);
+          if (targetVariantIds.length > 0) {
             await tx
-              .insert(productVariantOptionValues)
-              .values(links)
-              .onConflictDoNothing();
+              .delete(productVariantOptionValues)
+              .where(
+                inArray(productVariantOptionValues.variantId, targetVariantIds),
+              );
+
+            const links = buildVariantOptionValueLinks(
+              optionsForLinks,
+              variantsForLinks,
+            );
+            if (links.length > 0) {
+              await tx
+                .insert(productVariantOptionValues)
+                .values(links)
+                .onConflictDoNothing();
+            }
           }
         }
 
