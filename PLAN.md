@@ -207,10 +207,10 @@ The Shop Admin application empowers store operators, inventory clerks, fulfillme
   - Quality gates: 8 unit test files in `src/features/customers/__test__/`, real database test `address-once.test.ts`, and Playwright E2E suite `e2e/customers.spec.ts` (11 passed).
 - **Gate Criteria**: `bun run verify` exits with code 0; `bun run ui:gate` exits with code 0. Passed.
 
-### Phase 6: Discounts & Vouchers Engine [COMPLETED 2026-11-01]
+### Phase 6: Discounts & Vouchers Engine [IN PROGRESS - 4/5 tasks completed]
 
-- **Objective**: Implement promo codes and voucher engine supporting percentage, fixed amounts, free shipping, minimum order spend, usage caps, and scheduling.
-- **Status**: **DONE (2026-11-01)**. Delivered on `dev` via PR #86 (`7faff77`), PR #87 (`64752b6`), PR #92 (`00efbe9`), PR #93 (`a10178b` E2E), PR #94 (`c0bb4e1` Target Picker).
+- **Objective**: Implement promo codes and voucher engine supporting percentage, fixed amounts, free shipping, minimum order spend, usage caps, scheduling, and automatic cart-level promotions.
+- **Status**: **IN PROGRESS (4/5 tasks completed)**. Core voucher engine delivered on `dev` via PR #86 (`7faff77`), PR #87 (`64752b6`), PR #92 (`00efbe9`), PR #93 (`a10178b` E2E), PR #94 (`c0bb4e1` Target Picker). TASK-6.5 (automatic cart-level promotions) pending execution.
 - **Prerequisites**: Phase 2, Phase 5 completed.
 - **Deliverables**:
   - Drizzle tables: `discounts`, `discount_usage_records` with migration `drizzle/0008_wandering_black_bolt.sql` and case-insensitive unique index `discounts_code_lower_unique` on `lower(code)`.
@@ -225,6 +225,7 @@ The Shop Admin application empowers store operators, inventory clerks, fulfillme
   - Screen 15 List (§4.15) with 40px row height, monospace coupon badge, derived status badge, used count display (`N / ∞` when unlimited).
   - Screen 6 Editor (§4.6) with 2/3 + 1/3 layout, random code generator, segmented type picker, minimum requirements, usage limit, target picker dialog for specific collections & products, real-time prose preview, sticky dirty footer.
   - Unit & E2E tests: `src/orpc/__test__/discounts.test.ts`, `src/test/discount-schema.test.ts`, 5 test files in `src/features/discounts/__test__/`, and Playwright E2E suite `e2e/discounts.spec.ts` (5 passed).
+  - Automatic Cart Promotions Engine (`TASK-6.5` Debt Close): procedure `discounts.evaluateCartPromotions` executing automatic discounts on cart payloads without voucher codes (completing deferred TASK-6.3 requirement).
 - **Gate Criteria**: `bun run verify` exits with code 0 (59 files passed + 3 skipped / 524 passed + 12 skipped); `bun run ui:gate` exits with code 0 (43 passed + 2 skipped / 339 passed + 6 skipped). Passed.
 
 ### Phase 7: Orders & Fulfillment Lifecycle [COMPLETED 2026-11-02]
@@ -280,14 +281,13 @@ The Shop Admin application empowers store operators, inventory clerks, fulfillme
     - Settings UI unit tests (5 files in `src/features/settings/__test__/`).
 - **Gate Criteria**: `bun run verify` exits with code 0 (80 files passed + 7 skipped / 727 passed + 34 skipped); `bun run ui:gate` exits with code 0 (56 passed + 2 skipped / 452 passed + 6 skipped). Passed.
 
-### Phase 9: Marketing Campaigns, Promotional Banners & Automatic Promotions
+### Phase 9: Marketing Campaigns & Promotional Banners
 
-- **Objective**: Marketing campaign management, promotional banner placement scheduler (homepage hero, category top, cart drawer) with automated UTM tracking, and automatic cart-level promotion engine.
-- **Prerequisites**: Phase 3 (Collections), Phase 6 (Discounts), and PR #129 hotfix (Product Variant Reconcile) completed on `dev`.
+- **Objective**: Marketing campaign management, promotional banner placement scheduler (homepage hero, category top, cart drawer) with automated UTM tracking, and campaign performance attribution.
+- **Prerequisites**: Phase 3 (Collections), Phase 6 (Discounts), PR #129 hotfix (Product Variant Reconcile), and TASK-2.6 (Product Creation Initial Stock) completed on `dev`.
 - **Deliverables**:
   - Drizzle tables & Enums: `campaigns`, `campaign_banners` with migration `drizzle/0013_*.sql`. Invariants: non-negative budget (`budget >= 0`), valid date windows (`ends_at >= starts_at`), placement enum (`home_hero`, `category_top`, `cart_drawer`), cascade deletions and foreign keys to `stores` and `campaigns`.
   - oRPC Procedures (`src/orpc/router/campaigns.ts`): `campaigns.list`, `get`, `create`, `update`, `delete`, `listBanners`, `createBanner`, `updateBanner`, `deleteBanner`, `reorderBanners`. Includes attributed orders and revenue metrics for campaigns.
-  - Automatic Cart Discount Engine (`src/orpc/router/discounts.ts`): `discounts.evaluateCartPromotions` executing automatic discounts without manual coupon codes (completing deferred TASK-6.3).
   - Feature UI (`src/features/campaigns/`): Screen 7 (§4.7) with `Campaigns` | `Banners` tabs, 40px table rows, status badge pill (`Scheduled`, `Active`, `Ended`), banner placement manager with layout selector and mobile/desktop preview, campaign & banner editor dialogs with automatic UTM generator.
   - RBAC: Marketing coordinator, manager, owner access. Fulfillment restricted (403 `FORBIDDEN`).
   - Quality Gates & E2E: Database tests (`test:db`) and Playwright E2E suite (`e2e/campaigns.spec.ts`).

@@ -5,7 +5,7 @@
 > - **Remote**: `origin` -> `https://github.com/thanhhuy44/filixer-shop-admin` (private)
 > - **Default Branch**: `master` (production / release branch; currently at `a465283`)
 > - **Integration Branch**: `dev` (active integration branch; currently at `559ca11`)
-> - **Current Working Baseline**: `dev` @ `559ca11` (PR #52 through PR #127 merged into dev; `bun run verify` passing 85 files / 768 tests [+8 files / +42 tests skipped]; `bun run ui:gate` passing 56 files / 452 tests [+2 files / +6 tests skipped]; `bun run test:db` 42 passed (8 test files, sequential execution via `--no-file-parallelism`) on live Postgres; e2e suite 100% green with discounts 5 + orders 8 scenarios; `master` currently at `a465283`)
+> - **Current Working Baseline**: `dev` @ `d8e9353` (tree `9c6a464`; PR #52 through PR #129 merged into dev; `bun run verify` passing 85 files / 785 tests [+9 files / +46 tests skipped]; `bun run ui:gate` passing 56 files / 463 tests [+2 files / +6 tests skipped]; `bun run test:db` 46 passed across 9 test files (sequential execution via `--no-file-parallelism`) on live Postgres; e2e suite 100% green with discounts 5 + orders 8 scenarios; `master` currently at `a465283`)
 > - **Branch Flow**: Feature / Chore branch (`feature/<phase>-<task-id>` or `chore/<name>` or `fix/<name>`) -> PR targeting `dev` integration branch. Only Chief merges PRs into `dev`. Master receives release PRs (`dev` -> `master`) opened by Chief for user self-testing and approval.
 > - **Pre-push Gate**: `bun run verify` is enforced by git hook before pushing.
 >
@@ -23,10 +23,10 @@
 | **Phase 3**   | Collections & Smart Categorization                        | 3           | Backend, Frontend, QC, Designer | `[x] completed (2026-10-30)`      |
 | **Phase 4**   | Multi-Location Inventory & Stock Adjustments              | 4           | Backend, Frontend, QC           | `[x] completed (2026-10-31)`      |
 | **Phase 5**   | Customers & Address Book Management                       | 3           | Backend, Frontend, QC           | `[x] completed (2026-11-01)`      |
-| **Phase 6**   | Discounts & Vouchers Engine                               | 4           | Backend, Frontend, QC, Designer | `[x] completed (2026-11-01)`      |
+| **Phase 6**   | Discounts & Vouchers Engine                               | 5           | Backend, Frontend, QC, Designer | `[ ] in_progress (4/5 completed)` |
 | **Phase 7**   | Orders & Fulfillment State Machine                        | 5           | Backend, Frontend, QC, BA       | `[x] completed (2026-11-02)`      |
 | **Phase 8**   | Shipping Zones, Regional Tax & Payment Gateways           | 3           | Backend, Frontend, QC           | `[x] completed (2026-11-02)`      |
-| **Phase 9**   | Marketing Campaigns, Banners & Automatic Promotions       | 6           | Backend, Frontend, Designer, QC | `[ ] pending`                     |
+| **Phase 9**   | Marketing Campaigns & Promotional Banners                 | 5           | Backend, Frontend, Designer, QC | `[ ] pending`                     |
 | **Phase 10**  | Store Dashboard Analytics & Administrative Audit Trail    | 3           | Backend, Frontend               | `[ ] pending`                     |
 | **Phase 11**  | Production Hardening, Performance Gate & Launch Readiness | 3           | QC, Frontend, Backend           | `[ ] pending`                     |
 | **Phase 12**  | Storefront Public API (Contract-First oRPC 1.15.0)        | 7           | Backend, QC, DevOps             | `[x] completed (2026-11-03)`      |
@@ -498,7 +498,7 @@
 - **Size**: S
 - **Dependencies**: PR #129 hotfix merged into `dev`
 - **Files**:
-  - Modify: `src/orpc/router/products.ts`, `src/features/products/editor-form.tsx` (or `variant-matrix.tsx`)
+  - Modify: `src/orpc/router/products.ts`, `src/features/products/editor.tsx`, `src/features/products/components/form/variant-matrix.tsx`
   - Create: `src/orpc/__test__/product-initial-stock.db.test.ts`
 - **Description**: Implement initial stock persistence through inventory ledger in `createProduct` according to agreed Option 2:
   - Contract strictly retains schema: `initialStock: z.array(z.object({ locationId: z.string().uuid(), available: z.number().int().min(0) })).optional()`. No relaxing `locationId` to optional. Backend does NOT autonomously pick location.
@@ -510,7 +510,7 @@
     - For variants with `available > 0`: insert `inventory_levels` and record `inventory_adjustments` (`reason = 'received'`, `previous_quantity = 0`, `new_quantity = available`, `staff_id = context.staff.id`, `notes = "Initial stock on product creation"`).
     - For variants with `available = 0`: create `inventory_levels` with `quantity = 0`, zero rows in `inventory_adjustments`.
   - Frontend UI:
-    - Add single "Kho nhập tồn ban đầu" selector above variant matrix on product creation form (`editor-form.tsx`), defaulted to first active location from `inventory.listLocations`.
+    - Add single "Kho nhập tồn ban đầu" selector above variant matrix on product creation form (`editor.tsx` and `components/form/variant-matrix.tsx`), defaulted to first active location from `inventory.listLocations`.
     - Applies selected warehouse across all variant rows. If no active location exists, creation proceeds normally without sending `initialStock` (product with 0 stock remains valid).
     - Edit product form keeps stock display read-only.
 - **Acceptance Criteria**:
@@ -655,6 +655,7 @@
 9. **VNPay IPN C12 URI Decode & Single-Pass Fallback Removal (PR #118 @ `150710c`)**: Đóng 2 lỗ hổng bảo mật trong xử lý IPN: (1) `vnp_TxnRef` được decode đúng 1 lần (`decodeURIComponent`) trong `try/catch` để ánh xạ chính xác định dạng `#1001` trong database, không double-decode làm lọt chuỗi lạ; (2) loại bỏ hoàn toàn nhánh fallback decode chữ ký (chỉ chấp nhận HMAC-SHA512 trên raw query string), bảo vệ cơ chế chữ ký nguyên bản tuyệt đối chống giả mạo query.
 10. **Database Tests Concurrency Interleaved Failure (`test:db`) (PR #122 @ `2877b54`)**: Trước PR #122, lệnh `bun run test:db` chạy vitest song song các file test DB (`orders-item-count.db.test`, `storefront.db.test`, `shipping-tax.db.test`, `seed.db.test`...) trên cùng một cơ sở dữ liệu `QC_TEST_DATABASE_URL`, dẫn đến tranh chấp fixtures và xoá dữ liệu của nhau gây lỗi chập chờn (2 failed / 38 passed). Đã bổ sung cờ `--no-file-parallelism` vào script `test:db` trong `package.json` và cập nhật tài liệu `README.md` / `e2e/README.md`, đưa toàn bộ 8 file / 40 test DB thật về trạng thái pass 100% ổn định.
 11. **Atomicity & Fail-Closed Guard in `updateProduct` Options Update (PR #125 @ `7b05896`)**: Trước PR #125, khi gọi API `updateProduct` với `options` mới nhưng bỏ qua `variants`, procedure tiếp tục xử lý và chỉ dựng lại liên kết cho các variant title cũ còn trùng tên option, dẫn đến variant bị mất một phần option values trong bảng nối `product_variant_option_values` một cách âm thầm. Đã bổ sung guard fail-closed ném typed 422 `UNPROCESSABLE_CONTENT` (`field: "variants", reason: "options_changed_without_variants"`) nằm ngay trước khối `db.transaction`, đảm bảo tính nguyên tử all-or-nothing (toàn bộ options, variants, links và `updated_at` của sản phẩm được giữ nguyên vẹn).
+12. **Variant Reconciliation In-Place & Guard Against Deleting Variants with Orders or Stock (PR #129 @ `d8e9353`)**: Trước PR #129, form sửa sản phẩm (`/admin/products/$productId`) gửi mảng `variants` không kèm `id`, khiến procedure `updateProduct` xoá toàn bộ variants cũ và insert lại mới. Điều này gây lỗi 500 ném ra từ PostgreSQL FK RESTRICT khi sản phẩm đã có đơn hàng trong `order_items`, đồng thời làm mất toàn bộ lịch sử tồn kho và reset số lượng về 0. PR #129 đã xử lý triệt để 2 đầu: (1) Frontend mang `variant.id` qua `VariantDraft`, gán `id` theo key option values, đổi ô stock thành link `/admin/inventory?q=<sku>`, map lỗi server theo từng dòng và khoá nút Save khi có lỗi; (2) Backend reconcile in-place trong `db.transaction` (variant có `id` update tại chỗ giữ nguyên UUID và tồn kho; variant không có `id` insert mới; variant bị bỏ khỏi payload bị từ chối 409 `variant_has_orders` hoặc `variant_has_inventory`, chỉ xoá khi variant hoàn toàn sạch; fail-closed 422 trước transaction cho `variant_not_in_product`, `duplicate_variant_id`, `unknown_variant_id` và trùng SKU; bỏ qua `initialStock` trên variant update). Đã kiểm chứng qua 15 probe cases độc lập và 9 files / 46 tests DB (`variant-reconcile.db.test.ts`).
 
 ---
 
@@ -970,14 +971,14 @@
   - PR #92 merged into `dev` as `00efbe9`: List §4.15 and Editor §4.6, 20 files, 37 new unit tests. Verified by QC on live PostgreSQL clone.
   - Gate: `bunx tsc --noEmit` (Exit 0), `bun run verify` (Exit 0, 59 passed + 3 skipped / 524 passed + 12 skipped), `bun run ui:gate` (Exit 0, 43 passed + 2 skipped / 339 passed + 6 skipped).
 
-### [ ] TASK-6.3: Automatic Discount Engine (Deferred to Phase 9)
+### [ ] TASK-6.3: Automatic Discount Engine (Deferred to TASK-6.5)
 
 - **Owner**: Backend
 - **Size**: M
 - **Dependencies**: TASK-6.1
 - **Files**:
   - Modify: `src/orpc/router/discounts.ts`
-- **Description**: Automatic cart-level discount evaluation procedure evaluating active promotions without voucher codes. Deferred to be developed alongside Marketing Campaigns & Promotional Banners (Phase 9).
+- **Description**: Automatic cart-level discount evaluation procedure evaluating active promotions without voucher codes. Deferred to be developed as dedicated debt close task `TASK-6.5`.
 - **Acceptance Criteria**:
   - Applies best discount automatically without stacking conflicts.
 - **Gate**: `bun run verify` (Exit code: 0).
@@ -999,9 +1000,30 @@
   - PR #93 merged into `dev` as `a10178b`: Playwright E2E suite `e2e/discounts.spec.ts` (5 passed on live PostgreSQL clone after timestamptz migration 0009).
   - Gate: `bun run verify` (Exit 0), `bun run ui:gate` (Exit 0).
 
+### [ ] TASK-6.5: Automatic Cart Discount Engine & Promotion Evaluation Procedure (Debt Close)
+
+- **Owner**: Backend
+- **Size**: M
+- **Dependencies**: TASK-6.1, Phase 2, Phase 7
+- **Files**:
+  - Create: `src/orpc/router/automatic-discounts.ts`, `src/orpc/schema/automatic-discount.ts`
+  - Modify: `src/orpc/router/discounts.ts`, `src/orpc/router/index.ts`
+  - Tests: `src/orpc/__test__/automatic-discounts.test.ts`
+- **Description**: Implement automatic cart-level discount evaluation procedure (completing deferred TASK-6.3 requirement):
+  - Procedure `discounts.evaluateCartPromotions`:
+    - Evaluates cart items against currently active automatic promotions (discounts with automatic flag / no coupon code required).
+    - Applies minimum spend criteria (`min_spend`), customer eligibility, and collection/product target matching rules.
+    - Resolves highest value promotion among non-stackable discounts or combines stackable discounts deterministically.
+    - Returns calculated discount amount, line-item allocations, and promotion breakdown.
+- **Acceptance Criteria**:
+  - Automatically calculates correct deduction on cart payload without client submitting voucher code.
+  - Expired, scheduled, or spend-unmet promotions are safely bypassed.
+  - Correctly distinguishes percentage vs fixed amount vs free shipping rules.
+- **Gate**: `bun run test src/orpc/__test__/automatic-discounts.test.ts && bun run verify` (Exit code: 0).
+
 ---
 
-## Phase 7: Orders & Fulfillment State Machine [IN PROGRESS]
+## Phase 7: Orders & Fulfillment State Machine [COMPLETED 2026-11-02]
 
 ### [x] TASK-7.1: Order Management Database Schema, 3-Axis State Machine & Migration 0010 [COMPLETED 2026-11-01]
 
@@ -1218,7 +1240,7 @@
 
 ---
 
-## Phase 9: Marketing Campaigns, Promotional Banners & Automatic Promotions
+## Phase 9: Marketing Campaigns & Promotional Banners
 
 > **Phase Prerequisite & Strict Dependency**: Depends strictly on PR #129 (`fix/product-variant-reconcile`) and `TASK-2.6` (`fix/product-create-initial-stock`) being merged into `dev`. No developer starts code on Phase 9 until both prerequisites are merged.
 
@@ -1295,27 +1317,7 @@
   - Role check rejects fulfillment staff with 403.
 - **Gate**: `bun run test src/orpc/__test__/campaigns.test.ts && bun run verify` (Exit code: 0).
 
-### [ ] TASK-9.3: Automatic Discount Engine & Cart Evaluation Procedure
-
-- **Owner**: Backend
-- **Size**: M
-- **Dependencies**: TASK-9.1, Phase 6
-- **Files**:
-  - Create: `src/orpc/router/automatic-discounts.ts`, `src/orpc/schema/automatic-discount.ts`
-  - Modify: `src/orpc/router/discounts.ts`, `src/orpc/router/index.ts`
-  - Tests: `src/orpc/__test__/automatic-discounts.test.ts`
-- **Description**: Implement automatic cart-level discount evaluation procedure (completing deferred TASK-6.3 requirement):
-  - Procedure `discounts.evaluateCartPromotions`:
-    - Evaluates cart items against currently active automatic promotions (vouchers with empty code or automatic flag, and promotions linked to active campaigns within `starts_at`..`ends_at`).
-    - Applies minimum spend criteria (`min_spend`), customer eligibility, and collection/product target matching rules.
-    - Resolves highest value promotion among non-stackable discounts or combines stackable discounts deterministically.
-    - Returns calculated discount amount, line-item allocations, and active promotional banner callouts.
-- **Acceptance Criteria**:
-  - Automatically calculates correct deduction on cart payload without client submitting voucher code.
-  - Expired, scheduled, or spend-unmet promotions are safely bypassed.
-- **Gate**: `bun run test src/orpc/__test__/automatic-discounts.test.ts && bun run verify` (Exit code: 0).
-
-### [ ] TASK-9.4: Campaign & Banner Directory Management UI
+### [ ] TASK-9.3: Campaign & Banner Directory Management UI
 
 - **Owner**: Frontend
 - **Size**: M
@@ -1341,11 +1343,11 @@
   - Active toggle updates banner state optimistically with toast feedback.
 - **Gate**: `bun run ui:gate && bun run verify` (Exit code: 0).
 
-### [ ] TASK-9.5: Campaign & Banner Editor Dialogs with Live Preview & UTM Builder
+### [ ] TASK-9.4: Campaign & Banner Editor Dialogs with Live Preview & UTM Builder
 
 - **Owner**: Frontend / Designer
 - **Size**: L
-- **Dependencies**: TASK-9.4
+- **Dependencies**: TASK-9.3
 - **Files**:
   - Create: `src/features/campaigns/components/campaign-dialog.tsx`, `src/features/campaigns/components/banner-dialog.tsx`, `src/features/campaigns/components/banner-preview.tsx`
   - Tests: `src/features/campaigns/__test__/campaign-dialog.test.tsx`, `src/features/campaigns/__test__/banner-dialog.test.tsx`
@@ -1366,11 +1368,11 @@
   - Submitting invalid date ranges is blocked with localized error feedback.
 - **Gate**: `bun run ui:gate && bun run verify` (Exit code: 0).
 
-### [ ] TASK-9.6: Campaign Lifecycle Integration & Playwright E2E Suite
+### [ ] TASK-9.5: Campaign Lifecycle Integration & Playwright E2E Suite
 
 - **Owner**: QC
 - **Size**: M
-- **Dependencies**: TASK-9.2, TASK-9.3, TASK-9.5
+- **Dependencies**: TASK-9.2, TASK-9.4
 - **Files**:
   - Create: `e2e/campaigns.spec.ts`, `src/orpc/__test__/campaigns.db.test.ts`
 - **Description**: Quality assurance test suite for Phase 9 covering database constraints, procedures, and browser E2E flows:
@@ -1378,7 +1380,6 @@
     - Tests cascade deletion and set null foreign keys.
     - Checks budget >= 0 and date interval constraints.
     - Atomic banner reordering transaction verification.
-    - Automatic discount calculation against active campaign windows.
   - Playwright E2E Suite (`e2e/campaigns.spec.ts`):
     1. Create a scheduled marketing campaign with budget and date range.
     2. Create a Homepage Hero banner linked to campaign with auto-generated UTM target URL.
