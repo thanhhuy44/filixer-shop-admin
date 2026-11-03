@@ -3,7 +3,6 @@ import { and, asc, count, desc, eq, ilike, sql } from "drizzle-orm";
 
 import { db } from "@/db/index.ts";
 import {
-  collectionProducts,
   collections,
   productMedia,
   productOptions,
@@ -166,9 +165,9 @@ export const storefrontRouter = impl.router({
         } else {
           conditions.push(
             sql`EXISTS (
-              SELECT 1 FROM ${collectionProducts}
-              WHERE ${collectionProducts.collectionId} = ${found.id}
-                AND ${collectionProducts.productId} = ${products.id}
+              SELECT 1 FROM collection_products
+              WHERE collection_id = ${found.id}
+                AND product_id = ${products.id}
             )`,
           );
         }
@@ -189,9 +188,9 @@ export const storefrontRouter = impl.router({
       const total = Number(totalResult[0]?.count ?? 0);
       const totalPages = Math.ceil(total / limit) || 1;
 
-      // Correlated subqueries for min/max prices
-      const minPriceSql = sql`(SELECT min(${productVariants.price}) FROM ${productVariants} WHERE ${productVariants.productId} = ${products.id})`;
-      const maxPriceSql = sql`(SELECT max(${productVariants.price}) FROM ${productVariants} WHERE ${productVariants.productId} = ${products.id})`;
+      // Correlated subqueries for min/max prices (unqualified table column inside subquery)
+      const minPriceSql = sql`(SELECT min(price) FROM product_variants WHERE product_id = ${products.id})`;
+      const maxPriceSql = sql`(SELECT max(price) FROM product_variants WHERE product_id = ${products.id})`;
 
       const orderByClause = [];
       if (sort === "price-asc") {
@@ -201,7 +200,7 @@ export const storefrontRouter = impl.router({
       } else {
         // "newest"
         if (targetCollection?.type === "manual") {
-          const manualPosSql = sql`(SELECT ${collectionProducts.position} FROM ${collectionProducts} WHERE ${collectionProducts.collectionId} = ${targetCollection.id} AND ${collectionProducts.productId} = ${products.id})`;
+          const manualPosSql = sql`(SELECT position FROM collection_products WHERE collection_id = ${targetCollection.id} AND product_id = ${products.id})`;
           orderByClause.push(asc(manualPosSql), desc(products.createdAt));
         } else {
           orderByClause.push(desc(products.createdAt));
@@ -404,9 +403,9 @@ export const storefrontRouter = impl.router({
       } else {
         conditions.push(
           sql`EXISTS (
-            SELECT 1 FROM ${collectionProducts}
-            WHERE ${collectionProducts.collectionId} = ${col.id}
-              AND ${collectionProducts.productId} = ${products.id}
+            SELECT 1 FROM collection_products
+            WHERE collection_id = ${col.id}
+              AND product_id = ${products.id}
           )`,
         );
       }
@@ -423,7 +422,7 @@ export const storefrontRouter = impl.router({
 
       const orderByClause = [];
       if (col.type === "manual") {
-        const manualPosSql = sql`(SELECT ${collectionProducts.position} FROM ${collectionProducts} WHERE ${collectionProducts.collectionId} = ${col.id} AND ${collectionProducts.productId} = ${products.id})`;
+        const manualPosSql = sql`(SELECT position FROM collection_products WHERE collection_id = ${col.id} AND product_id = ${products.id})`;
         orderByClause.push(asc(manualPosSql), desc(products.createdAt));
       } else {
         orderByClause.push(desc(products.createdAt));

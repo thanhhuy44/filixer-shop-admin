@@ -9,7 +9,7 @@
  *    and line items in real DB transaction.
  * 3. orders.markPaid transitions financialStatus from pending -> paid in real DB.
  *
- * Opt-in: runs when QC_TEST_DATABASE_URL or DATABASE_URL is available.
+ * Opt-in: runs when QC_TEST_DATABASE_URL is available.
  */
 import { createProcedureClient } from "@orpc/server";
 import { randomUUID } from "node:crypto";

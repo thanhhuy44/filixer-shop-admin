@@ -1,11 +1,18 @@
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
+import ts from "typescript";
 import { describe, expect, it } from "vitest";
 
 const ALLOWED_IMPORT_MODULES = ["@orpc/contract", "zod"];
 
 /**
  * Validates that contract source code contains strictly pure imports and no server dependencies.
+ * Uses TypeScript AST traversal to strictly catch:
+ * 1. Static imports (`import ... from '...'`)
+ * 2. Re-exports (`export ... from '...'`)
+ * 3. Dynamic imports (`import('...')`)
+ * 4. Node.js built-ins (`node:*`)
+ * 5. Environment variable references (`process.env`)
  */
 export const validateContractPurity = (
   sourceCode: string,
@@ -17,27 +24,53 @@ export const validateContractPurity = (
     violations.push("Contains reference to 'process.env'");
   }
 
-  // 2. Check for node:* or forbidden imports
-  if (/import\s+.*from\s+['"]node:/.test(sourceCode)) {
-    violations.push("Contains reference to 'node:*'");
-  }
+  // Parse TypeScript AST
+  const sourceFile = ts.createSourceFile(
+    "contract.ts",
+    sourceCode,
+    ts.ScriptTarget.Latest,
+    true,
+  );
 
-  // 3. Extract and check all import declarations
-  const importRegex =
-    /import\s+(?:(?:type\s+)?(?:{[^}]*}|\*\s+as\s+\w+|\w+)\s+from\s+)?['"]([^'"]+)['"]/g;
+  const checkSpecifier = (
+    moduleSpecifier: ts.Expression | undefined,
+    kind: string,
+  ) => {
+    if (!moduleSpecifier || !ts.isStringLiteral(moduleSpecifier)) {
+      violations.push(`Unknown ${kind} specifier`);
+      return;
+    }
 
-  let match: RegExpExecArray | null;
-  while ((match = importRegex.exec(sourceCode)) !== null) {
-    const importSource = match[1];
-    if (!importSource) continue;
+    const text = moduleSpecifier.text;
+    if (text.startsWith("node:")) {
+      violations.push(`Forbidden node module: '${text}'`);
+      return;
+    }
 
-    const isAllowedPackage = ALLOWED_IMPORT_MODULES.includes(importSource);
-    const isPureRelative = importSource.startsWith("./");
+    const isAllowedPackage = ALLOWED_IMPORT_MODULES.includes(text);
+    const isPureRelative = text.startsWith("./");
 
     if (!isAllowedPackage && !isPureRelative) {
-      violations.push(`Forbidden import: '${importSource}'`);
+      violations.push(`Forbidden ${kind}: '${text}'`);
     }
-  }
+  };
+
+  const visit = (node: ts.Node) => {
+    if (ts.isImportDeclaration(node)) {
+      checkSpecifier(node.moduleSpecifier, "import");
+    } else if (ts.isExportDeclaration(node) && node.moduleSpecifier) {
+      checkSpecifier(node.moduleSpecifier, "export from");
+    } else if (
+      ts.isCallExpression(node) &&
+      node.expression.kind === ts.SyntaxKind.ImportKeyword
+    ) {
+      checkSpecifier(node.arguments[0], "dynamic import");
+    }
+
+    ts.forEachChild(node, visit);
+  };
+
+  visit(sourceFile);
 
   return {
     valid: violations.length === 0,
@@ -105,7 +138,35 @@ describe("Storefront Contract Purity Verification (S-1 / TASK-12.1)", () => {
       `;
       const result = validateContractPurity(impure);
       expect(result.valid).toBe(false);
-      expect(result.violations).toContain("Contains reference to 'node:*'");
+      expect(result.violations).toContain(
+        "Forbidden node module: 'node:crypto'",
+      );
+    });
+
+    it("catches forbidden re-export from @/db", () => {
+      const impure = `
+        import { oc } from "@orpc/contract";
+        import { z } from "zod";
+        export { db } from "@/db/index.ts";
+      `;
+      const result = validateContractPurity(impure);
+      expect(result.valid).toBe(false);
+      expect(result.violations).toContain(
+        "Forbidden export from: '@/db/index.ts'",
+      );
+    });
+
+    it("catches forbidden dynamic import of @/db", () => {
+      const impure = `
+        import { oc } from "@orpc/contract";
+        import { z } from "zod";
+        const getDb = async () => await import("@/db/index.ts");
+      `;
+      const result = validateContractPurity(impure);
+      expect(result.valid).toBe(false);
+      expect(result.violations).toContain(
+        "Forbidden dynamic import: '@/db/index.ts'",
+      );
     });
   });
 });
