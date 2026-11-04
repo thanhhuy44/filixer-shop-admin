@@ -883,9 +883,37 @@
     "banner_empty": "No banner in this placement yet.",
     "banner_inactive": "Inactive",
     "banner_orphan_title": "Not attached to a campaign",
+    "action_delete": "Delete",
+    "banner_move_up": "Move up",
+    "banner_move_down": "Move down",
+    "banner_delete": "Delete banner",
+    "delete_campaign_title": "Delete marketing campaign",
+    "delete_campaign_body": "The campaign will be removed permanently. Its banners are not deleted: they move to the \"Not attached to a campaign\" group with their images and settings intact. This cannot be undone.",
+    "delete_campaign_confirm": "Delete campaign",
+    "delete_banner_title": "Delete banner",
+    "delete_banner_body": "The banner will be removed from the storefront entirely. This cannot be undone.",
+    "delete_banner_confirm": "Delete banner",
     "open_ended": "open-ended",
     "empty_title": "No campaigns yet",
     "empty_body": "Campaigns you create will appear here with their attributed orders and revenue.",
+    "search_label": "Search campaigns",
+    "search_placeholder": "Title or UTM campaign",
+    "status_filter_label": "Filter by status",
+    "status_filter": {
+      "all": "All statuses",
+      "draft": "Draft",
+      "scheduled": "Scheduled",
+      "active": "Active",
+      "ended": "Ended"
+    },
+    "sort_label": "Sort by",
+    "sort": {
+      "created_at": "Newest first",
+      "starts_at": "Start date",
+      "budget": "Largest budget",
+      "attributed_orders": "Most attributed orders",
+      "revenue_generated": "Highest revenue"
+    },
     "no_results_title": "No matching campaigns",
     "no_results_body": "Try another search or clear the filters."
   }

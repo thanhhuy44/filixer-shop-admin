@@ -1,5 +1,5 @@
-import { render, screen, within } from "@testing-library/react";
-import { describe, expect, it } from "vitest";
+import { fireEvent, render, screen, within } from "@testing-library/react";
+import { describe, expect, it, vi } from "vitest";
 
 import type { CampaignListItem } from "@/orpc/schema/campaign";
 
@@ -27,8 +27,9 @@ const campaign = (
 
 const renderList = (
   items: readonly CampaignListItem[],
+  onDelete?: (campaign: CampaignListItem) => void,
 ): ReturnType<typeof render> =>
-  render(<CampaignList items={items} locale="vi" t={t} />);
+  render(<CampaignList items={items} locale="vi" t={t} onDelete={onDelete} />);
 
 describe("CampaignList", () => {
   it("renders the six spec columns in order", () => {
@@ -76,6 +77,22 @@ describe("CampaignList", () => {
 
     expect(screen.getByTestId("campaign-orders")).toHaveTextContent(/^0$/);
     expect(screen.getByTestId("campaign-revenue")).toHaveTextContent("0 ₫");
+  });
+
+  it("passes the row that was clicked to the delete handler", () => {
+    const onDelete = vi.fn();
+    const row = campaign({ title: "Flash sale 11.11" });
+
+    renderList([row], onDelete);
+    fireEvent.click(screen.getByTestId("campaign-delete"));
+
+    expect(onDelete).toHaveBeenCalledWith(row);
+  });
+
+  it("renders no delete button when the screen cannot delete yet", () => {
+    renderList([campaign()]);
+
+    expect(screen.queryByTestId("campaign-delete")).toBeNull();
   });
 
   it("badges each of the four statuses", () => {

@@ -1,7 +1,11 @@
+import type { QueryClient } from "@tanstack/react-query";
+
 import { orpc } from "@/orpc/client";
 
+import type { CampaignSearch } from "./schema";
+
 /**
- * Single source of truth for the campaigns screen queries (TASK-9.2 head).
+ * Single source of truth for the campaigns screen queries.
  *
  * `docs/feature-structure.md` makes this file the only place that builds a
  * procedure input: oRPC derives the query key from the input, so a component
@@ -11,15 +15,31 @@ import { orpc } from "@/orpc/client";
  */
 
 /**
- * 20 matches the contract's `limit` default. Filters (`q`, `status`, `sortBy`)
- * arrive with TASK-9.3; when they do, they are added **here** and nowhere else.
+ * 20 matches the contract's `limit` default. TASK-9.3 adds the filters; they are
+ * built here and nowhere else, straight from the URL contract.
  */
 export const CAMPAIGNS_PAGE_SIZE = 20;
 
-export const campaignsListQueryOptions = () => ({
-  ...orpc.campaigns.list.queryOptions({
-    input: { page: 1, limit: CAMPAIGNS_PAGE_SIZE },
-  }),
+/**
+ * Only values the user actually narrowed by are sent. The contract owns the
+ * defaults (`status: "all"`, `sortBy: "created_at"`), so repeating them here
+ * would mean a changed server default gets silently overridden by an old
+ * literal — and it would split the cache between "default" and "explicitly the
+ * default". `__test__/query.test.ts` pins the two default sets together so this
+ * omission cannot rot: if the contract's default moves, that test fails.
+ */
+const listInput = (search: CampaignSearch) => ({
+  page: 1,
+  limit: CAMPAIGNS_PAGE_SIZE,
+  ...(search.status === "all" ? {} : { status: search.status }),
+  ...(search.sortBy === "created_at" ? {} : { sortBy: search.sortBy }),
+  // An empty search box is not a filter: sending `q: ""` would both scan on
+  // `ILIKE '%%'` and split the cache from the unfiltered entry.
+  ...(search.q === "" ? {} : { q: search.q }),
+});
+
+export const campaignsListQueryOptions = (search: CampaignSearch) => ({
+  ...orpc.campaigns.list.queryOptions({ input: listInput(search) }),
   // A 401/403 does not turn into a 200 on the third attempt, so the default
   // retries only delay the empty state the user ends up seeing.
   retry: false,
@@ -30,8 +50,50 @@ export const campaignsListQueryOptions = () => ({
  * placement: the three placements are a fixed enum, so three requests would buy
  * nothing and the orphan group (`campaignId === null`) has no placement filter
  * of its own.
+ *
+ * `enabled` is passed in by the route so opening `/admin/campaigns` does not
+ * fetch the banner list the user has not asked for — and, once the campaign
+ * filters below are in use, does not refetch every banner on each keystroke.
  */
-export const campaignBannersQueryOptions = () => ({
+export const campaignBannersQueryOptions = (search: CampaignSearch) => ({
   ...orpc.campaigns.listBanners.queryOptions({ input: {} }),
   retry: false,
+  enabled: search.tab === "banners",
+});
+
+/**
+ * Cache invalidation lives here too, for the same reason the inputs do: a route
+ * that invalidates by hand is one renamed key away from leaving stale rows on
+ * screen, and the next mutation would copy the pattern.
+ */
+export const invalidateCampaigns = (queryClient: QueryClient): void => {
+  void queryClient.invalidateQueries({ queryKey: orpc.campaigns.list.key() });
+};
+
+/**
+ * Deleting a campaign also changes the banner list: `campaign_banners.campaign_id`
+ * is `on delete set null`, so that campaign's banners reappear as orphans.
+ */
+export const invalidateBanners = (queryClient: QueryClient): void => {
+  void queryClient.invalidateQueries({
+    queryKey: orpc.campaigns.listBanners.key(),
+  });
+};
+
+export const deleteCampaignMutationOptions = (queryClient: QueryClient) => ({
+  ...orpc.campaigns.delete.mutationOptions(),
+  onSuccess: () => {
+    invalidateCampaigns(queryClient);
+    invalidateBanners(queryClient);
+  },
+});
+
+export const deleteBannerMutationOptions = (queryClient: QueryClient) => ({
+  ...orpc.campaigns.deleteBanner.mutationOptions(),
+  onSuccess: () => invalidateBanners(queryClient),
+});
+
+export const reorderBannersMutationOptions = (queryClient: QueryClient) => ({
+  ...orpc.campaigns.reorderBanners.mutationOptions(),
+  onSuccess: () => invalidateBanners(queryClient),
 });

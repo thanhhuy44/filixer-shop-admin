@@ -1,9 +1,10 @@
-import { render, screen, within } from "@testing-library/react";
-import { describe, expect, it } from "vitest";
+import { fireEvent, render, screen, within } from "@testing-library/react";
+import { describe, expect, it, vi } from "vitest";
 
 import type { CampaignBanner } from "@/orpc/schema/campaign";
 
 import { BannerPlacements } from "../banners";
+import type { BannerPosition } from "../model";
 
 const t = (key: string): string => key;
 
@@ -26,8 +27,19 @@ const banner = (overrides: Partial<CampaignBanner> = {}): CampaignBanner => ({
 
 const renderTab = (
   banners: readonly CampaignBanner[],
+  handlers: {
+    onReorder?: (items: readonly BannerPosition[]) => void;
+    onDelete?: (banner: CampaignBanner) => void;
+  } = {},
 ): ReturnType<typeof render> =>
-  render(<BannerPlacements banners={banners} t={t} />);
+  render(
+    <BannerPlacements
+      banners={banners}
+      t={t}
+      onReorder={handlers.onReorder}
+      onDelete={handlers.onDelete}
+    />,
+  );
 
 describe("BannerPlacements", () => {
   it("always shows the three placements the enum allows, never a fourth", () => {
@@ -92,5 +104,238 @@ describe("BannerPlacements", () => {
     renderTab([banner()]);
 
     expect(screen.queryByTestId("banner-orphan-group")).toBeNull();
+  });
+
+  it("orders a group by the server's position, not by array order", () => {
+    renderTab([
+      banner({ title: "Second", position: 1 }),
+      banner({
+        id: "b1000000-0000-4000-8000-000000000002",
+        title: "First",
+        position: 0,
+      }),
+    ]);
+
+    const titles = within(screen.getByTestId("banner-placement-home_hero-list"))
+      .getAllByText(/First|Second/)
+      .map((node) => node.textContent);
+
+    expect(titles).toEqual(["First", "Second"]);
+  });
+
+  it("disables moving the first row up and the last row down", () => {
+    renderTab(
+      [
+        banner({ title: "Top", position: 0 }),
+        banner({
+          id: "b1000000-0000-4000-8000-000000000002",
+          title: "Bottom",
+          position: 1,
+        }),
+      ],
+      { onReorder: () => {} },
+    );
+
+    const ups = screen.getAllByTestId("banner-move-up");
+    const downs = screen.getAllByTestId("banner-move-down");
+
+    expect(ups[0]?.hasAttribute("disabled")).toBe(true);
+    expect(ups[1]?.hasAttribute("disabled")).toBe(false);
+    expect(downs[0]?.hasAttribute("disabled")).toBe(false);
+    expect(downs[1]?.hasAttribute("disabled")).toBe(true);
+  });
+
+  it("sends the whole group back with positions renumbered after a swap", () => {
+    const onReorder = vi.fn();
+
+    renderTab(
+      [
+        banner({
+          id: "b1000000-0000-4000-8000-000000000001",
+          title: "A",
+          position: 0,
+        }),
+        banner({
+          id: "b1000000-0000-4000-8000-000000000002",
+          title: "B",
+          position: 1,
+        }),
+      ],
+      { onReorder },
+    );
+
+    fireEvent.click(screen.getAllByTestId("banner-move-down")[0]);
+
+    expect(onReorder).toHaveBeenCalledWith([
+      { id: "b1000000-0000-4000-8000-000000000002", position: 0 },
+      { id: "b1000000-0000-4000-8000-000000000001", position: 1 },
+    ]);
+  });
+
+  it("passes the banner that was clicked to the delete handler", () => {
+    const onDelete = vi.fn();
+    const target = banner({
+      id: "b1000000-0000-4000-8000-000000000009",
+      title: "Summer strip",
+      placement: "category_top",
+    });
+
+    renderTab([target], { onDelete });
+
+    fireEvent.click(
+      within(screen.getByTestId("banner-placement-category_top")).getByTestId(
+        "banner-delete",
+      ),
+    );
+
+    expect(onDelete).toHaveBeenCalledWith(target);
+  });
+
+  it("renders no action buttons when the screen gives it nothing to do", () => {
+    renderTab([banner()]);
+
+    expect(screen.queryByTestId("banner-delete")).toBeNull();
+    expect(screen.queryByTestId("banner-move-up")).toBeNull();
+  });
+});
+
+describe("BannerPlacements — one group per banner", () => {
+  it("keeps an orphan out of its placement group", () => {
+    // Deleting a campaign leaves its banners behind with campaign_id = null.
+    // They belong to the orphan group only: rendering them twice lets two
+    // groups write `position` for the same row from different bases.
+    renderTab([
+      banner({ title: "Normal", position: 0 }),
+      banner({
+        id: "b1000000-0000-4000-8000-000000000011",
+        title: "Orphan 1",
+        campaignId: null,
+        position: 1,
+      }),
+      banner({
+        id: "b1000000-0000-4000-8000-000000000012",
+        title: "Orphan 2",
+        campaignId: null,
+        position: 2,
+      }),
+    ]);
+
+    const hero = within(screen.getByTestId("banner-placement-home_hero"));
+    const orphans = within(screen.getByTestId("banner-orphan-group"));
+
+    expect(hero.getAllByTestId("banner-row")).toHaveLength(1);
+    expect(hero.getByText("Normal")).toBeTruthy();
+    expect(orphans.getAllByTestId("banner-row")).toHaveLength(2);
+    expect(screen.getAllByTestId("banner-row")).toHaveLength(3);
+  });
+
+  it("never sends an attached banner in the orphan group's payload", () => {
+    // Chief's proof for "the two groups no longer write `position` for the same
+    // row": with both kinds in one placement, a swap inside the orphan group
+    // must carry orphans only.
+    const onReorder = vi.fn();
+
+    renderTab(
+      [
+        banner({
+          id: "b1000000-0000-4000-8000-000000000031",
+          title: "Attached",
+          position: 0,
+        }),
+        banner({
+          id: "b1000000-0000-4000-8000-000000000032",
+          title: "Orphan 1",
+          campaignId: null,
+          position: 1,
+        }),
+        banner({
+          id: "b1000000-0000-4000-8000-000000000033",
+          title: "Orphan 2",
+          campaignId: null,
+          position: 2,
+        }),
+      ],
+      { onReorder },
+    );
+
+    const orphans = within(screen.getByTestId("banner-orphan-group"));
+    fireEvent.click(orphans.getAllByTestId("banner-move-down")[0]);
+
+    const payload = onReorder.mock.calls[0]?.[0] as BannerPosition[];
+
+    expect(payload.map((entry) => entry.id)).toEqual([
+      "b1000000-0000-4000-8000-000000000033",
+      "b1000000-0000-4000-8000-000000000032",
+    ]);
+    expect(payload.map((entry) => entry.id)).not.toContain(
+      "b1000000-0000-4000-8000-000000000031",
+    );
+  });
+
+  it("renumbers from 0 inside a group that has no orphans left in it", () => {
+    const onReorder = vi.fn();
+
+    renderTab(
+      [
+        banner({
+          id: "b1000000-0000-4000-8000-000000000021",
+          title: "A",
+          position: 3,
+        }),
+        banner({
+          id: "b1000000-0000-4000-8000-000000000022",
+          title: "B",
+          position: 7,
+        }),
+        banner({
+          id: "b1000000-0000-4000-8000-000000000023",
+          title: "Orphan",
+          campaignId: null,
+          position: 9,
+        }),
+      ],
+      { onReorder },
+    );
+
+    fireEvent.click(screen.getAllByTestId("banner-move-down")[0]);
+
+    // Only the two attached banners belong to this group, so the payload is
+    // two rows renumbered from 0 — the orphan keeps its own numbering.
+    expect(onReorder).toHaveBeenCalledWith([
+      { id: "b1000000-0000-4000-8000-000000000022", position: 0 },
+      { id: "b1000000-0000-4000-8000-000000000021", position: 1 },
+    ]);
+  });
+});
+
+describe("BannerPlacements — orphan actions", () => {
+  it("reorders and deletes an orphan banner like any other", () => {
+    const onReorder = vi.fn();
+    const onDelete = vi.fn();
+    const first = banner({
+      id: "b1000000-0000-4000-8000-00000000000a",
+      title: "Orphan A",
+      campaignId: null,
+      position: 0,
+    });
+    const second = banner({
+      id: "b1000000-0000-4000-8000-00000000000b",
+      title: "Orphan B",
+      campaignId: null,
+      position: 1,
+    });
+
+    renderTab([first, second], { onReorder, onDelete });
+
+    const group = within(screen.getByTestId("banner-orphan-group"));
+
+    fireEvent.click(group.getAllByTestId("banner-move-down")[0]);
+    expect(onReorder).toHaveBeenCalledWith([
+      { id: second.id, position: 0 },
+      { id: first.id, position: 1 },
+    ]);
+
+    fireEvent.click(group.getAllByTestId("banner-delete")[1]);
+    expect(onDelete).toHaveBeenCalledWith(second);
   });
 });

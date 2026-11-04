@@ -883,9 +883,37 @@
     "banner_empty": "Chưa có banner ở vị trí này.",
     "banner_inactive": "Đang tắt",
     "banner_orphan_title": "Chưa gắn campaign",
+    "action_delete": "Xoá",
+    "banner_move_up": "Lên trên",
+    "banner_move_down": "Xuống dưới",
+    "banner_delete": "Xoá banner",
+    "delete_campaign_title": "Xoá chiến dịch marketing",
+    "delete_campaign_body": "Chiến dịch sẽ bị xoá vĩnh viễn. Banner của chiến dịch không bị xoá: chúng chuyển sang nhóm \"Chưa gắn campaign\" và giữ nguyên hình ảnh, cấu hình. Thao tác này không thể hoàn tác.",
+    "delete_campaign_confirm": "Xoá chiến dịch",
+    "delete_banner_title": "Xoá banner",
+    "delete_banner_body": "Banner sẽ bị gỡ hoàn toàn khỏi gian hàng trực tuyến. Thao tác này không thể hoàn tác.",
+    "delete_banner_confirm": "Xoá banner",
     "open_ended": "không thời hạn",
     "empty_title": "Chưa có chiến dịch nào",
     "empty_body": "Chiến dịch bạn tạo sẽ hiện ở đây kèm số đơn quy về và doanh thu.",
+    "search_label": "Tìm chiến dịch",
+    "search_placeholder": "Tên hoặc mã UTM",
+    "status_filter_label": "Lọc theo trạng thái",
+    "status_filter": {
+      "all": "Tất cả trạng thái",
+      "draft": "Nháp",
+      "scheduled": "Đã lên lịch",
+      "active": "Đang chạy",
+      "ended": "Đã kết thúc"
+    },
+    "sort_label": "Sắp xếp theo",
+    "sort": {
+      "created_at": "Mới nhất",
+      "starts_at": "Ngày bắt đầu",
+      "budget": "Ngân sách lớn nhất",
+      "attributed_orders": "Nhiều đơn quy về nhất",
+      "revenue_generated": "Doanh thu cao nhất"
+    },
     "no_results_title": "Không có chiến dịch khớp",
     "no_results_body": "Thử từ khoá khác hoặc xoá bộ lọc."
   }
