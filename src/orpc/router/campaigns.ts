@@ -32,6 +32,13 @@ export const escapeLikePattern = (str: string): string =>
 /**
  * Translates Zod date validation errors on input to typed 422 UNPROCESSABLE_CONTENT
  * to align API contract and acceptance criteria.
+ *
+ * Matches by structure on field path (startsAt or endsAt) AND the presence of params.code,
+ * strictly leaving type errors (e.g. startsAt: 123, null, object, missing field) as 400 BAD_REQUEST.
+ *
+ * Reliably maps:
+ * - params.code === "date_range_invalid": endsAt < startsAt
+ * - params.code === "invalid_datetime": non-existent calendar date (e.g. 2026-02-30) or malformed datetime string
  */
 const campaignDateValidationMiddleware = os.middleware(async ({ next }) => {
   try {
@@ -39,20 +46,34 @@ const campaignDateValidationMiddleware = os.middleware(async ({ next }) => {
   } catch (err) {
     if (err instanceof ORPCError && err.code === "BAD_REQUEST") {
       const data = err.data as
-        { issues?: Array<{ path?: unknown[]; message?: string }> } | undefined;
-      const dateIssue = data?.issues?.find(
-        (i) =>
-          i.path?.includes("endsAt") &&
-          (i.message?.toLowerCase().includes("greater than") ||
-            i.message?.toLowerCase().includes("end date")),
+        | {
+            issues?: Array<{
+              path?: unknown[];
+              message?: string;
+              params?: { code?: string };
+            }>;
+          }
+        | undefined;
+      const dateIssue = data?.issues?.find((i) =>
+        Boolean(
+          i.path?.some((p) => p === "startsAt" || p === "endsAt") &&
+          i.params?.code,
+        ),
       );
-      if (dateIssue) {
+      if (dateIssue && dateIssue.params?.code) {
+        const field = dateIssue.path?.includes("startsAt")
+          ? "startsAt"
+          : "endsAt";
+        const reason = dateIssue.params.code;
+        const message =
+          reason === "date_range_invalid"
+            ? "End date must be greater than or equal to start date"
+            : `Invalid ${field} datetime format or calendar date does not exist`;
+
         throw new ORPCError("UNPROCESSABLE_CONTENT", {
           status: 422,
-          message:
-            dateIssue.message ??
-            "End date must be greater than or equal to start date",
-          data: { field: "endsAt", reason: "date_range_valid" },
+          message,
+          data: { field, reason },
         });
       }
     }
@@ -257,7 +278,7 @@ export const createCampaign = campaignProcedure
       throw new ORPCError("UNPROCESSABLE_CONTENT", {
         status: 422,
         message: "End date must be greater than or equal to start date",
-        data: { field: "endsAt", reason: "date_range_valid" },
+        data: { field: "endsAt", reason: "date_range_invalid" },
       });
     }
 
@@ -315,7 +336,7 @@ export const updateCampaign = campaignProcedure
       throw new ORPCError("UNPROCESSABLE_CONTENT", {
         status: 422,
         message: "End date must be greater than or equal to start date",
-        data: { field: "endsAt", reason: "date_range_valid" },
+        data: { field: "endsAt", reason: "date_range_invalid" },
       });
     }
 
@@ -468,7 +489,7 @@ export const createBanner = campaignProcedure
       throw new ORPCError("UNPROCESSABLE_CONTENT", {
         status: 422,
         message: "End date must be greater than or equal to start date",
-        data: { field: "endsAt", reason: "date_range_valid" },
+        data: { field: "endsAt", reason: "date_range_invalid" },
       });
     }
 
@@ -546,7 +567,7 @@ export const updateBanner = campaignProcedure
       throw new ORPCError("UNPROCESSABLE_CONTENT", {
         status: 422,
         message: "End date must be greater than or equal to start date",
-        data: { field: "endsAt", reason: "date_range_valid" },
+        data: { field: "endsAt", reason: "date_range_invalid" },
       });
     }
 

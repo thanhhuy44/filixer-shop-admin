@@ -103,13 +103,90 @@ export const GetCampaignOutputSchema = CampaignSchema.extend({
 });
 export type GetCampaignOutput = z.infer<typeof GetCampaignOutputSchema>;
 
+/**
+ * Strict calendar date parser with component round-trip validation.
+ *
+ * Verifies that the string matches a supported ISO 8601 or datetime-local format
+ * and that the calendar components are valid (e.g. rejects 2026-02-30, 2026-02-29, 2026-04-31)
+ * without allowing native Date to silently roll over into the following month.
+ */
+export const parseStrictCalendarDate = (val: unknown): Date | null => {
+  if (val instanceof Date) {
+    return Number.isNaN(val.getTime()) ? null : val;
+  }
+  if (typeof val !== "string") {
+    return null;
+  }
+  const s = val.trim();
+  if (s === "") {
+    return null;
+  }
+
+  // Matches YYYY-MM-DD followed by optional time and optional timezone
+  const match =
+    /^(\d{4})-(\d{2})-(\d{2})(?:[T\s](\d{2}):(\d{2})(?::(\d{2})(?:\.(\d{1,3}))?)?(Z|[+-]\d{2}:?\d{2})?)?$/.exec(
+      s,
+    );
+  if (!match) {
+    return null;
+  }
+
+  const [, yStr, mStr, dStr, hStr = "0", minStr = "0", sStr = "0"] = match;
+  const y = +yStr;
+  const m = +mStr;
+  const d = +dStr;
+  const h = +hStr;
+  const min = +minStr;
+  const sec = +sStr;
+
+  if (m < 1 || m > 12) return null;
+  const daysInMonth = new Date(Date.UTC(y, m, 0)).getUTCDate();
+  if (d < 1 || d > daysInMonth) return null;
+
+  if (h < 0 || h > 23 || min < 0 || min > 59 || sec < 0 || sec > 59)
+    return null;
+
+  const parsed = new Date(s);
+  if (Number.isNaN(parsed.getTime())) return null;
+
+  return parsed;
+};
+
+export const StrictDateSchema = z
+  .union([z.date(), z.string()])
+  .superRefine((val, ctx) => {
+    if (val instanceof Date) {
+      if (Number.isNaN(val.getTime())) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          message: "Invalid date format or calendar date does not exist",
+          params: { code: "invalid_datetime" },
+        });
+      }
+      return;
+    }
+    const parsed = parseStrictCalendarDate(val);
+    if (!parsed) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        message: "Invalid date format or calendar date does not exist",
+        params: { code: "invalid_datetime" },
+      });
+    }
+  })
+  .transform((val) => {
+    if (val instanceof Date) return val;
+    const parsed = parseStrictCalendarDate(val);
+    return parsed ?? new Date(NaN);
+  });
+
 export const CreateCampaignInputSchema = z
   .object({
     title: z.string().min(1, "Title is required").max(255),
     description: z.string().optional().nullable(),
     status: CampaignStatusSchema.default("draft"),
-    startsAt: z.coerce.date(),
-    endsAt: z.coerce.date().optional().nullable(),
+    startsAt: StrictDateSchema,
+    endsAt: StrictDateSchema.optional().nullable(),
     budget: z.number().min(0, "Budget must be >= 0").optional().nullable(),
     utmCampaign: z.string().max(100).optional().nullable(),
   })
@@ -119,6 +196,7 @@ export const CreateCampaignInputSchema = z
         code: z.ZodIssueCode.custom,
         message: "End date must be greater than or equal to start date",
         path: ["endsAt"],
+        params: { code: "date_range_invalid" },
       });
     }
   });
@@ -130,8 +208,8 @@ export const UpdateCampaignInputSchema = z
     title: z.string().min(1, "Title is required").max(255).optional(),
     description: z.string().optional().nullable(),
     status: CampaignStatusSchema.optional(),
-    startsAt: z.coerce.date().optional(),
-    endsAt: z.coerce.date().optional().nullable(),
+    startsAt: StrictDateSchema.optional(),
+    endsAt: StrictDateSchema.optional().nullable(),
     budget: z.number().min(0, "Budget must be >= 0").optional().nullable(),
     utmCampaign: z.string().max(100).optional().nullable(),
   })
@@ -141,6 +219,7 @@ export const UpdateCampaignInputSchema = z
         code: z.ZodIssueCode.custom,
         message: "End date must be greater than or equal to start date",
         path: ["endsAt"],
+        params: { code: "date_range_invalid" },
       });
     }
   });
@@ -191,8 +270,8 @@ export const CreateBannerInputSchema = z
     placement: BannerPlacementSchema,
     position: z.number().int().min(0).default(0),
     isActive: z.boolean().default(true),
-    startsAt: z.coerce.date().optional().nullable(),
-    endsAt: z.coerce.date().optional().nullable(),
+    startsAt: StrictDateSchema.optional().nullable(),
+    endsAt: StrictDateSchema.optional().nullable(),
   })
   .superRefine((data, ctx) => {
     if (data.startsAt && data.endsAt && data.endsAt < data.startsAt) {
@@ -200,6 +279,7 @@ export const CreateBannerInputSchema = z
         code: z.ZodIssueCode.custom,
         message: "End date must be greater than or equal to start date",
         path: ["endsAt"],
+        params: { code: "date_range_invalid" },
       });
     }
   });
@@ -216,8 +296,8 @@ export const UpdateBannerInputSchema = z
     placement: BannerPlacementSchema.optional(),
     position: z.number().int().min(0).optional(),
     isActive: z.boolean().optional(),
-    startsAt: z.coerce.date().optional().nullable(),
-    endsAt: z.coerce.date().optional().nullable(),
+    startsAt: StrictDateSchema.optional().nullable(),
+    endsAt: StrictDateSchema.optional().nullable(),
   })
   .superRefine((data, ctx) => {
     if (data.startsAt && data.endsAt && data.endsAt < data.startsAt) {
@@ -225,6 +305,7 @@ export const UpdateBannerInputSchema = z
         code: z.ZodIssueCode.custom,
         message: "End date must be greater than or equal to start date",
         path: ["endsAt"],
+        params: { code: "date_range_invalid" },
       });
     }
   });

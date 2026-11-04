@@ -208,6 +208,18 @@ describe("Campaigns & Promotional Banners Database Schema (TASK-9.1)", () => {
     });
     expect(invalidDate.success).toBe(false);
 
+    const rolloverDate = CreateCampaignInputSchema.safeParse({
+      title: "Rollover Date Campaign",
+      startsAt: "2026-02-30T00:00",
+    });
+    expect(rolloverDate.success).toBe(false);
+
+    const nonLeapDate = CreateCampaignInputSchema.safeParse({
+      title: "Non Leap Year Date Campaign",
+      startsAt: "2026-02-29T10:00",
+    });
+    expect(nonLeapDate.success).toBe(false);
+
     const invalidBudget = CreateCampaignInputSchema.safeParse({
       title: "Negative Budget",
       startsAt: now,
