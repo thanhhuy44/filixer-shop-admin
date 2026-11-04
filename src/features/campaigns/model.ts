@@ -1,4 +1,12 @@
-import type { CampaignStatus } from "@/orpc/schema/campaign";
+import type {
+  CampaignBanner,
+  CampaignListItem,
+  CampaignStatus,
+  CreateBannerInput,
+  CreateCampaignInput,
+} from "@/orpc/schema/campaign";
+
+import type { BannerFormValues, CampaignFormValues } from "./schema";
 
 /**
  * Marketing campaigns (§4.7). Pure helpers only.
@@ -97,3 +105,129 @@ export const formatDateRange = (
 /** `attributedOrders` is an integer count from the server; never recounted here. */
 export const formatOrders = (value: number, locale: string): string =>
   numberFormat(locale).format(value);
+
+/** The UTM source every shop-admin link carries; the campaign tag varies. */
+export const UTM_SOURCE = "shop_admin";
+
+/**
+ * Appends the campaign's UTM tags to a banner target URL.
+ *
+ * The rule (settled before TASK-9.4 was written): the separator depends on what
+ * the URL already has — `?` when there is no query yet, `&` when there is — and
+ * a `#hash` always stays last, because tags appended after a fragment are part
+ * of the fragment and never reach the server. A target with no campaign tag is
+ * returned untouched rather than tagged with a bare `utm_source`.
+ */
+export const buildUtmUrl = (
+  targetUrl: string,
+  utmCampaign: string | null | undefined,
+): string => {
+  const campaign = (utmCampaign ?? "").trim();
+  if (campaign === "") return targetUrl;
+
+  const hashAt = targetUrl.indexOf("#");
+  const beforeHash = hashAt === -1 ? targetUrl : targetUrl.slice(0, hashAt);
+  const hash = hashAt === -1 ? "" : targetUrl.slice(hashAt);
+
+  const params = `utm_source=${UTM_SOURCE}&utm_campaign=${encodeURIComponent(campaign)}`;
+
+  if (!beforeHash.includes("?")) return `${beforeHash}?${params}${hash}`;
+  if (beforeHash.endsWith("?") || beforeHash.endsWith("&")) {
+    return `${beforeHash}${params}${hash}`;
+  }
+
+  return `${beforeHash}&${params}${hash}`;
+};
+
+/**
+ * The UTM tag is locked once orders have been attributed, because attribution
+ * joins on `campaign_id` recorded at order time — changing the tag afterwards
+ * would not re-attribute anything, it would only make the campaign's own tag lie
+ * about the orders it owns.
+ *
+ * `attributedOrders` is the server's count, and the server counts orders with
+ * `status <> 'cancelled'` (see `src/orpc/router/campaigns.ts`). This helper must
+ * not become a second definition: if that predicate ever changes, this number is
+ * the one the UI should keep trusting.
+ */
+export const utmLocked = (campaign: {
+  readonly attributedOrders: number;
+}): boolean => campaign.attributedOrders > 0;
+
+/** `datetime-local` expects local wall time with no zone suffix. */
+export const toDateTimeLocal = (value: string | null | undefined): string => {
+  if (value === null || value === undefined || value === "") return "";
+
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return "";
+
+  const pad = (part: number): string => String(part).padStart(2, "0");
+
+  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${pad(date.getHours())}:${pad(date.getMinutes())}`;
+};
+
+/**
+ * Form values are text; the contract wants dates and numbers. Empty means
+ * "unset" for every optional field, and it maps to `null` rather than `""` so a
+ * cleared budget is stored as absent instead of as zero.
+ */
+export const campaignFormToInput = (
+  values: CampaignFormValues,
+): CreateCampaignInput => ({
+  title: values.title,
+  description: values.description === "" ? null : values.description,
+  status: values.status,
+  startsAt: new Date(values.startsAt),
+  endsAt: values.endsAt === "" ? null : new Date(values.endsAt),
+  budget: values.budget === "" ? null : Number(values.budget),
+  utmCampaign: values.utmCampaign === "" ? null : values.utmCampaign,
+});
+
+/**
+ * Accepts the list row or a `campaigns.get` payload: only the detail carries
+ * `description`, and a missing one prefills as empty rather than as "undefined".
+ */
+export const campaignToFormValues = (
+  campaign: CampaignListItem & { readonly description?: string | null },
+): CampaignFormValues => ({
+  title: campaign.title,
+  description: campaign.description ?? "",
+  status: campaign.status,
+  utmCampaign: campaign.utmCampaign ?? "",
+  budget:
+    campaign.budget === null || campaign.budget === undefined
+      ? ""
+      : String(Number(campaign.budget)),
+  startsAt: toDateTimeLocal(campaign.startsAt),
+  endsAt: toDateTimeLocal(campaign.endsAt),
+});
+
+export const bannerFormToInput = (
+  values: BannerFormValues,
+  position: number,
+): CreateBannerInput => ({
+  campaignId: values.campaignId === "" ? null : values.campaignId,
+  title: values.title,
+  placement: values.placement,
+  targetUrl: values.targetUrl,
+  desktopImageUrl: values.desktopImageUrl,
+  mobileImageUrl: values.mobileImageUrl === "" ? null : values.mobileImageUrl,
+  isActive: values.isActive,
+  startsAt: values.startsAt === "" ? null : new Date(values.startsAt),
+  endsAt: values.endsAt === "" ? null : new Date(values.endsAt),
+  position,
+});
+
+export const bannerToFormValues = (
+  banner: CampaignBanner,
+): BannerFormValues => ({
+  title: banner.title,
+  placement: banner.placement,
+  campaignId: banner.campaignId ?? "",
+  targetUrl: banner.targetUrl,
+  desktopImageUrl: banner.desktopImageUrl,
+  mobileImageUrl: banner.mobileImageUrl ?? "",
+  isActive: banner.isActive,
+  startsAt: toDateTimeLocal(banner.startsAt),
+  endsAt: toDateTimeLocal(banner.endsAt),
+});
