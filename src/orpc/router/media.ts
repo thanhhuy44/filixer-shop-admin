@@ -3,7 +3,8 @@ import { createPresignedPost } from "@aws-sdk/s3-presigned-post";
 import { ORPCError } from "@orpc/server";
 
 import { assertStorageEnv, serverEnv } from "@/env/server.ts";
-import { requireCatalogWrite } from "@/orpc/procedure.ts";
+import { staffProcedure } from "@/orpc/procedure.ts";
+import { canAccessModule, canMutateCatalog } from "@/orpc/rbac.ts";
 import {
   GeneratePresignedUrlInputSchema,
   GeneratePresignedUrlOutputSchema,
@@ -13,7 +14,7 @@ export interface BuildUploadPolicyOptions {
   filename: string;
   contentType: string;
   productId?: string;
-  scope?: "product" | "collection";
+  scope?: "product" | "collection" | "banner";
   entityId?: string;
   maxSizeBytes?: number;
 }
@@ -29,9 +30,15 @@ export const buildUploadPolicy = ({
   const sanitizedFilename = filename
     .replace(/\.\.+/g, "_")
     .replace(/[^a-zA-Z0-9._-]/g, "_");
-  const folder = scope === "collection" ? "collections" : "products";
+  const folder =
+    scope === "banner"
+      ? "banners"
+      : scope === "collection"
+        ? "collections"
+        : "products";
   const rawTargetId =
-    entityId ?? (scope === "collection" ? "general" : productId);
+    entityId ??
+    (scope === "collection" || scope === "banner" ? "general" : productId);
   const safeTargetId = rawTargetId.replace(/[^a-zA-Z0-9_-]/g, "_");
   const key = `${folder}/${safeTargetId}/${crypto.randomUUID()}-${sanitizedFilename}`;
 
@@ -51,10 +58,23 @@ export const buildUploadPolicy = ({
   };
 };
 
-export const generateMediaPresignedUrl = requireCatalogWrite
+export const generateMediaPresignedUrl = staffProcedure
   .input(GeneratePresignedUrlInputSchema)
   .output(GeneratePresignedUrlOutputSchema)
-  .handler(async ({ input }) => {
+  .handler(async ({ context, input }) => {
+    const { role } = context.staff;
+    const isBanner = input.scope === "banner";
+    const allowed = isBanner
+      ? canAccessModule(role, "campaigns")
+      : canMutateCatalog(role);
+
+    if (!allowed) {
+      const message = isBanner
+        ? `Role '${role}' is not authorized to access module 'campaigns'`
+        : `Role '${role}' has view-only access to catalog`;
+      throw new ORPCError("FORBIDDEN", { message });
+    }
+
     try {
       assertStorageEnv();
     } catch (error) {

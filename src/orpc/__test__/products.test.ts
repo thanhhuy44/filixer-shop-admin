@@ -499,7 +499,7 @@ describe("RBAC Permissions on Catalog Procedures", () => {
     });
   });
 
-  it("forbids fulfillment and marketing from generating media presigned URLs", async () => {
+  it("forbids fulfillment and marketing from generating media presigned URLs for catalog scopes", async () => {
     const clientMarketing = createProcedureClient(generateMediaPresignedUrl, {
       context: () => ({
         user: mockUser,
@@ -508,6 +508,15 @@ describe("RBAC Permissions on Catalog Procedures", () => {
       }),
     });
 
+    const clientFulfillment = createProcedureClient(generateMediaPresignedUrl, {
+      context: () => ({
+        user: mockUser,
+        staff: createMockStaff("fulfillment"),
+        store: mockStore,
+      }),
+    });
+
+    // Default scope (product) forbidden for marketing
     await expect(
       clientMarketing({
         filename: "test.jpg",
@@ -516,6 +525,58 @@ describe("RBAC Permissions on Catalog Procedures", () => {
       }),
     ).rejects.toMatchObject({
       code: "FORBIDDEN",
+      message: expect.stringContaining("view-only access to catalog"),
+    });
+
+    // Collection scope forbidden for marketing
+    await expect(
+      clientMarketing({
+        filename: "test.jpg",
+        contentType: "image/jpeg",
+        sizeBytes: 1024,
+        scope: "collection",
+      }),
+    ).rejects.toMatchObject({
+      code: "FORBIDDEN",
+      message: expect.stringContaining("view-only access to catalog"),
+    });
+
+    // Banner scope forbidden for fulfillment
+    await expect(
+      clientFulfillment({
+        filename: "test.jpg",
+        contentType: "image/jpeg",
+        sizeBytes: 1024,
+        scope: "banner",
+      }),
+    ).rejects.toMatchObject({
+      code: "FORBIDDEN",
+      message: expect.stringContaining(
+        "not authorized to access module 'campaigns'",
+      ),
+    });
+  });
+
+  it("allows marketing role to generate media presigned URLs for banner scope", async () => {
+    const clientMarketing = createProcedureClient(generateMediaPresignedUrl, {
+      context: () => ({
+        user: mockUser,
+        staff: createMockStaff("marketing"),
+        store: mockStore,
+      }),
+    });
+
+    // Passes RBAC and fails at storage check (not 403 FORBIDDEN)
+    await expect(
+      clientMarketing({
+        filename: "banner.webp",
+        contentType: "image/webp",
+        sizeBytes: 1024,
+        scope: "banner",
+      }),
+    ).rejects.toMatchObject({
+      code: "INTERNAL_SERVER_ERROR",
+      message: expect.stringContaining("Object storage is not configured"),
     });
   });
 });
@@ -1580,6 +1641,31 @@ describe("Media Presigned POST Policy (buildUploadPolicy)", () => {
       /^collections\/col-456\/[0-9a-f-]+-banner\.webp$/,
     );
     expect(policy.Fields["Content-Type"]).toBe("image/webp");
+  });
+
+  it("targets banners directory when scope is banner", () => {
+    const policyWithId = buildUploadPolicy({
+      filename: "hero.webp",
+      contentType: "image/webp",
+      scope: "banner",
+      entityId: "banner-789",
+    });
+
+    expect(policyWithId.Key).toMatch(
+      /^banners\/banner-789\/[0-9a-f-]+-hero\.webp$/,
+    );
+    expect(policyWithId.Fields["Content-Type"]).toBe("image/webp");
+
+    const policyGeneral = buildUploadPolicy({
+      filename: "mobile.webp",
+      contentType: "image/webp",
+      scope: "banner",
+    });
+
+    expect(policyGeneral.Key).toMatch(
+      /^banners\/general\/[0-9a-f-]+-mobile\.webp$/,
+    );
+    expect(policyGeneral.Fields["Content-Type"]).toBe("image/webp");
   });
 });
 
