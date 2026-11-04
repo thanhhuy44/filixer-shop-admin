@@ -161,3 +161,44 @@ export const handleOrderDbError = (error: unknown): never => {
   }
   throw error;
 };
+
+/**
+ * Maps Postgres check & foreign key violations for campaigns and promotional banners.
+ * Whitelist:
+ * - campaigns_date_range_valid (23514) -> UNPROCESSABLE_CONTENT { field: "endsAt", reason: "date_range_valid" }
+ * - campaign_banners_date_range_valid (23514) -> UNPROCESSABLE_CONTENT { field: "endsAt", reason: "date_range_valid" }
+ * - campaigns_budget_non_negative (23514) -> UNPROCESSABLE_CONTENT { field: "budget", reason: "budget_non_negative" }
+ * - campaign_banners_position_non_negative (23514) -> UNPROCESSABLE_CONTENT { field: "position", reason: "position_non_negative" }
+ * All other errors are re-thrown (yielding 500).
+ */
+export const handleCampaignDbError = (error: unknown): never => {
+  const pgError = extractPgError(error);
+  if (pgError?.code === "23514") {
+    const constraint = pgError.constraint ?? "";
+    if (
+      constraint === "campaigns_date_range_valid" ||
+      constraint === "campaign_banners_date_range_valid"
+    ) {
+      throw new ORPCError("UNPROCESSABLE_CONTENT", {
+        status: 422,
+        message: "End date must be greater than or equal to start date",
+        data: { field: "endsAt", reason: "date_range_valid" },
+      });
+    }
+    if (constraint === "campaigns_budget_non_negative") {
+      throw new ORPCError("UNPROCESSABLE_CONTENT", {
+        status: 422,
+        message: "Budget must be greater than or equal to zero",
+        data: { field: "budget", reason: "budget_non_negative" },
+      });
+    }
+    if (constraint === "campaign_banners_position_non_negative") {
+      throw new ORPCError("UNPROCESSABLE_CONTENT", {
+        status: 422,
+        message: "Banner position must be greater than or equal to zero",
+        data: { field: "position", reason: "position_non_negative" },
+      });
+    }
+  }
+  throw error;
+};
