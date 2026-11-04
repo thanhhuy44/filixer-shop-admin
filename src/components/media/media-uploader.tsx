@@ -5,8 +5,8 @@ import { ImagePlusIcon, StarIcon, Trash2Icon } from "lucide-react";
 
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { isAcceptedImage } from "@/lib/media";
 
-import { isAcceptedImage } from "../../editor-model";
 import { compressImageFile } from "./compress";
 
 /**
@@ -80,7 +80,7 @@ export const MediaUploader = ({
   return (
     <section className="flex flex-col gap-2" data-testid="media-uploader">
       <div className="flex items-center justify-between">
-        <h2 className="text-sm font-medium">{t("products.media_title")}</h2>
+        <h2 className="text-sm font-medium">{t("media.title")}</h2>
         <Button
           size="sm"
           variant="secondary"
@@ -88,7 +88,7 @@ export const MediaUploader = ({
           onClick={() => inputRef.current?.click()}
         >
           <ImagePlusIcon aria-hidden="true" />
-          {uploading ? t("products.media_uploading") : t("products.media_add")}
+          {uploading ? t("media.uploading") : t("media.add")}
         </Button>
       </div>
 
@@ -106,16 +106,14 @@ export const MediaUploader = ({
           accept="image/jpeg,image/png,image/webp"
           multiple
           className="sr-only"
-          aria-label={t("products.media_input")}
+          aria-label={t("media.input")}
           onChange={(event) => void handleFiles(event.target.files)}
         />
-        <span className="text-sm">{t("products.media_dropzone")}</span>
-        <span className="text-xs text-fg-secondary">
-          {t("products.media_hint")}
-        </span>
+        <span className="text-sm">{t("media.dropzone")}</span>
+        <span className="text-xs text-fg-secondary">{t("media.hint")}</span>
         {onUpload ? null : (
           <span className="text-xs text-warning" role="status">
-            {t("products.media_upload_pending")}
+            {t("media.upload_pending")}
           </span>
         )}
       </label>
@@ -148,7 +146,7 @@ export const MediaUploader = ({
               {item.primary ? (
                 <Badge className="absolute left-1 top-1 bg-warning-soft text-warning">
                   <StarIcon aria-hidden="true" className="size-3" />
-                  {t("products.media_primary")}
+                  {t("media.primary")}
                 </Badge>
               ) : null}
               <div className="absolute bottom-1 right-1 flex gap-1">
@@ -156,7 +154,7 @@ export const MediaUploader = ({
                   size="icon"
                   variant="ghost"
                   className="size-6"
-                  aria-label={`${t("products.media_move_left")} ${index + 1}`}
+                  aria-label={`${t("media.move_left")} ${index + 1}`}
                   disabled={!onMove || index === 0}
                   onClick={() => {
                     if (!onMove || index === 0) return;
@@ -169,7 +167,7 @@ export const MediaUploader = ({
                   size="icon"
                   variant="ghost"
                   className="size-6"
-                  aria-label={`${t("products.media_move_right")} ${index + 1}`}
+                  aria-label={`${t("media.move_right")} ${index + 1}`}
                   disabled={!onMove || index === items.length - 1}
                   onClick={() => {
                     if (!onMove || index === items.length - 1) return;
@@ -182,7 +180,7 @@ export const MediaUploader = ({
                   size="icon"
                   variant="ghost"
                   className="size-6"
-                  aria-label={t("products.media_make_primary")}
+                  aria-label={t("media.make_primary")}
                   onClick={() => onMakePrimary(item.id)}
                 >
                   <StarIcon aria-hidden="true" />
@@ -191,7 +189,7 @@ export const MediaUploader = ({
                   size="icon"
                   variant="ghost"
                   className="size-6"
-                  aria-label={t("products.media_remove")}
+                  aria-label={t("media.remove")}
                   onClick={() => onRemove(item.id)}
                 >
                   <Trash2Icon aria-hidden="true" />

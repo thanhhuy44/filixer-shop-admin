@@ -2,7 +2,7 @@ import {
   MAX_IMAGE_DIMENSION,
   planCompression,
   WEBP_QUALITY,
-} from "../../editor-model";
+} from "@/lib/media";
 
 /**
  * Client-side pre-upload compression (spec §5): decode, downscale to 2000px on
