@@ -44,3 +44,4 @@ export * from "./schema/order.ts";
 export * from "./schema/shipping.ts";
 export * from "./schema/tax.ts";
 export * from "./schema/payment.ts";
+export * from "./schema/campaign.ts";
