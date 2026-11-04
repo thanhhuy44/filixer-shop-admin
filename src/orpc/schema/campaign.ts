@@ -71,7 +71,14 @@ export const ListCampaignsInputSchema = z.object({
     .enum(["all", "draft", "scheduled", "active", "ended"])
     .default("all"),
   sortBy: z
-    .enum(["created_at", "starts_at", "title", "budget"])
+    .enum([
+      "created_at",
+      "starts_at",
+      "title",
+      "budget",
+      "attributed_orders",
+      "revenue_generated",
+    ])
     .default("created_at"),
   sortOrder: z.enum(["asc", "desc"]).default("desc"),
 });
@@ -159,7 +166,7 @@ export type CampaignMutationOutput = z.infer<
 >;
 
 export const ListBannersInputSchema = z.object({
-  campaignId: z.string().uuid().optional(),
+  campaignId: z.string().uuid().optional().nullable(),
   placement: BannerPlacementSchema.optional(),
   isActive: z.boolean().optional(),
 });
