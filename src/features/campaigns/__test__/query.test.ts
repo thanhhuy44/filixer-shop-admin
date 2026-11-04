@@ -1,4 +1,5 @@
-import { describe, expect, it } from "vitest";
+import { QueryClient } from "@tanstack/react-query";
+import { describe, expect, it, vi } from "vitest";
 
 import { orpc } from "@/orpc/client";
 import { ListCampaignsInputSchema } from "@/orpc/schema/campaign";
@@ -7,6 +8,11 @@ import {
   campaignBannersQueryOptions,
   CAMPAIGNS_PAGE_SIZE,
   campaignsListQueryOptions,
+  deleteBannerMutationOptions,
+  deleteCampaignMutationOptions,
+  invalidateBanners,
+  invalidateCampaigns,
+  reorderBannersMutationOptions,
 } from "../query";
 import { CAMPAIGN_SEARCH_DEFAULTS } from "../schema";
 import type { CampaignSearch } from "../schema";
@@ -134,5 +140,48 @@ describe("campaigns query factories", () => {
     expect(
       campaignBannersQueryOptions(search({ tab: "banners" })).enabled,
     ).toBe(true);
+  });
+
+  it("invalidates the campaigns prefix, which covers filtered and default entries", () => {
+    const queryClient = new QueryClient();
+    const spy = vi.spyOn(queryClient, "invalidateQueries");
+
+    invalidateCampaigns(queryClient);
+
+    expect(spy).toHaveBeenCalledWith({
+      queryKey: orpc.campaigns.list.key(),
+    });
+  });
+
+  it("invalidates the banner prefix on its own", () => {
+    const queryClient = new QueryClient();
+    const spy = vi.spyOn(queryClient, "invalidateQueries");
+
+    invalidateBanners(queryClient);
+
+    expect(spy).toHaveBeenCalledWith({
+      queryKey: orpc.campaigns.listBanners.key(),
+    });
+  });
+
+  it("wires the delete factories to the two lists each one changes", () => {
+    // A campaign delete changes the banners too (campaign_id becomes null), so
+    // refreshing only the campaigns table would leave orphans missing.
+    const queryClient = new QueryClient();
+    const spy = vi.spyOn(queryClient, "invalidateQueries");
+
+    deleteCampaignMutationOptions(queryClient).onSuccess();
+    expect(spy.mock.calls.map(([arg]) => arg?.queryKey)).toEqual([
+      orpc.campaigns.list.key(),
+      orpc.campaigns.listBanners.key(),
+    ]);
+
+    spy.mockClear();
+    deleteBannerMutationOptions(queryClient).onSuccess();
+    reorderBannersMutationOptions(queryClient).onSuccess();
+    expect(spy.mock.calls.map(([arg]) => arg?.queryKey)).toEqual([
+      orpc.campaigns.listBanners.key(),
+      orpc.campaigns.listBanners.key(),
+    ]);
   });
 });

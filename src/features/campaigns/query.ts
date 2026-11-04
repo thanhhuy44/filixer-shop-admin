@@ -1,3 +1,5 @@
+import type { QueryClient } from "@tanstack/react-query";
+
 import { orpc } from "@/orpc/client";
 
 import type { CampaignSearch } from "./schema";
@@ -57,4 +59,41 @@ export const campaignBannersQueryOptions = (search: CampaignSearch) => ({
   ...orpc.campaigns.listBanners.queryOptions({ input: {} }),
   retry: false,
   enabled: search.tab === "banners",
+});
+
+/**
+ * Cache invalidation lives here too, for the same reason the inputs do: a route
+ * that invalidates by hand is one renamed key away from leaving stale rows on
+ * screen, and the next mutation would copy the pattern.
+ */
+export const invalidateCampaigns = (queryClient: QueryClient): void => {
+  void queryClient.invalidateQueries({ queryKey: orpc.campaigns.list.key() });
+};
+
+/**
+ * Deleting a campaign also changes the banner list: `campaign_banners.campaign_id`
+ * is `on delete set null`, so that campaign's banners reappear as orphans.
+ */
+export const invalidateBanners = (queryClient: QueryClient): void => {
+  void queryClient.invalidateQueries({
+    queryKey: orpc.campaigns.listBanners.key(),
+  });
+};
+
+export const deleteCampaignMutationOptions = (queryClient: QueryClient) => ({
+  ...orpc.campaigns.delete.mutationOptions(),
+  onSuccess: () => {
+    invalidateCampaigns(queryClient);
+    invalidateBanners(queryClient);
+  },
+});
+
+export const deleteBannerMutationOptions = (queryClient: QueryClient) => ({
+  ...orpc.campaigns.deleteBanner.mutationOptions(),
+  onSuccess: () => invalidateBanners(queryClient),
+});
+
+export const reorderBannersMutationOptions = (queryClient: QueryClient) => ({
+  ...orpc.campaigns.reorderBanners.mutationOptions(),
+  onSuccess: () => invalidateBanners(queryClient),
 });

@@ -28,9 +28,13 @@ export const CAMPAIGN_STATUS_FILTERS = [
 export type CampaignStatusFilter = (typeof CAMPAIGN_STATUS_FILTERS)[number];
 
 /**
- * `attributed_orders` and `revenue_generated` are the two numbers the marketing
- * team actually sorts by ("which campaign brought the money in"), so they are
- * first-class sort keys rather than a UI-side re-sort of one page.
+ * The five sort keys §4.7 asks for. `attributed_orders` and `revenue_generated`
+ * are first-class rather than a UI-side re-sort of one page: they are the two
+ * numbers the marketing team actually sorts by.
+ *
+ * The contract also accepts `title`; it is not offered here on purpose (the spec
+ * lists these five, and a directory searched by title rarely needs sorting by
+ * it). Adding it is one entry in this array plus one i18n key.
  */
 export const CAMPAIGN_SORTS = [
   "created_at",

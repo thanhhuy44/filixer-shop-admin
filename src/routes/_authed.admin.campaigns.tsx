@@ -11,6 +11,9 @@ import { CampaignsPage } from "@/features/campaigns";
 import {
   campaignBannersQueryOptions,
   campaignsListQueryOptions,
+  deleteBannerMutationOptions,
+  deleteCampaignMutationOptions,
+  reorderBannersMutationOptions,
 } from "@/features/campaigns/query";
 import {
   CAMPAIGN_SEARCH_DEFAULTS,
@@ -18,7 +21,6 @@ import {
 } from "@/features/campaigns/schema";
 import type { CampaignSearch } from "@/features/campaigns/schema";
 import { useLocale } from "@/i18n/context";
-import { orpc } from "@/orpc/client";
 
 /**
  * `/admin/campaigns` — Screen 7. Thin on purpose: the URL contract lives in
@@ -26,9 +28,10 @@ import { orpc } from "@/orpc/client";
  * `enabled` flag that keeps the Banners tab from loading until it is opened),
  * and filters are written back to the URL so a filtered view stays shareable.
  *
- * Deleting a campaign also changes the banner list: `campaign_banners.campaign_id`
- * is `on delete set null`, so a deleted campaign's banners reappear in the orphan
- * group. Both lists are invalidated for that reason, not just the campaigns one.
+ * Mutations and the cache work they trigger come from `query.ts` as well, so this
+ * file stays routing + assembly and there is one place to look for "what gets
+ * invalidated". Deleting a campaign refreshes both lists there, because
+ * `campaign_banners.campaign_id` is `on delete set null`.
  */
 const Page = (): ReactNode => {
   const search = Route.useSearch();
@@ -40,31 +43,11 @@ const Page = (): ReactNode => {
   const list = useQuery(campaignsListQueryOptions(search));
   const banners = useQuery(campaignBannersQueryOptions(search));
 
-  const invalidateBanners = (): void => {
-    void queryClient.invalidateQueries({
-      queryKey: orpc.campaigns.listBanners.key(),
-    });
-  };
-
-  const removeCampaign = useMutation({
-    ...orpc.campaigns.delete.mutationOptions(),
-    onSuccess: () => {
-      void queryClient.invalidateQueries({
-        queryKey: orpc.campaigns.list.key(),
-      });
-      invalidateBanners();
-    },
-  });
-
-  const removeBanner = useMutation({
-    ...orpc.campaigns.deleteBanner.mutationOptions(),
-    onSuccess: invalidateBanners,
-  });
-
-  const reorder = useMutation({
-    ...orpc.campaigns.reorderBanners.mutationOptions(),
-    onSuccess: invalidateBanners,
-  });
+  const removeCampaign = useMutation(
+    deleteCampaignMutationOptions(queryClient),
+  );
+  const removeBanner = useMutation(deleteBannerMutationOptions(queryClient));
+  const reorder = useMutation(reorderBannersMutationOptions(queryClient));
 
   const setSearch = (patch: Partial<CampaignSearch>): void => {
     void navigate({

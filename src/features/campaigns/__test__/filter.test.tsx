@@ -59,6 +59,36 @@ describe("CampaignFilterBar", () => {
     expect(onSearchChange).toHaveBeenCalledWith("flash");
   });
 
+  it("keeps the timer running when a parent re-render hands in a new callback", () => {
+    vi.useFakeTimers();
+    const first = vi.fn();
+    const second = vi.fn();
+
+    const view = renderBar({}, { onSearchChange: first });
+
+    fireEvent.change(screen.getByLabelText("campaigns.search_label"), {
+      target: { value: "abc" },
+    });
+    vi.advanceTimersByTime(100);
+
+    // A query settling mid-typing re-renders the route, which builds a new
+    // closure. The pending keystroke must not lose its remaining 100ms.
+    view.rerender(
+      <CampaignFilterBar
+        search={search()}
+        t={t}
+        onSearchChange={second}
+        onStatusChange={() => {}}
+        onSortChange={() => {}}
+      />,
+    );
+
+    vi.advanceTimersByTime(100);
+
+    expect(first).not.toHaveBeenCalled();
+    expect(second).toHaveBeenCalledWith("abc");
+  });
+
   it("does not push a value the URL already carries", () => {
     vi.useFakeTimers();
     const onSearchChange = vi.fn();

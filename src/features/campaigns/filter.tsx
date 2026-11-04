@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { ReactNode } from "react";
 
 import { SearchIcon } from "lucide-react";
@@ -51,13 +51,22 @@ export const CampaignFilterBar = ({
 }: CampaignFilterBarProps): ReactNode => {
   const [draft, setDraft] = useState(search.q);
 
+  // The route hands a fresh closure on every render, and a re-render (a query
+  // settling, a tab switch) must not restart the 200ms timer and delay a
+  // keystroke that was already waiting. The ref keeps the latest callback out of
+  // the effect's dependency list.
+  const latestOnSearchChange = useRef(onSearchChange);
+  useEffect(() => {
+    latestOnSearchChange.current = onSearchChange;
+  });
+
   useEffect(() => {
     const timer = setTimeout(() => {
-      if (draft !== search.q) onSearchChange(draft);
+      if (draft !== search.q) latestOnSearchChange.current(draft);
     }, SEARCH_DEBOUNCE_MS);
 
     return () => clearTimeout(timer);
-  }, [draft, search.q, onSearchChange]);
+  }, [draft, search.q]);
 
   return (
     <div
