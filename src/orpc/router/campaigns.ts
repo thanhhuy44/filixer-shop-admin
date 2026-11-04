@@ -1,5 +1,16 @@
 import { ORPCError, os } from "@orpc/server";
-import { and, asc, count, desc, eq, ilike, isNull, or, sql } from "drizzle-orm";
+import {
+  and,
+  asc,
+  count,
+  desc,
+  eq,
+  getTableColumns,
+  ilike,
+  isNull,
+  or,
+  sql,
+} from "drizzle-orm";
 
 import { db } from "@/db/index.ts";
 import { campaignBanners, campaigns, orders } from "@/db/schema.ts";
@@ -252,6 +263,7 @@ export const getCampaign = campaignProcedure
       banners: banners.map((b) => ({
         id: b.id,
         campaignId: b.campaignId,
+        campaignUtm: campaign.utmCampaign ?? null,
         title: b.title,
         desktopImageUrl: b.desktopImageUrl,
         mobileImageUrl: b.mobileImageUrl,
@@ -454,8 +466,12 @@ export const listBanners = campaignProcedure
     const whereClause = conditions.length > 0 ? and(...conditions) : undefined;
 
     const rows = await db
-      .select()
+      .select({
+        ...getTableColumns(campaignBanners),
+        campaignUtm: campaigns.utmCampaign,
+      })
       .from(campaignBanners)
+      .leftJoin(campaigns, eq(campaignBanners.campaignId, campaigns.id))
       .where(whereClause)
       .orderBy(asc(campaignBanners.position), asc(campaignBanners.createdAt));
 
@@ -463,6 +479,7 @@ export const listBanners = campaignProcedure
       items: rows.map((b) => ({
         id: b.id,
         campaignId: b.campaignId,
+        campaignUtm: b.campaignUtm ?? null,
         title: b.title,
         desktopImageUrl: b.desktopImageUrl,
         mobileImageUrl: b.mobileImageUrl,
