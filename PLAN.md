@@ -284,6 +284,7 @@ The Shop Admin application empowers store operators, inventory clerks, fulfillme
 ### Phase 9: Marketing Campaigns & Promotional Banners
 
 - **Objective**: Marketing campaign management, promotional banner placement scheduler (homepage hero, category top, cart drawer) with automated UTM tracking, and campaign performance attribution.
+- **Status**: **IN PROGRESS (3/6 tasks completed)**. Schema & migration 0013 delivered via PR #134 @ `f0b803c`. Orders attribution schema & migration 0014 delivered via PR #137 @ `8c72b38`. Campaigns & banners oRPC router with SQL attribution delivered via PR #138 @ `4c97943`. Query layer & UI wiring delivered via PR #139 @ `8b3a77b`.
 - **Prerequisites**: Phase 3 (Collections), Phase 6 (Discounts), PR #129 hotfix (Product Variant Reconcile), and TASK-2.6 (Product Creation Initial Stock) completed on `dev`.
 - **Deliverables**:
   - Drizzle tables & Enums: `campaigns`, `campaign_banners` with migration `drizzle/0013_milky_living_tribunal.sql` (single-store merchant invariant, zero `store_id` references, `campaign_banners.campaign_id` with `on delete set null`). Invariants: non-negative budget (`budget >= 0`), valid date windows (`ends_at >= starts_at`), placement enum (`home_hero`, `category_top`, `cart_drawer`), status enum (`draft`, `scheduled`, `active`, `ended` with default `'draft'`).
