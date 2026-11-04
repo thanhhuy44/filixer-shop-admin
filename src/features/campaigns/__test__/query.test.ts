@@ -19,12 +19,18 @@ import {
  */
 describe("campaigns query factories", () => {
   it("builds the list input in one place and the key follows it", () => {
+    // The page size is pinned once, on its own line, so changing it on purpose
+    // is a deliberate one-line decision — while the key below is compared
+    // through the constant, so a renamed or dropped filter still breaks here.
     expect(CAMPAIGNS_PAGE_SIZE).toBe(20);
 
     const options = campaignsListQueryOptions();
 
     expect(options.queryKey).toEqual(
-      orpc.campaigns.list.key({ type: "query", input: { page: 1, limit: 20 } }),
+      orpc.campaigns.list.key({
+        type: "query",
+        input: { page: 1, limit: CAMPAIGNS_PAGE_SIZE },
+      }),
     );
   });
 
