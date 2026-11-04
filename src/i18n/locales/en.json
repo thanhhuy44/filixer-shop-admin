@@ -886,6 +886,24 @@
     "open_ended": "open-ended",
     "empty_title": "No campaigns yet",
     "empty_body": "Campaigns you create will appear here with their attributed orders and revenue.",
+    "search_label": "Search campaigns",
+    "search_placeholder": "Title or UTM campaign",
+    "status_filter_label": "Filter by status",
+    "status_filter": {
+      "all": "All statuses",
+      "draft": "Draft",
+      "scheduled": "Scheduled",
+      "active": "Active",
+      "ended": "Ended"
+    },
+    "sort_label": "Sort by",
+    "sort": {
+      "created_at": "Newest first",
+      "starts_at": "Start date",
+      "budget": "Largest budget",
+      "attributed_orders": "Most attributed orders",
+      "revenue_generated": "Highest revenue"
+    },
     "no_results_title": "No matching campaigns",
     "no_results_body": "Try another search or clear the filters."
   }

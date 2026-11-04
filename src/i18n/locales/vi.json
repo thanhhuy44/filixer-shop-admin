@@ -886,6 +886,24 @@
     "open_ended": "không thời hạn",
     "empty_title": "Chưa có chiến dịch nào",
     "empty_body": "Chiến dịch bạn tạo sẽ hiện ở đây kèm số đơn quy về và doanh thu.",
+    "search_label": "Tìm chiến dịch",
+    "search_placeholder": "Tên hoặc mã UTM",
+    "status_filter_label": "Lọc theo trạng thái",
+    "status_filter": {
+      "all": "Tất cả trạng thái",
+      "draft": "Nháp",
+      "scheduled": "Đã lên lịch",
+      "active": "Đang chạy",
+      "ended": "Đã kết thúc"
+    },
+    "sort_label": "Sắp xếp theo",
+    "sort": {
+      "created_at": "Mới nhất",
+      "starts_at": "Ngày bắt đầu",
+      "budget": "Ngân sách lớn nhất",
+      "attributed_orders": "Nhiều đơn quy về nhất",
+      "revenue_generated": "Doanh thu cao nhất"
+    },
     "no_results_title": "Không có chiến dịch khớp",
     "no_results_body": "Thử từ khoá khác hoặc xoá bộ lọc."
   }

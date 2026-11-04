@@ -16,24 +16,33 @@ import {
   CAMPAIGN_SEARCH_DEFAULTS,
   campaignSearchFrom,
 } from "@/features/campaigns/schema";
+import type { CampaignSearch } from "@/features/campaigns/schema";
 import { useLocale } from "@/i18n/context";
 
 /**
  * `/admin/campaigns` — Screen 7. Thin on purpose: the URL contract lives in
- * `schema.ts` and every procedure input is built in `query.ts`, so `useQuery`
- * here receives a factory result and never sees `orpc.campaigns.*`.
+ * `schema.ts`, every procedure input is built in `query.ts` (including the
+ * `enabled` flag that keeps the Banners tab from loading until it is opened),
+ * and filters are written back to the URL so a filtered view stays shareable.
  *
- * Both tabs query on mount rather than behind a `tab === …` condition: the
- * Banners tab is a sibling of a table with its own pagination, and switching
- * tabs should not blank out and refetch what was already loaded.
+ * Filter changes use `replace`, so typing in the search box does not stack a
+ * history entry per debounce tick; the tab switch keeps `push` semantics.
  */
 const Page = (): ReactNode => {
   const search = Route.useSearch();
   const navigate = useNavigate();
   const { t, locale } = useLocale();
 
-  const list = useQuery(campaignsListQueryOptions());
-  const banners = useQuery(campaignBannersQueryOptions());
+  const list = useQuery(campaignsListQueryOptions(search));
+  const banners = useQuery(campaignBannersQueryOptions(search));
+
+  const setSearch = (patch: Partial<CampaignSearch>): void => {
+    void navigate({
+      to: "/admin/campaigns",
+      search: { ...search, ...patch },
+      replace: true,
+    });
+  };
 
   return (
     <CampaignsPage
@@ -47,10 +56,13 @@ const Page = (): ReactNode => {
       onTabChange={(tab) => {
         void navigate({
           to: "/admin/campaigns",
-          search: { tab },
+          search: { ...search, tab },
           replace: true,
         });
       }}
+      onSearchChange={(q) => setSearch({ q })}
+      onStatusChange={(status) => setSearch({ status })}
+      onSortChange={(sortBy) => setSearch({ sortBy })}
     />
   );
 };
