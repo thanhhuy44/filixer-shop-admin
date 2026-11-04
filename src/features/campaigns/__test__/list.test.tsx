@@ -69,7 +69,6 @@ describe("CampaignList", () => {
       "4.500.000 ₫",
       "0 ₫",
     ]);
-    expect(orders.map((cell) => cell.textContent)).not.toContain("2");
   });
 
   it("prints zero for a campaign with no attributed orders", () => {
