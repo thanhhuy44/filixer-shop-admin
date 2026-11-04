@@ -1258,7 +1258,7 @@
 - **Dependencies**: PR #129 hotfix and TASK-2.6 merged into `dev`
 - **Files**:
   - Modify: `src/db/schema.ts`, `src/orpc/schema/campaign.ts`, `src/orpc/schema.ts`
-  - Create: `drizzle/0013_wet_garia.sql`, `src/test/campaign-schema.test.ts`
+  - Create: `drizzle/0013_milky_living_tribunal.sql`, `src/test/campaign-schema.test.ts`
 - **Description**: Define database schema and generate migration for campaigns and promotional banners:
   - Table `campaigns` (11 columns, single-store merchant invariant, zero `store_id` references):
     - `id`: uuid primaryKey defaultRandom
@@ -1291,7 +1291,7 @@
     - Output date fields standardized to `z.string()` matching catalog/collection schemas; input dates use `z.coerce.date()`.
   - Relations & indexes: indexes on `campaign_banners.campaign_id`, `campaign_banners.placement`, `campaigns.status`, `campaigns.starts_at`.
 - **Acceptance Criteria**:
-  - `bun run db:generate` produces clean migration `drizzle/0013_wet_garia.sql` with zero drift.
+  - `bun run db:generate` produces clean migration `drizzle/0013_milky_living_tribunal.sql` with zero drift.
   - Schema check constraints enforce positive budget, non-negative position, and valid start/end bounds.
   - Foreign key constraint `campaign_banners.campaign_id` enforces `confdeltype = 'n'` (`SET NULL`).
 - **Gate**: `bun run test src/test/campaign-schema.test.ts && bun run verify` (Exit code: 0).
@@ -1368,16 +1368,18 @@
   - URL-driven navigation via search param: `?tab=campaigns|banners`.
   - Campaigns View:
     - 40px standard table rows (`h-10 py-0`).
-    - Columns: Title & UTM (`utm_campaign`), Status badge (`Scheduled`: amber, `Active`: emerald, `Ended`: muted), Date Window (`starts_at` - `ends_at`), Budget formatted VND, Attributed Orders, Revenue Generated.
+    - Columns: Title & UTM (`utm_campaign`), Status badge (`Draft`: muted, `Scheduled`: amber, `Active`: emerald, `Ended`: neutral raised), Date Window (`starts_at` - `ends_at`), Budget formatted VND, Attributed Orders, Revenue Generated.
     - Row actions dropdown `...`: Edit, Delete (with 2-step confirmation).
   - Banners View:
     - Placement selector tabs: `Homepage Hero Carousel` (`home_hero`), `Category Top Banner` (`category_top`), `Cart Drawer Announcement` (`cart_drawer`).
     - Banner card list displaying desktop + mobile thumbnails, title, link URL with UTM preview, active switch toggle, and position reorder controls (move up / down).
+    - Hiển thị nhóm/bộ lọc banner mồ côi "Chưa gắn campaign" (`campaign_id is null`), bảo đảm các banner này vẫn hiển thị, chỉnh sửa, xoá và sắp xếp thứ tự bình thường.
   - RBAC: Accessible to `owner`, `manager`, `marketing`. Hidden / 403 card for `fulfillment`.
 - **Acceptance Criteria**:
   - Tab state preserved in URL search params.
   - Table rows strictly adhere to 40px height and semantic design tokens.
   - Active toggle updates banner state optimistically with toast feedback.
+  - Banners mồ côi (`campaign_id is null`) hiển thị đầy đủ trong nhóm "Chưa gắn campaign" trên tab Banners và hỗ trợ đầy đủ thao tác sửa/xoá/reorder.
 - **Gate**: `bun run ui:gate && bun run verify` (Exit code: 0).
 
 ### [ ] TASK-9.4: Campaign & Banner Editor Dialogs with Live Preview & UTM Builder (formerly TASK-9.5 in PR #130)
