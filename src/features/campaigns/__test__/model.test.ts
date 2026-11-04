@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import {
+  buildUtmUrl,
   formatBudget,
   formatDateRange,
   formatOrders,
@@ -8,6 +9,7 @@ import {
   PLACEMENT_ORDER,
   STATUS_TONE,
   statusLabelKey,
+  utmLocked,
 } from "../model";
 
 const t = (key: string): string => key;
@@ -92,5 +94,61 @@ describe("campaign model", () => {
   it("formats the attributed order count it is given", () => {
     expect(formatOrders(0, "vi")).toBe("0");
     expect(formatOrders(1250, "vi")).toBe("1.250");
+  });
+
+  describe("buildUtmUrl", () => {
+    it("adds a query string when the target has none", () => {
+      expect(buildUtmUrl("/collections/summer", "summer_flash_sale")).toBe(
+        "/collections/summer?utm_source=shop_admin&utm_campaign=summer_flash_sale",
+      );
+    });
+
+    it("appends with & when the target already has a query", () => {
+      expect(buildUtmUrl("/collections/summer?ref=fb", "x")).toBe(
+        "/collections/summer?ref=fb&utm_source=shop_admin&utm_campaign=x",
+      );
+    });
+
+    it("keeps the fragment last instead of tagging inside it", () => {
+      // The case Chief specified: a tag after `#` would be part of the fragment
+      // and never reach the server.
+      expect(buildUtmUrl("/collections/summer?ref=fb#top", "x")).toBe(
+        "/collections/summer?ref=fb&utm_source=shop_admin&utm_campaign=x#top",
+      );
+      expect(buildUtmUrl("/collections/summer#top", "x")).toBe(
+        "/collections/summer?utm_source=shop_admin&utm_campaign=x#top",
+      );
+    });
+
+    it("does not double the separator on a dangling ? or &", () => {
+      expect(buildUtmUrl("/x?", "c")).toBe(
+        "/x?utm_source=shop_admin&utm_campaign=c",
+      );
+      expect(buildUtmUrl("/x?a=b&", "c")).toBe(
+        "/x?a=b&utm_source=shop_admin&utm_campaign=c",
+      );
+    });
+
+    it("returns the target untouched when the campaign has no tag", () => {
+      expect(buildUtmUrl("/x?ref=fb", null)).toBe("/x?ref=fb");
+      expect(buildUtmUrl("/x", "")).toBe("/x");
+      expect(buildUtmUrl("/x", "   ")).toBe("/x");
+    });
+
+    it("encodes a tag that is not URL-safe", () => {
+      expect(buildUtmUrl("/x", "summer sale")).toBe(
+        "/x?utm_source=shop_admin&utm_campaign=summer%20sale",
+      );
+    });
+  });
+
+  describe("utmLocked", () => {
+    it("locks only once the server has counted an attributed order", () => {
+      // The server counts orders with status <> 'cancelled'; a campaign with
+      // zero of them can still have its tag corrected.
+      expect(utmLocked({ attributedOrders: 0 })).toBe(false);
+      expect(utmLocked({ attributedOrders: 1 })).toBe(true);
+      expect(utmLocked({ attributedOrders: 42 })).toBe(true);
+    });
   });
 });

@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 
-import { Trash2Icon } from "lucide-react";
+import { PencilIcon, Trash2Icon } from "lucide-react";
 
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -47,6 +47,7 @@ export interface CampaignListProps {
    * passed, so no screen shows a button that cannot do anything.
    */
   readonly onDelete?: (campaign: CampaignListItem) => void;
+  readonly onEdit?: (campaign: CampaignListItem) => void;
 }
 
 export const CampaignList = ({
@@ -56,6 +57,7 @@ export const CampaignList = ({
   loading = false,
   hasFilters = false,
   onDelete,
+  onEdit,
 }: CampaignListProps): ReactNode => {
   if (items.length === 0) {
     return (
@@ -93,8 +95,8 @@ export const CampaignList = ({
           <TableHead className="py-0 pr-4 text-right">
             {t("campaigns.col_revenue")}
           </TableHead>
-          {onDelete ? (
-            <TableHead className="w-12 py-0">
+          {onDelete || onEdit ? (
+            <TableHead className="w-20 py-0">
               <span className="sr-only">{t("campaigns.action_delete")}</span>
             </TableHead>
           ) : null}
@@ -151,17 +153,30 @@ export const CampaignList = ({
             >
               {formatRevenue(campaign.revenueGenerated, locale)}
             </TableCell>
-            {onDelete ? (
+            {onDelete || onEdit ? (
               <TableCell className="py-0 text-right">
-                <Button
-                  variant="ghost"
-                  size="icon-sm"
-                  aria-label={`${t("campaigns.action_delete")} — ${campaign.title}`}
-                  data-testid="campaign-delete"
-                  onClick={() => onDelete(campaign)}
-                >
-                  <Trash2Icon aria-hidden="true" />
-                </Button>
+                {onEdit ? (
+                  <Button
+                    variant="ghost"
+                    size="icon-sm"
+                    aria-label={`${t("campaigns.banner.edit")} — ${campaign.title}`}
+                    data-testid="campaign-edit"
+                    onClick={() => onEdit(campaign)}
+                  >
+                    <PencilIcon aria-hidden="true" />
+                  </Button>
+                ) : null}
+                {onDelete ? (
+                  <Button
+                    variant="ghost"
+                    size="icon-sm"
+                    aria-label={`${t("campaigns.action_delete")} — ${campaign.title}`}
+                    data-testid="campaign-delete"
+                    onClick={() => onDelete(campaign)}
+                  >
+                    <Trash2Icon aria-hidden="true" />
+                  </Button>
+                ) : null}
               </TableCell>
             ) : null}
           </TableRow>

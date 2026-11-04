@@ -1,3 +1,4 @@
+import { useState } from "react";
 import type { ReactNode } from "react";
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -9,30 +10,56 @@ import {
 
 import { CampaignsPage } from "@/features/campaigns";
 import {
+  bannerFormToInput,
+  bannerToFormValues,
+  campaignFormToInput,
+  campaignToFormValues,
+} from "@/features/campaigns/model";
+import {
   campaignBannersQueryOptions,
+  campaignGetQueryOptions,
   campaignsListQueryOptions,
+  createBannerMutationOptions,
+  createCampaignMutationOptions,
   deleteBannerMutationOptions,
   deleteCampaignMutationOptions,
   reorderBannersMutationOptions,
+  updateBannerMutationOptions,
+  updateCampaignMutationOptions,
 } from "@/features/campaigns/query";
 import {
   CAMPAIGN_SEARCH_DEFAULTS,
   campaignSearchFrom,
 } from "@/features/campaigns/schema";
-import type { CampaignSearch } from "@/features/campaigns/schema";
+import type {
+  BannerFormValues,
+  CampaignFormValues,
+  CampaignSearch,
+} from "@/features/campaigns/schema";
 import { useLocale } from "@/i18n/context";
+import type { CampaignBanner, CampaignListItem } from "@/orpc/schema/campaign";
 
 /**
- * `/admin/campaigns` — Screen 7. Thin on purpose: the URL contract lives in
- * `schema.ts`, every procedure input is built in `query.ts` (including the
- * `enabled` flag that keeps the Banners tab from loading until it is opened),
- * and filters are written back to the URL so a filtered view stays shareable.
+ * `/admin/campaigns` — Screen 7. Routing, dialog targets and mutations only:
+ * every procedure input, key and invalidation lives in `query.ts`.
  *
- * Mutations and the cache work they trigger come from `query.ts` as well, so this
- * file stays routing + assembly and there is one place to look for "what gets
- * invalidated". Deleting a campaign refreshes both lists there, because
- * `campaign_banners.campaign_id` is `on delete set null`.
+ * The edit target is kept here, not inside the page, because the dialog reads
+ * `campaigns.get` for that id. The query is `enabled` on a real id, so nothing
+ * is fetched until a dialog actually opens.
  */
+
+const EMPTY_BANNER: BannerFormValues = {
+  title: "",
+  placement: "home_hero",
+  campaignId: "",
+  targetUrl: "",
+  desktopImageUrl: "",
+  mobileImageUrl: "",
+  isActive: true,
+  startsAt: "",
+  endsAt: "",
+};
+
 const Page = (): ReactNode => {
   const search = Route.useSearch();
   const navigate = useNavigate();
@@ -40,14 +67,38 @@ const Page = (): ReactNode => {
 
   const queryClient = useQueryClient();
 
+  const [campaignTarget, setCampaignTarget] = useState<
+    CampaignListItem | "new" | null
+  >(null);
+  const [bannerTarget, setBannerTarget] = useState<
+    CampaignBanner | "new" | null
+  >(null);
+
   const list = useQuery(campaignsListQueryOptions(search));
   const banners = useQuery(campaignBannersQueryOptions(search));
+
+  const detailId =
+    campaignTarget !== null && campaignTarget !== "new"
+      ? campaignTarget.id
+      : null;
+  const detail = useQuery(campaignGetQueryOptions(detailId));
 
   const removeCampaign = useMutation(
     deleteCampaignMutationOptions(queryClient),
   );
   const removeBanner = useMutation(deleteBannerMutationOptions(queryClient));
   const reorder = useMutation(reorderBannersMutationOptions(queryClient));
+  const createCampaign = useMutation(
+    createCampaignMutationOptions(queryClient),
+  );
+  const updateCampaign = useMutation(
+    updateCampaignMutationOptions(queryClient),
+  );
+  const createBanner = useMutation(createBannerMutationOptions(queryClient));
+  const updateBanner = useMutation(updateBannerMutationOptions(queryClient));
+
+  const items = list.data?.items ?? [];
+  const bannerItems = banners.data?.items ?? [];
 
   const setSearch = (patch: Partial<CampaignSearch>): void => {
     void navigate({
@@ -57,15 +108,97 @@ const Page = (): ReactNode => {
     });
   };
 
+  const campaignIsNew = campaignTarget === "new";
+  const campaignRow =
+    campaignTarget !== null && campaignTarget !== "new" ? campaignTarget : null;
+
+  const detailState: "loading" | "error" | "ready" = campaignIsNew
+    ? "ready"
+    : detailId === null
+      ? "ready"
+      : detail.isPending
+        ? "loading"
+        : detail.isError
+          ? "error"
+          : "ready";
+
+  const submitCampaign = (values: CampaignFormValues): void => {
+    const input = campaignFormToInput(values);
+
+    if (campaignIsNew) {
+      createCampaign.mutate(input, {
+        onSuccess: () => setCampaignTarget(null),
+      });
+      return;
+    }
+
+    if (campaignRow) {
+      updateCampaign.mutate(
+        { ...input, id: campaignRow.id },
+        { onSuccess: () => setCampaignTarget(null) },
+      );
+    }
+  };
+
+  const submitBanner = (values: BannerFormValues): void => {
+    if (bannerTarget !== "new" && bannerTarget !== null) {
+      updateBanner.mutate(
+        {
+          ...bannerFormToInput(values, bannerTarget.position),
+          id: bannerTarget.id,
+        },
+        { onSuccess: () => setBannerTarget(null) },
+      );
+      return;
+    }
+
+    const groupSize = bannerItems.filter(
+      (banner) => banner.placement === values.placement,
+    ).length;
+
+    createBanner.mutate(bannerFormToInput(values, groupSize), {
+      onSuccess: () => setBannerTarget(null),
+    });
+  };
+
   return (
     <CampaignsPage
       search={search}
-      items={list.data?.items ?? []}
-      banners={banners.data?.items ?? []}
+      items={items}
+      banners={bannerItems}
       locale={locale}
       t={t}
       loading={list.isPending}
       bannersLoading={banners.isPending}
+      campaignDialog={{
+        open: campaignTarget !== null,
+        mode: campaignIsNew ? "create" : "edit",
+        initial: campaignIsNew
+          ? null
+          : detail.data
+            ? campaignToFormValues(detail.data)
+            : campaignRow
+              ? campaignToFormValues(campaignRow)
+              : null,
+        formKey: campaignIsNew ? "new" : (campaignRow?.id ?? "edit"),
+        detailState,
+        detailError: detail.isError ? detail.error.message : null,
+        utmLocked: (campaignRow?.attributedOrders ?? 0) > 0,
+        saving: createCampaign.isPending || updateCampaign.isPending,
+      }}
+      bannerDialog={{
+        open: bannerTarget !== null,
+        mode: bannerTarget === "new" ? "create" : "edit",
+        initial:
+          bannerTarget !== null && bannerTarget !== "new"
+            ? bannerToFormValues(bannerTarget)
+            : EMPTY_BANNER,
+        formKey:
+          bannerTarget !== null && bannerTarget !== "new"
+            ? bannerTarget.id
+            : "new-banner",
+        saving: createBanner.isPending || updateBanner.isPending,
+      }}
       onTabChange={(tab) => {
         void navigate({
           to: "/admin/campaigns",
@@ -78,7 +211,24 @@ const Page = (): ReactNode => {
       onSortChange={(sortBy) => setSearch({ sortBy })}
       onDeleteCampaign={(id) => removeCampaign.mutate({ id })}
       onDeleteBanner={(id) => removeBanner.mutate({ id })}
-      onReorderBanners={(items) => reorder.mutate({ items: [...items] })}
+      onReorderBanners={(positioned) =>
+        reorder.mutate({ items: [...positioned] })
+      }
+      onRetryCampaignDetail={() => {
+        void detail.refetch();
+      }}
+      onOpenCreateCampaign={() => setCampaignTarget("new")}
+      onOpenEditCampaign={(campaign) => setCampaignTarget(campaign)}
+      onCampaignDialogChange={(open) => {
+        if (!open) setCampaignTarget(null);
+      }}
+      onSubmitCampaign={submitCampaign}
+      onOpenCreateBanner={() => setBannerTarget("new")}
+      onOpenEditBanner={(banner) => setBannerTarget(banner)}
+      onBannerDialogChange={(open) => {
+        if (!open) setBannerTarget(null);
+      }}
+      onSubmitBanner={submitBanner}
     />
   );
 };
