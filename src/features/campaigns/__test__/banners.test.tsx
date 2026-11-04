@@ -418,6 +418,29 @@ describe("BannerPlacements — orphan actions", () => {
     expect(onToggleActive).toHaveBeenCalledWith(row, false);
   });
 
+  it("locks only the switch whose request is in flight", () => {
+    const first = banner({ id: "b1000000-0000-4000-8000-000000000051" });
+    const second = banner({
+      id: "b1000000-0000-4000-8000-000000000052",
+      position: 1,
+    });
+
+    render(
+      <BannerPlacements
+        banners={[first, second]}
+        t={t}
+        onToggleActive={() => {}}
+        pendingToggleId={first.id}
+      />,
+    );
+
+    const switches = screen.getAllByTestId("banner-toggle");
+
+    // Base UI's switch is a span with aria-disabled, not a native <button disabled>.
+    expect(switches[0]?.getAttribute("aria-disabled")).toBe("true");
+    expect(switches[1]?.getAttribute("aria-disabled")).toBeNull();
+  });
+
   it("renders no switch when the screen cannot write", () => {
     renderTab([banner()]);
 

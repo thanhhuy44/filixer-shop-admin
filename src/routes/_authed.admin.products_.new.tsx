@@ -9,7 +9,7 @@ import type {
   EditorDraft,
   StockLocationOption,
 } from "@/features/products/editor";
-import { uploadProductMedia } from "@/features/products/upload";
+import { uploadMedia } from "@/lib/media-upload";
 import { client, orpc } from "@/orpc/client";
 
 /**
@@ -45,7 +45,7 @@ const Page = (): ReactNode => {
   );
 
   const upload = (file: File): Promise<string> =>
-    uploadProductMedia({
+    uploadMedia({
       file,
       presign: async (input) =>
         client.media.generateMediaPresignedUrl({

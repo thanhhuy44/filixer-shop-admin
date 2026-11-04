@@ -1,11 +1,11 @@
 import { describe, expect, it, vi } from "vitest";
 
-import type { PresignedPost } from "../upload";
+import type { PresignedPost } from "@/lib/media-upload";
 import {
   buildUploadForm,
   MediaUploadError,
-  uploadProductMedia,
-} from "../upload";
+  uploadMedia,
+} from "@/lib/media-upload";
 
 const FILE = new File(["binary"], "ao-thun.webp", { type: "image/webp" });
 
@@ -42,12 +42,12 @@ describe("buildUploadForm", () => {
   });
 });
 
-describe("uploadProductMedia", () => {
+describe("uploadMedia", () => {
   it("presigns the compressed file's own type and size", async () => {
     const presign = vi.fn(async () => PRESIGNED);
     const fetchImpl = vi.fn(async () => okResponse());
 
-    await uploadProductMedia({
+    await uploadMedia({
       file: FILE,
       presign,
       fetchImpl,
@@ -63,7 +63,7 @@ describe("uploadProductMedia", () => {
   it("POSTs multipart form data and returns the file URL", async () => {
     const fetchImpl = vi.fn<typeof fetch>(async () => okResponse());
 
-    const url = await uploadProductMedia({
+    const url = await uploadMedia({
       file: FILE,
       presign: async () => PRESIGNED,
       fetchImpl,
@@ -84,7 +84,7 @@ describe("uploadProductMedia", () => {
     const fetchImpl = vi.fn(async () => okResponse());
 
     await expect(
-      uploadProductMedia({
+      uploadMedia({
         file: FILE,
         presign: async () => ({ ...PRESIGNED, contentType: "image/png" }),
         fetchImpl,
@@ -100,7 +100,7 @@ describe("uploadProductMedia", () => {
     );
 
     await expect(
-      uploadProductMedia({
+      uploadMedia({
         file: FILE,
         presign: async () => PRESIGNED,
         fetchImpl,

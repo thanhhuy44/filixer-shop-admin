@@ -39,6 +39,8 @@ import type {
   CampaignSearch,
 } from "@/features/campaigns/schema";
 import { useLocale } from "@/i18n/context";
+import { uploadMedia } from "@/lib/media-upload";
+import { client } from "@/orpc/client";
 import type { CampaignBanner, CampaignListItem } from "@/orpc/schema/campaign";
 
 /**
@@ -228,6 +230,22 @@ const Page = (): ReactNode => {
       }
       onToggleActiveBanner={(banner, isActive) =>
         toggleBanner.mutate({ id: banner.id, isActive })
+      }
+      pendingToggleId={
+        toggleBanner.isPending ? toggleBanner.variables.id : null
+      }
+      onUploadBannerImage={(file) =>
+        uploadMedia({
+          file,
+          presign: async (input) =>
+            client.media.generateMediaPresignedUrl({
+              filename: input.fileName,
+              contentType: input.contentType as
+                "image/jpeg" | "image/png" | "image/webp",
+              sizeBytes: input.sizeBytes,
+              scope: "banner",
+            }),
+        })
       }
       onRetryCampaignDetail={() => {
         void detail.refetch();

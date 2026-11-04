@@ -1,5 +1,5 @@
 /**
- * Product media upload — TASK-2.4 upload wiring (browser side).
+ * Media upload — TASK-2.4 wiring, shared by products and banners (TASK-9.4d).
  *
  * Flow is fixed by the server contract agreed on 2026-10-29:
  *   1. compress in the browser (WebP 85%, 2000px) — done by the caller
@@ -75,7 +75,7 @@ export const buildUploadForm = (
  * add the multipart boundary itself, and the policy checks the `Content-Type`
  * of the file part, not of the request.
  */
-export const uploadProductMedia = async ({
+export const uploadMedia = async ({
   file,
   presign,
   fetchImpl = fetch,
