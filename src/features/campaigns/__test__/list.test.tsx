@@ -49,12 +49,34 @@ describe("CampaignList", () => {
   });
 
   it("shows the server's attribution numbers instead of recomputing them", () => {
+    // Two rows, each with its own server count. A UI that counted rows
+    // (`items.length`) would print "2" twice, so these asserts cannot pass on
+    // a coincidence of a shared substring: each cell is read on its own.
+    renderList([
+      campaign({ attributedOrders: 12, revenueGenerated: "4500000.00" }),
+      campaign({
+        id: "9f8e7d6c-5b4a-4392-8170-6f5e4d3c2b1a",
+        attributedOrders: 3,
+        revenueGenerated: "0.00",
+      }),
+    ]);
+
+    const orders = screen.getAllByTestId("campaign-orders");
+    const revenue = screen.getAllByTestId("campaign-revenue");
+
+    expect(orders.map((cell) => cell.textContent)).toEqual(["12", "3"]);
+    expect(revenue.map((cell) => cell.textContent)).toEqual([
+      "4.500.000 ₫",
+      "0 ₫",
+    ]);
+    expect(orders.map((cell) => cell.textContent)).not.toContain("2");
+  });
+
+  it("prints zero for a campaign with no attributed orders", () => {
     renderList([campaign({ attributedOrders: 0, revenueGenerated: "0.00" })]);
 
-    const row = screen.getByTestId("campaign-row");
-
-    expect(row).toHaveTextContent("0");
-    expect(row).toHaveTextContent("0 ₫");
+    expect(screen.getByTestId("campaign-orders")).toHaveTextContent(/^0$/);
+    expect(screen.getByTestId("campaign-revenue")).toHaveTextContent("0 ₫");
   });
 
   it("badges each of the four statuses", () => {

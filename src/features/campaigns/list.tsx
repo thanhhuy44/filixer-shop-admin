@@ -124,10 +124,16 @@ export const CampaignList = ({
             <TableCell className="py-0 pr-4 text-right font-mono text-xs">
               {formatBudget(campaign.budget, locale)}
             </TableCell>
-            <TableCell className="py-0 pr-4 text-right font-mono text-xs">
+            <TableCell
+              className="py-0 pr-4 text-right font-mono text-xs"
+              data-testid="campaign-orders"
+            >
               {formatOrders(campaign.attributedOrders, locale)}
             </TableCell>
-            <TableCell className="py-0 pr-4 text-right font-mono text-xs font-semibold">
+            <TableCell
+              className="py-0 pr-4 text-right font-mono text-xs font-semibold"
+              data-testid="campaign-revenue"
+            >
               {formatRevenue(campaign.revenueGenerated, locale)}
             </TableCell>
           </TableRow>
