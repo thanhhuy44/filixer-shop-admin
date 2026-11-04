@@ -1,87 +1,170 @@
 import type { ReactNode } from "react";
 
+import { ArrowDownIcon, ArrowUpIcon, Trash2Icon } from "lucide-react";
+
+import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import type { CampaignBanner } from "@/orpc/schema/campaign";
 
 import { PLACEMENT_ORDER, placementLabelKey } from "./model";
+import type { BannerPosition } from "./model";
 
 /**
  * Banner placement manager — §4.7 second tab. The three placements are fixed by
- * the `banner_placement` enum, so the screen shows exactly those three cards and
- * cannot invent a fourth.
- *
- * Banners arrive from `campaigns.listBanners` (TASK-9.2) and are grouped here:
- * that call returns every banner in one list, so grouping by a fixed enum costs
- * nothing and keeps the tab to a single request.
+ * the `banner_placement` enum, so the screen shows exactly those three groups
+ * and cannot invent a fourth.
  *
  * Orphan banners get their own group. `campaign_banners.campaign_id` is
  * `on delete set null`, so deleting a campaign deliberately leaves its banners
- * alive with no campaign — without this group they would be invisible and
- * unreachable, which is the opposite of why the FK was changed.
+ * alive with no campaign — without this group they would be invisible, which is
+ * the opposite of why the FK was changed. Orphans reorder and delete exactly
+ * like attached banners.
  *
- * No buttons yet: create/edit/reorder belong to TASK-9.3, and a button that
- * cannot work is the dead-UI class this project keeps removing.
+ * Ordering is the server's `position`, re-sent as a full list for the group, so
+ * a swap costs one atomic `reorderBanners` call and no client-side guess about
+ * what the other rows' positions are.
  */
 
 export interface BannerPlacementsProps {
   readonly banners: readonly CampaignBanner[];
   readonly t: (key: string) => string;
   readonly loading?: boolean;
+  readonly onReorder?: (items: readonly BannerPosition[]) => void;
+  readonly onDelete?: (banner: CampaignBanner) => void;
 }
+
+const byPosition = (a: CampaignBanner, b: CampaignBanner): number =>
+  a.position - b.position;
 
 const isOrphan = (banner: CampaignBanner): boolean =>
   banner.campaignId === null || banner.campaignId === undefined;
+
+/** Swaps one card with its neighbour and renumbers the whole group from 0. */
+const move = (
+  group: readonly CampaignBanner[],
+  index: number,
+  direction: -1 | 1,
+): BannerPosition[] => {
+  const target = index + direction;
+  if (target < 0 || target >= group.length) return [];
+
+  const next = [...group];
+  const moving = next[index];
+  next[index] = next[target];
+  next[target] = moving;
+
+  return next.map((banner, position) => ({ id: banner.id, position }));
+};
 
 const BannerGroup = ({
   testId,
   title,
   banners,
   t,
+  onReorder,
+  onDelete,
 }: {
   readonly testId: string;
   readonly title: string;
   readonly banners: readonly CampaignBanner[];
   readonly t: (key: string) => string;
-}): ReactNode => (
-  <Card data-testid={testId}>
-    <CardHeader>
-      <CardTitle>{title}</CardTitle>
-    </CardHeader>
-    <CardContent className="flex flex-col gap-2 text-sm">
-      <span className="font-mono text-xs text-fg-secondary">
-        {t("campaigns.banner_assets")}
-      </span>
-      {banners.length === 0 ? (
-        <span
-          data-testid={`${testId}-empty`}
-          className="text-sm text-fg-secondary"
-        >
-          {t("campaigns.banner_empty")}
+  readonly onReorder?: (items: readonly BannerPosition[]) => void;
+  readonly onDelete?: (banner: CampaignBanner) => void;
+}): ReactNode => {
+  const ordered = [...banners].sort(byPosition);
+
+  return (
+    <Card data-testid={testId}>
+      <CardHeader>
+        <CardTitle>{title}</CardTitle>
+      </CardHeader>
+      <CardContent className="flex flex-col gap-2 text-sm">
+        <span className="font-mono text-xs text-fg-secondary">
+          {t("campaigns.banner_assets")}
         </span>
-      ) : (
-        <ul data-testid={`${testId}-list`} className="flex flex-col gap-2">
-          {banners.map((banner) => (
-            <li key={banner.id} className="flex flex-col leading-tight">
-              <span className="truncate text-sm text-foreground">
-                {banner.title}
-              </span>
-              {banner.isActive ? null : (
-                <span className="font-mono text-xs text-fg-secondary">
-                  {t("campaigns.banner_inactive")}
+        {ordered.length === 0 ? (
+          <span
+            data-testid={`${testId}-empty`}
+            className="text-sm text-fg-secondary"
+          >
+            {t("campaigns.banner_empty")}
+          </span>
+        ) : (
+          <ul data-testid={`${testId}-list`} className="flex flex-col gap-1">
+            {ordered.map((banner, index) => (
+              <li
+                key={banner.id}
+                data-testid="banner-row"
+                className="flex h-12 items-center gap-2 rounded border border-border px-2"
+              >
+                <img
+                  src={banner.desktopImageUrl}
+                  alt=""
+                  aria-hidden="true"
+                  className="h-7 w-11 shrink-0 rounded object-cover"
+                />
+                <span className="flex min-w-0 flex-1 flex-col leading-tight">
+                  <span className="truncate text-sm text-foreground">
+                    {banner.title}
+                  </span>
+                  <span className="font-mono text-xs text-fg-secondary">
+                    {banner.isActive
+                      ? t("campaigns.status.active")
+                      : t("campaigns.banner_inactive")}
+                  </span>
                 </span>
-              )}
-            </li>
-          ))}
-        </ul>
-      )}
-    </CardContent>
-  </Card>
-);
+
+                {onReorder ? (
+                  <div className="flex items-center">
+                    <Button
+                      variant="ghost"
+                      size="icon-sm"
+                      aria-label={`${t("campaigns.banner_move_up")} — ${banner.title}`}
+                      data-testid="banner-move-up"
+                      disabled={index === 0}
+                      onClick={() => onReorder(move(ordered, index, -1))}
+                    >
+                      <ArrowUpIcon aria-hidden="true" />
+                    </Button>
+                    <Button
+                      variant="ghost"
+                      size="icon-sm"
+                      aria-label={`${t("campaigns.banner_move_down")} — ${banner.title}`}
+                      data-testid="banner-move-down"
+                      disabled={index === ordered.length - 1}
+                      onClick={() => onReorder(move(ordered, index, 1))}
+                    >
+                      <ArrowDownIcon aria-hidden="true" />
+                    </Button>
+                  </div>
+                ) : null}
+
+                {onDelete ? (
+                  <Button
+                    variant="ghost"
+                    size="icon-sm"
+                    aria-label={`${t("campaigns.banner_delete")} — ${banner.title}`}
+                    data-testid="banner-delete"
+                    onClick={() => onDelete(banner)}
+                  >
+                    <Trash2Icon aria-hidden="true" />
+                  </Button>
+                ) : null}
+              </li>
+            ))}
+          </ul>
+        )}
+      </CardContent>
+    </Card>
+  );
+};
 
 export const BannerPlacements = ({
   banners,
   t,
   loading = false,
+  onReorder,
+  onDelete,
 }: BannerPlacementsProps): ReactNode => {
   const orphans = banners.filter(isOrphan);
 
@@ -95,6 +178,8 @@ export const BannerPlacements = ({
             title={t(placementLabelKey(placement))}
             banners={banners.filter((banner) => banner.placement === placement)}
             t={t}
+            onReorder={onReorder}
+            onDelete={onDelete}
           />
         ))}
       </div>
@@ -105,6 +190,8 @@ export const BannerPlacements = ({
           title={t("campaigns.banner_orphan_title")}
           banners={orphans}
           t={t}
+          onReorder={onReorder}
+          onDelete={onDelete}
         />
       )}
     </div>

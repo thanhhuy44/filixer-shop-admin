@@ -1,6 +1,9 @@
 import type { ReactNode } from "react";
 
+import { Trash2Icon } from "lucide-react";
+
 import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
 import {
   Table,
   TableBody,
@@ -38,6 +41,12 @@ export interface CampaignListProps {
   readonly t: (key: string) => string;
   readonly loading?: boolean;
   readonly hasFilters?: boolean;
+  /**
+   * Delete is the only row action TASK-9.3 can make work: editing needs the
+   * dialog that TASK-9.4 brings. The column renders only when the handler is
+   * passed, so no screen shows a button that cannot do anything.
+   */
+  readonly onDelete?: (campaign: CampaignListItem) => void;
 }
 
 export const CampaignList = ({
@@ -46,6 +55,7 @@ export const CampaignList = ({
   t,
   loading = false,
   hasFilters = false,
+  onDelete,
 }: CampaignListProps): ReactNode => {
   if (items.length === 0) {
     return (
@@ -83,6 +93,11 @@ export const CampaignList = ({
           <TableHead className="py-0 pr-4 text-right">
             {t("campaigns.col_revenue")}
           </TableHead>
+          {onDelete ? (
+            <TableHead className="w-12 py-0">
+              <span className="sr-only">{t("campaigns.action_delete")}</span>
+            </TableHead>
+          ) : null}
         </TableRow>
       </TableHeader>
       <TableBody>
@@ -136,6 +151,19 @@ export const CampaignList = ({
             >
               {formatRevenue(campaign.revenueGenerated, locale)}
             </TableCell>
+            {onDelete ? (
+              <TableCell className="py-0 text-right">
+                <Button
+                  variant="ghost"
+                  size="icon-sm"
+                  aria-label={`${t("campaigns.action_delete")} — ${campaign.title}`}
+                  data-testid="campaign-delete"
+                  onClick={() => onDelete(campaign)}
+                >
+                  <Trash2Icon aria-hidden="true" />
+                </Button>
+              </TableCell>
+            ) : null}
           </TableRow>
         ))}
       </TableBody>

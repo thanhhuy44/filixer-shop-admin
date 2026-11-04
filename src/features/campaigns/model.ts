@@ -30,6 +30,16 @@ export const placementLabelKey = (placement: string): string =>
 const numberFormat = (locale: string): Intl.NumberFormat =>
   new Intl.NumberFormat(locale === "vi" ? "vi-VN" : "en-US");
 
+/**
+ * One entry of a banner reorder. The server takes the full list for a group, so
+ * a swap is one atomic call rather than two independent updates that can leave
+ * two banners at the same position.
+ */
+export interface BannerPosition {
+  readonly id: string;
+  readonly position: number;
+}
+
 /** `budget` is a numeric string; null means "no cap set", not zero. */
 export const formatBudget = (
   budget: string | null | undefined,

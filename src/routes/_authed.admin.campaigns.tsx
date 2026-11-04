@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 
-import { useQuery } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   createFileRoute,
   stripSearchParams,
@@ -18,6 +18,7 @@ import {
 } from "@/features/campaigns/schema";
 import type { CampaignSearch } from "@/features/campaigns/schema";
 import { useLocale } from "@/i18n/context";
+import { orpc } from "@/orpc/client";
 
 /**
  * `/admin/campaigns` — Screen 7. Thin on purpose: the URL contract lives in
@@ -25,16 +26,45 @@ import { useLocale } from "@/i18n/context";
  * `enabled` flag that keeps the Banners tab from loading until it is opened),
  * and filters are written back to the URL so a filtered view stays shareable.
  *
- * Filter changes use `replace`, so typing in the search box does not stack a
- * history entry per debounce tick; the tab switch keeps `push` semantics.
+ * Deleting a campaign also changes the banner list: `campaign_banners.campaign_id`
+ * is `on delete set null`, so a deleted campaign's banners reappear in the orphan
+ * group. Both lists are invalidated for that reason, not just the campaigns one.
  */
 const Page = (): ReactNode => {
   const search = Route.useSearch();
   const navigate = useNavigate();
   const { t, locale } = useLocale();
 
+  const queryClient = useQueryClient();
+
   const list = useQuery(campaignsListQueryOptions(search));
   const banners = useQuery(campaignBannersQueryOptions(search));
+
+  const invalidateBanners = (): void => {
+    void queryClient.invalidateQueries({
+      queryKey: orpc.campaigns.listBanners.key(),
+    });
+  };
+
+  const removeCampaign = useMutation({
+    ...orpc.campaigns.delete.mutationOptions(),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({
+        queryKey: orpc.campaigns.list.key(),
+      });
+      invalidateBanners();
+    },
+  });
+
+  const removeBanner = useMutation({
+    ...orpc.campaigns.deleteBanner.mutationOptions(),
+    onSuccess: invalidateBanners,
+  });
+
+  const reorder = useMutation({
+    ...orpc.campaigns.reorderBanners.mutationOptions(),
+    onSuccess: invalidateBanners,
+  });
 
   const setSearch = (patch: Partial<CampaignSearch>): void => {
     void navigate({
@@ -63,6 +93,9 @@ const Page = (): ReactNode => {
       onSearchChange={(q) => setSearch({ q })}
       onStatusChange={(status) => setSearch({ status })}
       onSortChange={(sortBy) => setSearch({ sortBy })}
+      onDeleteCampaign={(id) => removeCampaign.mutate({ id })}
+      onDeleteBanner={(id) => removeBanner.mutate({ id })}
+      onReorderBanners={(items) => reorder.mutate({ items: [...items] })}
     />
   );
 };
