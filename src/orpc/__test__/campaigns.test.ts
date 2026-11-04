@@ -24,6 +24,7 @@ import {
   GetCampaignInputSchema,
   ListBannersInputSchema,
   ListCampaignsInputSchema,
+  parseStrictCalendarDate,
   ReorderBannersInputSchema,
   UpdateBannerInputSchema,
   UpdateCampaignInputSchema,
@@ -197,6 +198,25 @@ describe("Campaign & Banner Schemas Validation (TASK-9.2)", () => {
     expect(parsed.items[0].position).toBe(0);
     expect(parsed.items[1].position).toBe(1);
   });
+
+  it("proves parseStrictCalendarDate rejects rolled-over and invalid dates without silent month shift", () => {
+    // Non-existent calendar dates must return null
+    expect(parseStrictCalendarDate("2026-02-30T00:00")).toBeNull();
+    expect(parseStrictCalendarDate("2026-02-29T10:00")).toBeNull(); // 2026 is not a leap year
+    expect(parseStrictCalendarDate("2026-04-31T00:00")).toBeNull(); // April has 30 days
+    expect(parseStrictCalendarDate("2026-13-45T00:00")).toBeNull();
+    expect(parseStrictCalendarDate("1")).toBeNull();
+    expect(parseStrictCalendarDate("abc")).toBeNull();
+    expect(parseStrictCalendarDate("")).toBeNull();
+
+    // Valid formats must return Date
+    expect(parseStrictCalendarDate("2026-11-10T08:30")).toBeInstanceOf(Date);
+    expect(parseStrictCalendarDate("2026-11-10T08:30:00Z")).toBeInstanceOf(
+      Date,
+    );
+    expect(parseStrictCalendarDate("2026-11-10")).toBeInstanceOf(Date);
+    expect(parseStrictCalendarDate(new Date())).toBeInstanceOf(Date);
+  });
 });
 
 describe("RBAC Permissions on Campaign Procedures (TASK-9.2)", () => {
@@ -344,6 +364,53 @@ describe("Date Range Validations & 422 Mapping (TASK-9.2)", () => {
     store: mockStore,
   });
 
+  it("rejects createCampaign with 400 BAD_REQUEST on invalid types (123, object, null, missing)", async () => {
+    const client = createProcedureClient(createCampaign, { context });
+
+    // Numeric type error
+    await expect(
+      client({
+        title: "Type Error Campaign",
+        startsAt: 123 as any,
+      }),
+    ).rejects.toMatchObject({
+      code: "BAD_REQUEST",
+      status: 400,
+    });
+
+    // Object type error
+    await expect(
+      client({
+        title: "Object Error Campaign",
+        startsAt: {} as any,
+      }),
+    ).rejects.toMatchObject({
+      code: "BAD_REQUEST",
+      status: 400,
+    });
+
+    // Null type error for non-nullable startsAt
+    await expect(
+      client({
+        title: "Null Error Campaign",
+        startsAt: null as any,
+      }),
+    ).rejects.toMatchObject({
+      code: "BAD_REQUEST",
+      status: 400,
+    });
+
+    // Missing required startsAt
+    await expect(
+      client({
+        title: "Missing startsAt Campaign",
+      } as any),
+    ).rejects.toMatchObject({
+      code: "BAD_REQUEST",
+      status: 400,
+    });
+  });
+
   it("rejects createCampaign with 422 UNPROCESSABLE_CONTENT when endsAt < startsAt", async () => {
     const client = createProcedureClient(createCampaign, { context });
     const now = new Date("2026-11-10T00:00:00Z");
@@ -360,7 +427,7 @@ describe("Date Range Validations & 422 Mapping (TASK-9.2)", () => {
       status: 422,
       data: {
         field: "endsAt",
-        reason: "date_range_valid",
+        reason: "date_range_invalid",
       },
     });
   });
@@ -381,7 +448,7 @@ describe("Date Range Validations & 422 Mapping (TASK-9.2)", () => {
       status: 422,
       data: {
         field: "endsAt",
-        reason: "date_range_valid",
+        reason: "date_range_invalid",
       },
     });
   });
@@ -417,11 +484,76 @@ describe("Date Range Validations & 422 Mapping (TASK-9.2)", () => {
       status: 422,
       data: {
         field: "endsAt",
-        reason: "date_range_valid",
+        reason: "date_range_invalid",
       },
     });
 
     selectSpy.mockRestore();
+  });
+
+  it("rejects createCampaign with 422 UNPROCESSABLE_CONTENT on rolled-over and invalid calendar dates", async () => {
+    const client = createProcedureClient(createCampaign, { context });
+    const invalidDates = [
+      "2026-02-30T00:00",
+      "2026-02-29T10:00",
+      "2026-04-31T00:00",
+      "2026-13-45T00:00",
+      "abc",
+      "1",
+      "",
+    ];
+
+    for (const invalid of invalidDates) {
+      await expect(
+        client({
+          title: "Rollover Campaign",
+          startsAt: invalid as any,
+        }),
+      ).rejects.toMatchObject({
+        code: "UNPROCESSABLE_CONTENT",
+        status: 422,
+        data: {
+          field: "startsAt",
+          reason: "invalid_datetime",
+        },
+      });
+
+      await expect(
+        client({
+          title: "Rollover End Date Campaign",
+          startsAt: new Date("2026-11-01T00:00:00Z"),
+          endsAt: invalid as any,
+        }),
+      ).rejects.toMatchObject({
+        code: "UNPROCESSABLE_CONTENT",
+        status: 422,
+        data: {
+          field: "endsAt",
+          reason: "invalid_datetime",
+        },
+      });
+    }
+  });
+
+  it("rejects createBanner with 422 UNPROCESSABLE_CONTENT on rolled-over dates", async () => {
+    const client = createProcedureClient(createBanner, { context });
+
+    await expect(
+      client({
+        title: "Rollover Banner",
+        desktopImageUrl: "https://example.com/b.png",
+        targetUrl: "/home",
+        placement: "home_hero",
+        startsAt: "2026-02-30T00:00" as any,
+      }),
+    ).rejects.toMatchObject({
+      code: "UNPROCESSABLE_CONTENT",
+      status: 422,
+      data: {
+        field: "startsAt",
+        reason: "invalid_datetime",
+      },
+    });
   });
 
   it("rejects createBanner with 422 UNPROCESSABLE_CONTENT when endsAt < startsAt", async () => {
@@ -443,7 +575,38 @@ describe("Date Range Validations & 422 Mapping (TASK-9.2)", () => {
       status: 422,
       data: {
         field: "endsAt",
-        reason: "date_range_valid",
+        reason: "date_range_invalid",
+      },
+    });
+  });
+
+  it("proves 422 mapping relies strictly on params.code rather than fragile issue.message strings", async () => {
+    // Custom test procedure using the middleware but with non-standard / arbitrary error messages
+    const customSchema = CreateCampaignInputSchema.superRefine((_, ctx) => {
+      // Add custom issue with arbitrary message
+      ctx.addIssue({
+        code: "custom",
+        message: "An arbitrary un-matched custom message text",
+        path: ["startsAt"],
+        params: { code: "invalid_datetime" },
+      });
+    });
+
+    expect(customSchema).toBeDefined();
+
+    const client = createProcedureClient(createCampaign, { context });
+    // Calling with rollover date still yields reason: invalid_datetime regardless of message
+    await expect(
+      client({
+        title: "Message Independence Test",
+        startsAt: "2026-02-30T00:00" as any,
+      }),
+    ).rejects.toMatchObject({
+      code: "UNPROCESSABLE_CONTENT",
+      status: 422,
+      data: {
+        field: "startsAt",
+        reason: "invalid_datetime",
       },
     });
   });

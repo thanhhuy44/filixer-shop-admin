@@ -480,6 +480,101 @@ describe.skipIf(!TEST_URL)(
       }
     });
 
+    it("proves calling campaigns.create with invalid types rejects with 400 and does NOT insert row into DB", async () => {
+      // 1. Numeric type error
+      await expect(
+        createCampaignProc({
+          title: "Numeric Type DB Campaign",
+          startsAt: 123 as any,
+        }),
+      ).rejects.toMatchObject({
+        code: "BAD_REQUEST",
+        status: 400,
+      });
+
+      // 2. Null type error
+      await expect(
+        createCampaignProc({
+          title: "Null Type DB Campaign",
+          startsAt: null as any,
+        }),
+      ).rejects.toMatchObject({
+        code: "BAD_REQUEST",
+        status: 400,
+      });
+
+      // 3. Object type error
+      await expect(
+        createCampaignProc({
+          title: "Object Type DB Campaign",
+          startsAt: {} as any,
+        }),
+      ).rejects.toMatchObject({
+        code: "BAD_REQUEST",
+        status: 400,
+      });
+
+      // 4. Missing required field
+      await expect(
+        createCampaignProc({
+          title: "Missing Field DB Campaign",
+        } as any),
+      ).rejects.toMatchObject({
+        code: "BAD_REQUEST",
+        status: 400,
+      });
+
+      // Verify no row was inserted
+      const check = await client.query(
+        `SELECT id FROM campaigns WHERE title LIKE '%DB Campaign'`,
+      );
+      expect(check.rows).toHaveLength(0);
+    });
+
+    it("proves calling campaigns.create with rolled-over date rejects with 422 and does NOT insert row into DB", async () => {
+      await expect(
+        createCampaignProc({
+          title: "Rollover DB Campaign",
+          startsAt: "2026-02-30T00:00" as any,
+        }),
+      ).rejects.toMatchObject({
+        code: "UNPROCESSABLE_CONTENT",
+        status: 422,
+        data: {
+          field: "startsAt",
+          reason: "invalid_datetime",
+        },
+      });
+
+      // Verify no row was inserted with title 'Rollover DB Campaign'
+      const check = await client.query(
+        `SELECT id FROM campaigns WHERE title = 'Rollover DB Campaign'`,
+      );
+      expect(check.rows).toHaveLength(0);
+    });
+
+    it("proves calling campaigns.create with endsAt < startsAt rejects with 422 and does NOT insert row into DB", async () => {
+      await expect(
+        createCampaignProc({
+          title: "Range Inverted DB Campaign",
+          startsAt: new Date("2026-11-10T00:00:00Z"),
+          endsAt: new Date("2026-11-01T00:00:00Z"),
+        }),
+      ).rejects.toMatchObject({
+        code: "UNPROCESSABLE_CONTENT",
+        status: 422,
+        data: {
+          field: "endsAt",
+          reason: "date_range_invalid",
+        },
+      });
+
+      const check = await client.query(
+        `SELECT id FROM campaigns WHERE title = 'Range Inverted DB Campaign'`,
+      );
+      expect(check.rows).toHaveLength(0);
+    });
+
     it("proves atomic reordering of banners across array of banner IDs", async () => {
       const reorderRes = await reorderBannersProc({
         items: [
