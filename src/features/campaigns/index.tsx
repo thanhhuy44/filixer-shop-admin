@@ -70,7 +70,6 @@ export interface CampaignsPageProps {
   readonly onDeleteCampaign: (id: string) => void;
   readonly onDeleteBanner: (id: string) => void;
   readonly onReorderBanners: (items: readonly BannerPosition[]) => void;
-  readonly campaignUtm: Readonly<Record<string, string | null>>;
   readonly onToggleActiveBanner: (
     banner: CampaignBanner,
     isActive: boolean,
@@ -103,7 +102,6 @@ export const CampaignsPage = ({
   onDeleteCampaign,
   onDeleteBanner,
   onReorderBanners,
-  campaignUtm,
   onToggleActiveBanner,
   onRetryCampaignDetail,
   onOpenCreateCampaign,
@@ -183,7 +181,6 @@ export const CampaignsPage = ({
             t={t}
             loading={bannersLoading}
             onReorder={onReorderBanners}
-            campaignUtm={campaignUtm}
             onToggleActive={onToggleActiveBanner}
             onDelete={setPendingBanner}
             onEdit={onOpenEditBanner}

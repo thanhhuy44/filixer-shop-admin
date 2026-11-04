@@ -110,11 +110,6 @@ const Page = (): ReactNode => {
   const items = list.data?.items ?? [];
   const bannerItems = banners.data?.items ?? [];
 
-  const campaignUtm: Record<string, string | null> = {};
-  for (const campaign of items) {
-    campaignUtm[campaign.id] = campaign.utmCampaign ?? null;
-  }
-
   const setSearch = (patch: Partial<CampaignSearch>): void => {
     void navigate({
       to: "/admin/campaigns",
@@ -231,7 +226,6 @@ const Page = (): ReactNode => {
       onReorderBanners={(positioned) =>
         reorder.mutate({ items: [...positioned] })
       }
-      campaignUtm={campaignUtm}
       onToggleActiveBanner={(banner, isActive) =>
         toggleBanner.mutate({ id: banner.id, isActive })
       }

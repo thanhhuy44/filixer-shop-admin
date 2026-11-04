@@ -37,8 +37,6 @@ export interface BannerPlacementsProps {
   readonly onDelete?: (banner: CampaignBanner) => void;
   readonly onEdit?: (banner: CampaignBanner) => void;
   readonly onAdd?: (placement: BannerPlacement) => void;
-  /** Id → UTM tag of the attached campaign, for the tagged link line. */
-  readonly campaignUtm?: Readonly<Record<string, string | null>>;
   readonly onToggleActive?: (banner: CampaignBanner, isActive: boolean) => void;
 }
 
@@ -74,7 +72,6 @@ const BannerGroup = ({
   onDelete,
   onEdit,
   onAdd,
-  campaignUtm,
   onToggleActive,
 }: {
   readonly testId: string;
@@ -85,7 +82,6 @@ const BannerGroup = ({
   readonly onDelete?: (banner: CampaignBanner) => void;
   readonly onEdit?: (banner: CampaignBanner) => void;
   readonly onAdd?: () => void;
-  readonly campaignUtm?: Readonly<Record<string, string | null>>;
   readonly onToggleActive?: (banner: CampaignBanner, isActive: boolean) => void;
 }): ReactNode => {
   const ordered = [...banners].sort(byPosition);
@@ -219,12 +215,7 @@ const BannerGroup = ({
                   data-testid="banner-link"
                   className="truncate font-mono text-xs text-fg-secondary"
                 >
-                  {buildUtmUrl(
-                    banner.targetUrl,
-                    banner.campaignId
-                      ? (campaignUtm?.[banner.campaignId] ?? null)
-                      : null,
-                  )}
+                  {buildUtmUrl(banner.targetUrl, banner.campaignUtm)}
                 </span>
               </li>
             ))}
@@ -243,7 +234,6 @@ export const BannerPlacements = ({
   onDelete,
   onEdit,
   onAdd,
-  campaignUtm,
   onToggleActive,
 }: BannerPlacementsProps): ReactNode => {
   const orphans = banners.filter(isOrphan);
@@ -264,7 +254,6 @@ export const BannerPlacements = ({
             onDelete={onDelete}
             onEdit={onEdit}
             onAdd={onAdd ? () => onAdd(placement) : undefined}
-            campaignUtm={campaignUtm}
             onToggleActive={onToggleActive}
           />
         ))}
@@ -280,7 +269,6 @@ export const BannerPlacements = ({
           onDelete={onDelete}
           onEdit={onEdit}
           onAdd={onAdd ? () => onAdd("home_hero") : undefined}
-          campaignUtm={campaignUtm}
           onToggleActive={onToggleActive}
         />
       )}

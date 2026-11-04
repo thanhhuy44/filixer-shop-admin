@@ -32,7 +32,6 @@ const renderTab = (
     onReorder?: (items: readonly BannerPosition[]) => void;
     onDelete?: (banner: CampaignBanner) => void;
     onToggleActive?: (banner: CampaignBanner, isActive: boolean) => void;
-    campaignUtm?: Readonly<Record<string, string | null>>;
   } = {},
 ): ReturnType<typeof render> =>
   render(
@@ -42,7 +41,6 @@ const renderTab = (
       onReorder={handlers.onReorder}
       onDelete={handlers.onDelete}
       onToggleActive={handlers.onToggleActive}
-      campaignUtm={handlers.campaignUtm}
     />,
   );
 
@@ -344,16 +342,18 @@ describe("BannerPlacements — orphan actions", () => {
     expect(onDelete).toHaveBeenCalledWith(second);
   });
 
-  it("shows the tagged target URL using the attached campaign's UTM", () => {
-    const attached = banner({
-      id: "b1000000-0000-4000-8000-000000000041",
-      campaignId: "c1000000-0000-4000-8000-000000000001",
-      targetUrl: "/collections/summer?ref=fb#top",
-    });
-
-    renderTab([attached], {
-      campaignUtm: { "c1000000-0000-4000-8000-000000000001": "flash_sale" },
-    });
+  it("shows the tagged target URL from the campaignUtm the server sent", () => {
+    // The field comes from `listBanners` (a join on campaign_id). The card must
+    // not look the tag up anywhere else, or a campaign outside the current
+    // page of `campaigns.list` would silently lose its UTM.
+    renderTab([
+      banner({
+        id: "b1000000-0000-4000-8000-000000000041",
+        campaignId: "c1000000-0000-4000-8000-000000000001",
+        campaignUtm: "flash_sale",
+        targetUrl: "/collections/summer?ref=fb#top",
+      }),
+    ]);
 
     expect(screen.getByTestId("banner-link")).toHaveTextContent(
       "/collections/summer?ref=fb&utm_source=shop_admin&utm_campaign=flash_sale#top",
@@ -361,12 +361,13 @@ describe("BannerPlacements — orphan actions", () => {
   });
 
   it("leaves the target untouched for a standalone banner", () => {
-    renderTab(
-      [banner({ campaignId: null, targetUrl: "/collections/summer" })],
-      {
-        campaignUtm: {},
-      },
-    );
+    renderTab([
+      banner({
+        campaignId: null,
+        campaignUtm: null,
+        targetUrl: "/collections/summer",
+      }),
+    ]);
 
     expect(screen.getByTestId("banner-link")).toHaveTextContent(
       "/collections/summer",
@@ -374,6 +375,21 @@ describe("BannerPlacements — orphan actions", () => {
     expect(screen.getByTestId("banner-link")).not.toHaveTextContent(
       "utm_campaign",
     );
+  });
+
+  it("does not tag a banner whose campaign has no UTM at all", () => {
+    renderTab([
+      banner({
+        campaignId: "c1000000-0000-4000-8000-000000000002",
+        campaignUtm: null,
+        targetUrl: "/collections/summer",
+      }),
+    ]);
+
+    const link = screen.getByTestId("banner-link");
+
+    expect(link).toHaveTextContent("/collections/summer");
+    expect(link).not.toHaveTextContent("utm_source");
   });
 
   it("shows a mobile thumbnail only when the banner has one", () => {
