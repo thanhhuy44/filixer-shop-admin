@@ -4,8 +4,8 @@
 >
 > - **Remote**: `origin` -> `https://github.com/thanhhuy44/filixer-shop-admin` (private)
 > - **Default Branch**: `master` (production / release branch; currently at `a465283`)
-> - **Integration Branch**: `dev` (active integration branch; currently at `f875788`)
-> - **Current Working Baseline**: `dev` @ `f875788` (tree `6561ed0`; PR #52 through PR #132 merged into dev; `bun run verify` passing 85 files / 791 tests [+10 files / +53 tests skipped]; `bun run ui:gate` passing 56 files / 467 tests [+2 files / +6 tests skipped]; `bun run test:db` 53 passed across 10 test files (`product-initial-stock.db.test.ts` 7/7, sequential execution via `--no-file-parallelism`) on live Postgres; e2e suite 100% green with discounts 5 + orders 8 scenarios; `master` currently at `a465283`)
+> - **Integration Branch**: `dev` (active integration branch; currently at `f0b803c`)
+> - **Current Working Baseline**: `dev` @ `f0b803c` (tree `24dddc6`; PR #52 through PR #134 merged into dev; `bun run verify` passing 86 files / 796 tests [+10 files / +53 tests skipped]; `bun run ui:gate` passing 56 files / 467 tests [+2 files / +6 tests skipped]; `bun run test:db` 53 passed across 10 test files on live Postgres; e2e suite 100% green with discounts 5 + orders 8 scenarios; `master` currently at `a465283`)
 > - **Branch Flow**: Feature / Chore branch (`feature/<phase>-<task-id>` or `chore/<name>` or `fix/<name>`) -> PR targeting `dev` integration branch. Only Chief merges PRs into `dev`. Master receives release PRs (`dev` -> `master`) opened by Chief for user self-testing and approval.
 > - **Pre-push Gate**: `bun run verify` is enforced by git hook before pushing.
 >
@@ -26,7 +26,7 @@
 | **Phase 6**   | Discounts & Vouchers Engine                               | 5           | Backend, Frontend, QC, Designer | `[ ] in_progress (4/5 completed)`            |
 | **Phase 7**   | Orders & Fulfillment State Machine                        | 5           | Backend, Frontend, QC, BA       | `[x] completed (2026-11-02)`                 |
 | **Phase 8**   | Shipping Zones, Regional Tax & Payment Gateways           | 3           | Backend, Frontend, QC           | `[x] completed (2026-11-02)`                 |
-| **Phase 9**   | Marketing Campaigns & Promotional Banners                 | 5           | Backend, Frontend, Designer, QC | `[ ] pending`                                |
+| **Phase 9**   | Marketing Campaigns & Promotional Banners                 | 6           | Backend, Frontend, Designer, QC | `[ ] in_progress (1/6 completed)`            |
 | **Phase 10**  | Store Dashboard Analytics & Administrative Audit Trail    | 3           | Backend, Frontend               | `[ ] pending`                                |
 | **Phase 11**  | Production Hardening, Performance Gate & Launch Readiness | 3           | QC, Frontend, Backend           | `[ ] pending`                                |
 | **Phase 12**  | Storefront Public API (Contract-First oRPC 1.15.0)        | 7           | Backend, QC, DevOps             | `[x] completed (2026-11-03)`                 |
@@ -1251,67 +1251,94 @@
 
 > **Phase Prerequisite & Strict Dependency**: Depends strictly on PR #129 (`fix/product-variant-reconcile`) and `TASK-2.6` (`fix/product-create-initial-stock`) being merged into `dev`. No developer starts code on Phase 9 until both prerequisites are merged.
 
-### [ ] TASK-9.1: Campaign & Banner Database Schema & Drizzle Migration
+### [x] TASK-9.1: Campaign & Banner Database Schema & Drizzle Migration [COMPLETED 2026-11-04]
 
 - **Owner**: Backend
 - **Size**: S
 - **Dependencies**: PR #129 hotfix and TASK-2.6 merged into `dev`
 - **Files**:
-  - Modify: `src/db/schema.ts`
-  - Create: `drizzle/0013_*.sql`
-  - Tests: `src/test/campaign-schema.test.ts`
+  - Modify: `src/db/schema.ts`, `src/orpc/schema/campaign.ts`, `src/orpc/schema.ts`
+  - Create: `drizzle/0013_milky_living_tribunal.sql`, `src/test/campaign-schema.test.ts`
 - **Description**: Define database schema and generate migration for campaigns and promotional banners:
-  - Table `campaigns`:
+  - Table `campaigns` (11 columns, single-store merchant invariant, zero `store_id` references):
     - `id`: uuid primaryKey defaultRandom
-    - `store_id`: uuid not null references `stores.id` on delete cascade
     - `title`: text not null
     - `description`: text nullable
-    - `status`: pgEnum `campaign_status` (`'scheduled'`, `'active'`, `'ended'`) default `'scheduled'` not null
+    - `status`: pgEnum `campaign_status` (`'draft'`, `'scheduled'`, `'active'`, `'ended'`) default `'draft'` not null
     - `starts_at`: timestamptz not null
     - `ends_at`: timestamptz nullable
-    - `budget`: numeric(12, 2) nullable with check constraint `budget >= 0`
+    - `budget`: numeric(12, 2) nullable with check constraint `budget is null or budget >= 0`
     - `utm_source`: text not null default `'shop_admin'`
     - `utm_campaign`: text nullable
     - `created_at`, `updated_at`: timestamptz default now not null
     - Check constraint: `ends_at is null or ends_at >= starts_at`
-  - Table `campaign_banners`:
+  - Table `campaign_banners` (13 columns):
     - `id`: uuid primaryKey defaultRandom
     - `campaign_id`: uuid references `campaigns.id` on delete set null nullable
     - `title`: text not null
-    - `image_url`: text not null
+    - `desktop_image_url`: text not null
     - `mobile_image_url`: text nullable
-    - `link_url`: text not null
+    - `target_url`: text not null
     - `placement`: pgEnum `banner_placement` (`'home_hero'`, `'category_top'`, `'cart_drawer'`) not null
     - `position`: integer not null default 0
     - `is_active`: boolean not null default true
     - `starts_at`: timestamptz nullable
     - `ends_at`: timestamptz nullable
     - `created_at`, `updated_at`: timestamptz default now not null
-    - Check constraint: `ends_at is null or starts_at is null or ends_at >= starts_at`
+    - Check constraints: `ends_at is null or starts_at is null or ends_at >= starts_at`, `position >= 0`
+  - Contract Zod schemas (`src/orpc/schema/campaign.ts`):
+    - Output schemas (`CampaignListItemSchema`, etc.) omit `.default()` on `attributedOrders: z.number()` and `revenueGenerated: z.string()` to fail closed if omitted by procedures.
+    - Output date fields standardized to `z.string()` matching catalog/collection schemas; input dates use `z.coerce.date()`.
   - Relations & indexes: indexes on `campaign_banners.campaign_id`, `campaign_banners.placement`, `campaigns.status`, `campaigns.starts_at`.
 - **Acceptance Criteria**:
-  - `bun run db:generate` produces clean migration `drizzle/0013_*.sql` with zero drift.
-  - Schema check constraints enforce positive budget and valid start/end bounds.
-  - Foreign key constraints correctly handle cascade and set null.
+  - `bun run db:generate` produces clean migration `drizzle/0013_milky_living_tribunal.sql` with zero drift.
+  - Schema check constraints enforce positive budget, non-negative position, and valid start/end bounds.
+  - Foreign key constraint `campaign_banners.campaign_id` enforces `confdeltype = 'n'` (`SET NULL`).
 - **Gate**: `bun run test src/test/campaign-schema.test.ts && bun run verify` (Exit code: 0).
+- **Verification Evidence (2026-11-04)**:
+  - PR #134 (`debf258`) merged into `dev` as `f0b803c`.
+  - Migration 0013 verified on both paths: fresh DB (35 tables) and upgrade from 0012 to 35 tables.
+  - Behavioral check: deleting a campaign with 2 banners leaves both banners intact with `campaign_id = null`, fully editable and deletable.
+  - Gate: `bunx tsc --noEmit` (Exit 0), `bun run verify` (Exit 0, 86 passed + 10 skipped (96 files) / 796 passed + 53 skipped), `bun run ui:gate` (Exit 0, 56 passed + 2 skipped (58 files) / 467 passed + 6 skipped), `test:db` (Exit 0, 10 files / 53 passed).
+
+### [ ] TASK-9.1b: Order Campaign Attribution Columns & Migration 0014
+
+- **Owner**: Backend
+- **Size**: S
+- **Dependencies**: TASK-9.1
+- **Files**:
+  - Modify: `src/db/schema.ts`
+  - Create: `drizzle/0014_*.sql`, `src/orpc/__test__/campaign-schema.db.test.ts`
+  - Delete: `src/test/campaign-schema.test.ts`
+- **Description**: Add campaign attribution columns to `orders` table and relocate constraint test to DB test suite:
+  - Add `orders.utm_campaign text null` + index (captures UTM campaign snapshot upon order placement).
+  - Add `orders.campaign_id uuid null references campaigns(id) on delete set null` + index (relational attribution anchor for revenue and order metrics).
+  - Both columns strictly nullable to ensure zero regressions or state changes on existing orders or order item flows.
+  - Relocate `src/test/campaign-schema.test.ts` to `src/orpc/__test__/campaign-schema.db.test.ts` so `confdeltype = 'n'` constraint checks run inside the sequential `test:db` harness.
+- **Acceptance Criteria**:
+  - `bun run db:generate` produces clean forward-only migration `0014_*.sql` without schema drift.
+  - Migration verified on both paths: fresh DB and upgrade from 0013 (orders table acquires 2 new nullable columns and indexes).
+  - Deleting campaign cascades `orders.campaign_id = null` via `on delete set null`.
+  - All existing orders tests (`orders-schema.db.test.ts`, unit tests, Playwright E2E) remain 100% green.
+- **Gate**: `bun run test:db && bun run verify` (Exit code: 0).
 
 ### [ ] TASK-9.2: Campaign & Banner oRPC Router & Attribution Procedures
 
 - **Owner**: Backend
 - **Size**: M
-- **Dependencies**: TASK-9.1
+- **Dependencies**: TASK-9.1b
 - **Files**:
-  - Create: `src/orpc/router/campaigns.ts`, `src/orpc/schema/campaign.ts`
+  - Create: `src/orpc/router/campaigns.ts`
   - Modify: `src/orpc/router/index.ts`, `src/orpc/schema.ts`
   - Tests: `src/orpc/__test__/campaigns.test.ts`
 - **Description**: Implement oRPC CRUD procedures for campaigns, banners, and marketing attribution:
   - Zod schemas in `src/orpc/schema/campaign.ts`: `CreateCampaignInputSchema`, `UpdateCampaignInputSchema`, `ListCampaignsInputSchema`, `CreateBannerInputSchema`, `UpdateBannerInputSchema`, `ReorderBannersInputSchema`.
   - Procedures:
-    - `campaigns.list`: paginated list supporting search `q` (title/utm_campaign), status filter (`all`, `scheduled`, `active`, `ended`), date window filter, and sorting. Includes aggregated metrics: `attributedOrdersCount` (orders where customer/meta matches `utm_campaign`) and `revenueGenerated` (sum of total_price).
+    - `campaigns.list`: paginated list supporting search `q` (title/utm_campaign), status filter (`all`, `draft`, `scheduled`, `active`, `ended`), date window filter, and sorting. Includes aggregated metrics `attributedOrders` (number) and `revenueGenerated` (string formatted money) computed via single-pass SQL aggregate query (`LEFT JOIN orders ON orders.campaign_id = campaigns.id GROUP BY campaigns.id`) without N+1 query loops. If no orders exist, returns `0` and `"0.00"`.
     - `campaigns.get`: returns campaign detail with linked banners.
     - `campaigns.create`: creates campaign with budget and date validations.
-    - `campaigns.update`: updates campaign fields with date bounds check.
-    - `campaigns.delete`: deletes campaign, setting `campaign_id = null` on linked banners.
+    - `campaigns.update`: updates campaign fields with date bounds check. Guard: if campaign already has attributed orders (`orders.campaign_id`), modifying `utm_campaign` is rejected with typed 409 `CONFLICT` (`{ field: "utm_campaign", reason: "utm_campaign_locked" }`).
+    - `campaigns.delete`: deletes campaign, setting `campaign_id = null` on linked banners (orphaned banners remain visible and manageable in tab Banners under a dedicated "chưa gắn campaign" group).
     - `campaigns.listBanners`: returns banners filtered by `placement` (`home_hero`, `category_top`, `cart_drawer`) and `isActive`.
     - `campaigns.createBanner`: creates banner with placement, position, and optional campaign link.
     - `campaigns.updateBanner`: updates banner properties, position, and active status.
@@ -1320,6 +1347,9 @@
   - RBAC: Allowed for `owner`, `manager`, `marketing`. Blocked with 403 `FORBIDDEN` for `fulfillment`.
 - **Acceptance Criteria**:
   - Date validation rejects `endsAt < startsAt` with typed 422 `UNPROCESSABLE_CONTENT`.
+  - Single-pass SQL aggregate computes attribution without N+1 queries.
+  - Attempting to change `utm_campaign` on campaign with existing orders throws typed 409 `utm_campaign_locked`.
+  - Deleting campaign preserves linked banners with `campaign_id = null`.
   - Reordering executes atomically in transaction.
   - Role check rejects fulfillment staff with 403.
 - **Gate**: `bun run test src/orpc/__test__/campaigns.test.ts && bun run verify` (Exit code: 0).
@@ -1338,16 +1368,18 @@
   - URL-driven navigation via search param: `?tab=campaigns|banners`.
   - Campaigns View:
     - 40px standard table rows (`h-10 py-0`).
-    - Columns: Title & UTM (`utm_campaign`), Status badge (`Scheduled`: amber, `Active`: emerald, `Ended`: muted), Date Window (`starts_at` - `ends_at`), Budget formatted VND, Attributed Orders, Revenue Generated.
+    - Columns: Title & UTM (`utm_campaign`), Status badge (`Draft`: muted, `Scheduled`: amber, `Active`: emerald, `Ended`: neutral raised), Date Window (`starts_at` - `ends_at`), Budget formatted VND, Attributed Orders, Revenue Generated.
     - Row actions dropdown `...`: Edit, Delete (with 2-step confirmation).
   - Banners View:
     - Placement selector tabs: `Homepage Hero Carousel` (`home_hero`), `Category Top Banner` (`category_top`), `Cart Drawer Announcement` (`cart_drawer`).
     - Banner card list displaying desktop + mobile thumbnails, title, link URL with UTM preview, active switch toggle, and position reorder controls (move up / down).
+    - Hiển thị nhóm/bộ lọc banner mồ côi "Chưa gắn campaign" (`campaign_id is null`), bảo đảm các banner này vẫn hiển thị, chỉnh sửa, xoá và sắp xếp thứ tự bình thường.
   - RBAC: Accessible to `owner`, `manager`, `marketing`. Hidden / 403 card for `fulfillment`.
 - **Acceptance Criteria**:
   - Tab state preserved in URL search params.
   - Table rows strictly adhere to 40px height and semantic design tokens.
   - Active toggle updates banner state optimistically with toast feedback.
+  - Banners mồ côi (`campaign_id is null`) hiển thị đầy đủ trong nhóm "Chưa gắn campaign" trên tab Banners và hỗ trợ đầy đủ thao tác sửa/xoá/reorder.
 - **Gate**: `bun run ui:gate && bun run verify` (Exit code: 0).
 
 ### [ ] TASK-9.4: Campaign & Banner Editor Dialogs with Live Preview & UTM Builder (formerly TASK-9.5 in PR #130)
