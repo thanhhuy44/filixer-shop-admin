@@ -654,5 +654,52 @@ describe.skipIf(!TEST_URL)(
 
       await deleteCampaignProc({ id: camp.id });
     });
+
+    it("proves listBanners and getCampaign return campaignUtm correctly via LEFT JOIN", async () => {
+      const campId = randomUUID();
+      const bannerLinkedId = randomUUID();
+      const bannerOrphanId = randomUUID();
+
+      await client.query(
+        `INSERT INTO campaigns (id, title, status, starts_at, utm_campaign)
+         VALUES ($1, 'Campaign With UTM', 'active', NOW(), 'summer_promo_2026')`,
+        [campId],
+      );
+
+      await client.query(
+        `INSERT INTO campaign_banners (id, campaign_id, title, desktop_image_url, target_url, placement, position)
+         VALUES ($1, $2, 'Linked Banner', 'https://example.com/b1.jpg', '/promo', 'home_hero', 0),
+                ($3, NULL, 'Orphan Banner', 'https://example.com/b2.jpg', '/home', 'category_top', 1)`,
+        [bannerLinkedId, campId, bannerOrphanId],
+      );
+
+      // 1. listBanners returns campaignUtm from join, correctly preserving banner id
+      const listRes = await listBannersProc({});
+      const linked = listRes.items.find((b: any) => b.id === bannerLinkedId);
+      const orphan = listRes.items.find((b: any) => b.id === bannerOrphanId);
+
+      expect(linked).toBeDefined();
+      expect(linked.id).toBe(bannerLinkedId);
+      expect(linked.campaignId).toBe(campId);
+      expect(linked.campaignUtm).toBe("summer_promo_2026");
+
+      expect(orphan).toBeDefined();
+      expect(orphan.id).toBe(bannerOrphanId);
+      expect(orphan.campaignId).toBeNull();
+      expect(orphan.campaignUtm).toBeNull();
+
+      // 2. getCampaign returns banners with campaignUtm populated from campaign
+      const getRes = await getCampaignProc({ id: campId });
+      expect(getRes.banners).toHaveLength(1);
+      expect(getRes.banners[0].id).toBe(bannerLinkedId);
+      expect(getRes.banners[0].campaignUtm).toBe("summer_promo_2026");
+
+      // Cleanup
+      await client.query(`DELETE FROM campaign_banners WHERE id IN ($1, $2)`, [
+        bannerLinkedId,
+        bannerOrphanId,
+      ]);
+      await client.query(`DELETE FROM campaigns WHERE id = $1`, [campId]);
+    });
   },
 );

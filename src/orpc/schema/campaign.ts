@@ -18,6 +18,7 @@ export type BannerPlacement = z.infer<typeof BannerPlacementSchema>;
 export const CampaignBannerSchema = z.object({
   id: z.string().uuid(),
   campaignId: z.string().uuid().nullable().optional(),
+  campaignUtm: z.string().nullable(),
   title: z.string().min(1),
   desktopImageUrl: z.string().url(),
   mobileImageUrl: z.string().url().nullable().optional(),

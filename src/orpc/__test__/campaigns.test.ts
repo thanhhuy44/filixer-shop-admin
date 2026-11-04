@@ -17,6 +17,7 @@ import {
   updateCampaign,
 } from "@/orpc/router/campaigns.ts";
 import {
+  CampaignBannerSchema,
   CreateBannerInputSchema,
   CreateCampaignInputSchema,
   DeleteBannerInputSchema,
@@ -158,6 +159,55 @@ describe("Campaign & Banner Schemas Validation (TASK-9.2)", () => {
         placement: "home_hero",
       }),
     ).toThrow();
+  });
+
+  it("validates CampaignBannerSchema requires campaignUtm (nullable, non-optional)", () => {
+    // Missing campaignUtm must fail parsing
+    expect(() =>
+      CampaignBannerSchema.parse({
+        id: "a0000000-0000-4000-a000-000000000001",
+        campaignId: "c0000000-0000-4000-a000-000000000001",
+        title: "Banner",
+        desktopImageUrl: "https://example.com/b.jpg",
+        targetUrl: "/promo",
+        placement: "home_hero",
+        position: 0,
+        isActive: true,
+        createdAt: "2026-11-01T00:00:00.000Z",
+        updatedAt: "2026-11-01T00:00:00.000Z",
+      }),
+    ).toThrow();
+
+    // With campaignUtm: null or string must pass
+    const validWithNull = CampaignBannerSchema.parse({
+      id: "a0000000-0000-4000-a000-000000000001",
+      campaignId: null,
+      campaignUtm: null,
+      title: "Banner",
+      desktopImageUrl: "https://example.com/b.jpg",
+      targetUrl: "/promo",
+      placement: "home_hero",
+      position: 0,
+      isActive: true,
+      createdAt: "2026-11-01T00:00:00.000Z",
+      updatedAt: "2026-11-01T00:00:00.000Z",
+    });
+    expect(validWithNull.campaignUtm).toBeNull();
+
+    const validWithUtm = CampaignBannerSchema.parse({
+      id: "a0000000-0000-4000-a000-000000000001",
+      campaignId: "c0000000-0000-4000-a000-000000000001",
+      campaignUtm: "mid_autumn_sale",
+      title: "Banner",
+      desktopImageUrl: "https://example.com/b.jpg",
+      targetUrl: "/promo",
+      placement: "home_hero",
+      position: 0,
+      isActive: true,
+      createdAt: "2026-11-01T00:00:00.000Z",
+      updatedAt: "2026-11-01T00:00:00.000Z",
+    });
+    expect(validWithUtm.campaignUtm).toBe("mid_autumn_sale");
   });
 
   it("validates ListBannersInputSchema filters", () => {

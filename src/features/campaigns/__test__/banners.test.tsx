@@ -11,6 +11,7 @@ const t = (key: string): string => key;
 const banner = (overrides: Partial<CampaignBanner> = {}): CampaignBanner => ({
   id: "b1000000-0000-4000-8000-000000000001",
   campaignId: "c1000000-0000-4000-8000-000000000001",
+  campaignUtm: null,
   title: "Mid-autumn hero",
   desktopImageUrl: "https://cdn.example.com/hero-desktop.webp",
   mobileImageUrl: "https://cdn.example.com/hero-mobile.webp",
