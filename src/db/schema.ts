@@ -128,6 +128,19 @@ export const paymentProviderEnum = pgEnum("payment_provider", [
   "vnpay",
 ]);
 
+export const campaignStatusEnum = pgEnum("campaign_status", [
+  "draft",
+  "scheduled",
+  "active",
+  "ended",
+]);
+
+export const bannerPlacementEnum = pgEnum("banner_placement", [
+  "home_hero",
+  "category_top",
+  "cart_drawer",
+]);
+
 export const orderNumberSeq = pgSequence("order_number_seq", {
   startWith: 1001,
   increment: 1,
@@ -1489,3 +1502,106 @@ export type TaxRate = typeof taxRates.$inferSelect;
 export type NewTaxRate = typeof taxRates.$inferInsert;
 export type PaymentMethod = typeof paymentMethods.$inferSelect;
 export type NewPaymentMethod = typeof paymentMethods.$inferInsert;
+
+export const campaigns = pgTable(
+  "campaigns",
+  {
+    id: uuid("id")
+      .default(sql`pg_catalog.gen_random_uuid()`)
+      .primaryKey(),
+    title: text("title").notNull(),
+    description: text("description"),
+    status: campaignStatusEnum("status").default("draft").notNull(),
+    startsAt: timestamp("starts_at", {
+      withTimezone: true,
+      mode: "date",
+    }).notNull(),
+    endsAt: timestamp("ends_at", { withTimezone: true, mode: "date" }),
+    budget: numeric("budget", { precision: 12, scale: 2 }),
+    utmSource: text("utm_source").default("shop_admin").notNull(),
+    utmCampaign: text("utm_campaign"),
+    createdAt: timestamp("created_at", { withTimezone: true, mode: "date" })
+      .defaultNow()
+      .notNull(),
+    updatedAt: timestamp("updated_at", { withTimezone: true, mode: "date" })
+      .defaultNow()
+      .$onUpdate(() => new Date())
+      .notNull(),
+  },
+  (table) => [
+    check(
+      "campaigns_budget_non_negative",
+      sql`${table.budget} is null or ${table.budget} >= 0`,
+    ),
+    check(
+      "campaigns_date_range_valid",
+      sql`${table.endsAt} is null or ${table.endsAt} >= ${table.startsAt}`,
+    ),
+    index("campaigns_status_idx").on(table.status),
+    index("campaigns_starts_at_idx").on(table.startsAt),
+    index("campaigns_created_at_idx").on(table.createdAt),
+  ],
+);
+
+export const campaignBanners = pgTable(
+  "campaign_banners",
+  {
+    id: uuid("id")
+      .default(sql`pg_catalog.gen_random_uuid()`)
+      .primaryKey(),
+    campaignId: uuid("campaign_id").references(() => campaigns.id, {
+      onDelete: "set null",
+    }),
+    title: text("title").notNull(),
+    desktopImageUrl: text("desktop_image_url").notNull(),
+    mobileImageUrl: text("mobile_image_url"),
+    targetUrl: text("target_url").notNull(),
+    placement: bannerPlacementEnum("placement").notNull(),
+    position: integer("position").default(0).notNull(),
+    isActive: boolean("is_active").default(true).notNull(),
+    startsAt: timestamp("starts_at", { withTimezone: true, mode: "date" }),
+    endsAt: timestamp("ends_at", { withTimezone: true, mode: "date" }),
+    createdAt: timestamp("created_at", { withTimezone: true, mode: "date" })
+      .defaultNow()
+      .notNull(),
+    updatedAt: timestamp("updated_at", { withTimezone: true, mode: "date" })
+      .defaultNow()
+      .$onUpdate(() => new Date())
+      .notNull(),
+  },
+  (table) => [
+    check(
+      "campaign_banners_date_range_valid",
+      sql`${table.endsAt} is null or ${table.startsAt} is null or ${table.endsAt} >= ${table.startsAt}`,
+    ),
+    check(
+      "campaign_banners_position_non_negative",
+      sql`${table.position} >= 0`,
+    ),
+    index("campaign_banners_campaign_id_idx").on(table.campaignId),
+    index("campaign_banners_placement_idx").on(table.placement),
+    index("campaign_banners_is_active_idx").on(table.isActive),
+    index("campaign_banners_position_idx").on(table.position),
+  ],
+);
+
+export const campaignsRelations = relations(campaigns, ({ many }) => ({
+  banners: many(campaignBanners),
+}));
+
+export const campaignBannersRelations = relations(
+  campaignBanners,
+  ({ one }) => ({
+    campaign: one(campaigns, {
+      fields: [campaignBanners.campaignId],
+      references: [campaigns.id],
+    }),
+  }),
+);
+
+export type Campaign = typeof campaigns.$inferSelect;
+export type NewCampaign = typeof campaigns.$inferInsert;
+export type CampaignBanner = typeof campaignBanners.$inferSelect;
+export type NewCampaignBanner = typeof campaignBanners.$inferInsert;
+export type CampaignStatus = (typeof campaignStatusEnum.enumValues)[number];
+export type BannerPlacement = (typeof bannerPlacementEnum.enumValues)[number];
