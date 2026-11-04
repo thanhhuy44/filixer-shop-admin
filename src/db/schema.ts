@@ -1136,6 +1136,10 @@ export const orders = pgTable(
     }).notNull(),
     paymentMethod: orderPaymentMethodEnum("payment_method").notNull(),
     discountCode: text("discount_code"),
+    campaignId: uuid("campaign_id").references(() => campaigns.id, {
+      onDelete: "set null",
+    }),
+    utmCampaign: text("utm_campaign"),
     notes: text("notes"),
     shippingAddress: text("shipping_address").notNull(),
     billingAddress: text("billing_address"),
@@ -1167,6 +1171,8 @@ export const orders = pgTable(
     index("orders_status_idx").on(table.status),
     index("orders_financial_status_idx").on(table.financialStatus),
     index("orders_fulfillment_status_idx").on(table.fulfillmentStatus),
+    index("orders_campaign_id_idx").on(table.campaignId),
+    index("orders_utm_campaign_idx").on(table.utmCampaign),
     index("orders_created_at_idx").on(table.createdAt),
   ],
 );
@@ -1306,6 +1312,10 @@ export const ordersRelations = relations(orders, ({ one, many }) => ({
   customer: one(customers, {
     fields: [orders.customerId],
     references: [customers.id],
+  }),
+  campaign: one(campaigns, {
+    fields: [orders.campaignId],
+    references: [campaigns.id],
   }),
   items: many(orderItems),
   fulfillments: many(orderFulfillments),
@@ -1587,6 +1597,7 @@ export const campaignBanners = pgTable(
 
 export const campaignsRelations = relations(campaigns, ({ many }) => ({
   banners: many(campaignBanners),
+  orders: many(orders),
 }));
 
 export const campaignBannersRelations = relations(

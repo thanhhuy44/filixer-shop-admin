@@ -11,6 +11,7 @@ import {
   campaignBanners,
   campaigns,
   campaignStatusEnum,
+  orders,
 } from "@/db/schema.ts";
 import {
   BannerPlacementSchema,
@@ -96,25 +97,62 @@ describe("Campaigns & Promotional Banners Database Schema (TASK-9.1)", () => {
     expect(fk?.onDelete).toBe("set null");
   });
 
-  it("includes migration file with matching DDL statements", () => {
+  it("defines orders table with campaign_id and utm_campaign attribution columns (TASK-9.1b)", () => {
+    const columns = getTableColumns(orders);
+    expect(columns.campaignId).toBeDefined();
+    expect(columns.utmCampaign).toBeDefined();
+
+    const config = getTableConfig(orders);
+    const indexNames = config.indexes.map((idx) => idx.config.name);
+    expect(indexNames).toContain("orders_campaign_id_idx");
+    expect(indexNames).toContain("orders_utm_campaign_idx");
+
+    const campaignFk = config.foreignKeys.find((k) =>
+      k.reference().columns.some((col) => col.name === "campaign_id"),
+    );
+    expect(campaignFk).toBeDefined();
+    expect(campaignFk?.onDelete).toBe("set null");
+  });
+
+  it("includes migration file with matching DDL statements for 0013 and 0014", () => {
     const drizzleDir = resolve(process.cwd(), "drizzle");
-    const migrationFiles = readdirSync(drizzleDir).filter((f) =>
+    const migration0013 = readdirSync(drizzleDir).filter((f) =>
       /^0013_.*\.sql$/.test(f),
     );
-    expect(migrationFiles).toHaveLength(1);
+    expect(migration0013).toHaveLength(1);
 
-    const migrationPath = resolve(drizzleDir, migrationFiles[0]);
-    const sqlContent = readFileSync(migrationPath, "utf-8");
+    const path0013 = resolve(drizzleDir, migration0013[0]);
+    const sqlContent0013 = readFileSync(path0013, "utf-8");
 
-    expect(sqlContent).toContain('CREATE TYPE "public"."campaign_status"');
-    expect(sqlContent).toContain('CREATE TYPE "public"."banner_placement"');
-    expect(sqlContent).toContain('CREATE TABLE "campaigns"');
-    expect(sqlContent).toContain('CREATE TABLE "campaign_banners"');
-    expect(sqlContent).toContain("campaigns_budget_non_negative");
-    expect(sqlContent).toContain("campaigns_date_range_valid");
-    expect(sqlContent).toContain("campaign_banners_date_range_valid");
-    expect(sqlContent).toContain("campaign_banners_position_non_negative");
-    expect(sqlContent).toContain("ON DELETE set null");
+    expect(sqlContent0013).toContain('CREATE TYPE "public"."campaign_status"');
+    expect(sqlContent0013).toContain('CREATE TYPE "public"."banner_placement"');
+    expect(sqlContent0013).toContain('CREATE TABLE "campaigns"');
+    expect(sqlContent0013).toContain('CREATE TABLE "campaign_banners"');
+    expect(sqlContent0013).toContain("campaigns_budget_non_negative");
+    expect(sqlContent0013).toContain("campaigns_date_range_valid");
+    expect(sqlContent0013).toContain("campaign_banners_date_range_valid");
+    expect(sqlContent0013).toContain("campaign_banners_position_non_negative");
+    expect(sqlContent0013).toContain("ON DELETE set null");
+
+    const migration0014 = readdirSync(drizzleDir).filter((f) =>
+      /^0014_.*\.sql$/.test(f),
+    );
+    expect(migration0014).toHaveLength(1);
+
+    const path0014 = resolve(drizzleDir, migration0014[0]);
+    const sqlContent0014 = readFileSync(path0014, "utf-8");
+
+    expect(sqlContent0014).toContain(
+      'ALTER TABLE "orders" ADD COLUMN "campaign_id" uuid;',
+    );
+    expect(sqlContent0014).toContain(
+      'ALTER TABLE "orders" ADD COLUMN "utm_campaign" text;',
+    );
+    expect(sqlContent0014).toContain(
+      'ALTER TABLE "orders" ADD CONSTRAINT "orders_campaign_id_campaigns_id_fk" FOREIGN KEY ("campaign_id") REFERENCES "public"."campaigns"("id") ON DELETE set null',
+    );
+    expect(sqlContent0014).toContain('CREATE INDEX "orders_campaign_id_idx"');
+    expect(sqlContent0014).toContain('CREATE INDEX "orders_utm_campaign_idx"');
   });
 
   it("validates Zod contract for campaigns & banners", () => {
@@ -240,6 +278,71 @@ describe("Campaigns & Promotional Banners Database Schema (TASK-9.1)", () => {
           // Cleanup banner
           await client.query(`DELETE FROM campaign_banners WHERE id = $1`, [
             bannerId,
+          ]);
+        } finally {
+          await client.end();
+        }
+      });
+
+      it("deleting a campaign sets campaign_id to null on linked orders (confdeltype = 'n')", async () => {
+        const testUrl = getTestDatabaseUrl()!;
+        const client = new Client({ connectionString: testUrl });
+        await client.connect();
+
+        try {
+          // Verify pg_constraint confdeltype = 'n' for orders_campaign_id_campaigns_id_fk
+          const conRes = await client.query(`
+            SELECT c.confdeltype
+            FROM pg_constraint c
+            JOIN pg_class t ON c.conrelid = t.oid
+            WHERE t.relname = 'orders'
+              AND c.conname = 'orders_campaign_id_campaigns_id_fk'
+          `);
+          if (conRes.rows.length > 0) {
+            expect(conRes.rows[0].confdeltype).toBe("n");
+          }
+
+          const customerId = crypto.randomUUID();
+          const campaignId = crypto.randomUUID();
+          const orderId = crypto.randomUUID();
+
+          await client.query(
+            `INSERT INTO customers (id, first_name, last_name, email, phone)
+             VALUES ($1, 'Nguyen', 'Attribution', 'qc-attr@filixer.test', '0901234567')
+             ON CONFLICT DO NOTHING`,
+            [customerId],
+          );
+
+          await client.query(
+            `INSERT INTO campaigns (id, title, status, starts_at, utm_campaign)
+             VALUES ($1, 'Attribution Campaign', 'active', NOW(), 'summer-promo')`,
+            [campaignId],
+          );
+
+          await client.query(
+            `INSERT INTO orders (id, order_number, customer_id, customer_name, payment_method, shipping_address, subtotal_price, total_price, campaign_id, utm_campaign)
+             VALUES ($1, '#ORD-ATTR-1', $2, 'Nguyen Attribution', 'cod', '123 Le Loi', 500000, 500000, $3, 'summer-promo')`,
+            [orderId, customerId, campaignId],
+          );
+
+          // Delete the campaign
+          await client.query(`DELETE FROM campaigns WHERE id = $1`, [
+            campaignId,
+          ]);
+
+          // Order must survive with campaign_id = null and utm_campaign preserved!
+          const orderRes = await client.query(
+            `SELECT id, campaign_id, utm_campaign FROM orders WHERE id = $1`,
+            [orderId],
+          );
+          expect(orderRes.rows).toHaveLength(1);
+          expect(orderRes.rows[0].campaign_id).toBeNull();
+          expect(orderRes.rows[0].utm_campaign).toBe("summer-promo");
+
+          // Cleanup
+          await client.query(`DELETE FROM orders WHERE id = $1`, [orderId]);
+          await client.query(`DELETE FROM customers WHERE id = $1`, [
+            customerId,
           ]);
         } finally {
           await client.end();
