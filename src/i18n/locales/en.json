@@ -881,6 +881,8 @@
     },
     "banner_assets": "Desktop 1920×600 · Mobile 750×600",
     "banner_empty": "No banner in this placement yet.",
+    "banner_inactive": "Inactive",
+    "banner_orphan_title": "Not attached to a campaign",
     "open_ended": "open-ended",
     "empty_title": "No campaigns yet",
     "empty_body": "Campaigns you create will appear here with their attributed orders and revenue.",

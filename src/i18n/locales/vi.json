@@ -881,6 +881,8 @@
     },
     "banner_assets": "Desktop 1920×600 · Mobile 750×600",
     "banner_empty": "Chưa có banner ở vị trí này.",
+    "banner_inactive": "Đang tắt",
+    "banner_orphan_title": "Chưa gắn campaign",
     "open_ended": "không thời hạn",
     "empty_title": "Chưa có chiến dịch nào",
     "empty_body": "Chiến dịch bạn tạo sẽ hiện ở đây kèm số đơn quy về và doanh thu.",
