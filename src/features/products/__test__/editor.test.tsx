@@ -8,12 +8,13 @@ import { fireEvent, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 
+import { MediaUploader } from "@/components/media/media-uploader";
 import { LocaleProvider } from "@/i18n/context";
 import { translate } from "@/i18n/dictionaries";
 import { DEFAULT_LOCALE } from "@/i18n/locale";
+import { isAcceptedImage, planCompression } from "@/lib/media";
 
 import { GeneralSection } from "../components/form/general-section";
-import { MediaUploader } from "../components/form/media-uploader";
 import { OptionsSection } from "../components/form/options-section";
 import { VariantMatrix } from "../components/form/variant-matrix";
 import { ProductEditor } from "../editor";
@@ -21,9 +22,7 @@ import type { OptionDraft, VariantDraft, VariantErrors } from "../editor-model";
 import {
   buildVariantMatrix,
   combinations,
-  isAcceptedImage,
   MAX_VARIANTS,
-  planCompression,
   skuFor,
   slugify,
   validateVariants,
@@ -349,7 +348,7 @@ describe("MediaUploader", () => {
     );
 
     await userEvent.click(
-      screen.getByRole("button", { name: "products.media_move_left 2" }),
+      screen.getByRole("button", { name: "media.move_left 2" }),
     );
 
     expect(onMove).toHaveBeenCalledWith("b", "a");
@@ -371,7 +370,7 @@ describe("MediaUploader", () => {
 
     const file = new File(["x"], "a.png", { type: "image/png" });
 
-    fireEvent.change(screen.getByLabelText("products.media_input"), {
+    fireEvent.change(screen.getByLabelText("media.input"), {
       target: { files: [file] },
     });
 
@@ -390,7 +389,7 @@ describe("MediaUploader", () => {
     );
 
     expect(screen.getByRole("status")).toHaveTextContent(
-      "products.media_upload_pending",
+      "media.upload_pending",
     );
   });
 });

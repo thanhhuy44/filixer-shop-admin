@@ -1,6 +1,8 @@
 import { useState } from "react";
 import type { ReactNode } from "react";
 
+import type { MediaItem } from "@/components/media/media-uploader";
+import { MediaUploader } from "@/components/media/media-uploader";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -16,8 +18,6 @@ import { useUnsavedChanges } from "@/hooks/use-unsaved-changes";
 import { useLocale } from "@/i18n/context";
 
 import { GeneralSection } from "./components/form/general-section";
-import type { MediaItem } from "./components/form/media-uploader";
-import { MediaUploader } from "./components/form/media-uploader";
 import { OptionsSection } from "./components/form/options-section";
 import { SidebarCards } from "./components/form/sidebar-cards";
 import { VariantMatrix } from "./components/form/variant-matrix";
