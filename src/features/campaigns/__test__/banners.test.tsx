@@ -31,6 +31,8 @@ const renderTab = (
   handlers: {
     onReorder?: (items: readonly BannerPosition[]) => void;
     onDelete?: (banner: CampaignBanner) => void;
+    onToggleActive?: (banner: CampaignBanner, isActive: boolean) => void;
+    campaignUtm?: Readonly<Record<string, string | null>>;
   } = {},
 ): ReturnType<typeof render> =>
   render(
@@ -39,6 +41,8 @@ const renderTab = (
       t={t}
       onReorder={handlers.onReorder}
       onDelete={handlers.onDelete}
+      onToggleActive={handlers.onToggleActive}
+      campaignUtm={handlers.campaignUtm}
     />,
   );
 
@@ -338,5 +342,69 @@ describe("BannerPlacements — orphan actions", () => {
 
     fireEvent.click(group.getAllByTestId("banner-delete")[1]);
     expect(onDelete).toHaveBeenCalledWith(second);
+  });
+
+  it("shows the tagged target URL using the attached campaign's UTM", () => {
+    const attached = banner({
+      id: "b1000000-0000-4000-8000-000000000041",
+      campaignId: "c1000000-0000-4000-8000-000000000001",
+      targetUrl: "/collections/summer?ref=fb#top",
+    });
+
+    renderTab([attached], {
+      campaignUtm: { "c1000000-0000-4000-8000-000000000001": "flash_sale" },
+    });
+
+    expect(screen.getByTestId("banner-link")).toHaveTextContent(
+      "/collections/summer?ref=fb&utm_source=shop_admin&utm_campaign=flash_sale#top",
+    );
+  });
+
+  it("leaves the target untouched for a standalone banner", () => {
+    renderTab(
+      [banner({ campaignId: null, targetUrl: "/collections/summer" })],
+      {
+        campaignUtm: {},
+      },
+    );
+
+    expect(screen.getByTestId("banner-link")).toHaveTextContent(
+      "/collections/summer",
+    );
+    expect(screen.getByTestId("banner-link")).not.toHaveTextContent(
+      "utm_campaign",
+    );
+  });
+
+  it("shows a mobile thumbnail only when the banner has one", () => {
+    const view = renderTab([banner({ mobileImageUrl: null })]);
+    expect(screen.queryByTestId("banner-thumb-mobile")).toBeNull();
+    view.unmount();
+
+    renderTab([
+      banner({ mobileImageUrl: "https://cdn.example.com/hero-mobile.webp" }),
+    ]);
+
+    expect(screen.getByTestId("banner-thumb-mobile")).toHaveAttribute(
+      "src",
+      "https://cdn.example.com/hero-mobile.webp",
+    );
+  });
+
+  it("flips the switch through the handler instead of local state", () => {
+    const onToggleActive = vi.fn();
+    const row = banner({ title: "Hero" });
+
+    renderTab([row], { onToggleActive });
+
+    fireEvent.click(screen.getByTestId("banner-toggle"));
+
+    expect(onToggleActive).toHaveBeenCalledWith(row, false);
+  });
+
+  it("renders no switch when the screen cannot write", () => {
+    renderTab([banner()]);
+
+    expect(screen.queryByTestId("banner-toggle")).toBeNull();
   });
 });

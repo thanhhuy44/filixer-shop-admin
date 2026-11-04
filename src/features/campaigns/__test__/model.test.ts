@@ -7,6 +7,7 @@ import {
   formatOrders,
   formatRevenue,
   PLACEMENT_ORDER,
+  saveErrorKey,
   STATUS_TONE,
   statusLabelKey,
   utmLocked,
@@ -149,6 +150,31 @@ describe("campaign model", () => {
       expect(utmLocked({ attributedOrders: 0 })).toBe(false);
       expect(utmLocked({ attributedOrders: 1 })).toBe(true);
       expect(utmLocked({ attributedOrders: 42 })).toBe(true);
+    });
+  });
+
+  describe("saveErrorKey", () => {
+    it("maps the server's stable reason codes, not its English text", () => {
+      expect(saveErrorKey({ data: { reason: "invalid_datetime" } })).toBe(
+        "campaigns.form.invalid_datetime",
+      );
+      expect(saveErrorKey({ data: { reason: "date_range_invalid" } })).toBe(
+        "campaigns.form.invalid_range",
+      );
+    });
+
+    it("falls back instead of staying silent on an unknown failure", () => {
+      expect(saveErrorKey({ data: { reason: "something_new" } })).toBe(
+        "campaigns.form.save_failed",
+      );
+      expect(saveErrorKey(new Error("network"))).toBe(
+        "campaigns.form.save_failed",
+      );
+    });
+
+    it("has nothing to show when there was no error", () => {
+      expect(saveErrorKey(null)).toBeNull();
+      expect(saveErrorKey(undefined)).toBeNull();
     });
   });
 });

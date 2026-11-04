@@ -119,6 +119,16 @@ describe("BannerDialog", () => {
     expect(onSubmit).not.toHaveBeenCalled();
   });
 
+  it("shows a rejected save instead of failing silently", () => {
+    const dialog = renderDialog({
+      submitError: "campaigns.form.invalid_datetime",
+    });
+
+    expect(dialog.getByRole("alert")).toHaveTextContent(
+      "campaigns.form.invalid_datetime",
+    );
+  });
+
   it("submits the banner once the form is valid", async () => {
     const onSubmit = vi.fn();
     const dialog = renderDialog({ onSubmit });

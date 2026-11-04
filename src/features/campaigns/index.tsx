@@ -41,6 +41,7 @@ export interface CampaignDialogView {
   readonly detailError: string | null;
   readonly utmLocked: boolean;
   readonly saving: boolean;
+  readonly submitError: string | null;
 }
 
 export interface BannerDialogView {
@@ -49,6 +50,7 @@ export interface BannerDialogView {
   readonly initial: BannerFormValues;
   readonly formKey: string;
   readonly saving: boolean;
+  readonly submitError: string | null;
 }
 
 export interface CampaignsPageProps {
@@ -68,6 +70,11 @@ export interface CampaignsPageProps {
   readonly onDeleteCampaign: (id: string) => void;
   readonly onDeleteBanner: (id: string) => void;
   readonly onReorderBanners: (items: readonly BannerPosition[]) => void;
+  readonly campaignUtm: Readonly<Record<string, string | null>>;
+  readonly onToggleActiveBanner: (
+    banner: CampaignBanner,
+    isActive: boolean,
+  ) => void;
   readonly onRetryCampaignDetail: () => void;
   readonly onOpenCreateCampaign: () => void;
   readonly onOpenEditCampaign: (campaign: CampaignListItem) => void;
@@ -96,6 +103,8 @@ export const CampaignsPage = ({
   onDeleteCampaign,
   onDeleteBanner,
   onReorderBanners,
+  campaignUtm,
+  onToggleActiveBanner,
   onRetryCampaignDetail,
   onOpenCreateCampaign,
   onOpenEditCampaign,
@@ -174,6 +183,8 @@ export const CampaignsPage = ({
             t={t}
             loading={bannersLoading}
             onReorder={onReorderBanners}
+            campaignUtm={campaignUtm}
+            onToggleActive={onToggleActiveBanner}
             onDelete={setPendingBanner}
             onEdit={onOpenEditBanner}
             onAdd={() => onOpenCreateBanner()}
@@ -193,6 +204,7 @@ export const CampaignsPage = ({
         onRetryDetail={onRetryCampaignDetail}
         utmLocked={campaignDialog.utmLocked}
         submitting={campaignDialog.saving}
+        submitError={campaignDialog.submitError}
         onSubmit={onSubmitCampaign}
       />
 
@@ -205,6 +217,7 @@ export const CampaignsPage = ({
         formKey={bannerDialog.formKey}
         campaigns={items}
         submitting={bannerDialog.saving}
+        submitError={bannerDialog.submitError}
         onSubmit={onSubmitBanner}
       />
 

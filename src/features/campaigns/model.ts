@@ -250,3 +250,35 @@ export const bannerToFormValues = (
   startsAt: toDateTimeLocal(banner.startsAt),
   endsAt: toDateTimeLocal(banner.endsAt),
 });
+
+/**
+ * Maps the server's stable `reason` codes onto i18n keys. The labels come from
+ * the codes, not from the English `message`, because the middleware is free to
+ * reword its text without the UI silently showing nothing.
+ */
+const SAVE_ERROR_KEYS: Record<string, string> = {
+  invalid_datetime: "campaigns.form.invalid_datetime",
+  date_range_invalid: "campaigns.form.invalid_range",
+};
+
+export const saveErrorKey = (error: unknown): string | null => {
+  if (error === null || error === undefined) return null;
+
+  if (typeof error !== "object" || !("data" in error)) {
+    return "campaigns.form.save_failed";
+  }
+
+  const { data } = error;
+  const reason =
+    typeof data === "object" &&
+    data !== null &&
+    "reason" in data &&
+    typeof data.reason === "string"
+      ? data.reason
+      : null;
+
+  return (
+    (reason !== null ? SAVE_ERROR_KEYS[reason] : undefined) ??
+    "campaigns.form.save_failed"
+  );
+};

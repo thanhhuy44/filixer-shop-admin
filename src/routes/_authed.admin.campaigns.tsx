@@ -14,6 +14,7 @@ import {
   bannerToFormValues,
   campaignFormToInput,
   campaignToFormValues,
+  saveErrorKey,
 } from "@/features/campaigns/model";
 import {
   campaignBannersQueryOptions,
@@ -24,6 +25,7 @@ import {
   deleteBannerMutationOptions,
   deleteCampaignMutationOptions,
   reorderBannersMutationOptions,
+  toggleBannerActiveMutationOptions,
   updateBannerMutationOptions,
   updateCampaignMutationOptions,
 } from "@/features/campaigns/query";
@@ -96,9 +98,22 @@ const Page = (): ReactNode => {
   );
   const createBanner = useMutation(createBannerMutationOptions(queryClient));
   const updateBanner = useMutation(updateBannerMutationOptions(queryClient));
+  const toggleBanner = useMutation(
+    toggleBannerActiveMutationOptions(queryClient),
+  );
+
+  const campaignKeys = saveErrorKey(
+    createCampaign.error ?? updateCampaign.error,
+  );
+  const bannerKeys = saveErrorKey(createBanner.error ?? updateBanner.error);
 
   const items = list.data?.items ?? [];
   const bannerItems = banners.data?.items ?? [];
+
+  const campaignUtm: Record<string, string | null> = {};
+  for (const campaign of items) {
+    campaignUtm[campaign.id] = campaign.utmCampaign ?? null;
+  }
 
   const setSearch = (patch: Partial<CampaignSearch>): void => {
     void navigate({
@@ -185,6 +200,7 @@ const Page = (): ReactNode => {
         detailError: detail.isError ? detail.error.message : null,
         utmLocked: (campaignRow?.attributedOrders ?? 0) > 0,
         saving: createCampaign.isPending || updateCampaign.isPending,
+        submitError: campaignKeys === null ? null : t(campaignKeys),
       }}
       bannerDialog={{
         open: bannerTarget !== null,
@@ -198,6 +214,7 @@ const Page = (): ReactNode => {
             ? bannerTarget.id
             : "new-banner",
         saving: createBanner.isPending || updateBanner.isPending,
+        submitError: bannerKeys === null ? null : t(bannerKeys),
       }}
       onTabChange={(tab) => {
         void navigate({
@@ -213,6 +230,10 @@ const Page = (): ReactNode => {
       onDeleteBanner={(id) => removeBanner.mutate({ id })}
       onReorderBanners={(positioned) =>
         reorder.mutate({ items: [...positioned] })
+      }
+      campaignUtm={campaignUtm}
+      onToggleActiveBanner={(banner, isActive) =>
+        toggleBanner.mutate({ id: banner.id, isActive })
       }
       onRetryCampaignDetail={() => {
         void detail.refetch();

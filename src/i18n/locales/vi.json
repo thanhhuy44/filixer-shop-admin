@@ -941,6 +941,8 @@
       "invalid": "Chỉ dùng chữ, số, gạch ngang hoặc gạch dưới.",
       "invalid_budget": "Nhập số từ 0 trở lên, tối đa 2 chữ số thập phân.",
       "invalid_range": "Thời điểm kết thúc phải bằng hoặc sau thời điểm bắt đầu.",
+      "invalid_datetime": "Chọn ngày giờ có thật; giá trị này không tồn tại.",
+      "save_failed": "Không lưu được. Chưa có gì bị thay đổi — thử lại.",
       "saved": "Đã lưu chiến dịch."
     },
     "banner": {

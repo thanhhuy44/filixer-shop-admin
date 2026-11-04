@@ -10,9 +10,10 @@ import {
 
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Switch } from "@/components/ui/switch";
 import type { BannerPlacement, CampaignBanner } from "@/orpc/schema/campaign";
 
-import { PLACEMENT_ORDER, placementLabelKey } from "./model";
+import { buildUtmUrl, PLACEMENT_ORDER, placementLabelKey } from "./model";
 import type { BannerPosition } from "./model";
 
 /**
@@ -36,6 +37,9 @@ export interface BannerPlacementsProps {
   readonly onDelete?: (banner: CampaignBanner) => void;
   readonly onEdit?: (banner: CampaignBanner) => void;
   readonly onAdd?: (placement: BannerPlacement) => void;
+  /** Id → UTM tag of the attached campaign, for the tagged link line. */
+  readonly campaignUtm?: Readonly<Record<string, string | null>>;
+  readonly onToggleActive?: (banner: CampaignBanner, isActive: boolean) => void;
 }
 
 const byPosition = (a: CampaignBanner, b: CampaignBanner): number =>
@@ -70,6 +74,8 @@ const BannerGroup = ({
   onDelete,
   onEdit,
   onAdd,
+  campaignUtm,
+  onToggleActive,
 }: {
   readonly testId: string;
   readonly title: string;
@@ -79,6 +85,8 @@ const BannerGroup = ({
   readonly onDelete?: (banner: CampaignBanner) => void;
   readonly onEdit?: (banner: CampaignBanner) => void;
   readonly onAdd?: () => void;
+  readonly campaignUtm?: Readonly<Record<string, string | null>>;
+  readonly onToggleActive?: (banner: CampaignBanner, isActive: boolean) => void;
 }): ReactNode => {
   const ordered = [...banners].sort(byPosition);
 
@@ -117,73 +125,107 @@ const BannerGroup = ({
               <li
                 key={banner.id}
                 data-testid="banner-row"
-                className="flex h-12 items-center gap-2 rounded border border-border px-2"
+                className="flex flex-col gap-1 rounded border border-border px-2 py-1"
               >
-                <img
-                  src={banner.desktopImageUrl}
-                  alt=""
-                  aria-hidden="true"
-                  className="h-7 w-11 shrink-0 rounded object-cover"
-                />
-                <span className="flex min-w-0 flex-1 flex-col leading-tight">
-                  <span className="truncate text-sm text-foreground">
-                    {banner.title}
+                <div className="flex h-12 items-center gap-2">
+                  <img
+                    src={banner.desktopImageUrl}
+                    alt=""
+                    aria-hidden="true"
+                    className="h-7 w-11 shrink-0 rounded object-cover"
+                  />
+                  {(banner.mobileImageUrl ?? "") === "" ? null : (
+                    <img
+                      src={banner.mobileImageUrl ?? ""}
+                      alt=""
+                      aria-hidden="true"
+                      data-testid="banner-thumb-mobile"
+                      className="h-7 w-7 shrink-0 rounded object-cover"
+                    />
+                  )}
+                  <span className="flex min-w-0 flex-1 flex-col leading-tight">
+                    <span className="truncate text-sm text-foreground">
+                      {banner.title}
+                    </span>
+                    <span className="font-mono text-xs text-fg-secondary">
+                      {banner.isActive
+                        ? t("campaigns.status.active")
+                        : t("campaigns.banner_inactive")}
+                    </span>
                   </span>
-                  <span className="font-mono text-xs text-fg-secondary">
-                    {banner.isActive
-                      ? t("campaigns.status.active")
-                      : t("campaigns.banner_inactive")}
-                  </span>
+
+                  {onToggleActive ? (
+                    <Switch
+                      data-testid="banner-toggle"
+                      aria-label={`${t("campaigns.banner.active")} — ${banner.title}`}
+                      checked={banner.isActive}
+                      onCheckedChange={(checked) =>
+                        onToggleActive(banner, checked)
+                      }
+                    />
+                  ) : null}
+
+                  {onReorder ? (
+                    <div className="flex items-center">
+                      <Button
+                        variant="ghost"
+                        size="icon-sm"
+                        aria-label={`${t("campaigns.banner_move_up")} — ${banner.title}`}
+                        data-testid="banner-move-up"
+                        disabled={index === 0}
+                        onClick={() => onReorder(move(ordered, index, -1))}
+                      >
+                        <ArrowUpIcon aria-hidden="true" />
+                      </Button>
+                      <Button
+                        variant="ghost"
+                        size="icon-sm"
+                        aria-label={`${t("campaigns.banner_move_down")} — ${banner.title}`}
+                        data-testid="banner-move-down"
+                        disabled={index === ordered.length - 1}
+                        onClick={() => onReorder(move(ordered, index, 1))}
+                      >
+                        <ArrowDownIcon aria-hidden="true" />
+                      </Button>
+                    </div>
+                  ) : null}
+
+                  {onEdit ? (
+                    <Button
+                      variant="ghost"
+                      size="icon-sm"
+                      aria-label={`${t("campaigns.banner.edit")} — ${banner.title}`}
+                      data-testid="banner-edit"
+                      onClick={() => onEdit(banner)}
+                    >
+                      <PencilIcon aria-hidden="true" />
+                    </Button>
+                  ) : null}
+
+                  {onDelete ? (
+                    <Button
+                      variant="ghost"
+                      size="icon-sm"
+                      aria-label={`${t("campaigns.banner_delete")} — ${banner.title}`}
+                      data-testid="banner-delete"
+                      onClick={() => onDelete(banner)}
+                    >
+                      <Trash2Icon aria-hidden="true" />
+                    </Button>
+                  ) : null}
+                </div>
+
+                <span
+                  data-testid="banner-link"
+                  className="truncate font-mono text-xs text-fg-secondary"
+                >
+                  {buildUtmUrl(
+                    banner.targetUrl,
+                    banner.campaignId
+                      ? (campaignUtm?.[banner.campaignId] ?? null)
+                      : null,
+                  )}
                 </span>
-
-                {onReorder ? (
-                  <div className="flex items-center">
-                    <Button
-                      variant="ghost"
-                      size="icon-sm"
-                      aria-label={`${t("campaigns.banner_move_up")} — ${banner.title}`}
-                      data-testid="banner-move-up"
-                      disabled={index === 0}
-                      onClick={() => onReorder(move(ordered, index, -1))}
-                    >
-                      <ArrowUpIcon aria-hidden="true" />
-                    </Button>
-                    <Button
-                      variant="ghost"
-                      size="icon-sm"
-                      aria-label={`${t("campaigns.banner_move_down")} — ${banner.title}`}
-                      data-testid="banner-move-down"
-                      disabled={index === ordered.length - 1}
-                      onClick={() => onReorder(move(ordered, index, 1))}
-                    >
-                      <ArrowDownIcon aria-hidden="true" />
-                    </Button>
-                  </div>
-                ) : null}
-
-                {onEdit ? (
-                  <Button
-                    variant="ghost"
-                    size="icon-sm"
-                    aria-label={`${t("campaigns.banner.edit")} — ${banner.title}`}
-                    data-testid="banner-edit"
-                    onClick={() => onEdit(banner)}
-                  >
-                    <PencilIcon aria-hidden="true" />
-                  </Button>
-                ) : null}
-
-                {onDelete ? (
-                  <Button
-                    variant="ghost"
-                    size="icon-sm"
-                    aria-label={`${t("campaigns.banner_delete")} — ${banner.title}`}
-                    data-testid="banner-delete"
-                    onClick={() => onDelete(banner)}
-                  >
-                    <Trash2Icon aria-hidden="true" />
-                  </Button>
-                ) : null}
               </li>
             ))}
           </ul>
@@ -201,6 +243,8 @@ export const BannerPlacements = ({
   onDelete,
   onEdit,
   onAdd,
+  campaignUtm,
+  onToggleActive,
 }: BannerPlacementsProps): ReactNode => {
   const orphans = banners.filter(isOrphan);
 
@@ -220,6 +264,8 @@ export const BannerPlacements = ({
             onDelete={onDelete}
             onEdit={onEdit}
             onAdd={onAdd ? () => onAdd(placement) : undefined}
+            campaignUtm={campaignUtm}
+            onToggleActive={onToggleActive}
           />
         ))}
       </div>
@@ -234,6 +280,8 @@ export const BannerPlacements = ({
           onDelete={onDelete}
           onEdit={onEdit}
           onAdd={onAdd ? () => onAdd("home_hero") : undefined}
+          campaignUtm={campaignUtm}
+          onToggleActive={onToggleActive}
         />
       )}
     </div>
