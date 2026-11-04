@@ -159,6 +159,12 @@ const BannerGroup = ({
   );
 };
 
+/**
+ * A banner is in exactly one group: placement groups exclude orphans, the
+ * orphan group owns them. Showing an orphan in both would let two groups write
+ * `position` for the same row from different numbering bases, so a swap in one
+ * group would be overwritten by the other.
+ */
 export const BannerPlacements = ({
   banners,
   t,
@@ -176,7 +182,9 @@ export const BannerPlacements = ({
             key={placement}
             testId={`banner-placement-${placement}`}
             title={t(placementLabelKey(placement))}
-            banners={banners.filter((banner) => banner.placement === placement)}
+            banners={banners.filter(
+              (banner) => banner.placement === placement && !isOrphan(banner),
+            )}
             t={t}
             onReorder={onReorder}
             onDelete={onDelete}
