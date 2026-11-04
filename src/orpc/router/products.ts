@@ -15,6 +15,7 @@ import { db } from "@/db/index.ts";
 import {
   inventoryAdjustments,
   inventoryLevels,
+  locations,
   MAX_VARIANTS_PER_PRODUCT,
   orderItems,
   productMedia,
@@ -288,7 +289,7 @@ export const buildVariantOptionValueLinks = (
 export const createProduct = requireCatalogWrite
   .input(CreateProductInputSchema)
   .output(ProductMutationOutputSchema)
-  .handler(async ({ input }) => {
+  .handler(async ({ input, context }) => {
     // 1. Server-side validation of hard ceiling (100 variants)
     if (input.variants.length > MAX_VARIANTS_PER_PRODUCT) {
       throw new ORPCError("UNPROCESSABLE_CONTENT", {
@@ -313,7 +314,56 @@ export const createProduct = requireCatalogWrite
       });
     }
 
-    // 3. Generate slug if not provided
+    // 3. Pre-transaction validation of initialStock
+    const allLocationIds = new Set<string>();
+    for (const v of input.variants) {
+      if (v.initialStock && v.initialStock.length > 0) {
+        const variantLocs = new Set<string>();
+        for (const s of v.initialStock) {
+          if (variantLocs.has(s.locationId)) {
+            throw new ORPCError("UNPROCESSABLE_CONTENT", {
+              status: 422,
+              message: "Duplicate location specified for variant",
+              data: {
+                field: "variants",
+                reason: "duplicate_location",
+                locationId: s.locationId,
+              },
+            });
+          }
+          variantLocs.add(s.locationId);
+          allLocationIds.add(s.locationId);
+        }
+      }
+    }
+
+    if (allLocationIds.size > 0) {
+      const activeLocations = await db
+        .select({ id: locations.id })
+        .from(locations)
+        .where(
+          and(
+            inArray(locations.id, Array.from(allLocationIds)),
+            eq(locations.isActive, true),
+          ),
+        );
+      const activeLocationIds = new Set(activeLocations.map((l) => l.id));
+      for (const locId of allLocationIds) {
+        if (!activeLocationIds.has(locId)) {
+          throw new ORPCError("UNPROCESSABLE_CONTENT", {
+            status: 422,
+            message: "Location does not exist or is inactive",
+            data: {
+              field: "variants",
+              reason: "unknown_location",
+              locationId: locId,
+            },
+          });
+        }
+      }
+    }
+
+    // 4. Generate slug if not provided
     const baseSlug = input.slug?.trim() || slugify(input.title);
     const finalSlug = baseSlug || `product-${Date.now().toString(36)}`;
 
@@ -422,6 +472,58 @@ export const createProduct = requireCatalogWrite
               .values(links)
               .onConflictDoNothing();
           }
+        }
+
+        // Insert initial stock into inventory_levels and inventory_adjustments
+        const levelsToInsert: Array<{
+          variantId: string;
+          locationId: string;
+          quantity: number;
+        }> = [];
+
+        const adjustmentsToInsert: Array<{
+          variantId: string;
+          locationId: string;
+          staffId: string;
+          delta: number;
+          reason: "received";
+          note: string;
+          previousQuantity: number;
+          newQuantity: number;
+        }> = [];
+
+        insertedVariants.forEach((iv, idx) => {
+          const initialStock = input.variants[idx]?.initialStock;
+          if (initialStock && initialStock.length > 0) {
+            for (const item of initialStock) {
+              levelsToInsert.push({
+                variantId: iv.id,
+                locationId: item.locationId,
+                quantity: item.available,
+              });
+
+              if (item.available > 0) {
+                adjustmentsToInsert.push({
+                  variantId: iv.id,
+                  locationId: item.locationId,
+                  staffId: context.staff.id,
+                  delta: item.available,
+                  reason: "received",
+                  note: "Initial stock on product creation",
+                  previousQuantity: 0,
+                  newQuantity: item.available,
+                });
+              }
+            }
+          }
+        });
+
+        if (levelsToInsert.length > 0) {
+          await tx.insert(inventoryLevels).values(levelsToInsert);
+        }
+
+        if (adjustmentsToInsert.length > 0) {
+          await tx.insert(inventoryAdjustments).values(adjustmentsToInsert);
         }
 
         // Insert media if provided

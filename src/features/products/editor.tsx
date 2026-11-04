@@ -39,6 +39,12 @@ import type { ProductStatus } from "./model";
 export interface ProductEditorProps {
   readonly initial?: Partial<EditorDraft>;
   readonly categories?: readonly string[];
+  /**
+   * Provided only on the create screen: the operator picks one warehouse that
+   * the initial stock goes into. On the edit screen it is absent, and the stock
+   * cell stays a read-only link to the inventory ledger.
+   */
+  readonly stockLocations?: readonly StockLocationOption[];
   readonly onSave?: (draft: EditorDraft) => void;
   readonly onDiscard?: () => void;
   readonly onUpload?: (file: File) => Promise<string>;
@@ -47,6 +53,11 @@ export interface ProductEditorProps {
    * itself because it is the only place that knows the current variant keys.
    */
   readonly saveError?: unknown | null;
+}
+
+export interface StockLocationOption {
+  readonly id: string;
+  readonly name: string;
 }
 
 export interface EditorDraft {
@@ -63,6 +74,8 @@ export interface EditorDraft {
   readonly options: readonly OptionDraft[];
   readonly variants: readonly VariantDraft[];
   readonly images: readonly MediaItem[];
+  /** Chosen warehouse for initial stock; empty means "no stock is sent". */
+  readonly stockLocationId: string;
 }
 
 const EMPTY_DRAFT: EditorDraft = {
@@ -79,6 +92,7 @@ const EMPTY_DRAFT: EditorDraft = {
   options: [],
   variants: [],
   images: [],
+  stockLocationId: "",
 };
 
 export const ProductEditor = ({
@@ -88,6 +102,7 @@ export const ProductEditor = ({
   onDiscard,
   onUpload,
   saveError = null,
+  stockLocations,
 }: ProductEditorProps): ReactNode => {
   const { t } = useLocale();
 
@@ -250,6 +265,21 @@ export const ProductEditor = ({
             errors={errors}
             t={t}
             onChange={changeVariant}
+            stockLocation={
+              stockLocations === undefined
+                ? undefined
+                : {
+                    locations: stockLocations,
+                    // Default to the first warehouse rather than an empty
+                    // select: the operator can still change it.
+                    locationId:
+                      draft.stockLocationId === ""
+                        ? (stockLocations[0]?.id ?? "")
+                        : draft.stockLocationId,
+                    onLocationChange: (stockLocationId) =>
+                      patch({ stockLocationId }),
+                  }
+            }
           />
         </div>
 

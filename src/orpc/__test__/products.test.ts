@@ -546,6 +546,85 @@ describe("In-Payload Duplicate SKU Detection", () => {
   });
 });
 
+describe("Initial Stock Validation on createProduct", () => {
+  it("rejects duplicate location for the same variant with 422 duplicate_location", async () => {
+    const client = createProcedureClient(createProduct, {
+      context: () => ({
+        user: mockUser,
+        staff: createMockStaff("owner"),
+        store: mockStore,
+      }),
+    });
+
+    const locId = crypto.randomUUID();
+    await expect(
+      client({
+        title: "Product with duplicate location",
+        variants: [
+          {
+            title: "Red",
+            sku: "TSHIRT-RED",
+            price: 100,
+            initialStock: [
+              { locationId: locId, available: 5 },
+              { locationId: locId, available: 3 },
+            ],
+          },
+        ],
+      }),
+    ).rejects.toMatchObject({
+      code: "UNPROCESSABLE_CONTENT",
+      status: 422,
+      data: {
+        field: "variants",
+        reason: "duplicate_location",
+        locationId: locId,
+      },
+    });
+  });
+
+  it("rejects unknown or inactive location with 422 unknown_location", async () => {
+    const client = createProcedureClient(createProduct, {
+      context: () => ({
+        user: mockUser,
+        staff: createMockStaff("owner"),
+        store: mockStore,
+      }),
+    });
+
+    const locId = crypto.randomUUID();
+    const selectSpy = vi.spyOn(db, "select").mockReturnValueOnce({
+      from: () => ({
+        where: () => Promise.resolve([]),
+      }),
+    } as any);
+
+    await expect(
+      client({
+        title: "Product with inactive location",
+        variants: [
+          {
+            title: "Red",
+            sku: "TSHIRT-RED",
+            price: 100,
+            initialStock: [{ locationId: locId, available: 5 }],
+          },
+        ],
+      }),
+    ).rejects.toMatchObject({
+      code: "UNPROCESSABLE_CONTENT",
+      status: 422,
+      data: {
+        field: "variants",
+        reason: "unknown_location",
+        locationId: locId,
+      },
+    });
+
+    selectSpy.mockRestore();
+  });
+});
+
 describe("Database Operation & Conflict Mapping via Mocks", () => {
   it("createProduct maps unique constraint violation on TSHIRT-RED-S vs tshirt-red-s to CONFLICT", async () => {
     const client = createProcedureClient(createProduct, {

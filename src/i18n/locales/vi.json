@@ -303,7 +303,9 @@
     "variant_error_duplicate_id": "Cùng một phân loại xuất hiện hai lần trong form. Xoá bản trùng.",
     "variant_error_unknown_id": "Phân loại này không còn tồn tại. Tải lại trang trước khi lưu.",
     "variant_error_has_orders": "Phân loại này đã có đơn hàng nên không xoá được.",
-    "variant_error_has_inventory": "Phân loại này còn tồn kho hoặc còn lịch sử kho. Chuyển tồn kho ra trước."
+    "variant_error_has_inventory": "Phân loại này còn tồn kho hoặc còn lịch sử kho. Chuyển tồn kho ra trước.",
+    "stock_location": "Kho nhập tồn ban đầu",
+    "stock_location_hint": "Tồn kho nhập ở đây được ghi vào sổ kho với lý do nhập hàng. Để 0 nếu chưa có hàng."
   },
   "collections": {
     "title": "Danh mục sản phẩm",
