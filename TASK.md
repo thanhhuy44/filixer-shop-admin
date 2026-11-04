@@ -4,8 +4,8 @@
 >
 > - **Remote**: `origin` -> `https://github.com/thanhhuy44/filixer-shop-admin` (private)
 > - **Default Branch**: `master` (production / release branch; currently at `a465283`)
-> - **Integration Branch**: `dev` (active integration branch; currently at `9bef285`)
-> - **Current Working Baseline**: `dev` @ `9bef285` (tree `801b732`; PR #52 through PR #141 merged into dev; `bun run verify` passing 92 files / 873 tests [+11 files / +64 tests skipped]; `bun run ui:gate` passing 61 files / 517 tests [+2 files / +6 tests skipped]; `bun run test:db` 70 passed across 12 test files (`campaigns.db.test.ts` 9/9, `campaign-schema.db.test.ts` 8/8) on live Postgres; e2e suite 100% green with discounts 5 + orders 8 scenarios; `master` currently at `a465283`)
+> - **Integration Branch**: `dev` (active integration branch; currently at `1f4af63`)
+> - **Current Working Baseline**: `dev` @ `1f4af63` (tree `79ea558`; PR #52 through PR #147 merged into dev; `bun run verify` passing 95 files / 927 tests [+11 files / +68 tests skipped]; `bun run ui:gate` passing 64 files / 565 tests [+2 files / +6 tests skipped]; `bun run test:db` 74 passed across 12 test files (`campaigns.db.test.ts` 13/13, `campaign-schema.db.test.ts` 8/8) on live Postgres; e2e suite 100% green with discounts 5 + orders 8 scenarios; `master` currently at `a465283`)
 > - **Branch Flow**: Feature / Chore branch (`feature/<phase>-<task-id>` or `chore/<name>` or `fix/<name>`) -> PR targeting `dev` integration branch. Only Chief merges PRs into `dev`. Master receives release PRs (`dev` -> `master`) opened by Chief for user self-testing and approval.
 > - **Pre-push Gate**: `bun run verify` is enforced by git hook before pushing.
 >
@@ -26,7 +26,7 @@
 | **Phase 6**   | Discounts & Vouchers Engine                               | 5           | Backend, Frontend, QC, Designer | `[ ] in_progress (4/5 completed)`            |
 | **Phase 7**   | Orders & Fulfillment State Machine                        | 5           | Backend, Frontend, QC, BA       | `[x] completed (2026-11-02)`                 |
 | **Phase 8**   | Shipping Zones, Regional Tax & Payment Gateways           | 3           | Backend, Frontend, QC           | `[x] completed (2026-11-02)`                 |
-| **Phase 9**   | Marketing Campaigns & Promotional Banners                 | 7           | Backend, Frontend, Designer, QC | `[ ] in_progress (4/7 completed)`            |
+| **Phase 9**   | Marketing Campaigns & Promotional Banners                 | 9           | Backend, Frontend, Designer, QC | `[ ] in_progress (7/9 completed)`            |
 | **Phase 10**  | Store Dashboard Analytics & Administrative Audit Trail    | 3           | Backend, Frontend               | `[ ] pending`                                |
 | **Phase 11**  | Production Hardening, Performance Gate & Launch Readiness | 3           | QC, Frontend, Backend           | `[ ] pending`                                |
 | **Phase 12**  | Storefront Public API (Contract-First oRPC 1.15.0)        | 7           | Backend, QC, DevOps             | `[x] completed (2026-11-03)`                 |
@@ -649,6 +649,7 @@
 20. **Presigned POST Multipart Browser E2E Verification**: Do proxy sandbox của môi trường agent chặn egress direct HTTP POST multipart (`ERR_PROXY_TUNNEL 403`), phép kiểm tra upload S3 của QC mới xác nhận cấu trúc policy/fields và thực hiện upload qua SDK tại đúng key, chưa kiểm chứng cú POST form multipart trực tiếp từ browser. Cần kiểm chứng end-to-end flow upload của admin trên môi trường staging/production đầu tiên (Coolify không bị hạn chế proxy sandbox).
 21. **Initial Stock Input Parsing & Boundary Hardening (`products/variant-matrix.tsx:160`)**: Ô tồn kho ban đầu nhận `type=number` nhưng giá trị đi qua `Number.parseInt` (`adapters.ts:71`), nên `1e5`→1, `3.7`→3 (browser báo hợp lệ, ghi sai tồn kho), `-5`→0 im lặng; `available` không có `max` nên giá trị > int4 trả 500. Sửa: một helper `parseWholeNumber()` fail-closed (trả `null` khi không phải số nguyên ≥ 0, không tự cắt), `validateVariants` thêm lỗi dòng `inventory` với key `products.error_inventory_invalid` (en+vi) khoá Save như `price` âm; BE thêm `.max(2147483647)` để ra 400. Test chứng minh khi sửa: `adapters.test.ts` — `inventory: "1e5"` phải không gửi `available: 1`; `editor.test.tsx` — dòng `1e5` và `-5` phải có `errors[key].inventory` và Save bị khoá.
 22. **Shared Feedback Primitive (Toast / Inline Banner)**: Repo hiện chưa có toast primitive (chưa có sonner hay primitive toast shadcn); các thao tác như banner active toggle phản hồi trạng thái tại chỗ trên card. Cần chuẩn hoá primitive thông báo phản hồi dùng chung (toast / inline feedback) ở Phase 11 khi có các luồng phản hồi ngoài ngữ cảnh (bulk action, upload lỗi...).
+23. **Banner Active Toggle Inline Error Feedback**: Thao tác switch toggle `isActive` trên thẻ banner khi gặp lỗi mạng/server sẽ tự động rollback công tắc về vị trí cũ an toàn, nhưng hiện chưa có câu giải thích lỗi trực quan (toast hoặc inline feedback dùng chung) do hệ thống thiếu feedback primitive (Debt 22). Sẽ hoàn thiện thông báo lỗi tại chỗ khi triển khai feedback primitive ở Phase 11.
 
 ### Fixed Bugs & Completed Debts Registry:
 
@@ -1414,14 +1415,14 @@
   - QC verified 6 behavioral probes: (1) `enabled=false` ngăn chặn hoàn toàn `queryFn` của banner (0 calls); (2) default input params không tạo duplicated cache keys; (3) payload reorder gửi trọn bộ nhóm đánh số lại từ 0; (4) nhóm mồ côi reorder riêng biệt không chạm banner thường; (5) xoá campaign invalidate cả 2 danh sách; (6) dùng lại shared `DestructiveConfirm`.
   - Mutation proofs pass (hero group lọc `!isOrphan(banner)` ngăn nhân đôi dòng; ref debounce ngăn timer restart).
 
-### [ ] TASK-9.4: Campaign & Banner Editor Dialogs with Live Preview & UTM Builder (formerly TASK-9.5 in PR #130)
+### [x] TASK-9.4: Campaign & Banner Editor Dialogs with Live Preview & UTM Builder [COMPLETED 2026-11-04]
 
 - **Owner**: Frontend / Designer
 - **Size**: L
 - **Dependencies**: TASK-9.3
 - **Files**:
   - Create: `src/features/campaigns/components/campaign-dialog.tsx`, `src/features/campaigns/components/banner-dialog.tsx`, `src/features/campaigns/components/banner-preview.tsx`
-  - Modify: `src/features/campaigns/banners.tsx`, `src/features/campaigns/list.tsx`, `src/features/campaigns/model.ts`, `src/features/campaigns/query.ts`, `src/features/campaigns/schema.ts`, `src/orpc/schema/campaign.ts`
+  - Modify: `src/features/campaigns/banners.tsx`, `src/features/campaigns/list.tsx`, `src/features/campaigns/model.ts`, `src/features/campaigns/query.ts`, `src/features/campaigns/schema.ts`, `src/orpc/schema/campaign.ts`, `src/orpc/router/campaigns.ts`
   - Tests: `src/features/campaigns/__test__/campaign-dialog.test.tsx`, `src/features/campaigns/__test__/banner-dialog.test.tsx`, `src/features/campaigns/__test__/form-schema.test.ts`
 - **Description**: Author modal workflows for campaign and banner creation/editing:
   - `CampaignDialog`:
@@ -1430,7 +1431,7 @@
     - Lock rule 409: trường `utmCampaign` chuyển sang disabled khi `utmLocked` (`attributedOrders > 0`), đọc số server phản chiếu predicate `orders.status <> 'cancelled'`, kèm icon Lock và cảnh báo.
     - Validation: Title required, Budget >= 0, `endsAt >= startsAt`. Helper `parseLocal` kiểm tra ngày bằng round-trip thành phần chặt chẽ ở cả client form schema và backend `src/orpc/schema/campaign.ts` (chặn các ngày cuộn âm thầm như `"2026-02-30T00:00"`, `"1"`, `"abc"`, trả 422).
   - `BannerFormDialog` (2 cột: 60% Form : 40% Live Preview):
-    - Fields: Title, Placement selector (3 vị trí), Campaign selector (kèm option "Độc lập"), Target URL link input, Media dropzones (desktop 1920x600, mobile 750x600), Switch `isActive`, date range (`startsAt`, `endsAt`).
+    - Fields: Title, Placement selector (3 vị trí), Campaign selector (kèm option "Độc lập"), Target URL link input, Media dropzones (desktop 1920x600, mobile 750x600; tạm dùng ô URL, dropzone chuyển sang `TASK-9.4d`), Switch `isActive`, date range (`startsAt`, `endsAt`).
     - Live Visual Preview: Container giả lập giao diện storefront tỉ lệ chuẩn, toggle xem trước Desktop / Mobile, hiển thị ảnh tải lên hoặc skeleton, overlay tiêu đề/badge, và box xem trước URL thực tế sau khi tự động gắn UTM của campaign (`buildUtmUrl` xử lý chuẩn xác `?`, `&` và giữ `#hash` ở cuối).
   - Nối tương tác nút mở dialog:
     - Nút "Tạo chiến dịch" và nút Sửa (Edit) trên dòng bảng mở `CampaignDialog`.
@@ -1442,22 +1443,79 @@
   - Sửa campaign gọi `campaigns.get` qua `query.ts` khi mở dialog (0 request khi chưa mở); hiển thị skeleton khi tải; invalidate cả list và entry `get` sau khi update.
   - Nối hoàn chỉnh nút Tạo, Edit, và Thêm banner mở đúng dialog với dữ liệu sạch.
 - **Gate**: `bun run ui:gate && bun run verify` (Exit code: 0).
+- **Verification Evidence (2026-11-04)**:
+  - PR #143 (`8ecef27`) merged into `dev` as `3686170` (strict calendar date round-trip validation and 422 error mapping delivered via PR #144 @ `4915e27`).
+  - Workflows for `CampaignDialog` and `BannerFormDialog` verified with live preview (60% Form : 40% Live Preview).
+  - `campaigns.get` wired through `query.ts` (`campaignGetQueryOptions(id)`), 0 request while dialog is closed, skeleton on loading/error, invalidates get query on update.
+  - Gates: `bunx tsc --noEmit` (Exit 0), `bun run verify` (Exit 0, 95 passed + 11 skipped / 910 passed + 64 skipped), `bun run ui:gate` (Exit 0, 64 passed + 2 skipped / 554 passed + 6 skipped).
 
-### [ ] TASK-9.4b: Banner Card Polish — Active Toggle, Mobile Thumbnail & Link Preview
+### [x] TASK-9.4b: Banner Card Polish — Active Toggle, Mobile Thumbnail & Link Preview [COMPLETED 2026-11-04]
 
 - **Owner**: Frontend
 - **Size**: S
 - **Dependencies**: TASK-9.4
 - **Files**:
-  - Modify: `src/features/campaigns/banners.tsx`, `src/features/campaigns/query.ts`
-  - Tests: `src/features/campaigns/__test__/banners.test.tsx`
+  - Modify: `src/features/campaigns/banners.tsx`, `src/features/campaigns/model.ts`, `src/features/campaigns/query.ts`, `src/routes/_authed.admin.campaigns.tsx`, `src/orpc/schema/campaign.ts`, `src/orpc/router/campaigns.ts`
+  - Tests: `src/features/campaigns/__test__/banners.test.tsx`, `src/features/campaigns/__test__/model.test.ts`, `src/features/campaigns/__test__/query.test.ts`
 - **Description**: Complete interactive details on banner card items:
-  - Bổ sung `Switch` toggle `isActive` trên từng thẻ banner: gọi `updateBanner`, áp dụng optimistic UI phản hồi trạng thái tại chỗ; tự động rollback về trạng thái cũ nếu request lỗi (toast feedback chuyển sang Phase 11 theo Debt 22).
-  - Hiển thị thumbnail mobile thu nhỏ bên cạnh thumbnail desktop.
-  - Hiển thị dòng link URL kèm UTM preview trực quan bên dưới tiêu đề banner (dùng `buildUtmUrl`, giữ `#hash` ở cuối).
+  - Bổ sung `Switch` toggle `isActive` trên từng thẻ banner: gọi `updateBanner`, áp dụng optimistic UI phản hồi trạng thái tại chỗ; tự động rollback về trạng thái cũ nếu request lỗi (toast feedback chuyển sang Phase 11 theo Debt 22; disable switch khi pending chuyển sang `TASK-9.4d`).
+  - Hiển thị thumbnail mobile thu nhỏ bên cạnh thumbnail desktop (`data-testid="banner-thumb-mobile"`).
+  - Hiển thị dòng link URL kèm UTM preview trực quan bên dưới tiêu đề banner (`data-testid="banner-link"`, dùng `buildUtmUrl`, giữ `#hash` ở cuối).
+  - Nối xử lý lỗi lưu banner qua `saveErrorKey` / `SAVE_ERROR_KEYS` (map các mã `invalid_datetime`, `date_range_invalid` thành thông điệp tiếng Việt hiển thị trên form).
 - **Acceptance Criteria**:
   - Bấm toggle `isActive` cập nhật giao diện tức thì và gọi `updateBanner` đúng 1 lần; nếu request lỗi, công tắc rollback về trạng thái ban đầu mà không gây sai lệch dữ liệu.
-  - Thẻ banner hiển thị thumbnail mobile (khi có) và URL đích đã gắn UTM tự động.
+  - Thẻ banner hiển thị thumbnail mobile (khi có) và URL đích đã gắn UTM tự động qua `buildUtmUrl`.
+  - Hiển thị lỗi lưu theo mã chuẩn (`saveErrorKey`) trên dialog banner.
+- **Gate**: `bun run ui:gate && bun run verify` (Exit code: 0).
+- **Verification Evidence (2026-11-04)**:
+  - PR #145 (`63a81a1`) merged into `dev` as `e4e5e17` (tree `651ef41`), with `campaignUtm` join on banners delivered via PR #146 @ `221f4bc`.
+  - Banner card displays mobile thumbnail, active switch toggle with optimistic UI and rollback on error, and tagged link preview.
+  - Visible save error mapping via `saveErrorKey` / `SAVE_ERROR_KEYS` (mapping error codes `invalid_datetime`, `date_range_invalid` to localized messages).
+  - Gates: `bunx tsc --noEmit` (Exit 0), `bun run verify` (Exit 0, 95 passed + 11 skipped (106 files) / 927 passed + 68 skipped), `bun run ui:gate` (Exit 0, 64 passed + 2 skipped (66 files) / 565 passed + 6 skipped).
+
+### [x] TASK-9.4c: Shared Media Uploader Component Refactoring [COMPLETED 2026-11-04]
+
+- **Owner**: Frontend
+- **Size**: S
+- **Dependencies**: TASK-9.4b
+- **Files**:
+  - Move/Create: `src/components/media/media-uploader.tsx`, `src/components/media/compress.ts`, `src/lib/media.ts`
+  - Modify: `src/features/products/editor.tsx`, `src/features/products/editor-model.ts`, `src/i18n/locales/en.json`, `src/i18n/locales/vi.json`
+  - Tests: `src/features/products/__test__/editor.test.tsx`
+- **Description**: Pure architectural refactoring of media uploader without behavioral regression:
+  - Di chuyển `media-uploader.tsx`, `compress.ts`, và `isAcceptedImage` từ `src/features/products/` sang `src/components/media/` và `src/lib/media.ts` (tuân thủ quy chuẩn `docs/feature-structure.md`, ngăn chặn việc import chéo giữa các feature và triệt tiêu nhân đôi logic S3/nén ảnh).
+  - Trung tính hoá 12 khoá i18n từ `products.media_*` sang `media.*` ở cả `en` và `vi` (`title, add, dropzone, hint, input, primary, make_primary, remove, uploading, upload_pending, move_left, move_right`) để các feature khác (như banners) không hiển thị nhãn của sản phẩm ("Ảnh sản phẩm").
+  - Sửa importer tại file sử dụng thực tế: `src/features/products/editor.tsx:19-20`.
+- **Acceptance Criteria**:
+  - Không có bất kỳ thay đổi hành vi (zero regression) trên màn hình Product Editor: 100% tests của products editor tiếp tục pass mà không cần thay đổi logic (`bunx vitest src/features/products` đạt 4 files / 69 tests).
+  - Diff của `src/features/products/__test__/editor.test.tsx` strictly giới hạn ở 2 dòng import path và 3 string literals (`media.*`), không nới lỏng bất kỳ assertion nào.
+  - Không tồn tại import chéo giữa `src/features/products` và `src/features/campaigns`.
+- **Gate**: `bun run ui:gate && bun run verify` (Exit code: 0).
+- **Verification Evidence (2026-11-04)**:
+  - PR #147 (`b47d61c`) merged into `dev` as `1f4af63` (tree `79ea558`).
+  - Products suite giữ nguyên 4 files / 69 tests passed (`editor.test.tsx` 27, `products.test.tsx` 17, `adapters.test.ts` 20, `upload.test.ts` 5).
+  - Test diff strictly 1 import path + 3 literals (`products.media_*` → `media.*`), zero assertions softened.
+  - Gates: `bunx tsc --noEmit` (Exit 0), `bun run verify` (Exit 0, 95 passed + 11 skipped (106 files) / 927 passed + 68 skipped), `bun run ui:gate` (Exit 0, 64 passed + 2 skipped (66 files) / 565 passed + 6 skipped).
+
+### [ ] TASK-9.4d: Banner Media Upload & Presign Integration
+
+- **Owner**: Backend, Frontend
+- **Size**: M
+- **Dependencies**: TASK-9.4c
+- **Files**:
+  - Modify Backend: `src/orpc/schema/product.ts` (hoặc schema media), `src/orpc/router/media.ts`
+  - Modify Frontend: `src/features/campaigns/components/banner-dialog.tsx`, `src/features/campaigns/banners.tsx`
+  - Tests: `src/orpc/__test__/media.test.ts`, `src/features/campaigns/__test__/banner-dialog.test.tsx`, `src/features/campaigns/__test__/banners.test.tsx`
+- **Description**: Enable real banner media uploads and interactive polish:
+  - Backend: Bổ sung `scope: "banner"` vào `GeneratePresignedUrlInputSchema` trỏ về thư mục `banners/`. Cập nhật RBAC của procedure cho phép quyền marketing/manager/owner của campaigns thay vì `requireCatalogWrite`.
+  - Cấu hình Storage & Bucket Policy: Chờ user cấu hình bổ sung quyền đọc công khai cho `arn:aws:s3:::assets/banners/*` trên Neon storage console (đồng bộ cùng Debt 19).
+  - Frontend: Thay thế 2 ô nhập URL tĩnh trong `BannerFormDialog` bằng component `MediaUploader` dùng chung cho ảnh desktop và mobile.
+  - Banner Card Polish (Residue từ 9.4b): Thêm trạng thái `disabled` cho `Switch` toggle khi mutation đang bay (`toggleBanner.variables?.id === banner.id`), ngăn chặn bấm nhanh liên tiếp gây snapshot rollback chồng chéo.
+- **Acceptance Criteria**:
+  - API Presigned POST sinh policy và credentials hợp lệ cho `scope: "banner"`.
+  - Nhân viên marketing có thể sinh presigned upload URL cho banner mà không bị 403 catalog.
+  - Công tắc `Switch` trên thẻ banner bị disabled khi mutation toggle đang thực thi cho chính banner đó.
+  - Chờ user cập nhật Neon console bucket policy cho prefix `banners/*` trước khi đóng task.
 - **Gate**: `bun run ui:gate && bun run verify` (Exit code: 0).
 
 ### [ ] TASK-9.5: Campaign Lifecycle Integration & Playwright E2E Suite (formerly TASK-9.6 in PR #130)
