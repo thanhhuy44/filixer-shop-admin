@@ -140,10 +140,10 @@ The Shop Admin application empowers store operators, inventory clerks, fulfillme
   - Route guard `src/routes/_authed.tsx` enforcing session authentication, inspecting `staff.me.accessibleModules`, and rendering 10 thin route stubs under `/admin/*`.
 - **Gate Criteria**: `bun run verify` exits with code 0 (11 files / 70 tests passed); unit tests for layout, i18n symmetry, and auth guards pass. Passed.
 
-### Phase 2: Catalog Management (Products, Options, Variants, SKUs, Media) [COMPLETED 2026-10-29]
+### Phase 2: Catalog Management (Products, Options, Variants, SKUs, Media) [COMPLETED 2026-11-03]
 
 - **Objective**: Implement comprehensive product catalog supporting multiple options (e.g. Size, Color), matrix variant generation, barcode/SKU tracking, pricing, and media asset associations.
-- **Status**: **DONE (2026-10-29)**. Merged to `master` via PR #40 as `ab34aa5`.
+- **Status**: **DONE (2026-11-03)**. Core catalog delivered via PR #40 as `ab34aa5`. Variant reconciliation in-place & 409/422 guards delivered via PR #129 @ `d8e9353`. Initial stock persistence through inventory ledger in `createProduct` (TASK-2.6) delivered via PR #132 @ `f875788`. All 6 tasks completed.
 - **Prerequisites**: Phase 1 completed.
 - **Deliverables**:
   - Drizzle tables: `products`, `product_options`, `product_option_values`, `product_variants`, `product_media`.

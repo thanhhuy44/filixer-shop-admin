@@ -4,8 +4,8 @@
 >
 > - **Remote**: `origin` -> `https://github.com/thanhhuy44/filixer-shop-admin` (private)
 > - **Default Branch**: `master` (production / release branch; currently at `a465283`)
-> - **Integration Branch**: `dev` (active integration branch; currently at `559ca11`)
-> - **Current Working Baseline**: `dev` @ `d8e9353` (tree `9c6a464`; PR #52 through PR #129 merged into dev; `bun run verify` passing 85 files / 785 tests [+9 files / +46 tests skipped]; `bun run ui:gate` passing 56 files / 463 tests [+2 files / +6 tests skipped]; `bun run test:db` 46 passed across 9 test files (sequential execution via `--no-file-parallelism`) on live Postgres; e2e suite 100% green with discounts 5 + orders 8 scenarios; `master` currently at `a465283`)
+> - **Integration Branch**: `dev` (active integration branch; currently at `f875788`)
+> - **Current Working Baseline**: `dev` @ `f875788` (tree `6561ed0`; PR #52 through PR #132 merged into dev; `bun run verify` passing 85 files / 791 tests [+10 files / +53 tests skipped]; `bun run ui:gate` passing 56 files / 467 tests [+2 files / +6 tests skipped]; `bun run test:db` 53 passed across 10 test files (`product-initial-stock.db.test.ts` 7/7, sequential execution via `--no-file-parallelism`) on live Postgres; e2e suite 100% green with discounts 5 + orders 8 scenarios; `master` currently at `a465283`)
 > - **Branch Flow**: Feature / Chore branch (`feature/<phase>-<task-id>` or `chore/<name>` or `fix/<name>`) -> PR targeting `dev` integration branch. Only Chief merges PRs into `dev`. Master receives release PRs (`dev` -> `master`) opened by Chief for user self-testing and approval.
 > - **Pre-push Gate**: `bun run verify` is enforced by git hook before pushing.
 >
@@ -14,22 +14,22 @@
 
 ## Summary Overview
 
-| Phase         | Description                                               | Tasks Count | Owners Involved                 | Status                            |
-| ------------- | --------------------------------------------------------- | ----------- | ------------------------------- | --------------------------------- |
-| **Phase 0.5** | UI/UX Design System & Vector Wireframe Blueprint          | 2           | Designer                        | `[x] completed (2026-10-29)`      |
-| **Phase 0**   | Engineering Foundation, Git Strategy & Baseline Gate      | 7           | Backend, DevOps, QC             | `[x] completed (2026-10-29)`      |
-| **Phase 1**   | Store Setup, Staff RBAC & Layout Shell                    | 6           | Backend, Frontend, Designer     | `[x] completed (2026-10-29)`      |
-| **Phase 2**   | Catalog Management (Products, Options, Variants, Media)   | 6           | Backend, Frontend, Designer, QC | `[ ] in_progress (5/6 completed)` |
-| **Phase 3**   | Collections & Smart Categorization                        | 3           | Backend, Frontend, QC, Designer | `[x] completed (2026-10-30)`      |
-| **Phase 4**   | Multi-Location Inventory & Stock Adjustments              | 4           | Backend, Frontend, QC           | `[x] completed (2026-10-31)`      |
-| **Phase 5**   | Customers & Address Book Management                       | 3           | Backend, Frontend, QC           | `[x] completed (2026-11-01)`      |
-| **Phase 6**   | Discounts & Vouchers Engine                               | 5           | Backend, Frontend, QC, Designer | `[ ] in_progress (4/5 completed)` |
-| **Phase 7**   | Orders & Fulfillment State Machine                        | 5           | Backend, Frontend, QC, BA       | `[x] completed (2026-11-02)`      |
-| **Phase 8**   | Shipping Zones, Regional Tax & Payment Gateways           | 3           | Backend, Frontend, QC           | `[x] completed (2026-11-02)`      |
-| **Phase 9**   | Marketing Campaigns & Promotional Banners                 | 5           | Backend, Frontend, Designer, QC | `[ ] pending`                     |
-| **Phase 10**  | Store Dashboard Analytics & Administrative Audit Trail    | 3           | Backend, Frontend               | `[ ] pending`                     |
-| **Phase 11**  | Production Hardening, Performance Gate & Launch Readiness | 3           | QC, Frontend, Backend           | `[ ] pending`                     |
-| **Phase 12**  | Storefront Public API (Contract-First oRPC 1.15.0)        | 7           | Backend, QC, DevOps             | `[x] completed (2026-11-03)`      |
+| Phase         | Description                                               | Tasks Count | Owners Involved                 | Status                                       |
+| ------------- | --------------------------------------------------------- | ----------- | ------------------------------- | -------------------------------------------- |
+| **Phase 0.5** | UI/UX Design System & Vector Wireframe Blueprint          | 2           | Designer                        | `[x] completed (2026-10-29)`                 |
+| **Phase 0**   | Engineering Foundation, Git Strategy & Baseline Gate      | 7           | Backend, DevOps, QC             | `[x] completed (2026-10-29)`                 |
+| **Phase 1**   | Store Setup, Staff RBAC & Layout Shell                    | 6           | Backend, Frontend, Designer     | `[x] completed (2026-10-29)`                 |
+| **Phase 2**   | Catalog Management (Products, Options, Variants, Media)   | 6           | Backend, Frontend, Designer, QC | `[x] completed (2026-11-03) (6/6 completed)` |
+| **Phase 3**   | Collections & Smart Categorization                        | 3           | Backend, Frontend, QC, Designer | `[x] completed (2026-10-30)`                 |
+| **Phase 4**   | Multi-Location Inventory & Stock Adjustments              | 4           | Backend, Frontend, QC           | `[x] completed (2026-10-31)`                 |
+| **Phase 5**   | Customers & Address Book Management                       | 3           | Backend, Frontend, QC           | `[x] completed (2026-11-01)`                 |
+| **Phase 6**   | Discounts & Vouchers Engine                               | 5           | Backend, Frontend, QC, Designer | `[ ] in_progress (4/5 completed)`            |
+| **Phase 7**   | Orders & Fulfillment State Machine                        | 5           | Backend, Frontend, QC, BA       | `[x] completed (2026-11-02)`                 |
+| **Phase 8**   | Shipping Zones, Regional Tax & Payment Gateways           | 3           | Backend, Frontend, QC           | `[x] completed (2026-11-02)`                 |
+| **Phase 9**   | Marketing Campaigns & Promotional Banners                 | 5           | Backend, Frontend, Designer, QC | `[ ] pending`                                |
+| **Phase 10**  | Store Dashboard Analytics & Administrative Audit Trail    | 3           | Backend, Frontend               | `[ ] pending`                                |
+| **Phase 11**  | Production Hardening, Performance Gate & Launch Readiness | 3           | QC, Frontend, Backend           | `[ ] pending`                                |
+| **Phase 12**  | Storefront Public API (Contract-First oRPC 1.15.0)        | 7           | Backend, QC, DevOps             | `[x] completed (2026-11-03)`                 |
 
 ---
 
@@ -492,13 +492,13 @@
   - PR #40 merged as `ab34aa5`: Master release commit incorporating all Phase 1 and Phase 2 PRs (#1 through #39).
   - Gate: `bunx tsc --noEmit` (Exit 0), `bun run verify` (Exit 0, 23 files / 187 tests passed), `bun run ui:gate` (Exit 0, 18 files / 126 tests passed), `bun run e2e` (Exit 0, 13 passed), `bun run e2e:stubbed` (Exit 0, 13 passed).
 
-### [ ] TASK-2.6: Product Creation Initial Stock Ledger Persistence (Fix/Chore)
+### [x] TASK-2.6: Product Creation Initial Stock Ledger Persistence (Fix/Chore) [COMPLETED 2026-11-03]
 
 - **Owner**: Backend & Frontend
 - **Size**: S
 - **Dependencies**: PR #129 hotfix merged into `dev`
 - **Files**:
-  - Modify: `src/orpc/router/products.ts`, `src/features/products/editor.tsx`, `src/features/products/components/form/variant-matrix.tsx`
+  - Modify: `src/orpc/router/products.ts`, `src/features/products/editor.tsx`, `src/features/products/components/form/variant-matrix.tsx`, `src/routes/_authed.admin.products_.new.tsx`, `src/features/products/adapters.ts`
   - Create: `src/orpc/__test__/product-initial-stock.db.test.ts`
 - **Description**: Implement initial stock persistence through inventory ledger in `createProduct` according to agreed Option 2:
   - Contract strictly retains schema: `initialStock: z.array(z.object({ locationId: z.string().uuid(), available: z.number().int().min(0) })).optional()`. No relaxing `locationId` to optional. Backend does NOT autonomously pick location.
@@ -507,7 +507,7 @@
     - If duplicate `(variant, locationId)` appears in payload (tức cùng một variant gửi >= 2 entries trỏ tới cùng một `locationId`) -> 422 `UNPROCESSABLE_CONTENT` (`{ field: "variants", reason: "duplicate_location" }`). Chú ý: việc nhiều variants khác nhau cùng nhập về một `locationId` là hoàn toàn hợp lệ (sinh 1 dòng level tại kho đó cho mỗi variant).
     - Pre-transaction check guarantees zero DB mutation (`md5(products)` and `md5(product_variants)` unmodified).
   - Transaction execution:
-    - For variants with `available > 0`: insert `inventory_levels` and record `inventory_adjustments` (`reason = 'received'`, `previous_quantity = 0`, `new_quantity = available`, `staff_id = context.staff.id`, `notes = "Initial stock on product creation"`).
+    - For variants with `available > 0`: insert `inventory_levels` and record `inventory_adjustments` (`reason = 'received'`, `previous_quantity = 0`, `new_quantity = available`, `staff_id = context.staff.id`, `note = "Initial stock on product creation"`).
     - For variants with `available = 0`: create `inventory_levels` with `quantity = 0`, zero rows in `inventory_adjustments`.
   - Frontend UI (Phương án B):
     - Add single "Kho nhập tồn ban đầu" selector above variant matrix on product creation form (`editor.tsx` and `components/form/variant-matrix.tsx`), defaulted to first active location from `inventory.listLocations`.
@@ -520,6 +520,10 @@
   - Multiple distinct variants sharing the same `locationId` succeed with 1 level row each.
   - Zero stock variants create level 0 without adjustment log and surface in `/admin/inventory` query.
 - **Gate**: `bun run test:db && bun run verify` (Exit code: 0).
+- **Verification Evidence (2026-11-03)**:
+  - PR #132 (`c26d4b7`) merged into `dev` as `f875788`.
+  - QC verified 15/15 behavioral probes on live PostgreSQL clone, plus transaction atomicity verification (trigger forced exception on ledger table proves zero residual product/variant rows), and 5 mutation proofs.
+  - Gate: `bunx tsc --noEmit` (Exit 0), `bun run verify` (Exit 0, 85 passed + 10 skipped (95 files) / 791 passed + 53 skipped), `bun run ui:gate` (Exit 0, 56 passed + 2 skipped (58 files) / 467 passed + 6 skipped), `bun run test:db` (Exit 0, 10 test files / 53 passed, 7/7 `product-initial-stock.db.test.ts`).
 
 ---
 
@@ -643,6 +647,7 @@
 18. **Weight-Based Shipping Rate Nullable Variant Weight Handling**: Cách tính cước vận chuyển theo cân nặng (`weight_based`) phụ thuộc vào cột `product_variants.weight` vốn đang nullable. Khi variant có `weight = NULL` hoặc giỏ hàng trộn sản phẩm có cân và không cân, server xử lý an toàn bằng cách ném lỗi 422 `missing_weight` (thay vì tự động cộng bừa 1 kg). Cần bổ sung quy chuẩn bắt buộc nhập weight khi tạo sản phẩm nếu merchant áp dụng bảng cước theo cân nặng.
 19. **S3 Bucket Policy Prefix Scoping**: Policy hiện tại trên Neon storage bucket `assets` đang cấp quyền đọc ẩn danh toàn bucket (`arn:aws:s3:::assets/*` cho action `s3:GetObject`), do API `PutBucketPolicy` từ SDK trả về `NotImplemented`. Cần merchant/owner cập nhật qua Neon storage console để siết chặt `Resource` về đúng hai prefix `arn:aws:s3:::assets/products/*` và `arn:aws:s3:::assets/collections/*` nhằm ngăn chặn việc đọc ẩn danh các thư mục khác ngoài catalog.
 20. **Presigned POST Multipart Browser E2E Verification**: Do proxy sandbox của môi trường agent chặn egress direct HTTP POST multipart (`ERR_PROXY_TUNNEL 403`), phép kiểm tra upload S3 của QC mới xác nhận cấu trúc policy/fields và thực hiện upload qua SDK tại đúng key, chưa kiểm chứng cú POST form multipart trực tiếp từ browser. Cần kiểm chứng end-to-end flow upload của admin trên môi trường staging/production đầu tiên (Coolify không bị hạn chế proxy sandbox).
+21. **Initial Stock Input Parsing & Boundary Hardening (`products/variant-matrix.tsx:160`)**: Ô tồn kho ban đầu nhận `type=number` nhưng giá trị đi qua `Number.parseInt` (`adapters.ts:71`), nên `1e5`→1, `3.7`→3 (browser báo hợp lệ, ghi sai tồn kho), `-5`→0 im lặng; `available` không có `max` nên giá trị > int4 trả 500. Sửa: một helper `parseWholeNumber()` fail-closed (trả `null` khi không phải số nguyên ≥ 0, không tự cắt), `validateVariants` thêm lỗi dòng `inventory` với key `products.error_inventory_invalid` (en+vi) khoá Save như `price` âm; BE thêm `.max(2147483647)` để ra 400. Test chứng minh khi sửa: `adapters.test.ts` — `inventory: "1e5"` phải không gửi `available: 1`; `editor.test.tsx` — dòng `1e5` và `-5` phải có `errors[key].inventory` và Save bị khoá.
 
 ### Fixed Bugs & Completed Debts Registry:
 
