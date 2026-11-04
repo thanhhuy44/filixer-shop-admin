@@ -941,6 +941,8 @@
       "invalid": "Use letters, digits, dashes or underscores.",
       "invalid_budget": "Enter an amount of 0 or more, at most 2 decimals.",
       "invalid_range": "The end must be on or after the start.",
+      "invalid_datetime": "Pick a real date and time; this one does not exist.",
+      "save_failed": "Could not save. Nothing was changed — try again.",
       "saved": "Campaign saved."
     },
     "banner": {

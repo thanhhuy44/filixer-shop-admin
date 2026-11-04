@@ -5,6 +5,7 @@ import { orpc } from "@/orpc/client";
 import { ListCampaignsInputSchema } from "@/orpc/schema/campaign";
 
 import {
+  campaignBannersKey,
   campaignBannersQueryOptions,
   campaignGetQueryOptions,
   CAMPAIGNS_PAGE_SIZE,
@@ -16,6 +17,7 @@ import {
   invalidateBanners,
   invalidateCampaigns,
   reorderBannersMutationOptions,
+  toggleBannerActiveMutationOptions,
   updateBannerMutationOptions,
   updateCampaignMutationOptions,
 } from "../query";
@@ -235,5 +237,49 @@ describe("campaigns query factories", () => {
       orpc.campaigns.listBanners.key(),
       orpc.campaigns.listBanners.key(),
     ]);
+  });
+
+  it("flips the banner switch immediately and puts it back on error", async () => {
+    // The switch must never leave the screen saying "off" while the storefront
+    // still shows the banner, so the patch is reverted when the request fails.
+    const queryClient = new QueryClient();
+    const id = "b1000000-0000-4000-8000-000000000001";
+
+    queryClient.setQueryData(campaignBannersKey(), {
+      items: [
+        {
+          id,
+          campaignId: null,
+          title: "Hero",
+          desktopImageUrl: "https://cdn.example.com/hero.webp",
+          mobileImageUrl: null,
+          targetUrl: "/x",
+          placement: "home_hero",
+          position: 0,
+          isActive: true,
+          startsAt: null,
+          endsAt: null,
+          createdAt: "2026-11-01T00:00:00.000Z",
+          updatedAt: "2026-11-01T00:00:00.000Z",
+        },
+      ],
+    });
+
+    const options = toggleBannerActiveMutationOptions(queryClient);
+    const context = await options.onMutate({ id, isActive: false });
+
+    expect(
+      queryClient.getQueryData<{ items: { isActive: boolean }[] }>(
+        campaignBannersKey(),
+      )?.items[0]?.isActive,
+    ).toBe(false);
+
+    options.onError(new Error("boom"), { id, isActive: false }, context);
+
+    expect(
+      queryClient.getQueryData<{ items: { isActive: boolean }[] }>(
+        campaignBannersKey(),
+      )?.items[0]?.isActive,
+    ).toBe(true);
   });
 });

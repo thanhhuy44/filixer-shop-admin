@@ -1,7 +1,11 @@
-import type { QueryClient } from "@tanstack/react-query";
+import type { QueryClient, QueryKey } from "@tanstack/react-query";
 
 import { orpc } from "@/orpc/client";
-import type { UpdateCampaignInput } from "@/orpc/schema/campaign";
+import type {
+  ListBannersOutput,
+  UpdateBannerInput,
+  UpdateCampaignInput,
+} from "@/orpc/schema/campaign";
 
 import type { CampaignSearch } from "./schema";
 
@@ -149,4 +153,48 @@ export const createBannerMutationOptions = (queryClient: QueryClient) => ({
 export const updateBannerMutationOptions = (queryClient: QueryClient) => ({
   ...orpc.campaigns.updateBanner.mutationOptions(),
   onSuccess: () => invalidateBanners(queryClient),
+});
+
+/** The key every banner-list observer uses; `{}` input, so it never varies. */
+export const campaignBannersKey = (): QueryKey =>
+  orpc.campaigns.listBanners.key({ type: "query", input: {} });
+
+/**
+ * Toggling a banner's visibility is the one write that must feel instant: the
+ * switch flips before the request lands. The optimistic patch is undone on
+ * error, so a failed save cannot leave the screen saying "off" while the
+ * storefront still shows the banner.
+ */
+export const toggleBannerActiveMutationOptions = (
+  queryClient: QueryClient,
+) => ({
+  ...orpc.campaigns.updateBanner.mutationOptions(),
+  onMutate: async (variables: UpdateBannerInput) => {
+    await queryClient.cancelQueries({ queryKey: campaignBannersKey() });
+
+    const previous =
+      queryClient.getQueryData<ListBannersOutput>(campaignBannersKey());
+
+    if (previous && variables.isActive !== undefined) {
+      queryClient.setQueryData<ListBannersOutput>(campaignBannersKey(), {
+        items: previous.items.map((banner) =>
+          banner.id === variables.id
+            ? { ...banner, isActive: variables.isActive === true }
+            : banner,
+        ),
+      });
+    }
+
+    return { previous };
+  },
+  onError: (
+    _error: unknown,
+    _variables: UpdateBannerInput,
+    context: { previous?: ListBannersOutput } | undefined,
+  ) => {
+    if (context?.previous) {
+      queryClient.setQueryData(campaignBannersKey(), context.previous);
+    }
+  },
+  onSettled: () => invalidateBanners(queryClient),
 });

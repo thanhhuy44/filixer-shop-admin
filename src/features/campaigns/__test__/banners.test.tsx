@@ -31,6 +31,7 @@ const renderTab = (
   handlers: {
     onReorder?: (items: readonly BannerPosition[]) => void;
     onDelete?: (banner: CampaignBanner) => void;
+    onToggleActive?: (banner: CampaignBanner, isActive: boolean) => void;
   } = {},
 ): ReturnType<typeof render> =>
   render(
@@ -39,6 +40,7 @@ const renderTab = (
       t={t}
       onReorder={handlers.onReorder}
       onDelete={handlers.onDelete}
+      onToggleActive={handlers.onToggleActive}
     />,
   );
 
@@ -338,5 +340,87 @@ describe("BannerPlacements — orphan actions", () => {
 
     fireEvent.click(group.getAllByTestId("banner-delete")[1]);
     expect(onDelete).toHaveBeenCalledWith(second);
+  });
+
+  it("shows the tagged target URL from the campaignUtm the server sent", () => {
+    // The field comes from `listBanners` (a join on campaign_id). The card must
+    // not look the tag up anywhere else, or a campaign outside the current
+    // page of `campaigns.list` would silently lose its UTM.
+    renderTab([
+      banner({
+        id: "b1000000-0000-4000-8000-000000000041",
+        campaignId: "c1000000-0000-4000-8000-000000000001",
+        campaignUtm: "flash_sale",
+        targetUrl: "/collections/summer?ref=fb#top",
+      }),
+    ]);
+
+    expect(screen.getByTestId("banner-link")).toHaveTextContent(
+      "/collections/summer?ref=fb&utm_source=shop_admin&utm_campaign=flash_sale#top",
+    );
+  });
+
+  it("leaves the target untouched for a standalone banner", () => {
+    renderTab([
+      banner({
+        campaignId: null,
+        campaignUtm: null,
+        targetUrl: "/collections/summer",
+      }),
+    ]);
+
+    expect(screen.getByTestId("banner-link")).toHaveTextContent(
+      "/collections/summer",
+    );
+    expect(screen.getByTestId("banner-link")).not.toHaveTextContent(
+      "utm_campaign",
+    );
+  });
+
+  it("does not tag a banner whose campaign has no UTM at all", () => {
+    renderTab([
+      banner({
+        campaignId: "c1000000-0000-4000-8000-000000000002",
+        campaignUtm: null,
+        targetUrl: "/collections/summer",
+      }),
+    ]);
+
+    const link = screen.getByTestId("banner-link");
+
+    expect(link).toHaveTextContent("/collections/summer");
+    expect(link).not.toHaveTextContent("utm_source");
+  });
+
+  it("shows a mobile thumbnail only when the banner has one", () => {
+    const view = renderTab([banner({ mobileImageUrl: null })]);
+    expect(screen.queryByTestId("banner-thumb-mobile")).toBeNull();
+    view.unmount();
+
+    renderTab([
+      banner({ mobileImageUrl: "https://cdn.example.com/hero-mobile.webp" }),
+    ]);
+
+    expect(screen.getByTestId("banner-thumb-mobile")).toHaveAttribute(
+      "src",
+      "https://cdn.example.com/hero-mobile.webp",
+    );
+  });
+
+  it("flips the switch through the handler instead of local state", () => {
+    const onToggleActive = vi.fn();
+    const row = banner({ title: "Hero" });
+
+    renderTab([row], { onToggleActive });
+
+    fireEvent.click(screen.getByTestId("banner-toggle"));
+
+    expect(onToggleActive).toHaveBeenCalledWith(row, false);
+  });
+
+  it("renders no switch when the screen cannot write", () => {
+    renderTab([banner()]);
+
+    expect(screen.queryByTestId("banner-toggle")).toBeNull();
   });
 });
