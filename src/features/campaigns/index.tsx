@@ -74,6 +74,9 @@ export interface CampaignsPageProps {
     banner: CampaignBanner,
     isActive: boolean,
   ) => void;
+  /** Which banner's switch is mid-flight, so only that switch is disabled. */
+  readonly pendingToggleId?: string | null;
+  readonly onUploadBannerImage?: (file: File) => Promise<string>;
   readonly onRetryCampaignDetail: () => void;
   readonly onOpenCreateCampaign: () => void;
   readonly onOpenEditCampaign: (campaign: CampaignListItem) => void;
@@ -103,6 +106,8 @@ export const CampaignsPage = ({
   onDeleteBanner,
   onReorderBanners,
   onToggleActiveBanner,
+  pendingToggleId = null,
+  onUploadBannerImage,
   onRetryCampaignDetail,
   onOpenCreateCampaign,
   onOpenEditCampaign,
@@ -182,6 +187,7 @@ export const CampaignsPage = ({
             loading={bannersLoading}
             onReorder={onReorderBanners}
             onToggleActive={onToggleActiveBanner}
+            pendingToggleId={pendingToggleId}
             onDelete={setPendingBanner}
             onEdit={onOpenEditBanner}
             onAdd={() => onOpenCreateBanner()}
@@ -213,6 +219,7 @@ export const CampaignsPage = ({
         initial={bannerDialog.initial}
         formKey={bannerDialog.formKey}
         campaigns={items}
+        onUploadImage={onUploadBannerImage}
         submitting={bannerDialog.saving}
         submitError={bannerDialog.submitError}
         onSubmit={onSubmitBanner}

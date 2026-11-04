@@ -38,6 +38,8 @@ export interface BannerPlacementsProps {
   readonly onEdit?: (banner: CampaignBanner) => void;
   readonly onAdd?: (placement: BannerPlacement) => void;
   readonly onToggleActive?: (banner: CampaignBanner, isActive: boolean) => void;
+  /** The banner whose toggle request is in flight; only that switch locks. */
+  readonly pendingToggleId?: string | null;
 }
 
 const byPosition = (a: CampaignBanner, b: CampaignBanner): number =>
@@ -73,6 +75,7 @@ const BannerGroup = ({
   onEdit,
   onAdd,
   onToggleActive,
+  pendingToggleId,
 }: {
   readonly testId: string;
   readonly title: string;
@@ -83,6 +86,7 @@ const BannerGroup = ({
   readonly onEdit?: (banner: CampaignBanner) => void;
   readonly onAdd?: () => void;
   readonly onToggleActive?: (banner: CampaignBanner, isActive: boolean) => void;
+  readonly pendingToggleId?: string | null;
 }): ReactNode => {
   const ordered = [...banners].sort(byPosition);
 
@@ -155,6 +159,7 @@ const BannerGroup = ({
                       data-testid="banner-toggle"
                       aria-label={`${t("campaigns.banner.active")} — ${banner.title}`}
                       checked={banner.isActive}
+                      disabled={pendingToggleId === banner.id}
                       onCheckedChange={(checked) =>
                         onToggleActive(banner, checked)
                       }
@@ -235,6 +240,7 @@ export const BannerPlacements = ({
   onEdit,
   onAdd,
   onToggleActive,
+  pendingToggleId,
 }: BannerPlacementsProps): ReactNode => {
   const orphans = banners.filter(isOrphan);
 
@@ -255,6 +261,7 @@ export const BannerPlacements = ({
             onEdit={onEdit}
             onAdd={onAdd ? () => onAdd(placement) : undefined}
             onToggleActive={onToggleActive}
+            pendingToggleId={pendingToggleId}
           />
         ))}
       </div>
@@ -270,6 +277,7 @@ export const BannerPlacements = ({
           onEdit={onEdit}
           onAdd={onAdd ? () => onAdd("home_hero") : undefined}
           onToggleActive={onToggleActive}
+          pendingToggleId={pendingToggleId}
         />
       )}
     </div>

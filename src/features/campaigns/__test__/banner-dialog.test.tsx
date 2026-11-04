@@ -129,6 +129,41 @@ describe("BannerDialog", () => {
     );
   });
 
+  it("uploads through the dropzone and writes the returned URL into the field", async () => {
+    const onUploadImage = vi.fn(async () => "https://cdn.example.com/new.webp");
+    const onSubmit = vi.fn();
+    const dialog = renderDialog({ onUploadImage, onSubmit });
+
+    // Two slots (desktop, mobile), desktop first.
+    const inputs = dialog.getAllByLabelText("media.input");
+    const file = new File(["x"], "hero.png", { type: "image/png" });
+
+    fireEvent.change(inputs[0], { target: { files: [file] } });
+
+    await waitFor(() => {
+      expect(onUploadImage).toHaveBeenCalledWith(file);
+    });
+
+    fireEvent.click(
+      dialog.getByRole("button", { name: "campaigns.banner.save" }),
+    );
+
+    await waitFor(() => {
+      expect(onSubmit.mock.calls[0]?.[0]).toEqual(
+        expect.objectContaining({
+          desktopImageUrl: "https://cdn.example.com/new.webp",
+        }),
+      );
+    });
+  });
+
+  it("says upload is not wired instead of showing a dead dropzone", () => {
+    const dialog = renderDialog({ onUploadImage: undefined });
+
+    expect(dialog.queryByLabelText("media.input")).toBeNull();
+    expect(dialog.getByLabelText("campaigns.banner.desktop")).toBeTruthy();
+  });
+
   it("submits the banner once the form is valid", async () => {
     const onSubmit = vi.fn();
     const dialog = renderDialog({ onSubmit });

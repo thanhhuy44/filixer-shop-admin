@@ -30,7 +30,7 @@ export interface MediaUploaderProps {
   readonly t: (key: string) => string;
   readonly onFiles: (files: readonly File[]) => void;
   readonly onRemove: (id: string) => void;
-  readonly onMakePrimary: (id: string) => void;
+  readonly onMakePrimary?: (id: string) => void;
   readonly onMove?: (fromId: string, toId: string) => void;
   readonly onUpload?: (file: File) => Promise<string>;
 }
@@ -150,41 +150,47 @@ export const MediaUploader = ({
                 </Badge>
               ) : null}
               <div className="absolute bottom-1 right-1 flex gap-1">
-                <Button
-                  size="icon"
-                  variant="ghost"
-                  className="size-6"
-                  aria-label={`${t("media.move_left")} ${index + 1}`}
-                  disabled={!onMove || index === 0}
-                  onClick={() => {
-                    if (!onMove || index === 0) return;
-                    onMove(item.id, items[index - 1].id);
-                  }}
-                >
-                  ←
-                </Button>
-                <Button
-                  size="icon"
-                  variant="ghost"
-                  className="size-6"
-                  aria-label={`${t("media.move_right")} ${index + 1}`}
-                  disabled={!onMove || index === items.length - 1}
-                  onClick={() => {
-                    if (!onMove || index === items.length - 1) return;
-                    onMove(item.id, items[index + 1].id);
-                  }}
-                >
-                  →
-                </Button>
-                <Button
-                  size="icon"
-                  variant="ghost"
-                  className="size-6"
-                  aria-label={t("media.make_primary")}
-                  onClick={() => onMakePrimary(item.id)}
-                >
-                  <StarIcon aria-hidden="true" />
-                </Button>
+                {onMove ? (
+                  <Button
+                    size="icon"
+                    variant="ghost"
+                    className="size-6"
+                    aria-label={`${t("media.move_left")} ${index + 1}`}
+                    disabled={index === 0}
+                    onClick={() => {
+                      if (index === 0) return;
+                      onMove(item.id, items[index - 1].id);
+                    }}
+                  >
+                    ←
+                  </Button>
+                ) : null}
+                {onMove ? (
+                  <Button
+                    size="icon"
+                    variant="ghost"
+                    className="size-6"
+                    aria-label={`${t("media.move_right")} ${index + 1}`}
+                    disabled={index === items.length - 1}
+                    onClick={() => {
+                      if (index === items.length - 1) return;
+                      onMove(item.id, items[index + 1].id);
+                    }}
+                  >
+                    →
+                  </Button>
+                ) : null}
+                {onMakePrimary ? (
+                  <Button
+                    size="icon"
+                    variant="ghost"
+                    className="size-6"
+                    aria-label={t("media.make_primary")}
+                    onClick={() => onMakePrimary(item.id)}
+                  >
+                    <StarIcon aria-hidden="true" />
+                  </Button>
+                ) : null}
                 <Button
                   size="icon"
                   variant="ghost"

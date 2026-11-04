@@ -3,6 +3,7 @@ import { useForm } from "react-hook-form";
 
 import { zodResolver } from "@hookform/resolvers/zod";
 
+import { MediaUploader } from "@/components/media/media-uploader";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -57,6 +58,8 @@ export interface BannerDialogProps {
   readonly initial: BannerFormValues;
   readonly formKey: string;
   readonly campaigns: readonly CampaignListItem[];
+  /** Injected upload for one asset; omitted means "not wired", the uploader says so. */
+  readonly onUploadImage?: (file: File) => Promise<string>;
   readonly submitting?: boolean;
   readonly submitError?: string | null;
   readonly onSubmit: (values: BannerFormValues) => void;
@@ -66,6 +69,7 @@ const BannerForm = ({
   t,
   initial,
   campaigns,
+  onUploadImage,
   submitting,
   submitError,
   onCancel,
@@ -74,6 +78,7 @@ const BannerForm = ({
   readonly t: (key: string) => string;
   readonly initial: BannerFormValues;
   readonly campaigns: readonly CampaignListItem[];
+  readonly onUploadImage?: (file: File) => Promise<string>;
   readonly submitting: boolean;
   readonly submitError: string | null;
   readonly onCancel: () => void;
@@ -200,6 +205,33 @@ const BannerForm = ({
             <FieldLabel htmlFor="banner-desktop">
               {t("campaigns.banner.desktop")}
             </FieldLabel>
+            {onUploadImage ? (
+              <MediaUploader
+                items={
+                  values.desktopImageUrl === ""
+                    ? []
+                    : [
+                        {
+                          id: "banner-desktop",
+                          url: values.desktopImageUrl,
+                          primary: false,
+                        },
+                      ]
+                }
+                t={t}
+                onFiles={() => {}}
+                onRemove={() =>
+                  form.setValue("desktopImageUrl", "", { shouldValidate: true })
+                }
+                onUpload={async (file) => {
+                  const url = await onUploadImage(file);
+                  form.setValue("desktopImageUrl", url, {
+                    shouldValidate: true,
+                  });
+                  return url;
+                }}
+              />
+            ) : null}
             <Input
               id="banner-desktop"
               className="font-mono"
@@ -220,6 +252,33 @@ const BannerForm = ({
             <FieldLabel htmlFor="banner-mobile">
               {t("campaigns.banner.mobile")}
             </FieldLabel>
+            {onUploadImage ? (
+              <MediaUploader
+                items={
+                  values.mobileImageUrl === ""
+                    ? []
+                    : [
+                        {
+                          id: "banner-mobile",
+                          url: values.mobileImageUrl,
+                          primary: false,
+                        },
+                      ]
+                }
+                t={t}
+                onFiles={() => {}}
+                onRemove={() =>
+                  form.setValue("mobileImageUrl", "", { shouldValidate: true })
+                }
+                onUpload={async (file) => {
+                  const url = await onUploadImage(file);
+                  form.setValue("mobileImageUrl", url, {
+                    shouldValidate: true,
+                  });
+                  return url;
+                }}
+              />
+            ) : null}
             <Input
               id="banner-mobile"
               className="font-mono"
@@ -312,6 +371,7 @@ export const BannerDialog = ({
   initial,
   formKey,
   campaigns,
+  onUploadImage,
   submitting = false,
   submitError = null,
   onSubmit,
@@ -332,6 +392,7 @@ export const BannerDialog = ({
         t={t}
         initial={initial}
         campaigns={campaigns}
+        onUploadImage={onUploadImage}
         submitting={submitting}
         submitError={submitError}
         onCancel={() => onOpenChange(false)}
