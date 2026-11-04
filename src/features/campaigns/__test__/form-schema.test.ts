@@ -6,7 +6,11 @@ import {
   campaignToFormValues,
   toDateTimeLocal,
 } from "../model";
-import { bannerFormSchema, campaignFormSchema } from "../schema";
+import {
+  bannerFormSchema,
+  campaignFormSchema,
+  parseLocalDateTime,
+} from "../schema";
 
 const campaignValues = {
   title: "Flash sale 11.11",
@@ -168,5 +172,83 @@ describe("form converters", () => {
     expect(toDateTimeLocal("not-a-date")).toBe("");
     expect(toDateTimeLocal(null)).toBe("");
     expect(toDateTimeLocal(undefined)).toBe("");
+  });
+
+  describe("strict datetime", () => {
+    // The cases QC measured on the API: all of these either fail to parse or —
+    // worse — parse into a *different* day. `2026-02-30` becomes 2 March and
+    // `2026-04-31` becomes 1 May, so `isNaN` alone would let them through.
+    const BAD = [
+      "abc",
+      "1",
+      "2026-13-45T00:00",
+      "2026-02-30T00:00",
+      "2026-02-29T10:00",
+      "2026-04-31T00:00",
+    ];
+
+    it("rejects every value that parses into another day", () => {
+      for (const value of BAD) {
+        expect(parseLocalDateTime(value)).toBeNull();
+      }
+    });
+
+    it("keeps a real date, with or without seconds", () => {
+      const parsed = parseLocalDateTime("2026-11-10T08:30");
+
+      expect(parsed?.getFullYear()).toBe(2026);
+      expect(parsed?.getMonth()).toBe(10);
+      expect(parsed?.getDate()).toBe(10);
+      expect(parsed?.getHours()).toBe(8);
+      expect(parseLocalDateTime("2026-11-10T08:30:15")?.getSeconds()).toBe(15);
+    });
+
+    it("blocks a rolled-over start or end on the campaign form", () => {
+      for (const value of BAD) {
+        expect(
+          campaignFormSchema.safeParse({ ...campaignValues, startsAt: value })
+            .success,
+        ).toBe(false);
+        expect(
+          campaignFormSchema.safeParse({ ...campaignValues, endsAt: value })
+            .success,
+        ).toBe(false);
+      }
+
+      expect(
+        campaignFormSchema.safeParse({
+          ...campaignValues,
+          startsAt: "2026-11-10T08:30",
+        }).success,
+      ).toBe(true);
+    });
+
+    it("applies the same rule to the banner window, where empty stays legal", () => {
+      for (const value of BAD) {
+        expect(
+          bannerFormSchema.safeParse({ ...bannerValues, startsAt: value })
+            .success,
+        ).toBe(false);
+        expect(
+          bannerFormSchema.safeParse({ ...bannerValues, endsAt: value })
+            .success,
+        ).toBe(false);
+      }
+
+      expect(
+        bannerFormSchema.safeParse({
+          ...bannerValues,
+          startsAt: "2026-11-10T08:30",
+          endsAt: "2026-11-11T08:30",
+        }).success,
+      ).toBe(true);
+      expect(
+        bannerFormSchema.safeParse({
+          ...bannerValues,
+          startsAt: "",
+          endsAt: "",
+        }).success,
+      ).toBe(true);
+    });
   });
 });

@@ -6,13 +6,18 @@ import { ListCampaignsInputSchema } from "@/orpc/schema/campaign";
 
 import {
   campaignBannersQueryOptions,
+  campaignGetQueryOptions,
   CAMPAIGNS_PAGE_SIZE,
   campaignsListQueryOptions,
+  createBannerMutationOptions,
+  createCampaignMutationOptions,
   deleteBannerMutationOptions,
   deleteCampaignMutationOptions,
   invalidateBanners,
   invalidateCampaigns,
   reorderBannersMutationOptions,
+  updateBannerMutationOptions,
+  updateCampaignMutationOptions,
 } from "../query";
 import { CAMPAIGN_SEARCH_DEFAULTS } from "../schema";
 import type { CampaignSearch } from "../schema";
@@ -179,6 +184,53 @@ describe("campaigns query factories", () => {
     spy.mockClear();
     deleteBannerMutationOptions(queryClient).onSuccess();
     reorderBannersMutationOptions(queryClient).onSuccess();
+    expect(spy.mock.calls.map(([arg]) => arg?.queryKey)).toEqual([
+      orpc.campaigns.listBanners.key(),
+      orpc.campaigns.listBanners.key(),
+    ]);
+  });
+
+  it("does not fetch a campaign detail until a dialog targets one", () => {
+    expect(campaignGetQueryOptions(null).enabled).toBe(false);
+
+    const id = "c1000000-0000-4000-8000-000000000001";
+
+    expect(campaignGetQueryOptions(id).enabled).toBe(true);
+    expect(campaignGetQueryOptions(id).queryKey).toEqual(
+      orpc.campaigns.get.key({ type: "query", input: { id } }),
+    );
+  });
+
+  it("refreshes the detail entry as well as the list after an update", () => {
+    // Without the detail invalidation, reopening the dialog shows the values
+    // from before the save.
+    const queryClient = new QueryClient();
+    const spy = vi.spyOn(queryClient, "invalidateQueries");
+    const id = "c1000000-0000-4000-8000-000000000001";
+
+    updateCampaignMutationOptions(queryClient).onSuccess(undefined, {
+      id,
+      title: "Flash sale",
+    });
+
+    expect(spy.mock.calls.map(([arg]) => arg?.queryKey)).toEqual([
+      orpc.campaigns.list.key(),
+      orpc.campaigns.get.key({ type: "query", input: { id } }),
+    ]);
+  });
+
+  it("refreshes the list after a create, and the banners after banner writes", () => {
+    const queryClient = new QueryClient();
+    const spy = vi.spyOn(queryClient, "invalidateQueries");
+
+    createCampaignMutationOptions(queryClient).onSuccess();
+    expect(spy.mock.calls.map(([arg]) => arg?.queryKey)).toEqual([
+      orpc.campaigns.list.key(),
+    ]);
+
+    spy.mockClear();
+    createBannerMutationOptions(queryClient).onSuccess();
+    updateBannerMutationOptions(queryClient).onSuccess();
     expect(spy.mock.calls.map(([arg]) => arg?.queryKey)).toEqual([
       orpc.campaigns.listBanners.key(),
       orpc.campaigns.listBanners.key(),

@@ -117,7 +117,48 @@ export interface CampaignSearch {
 
 const MONEY_PATTERN = /^\d+(\.\d{1,2})?$/;
 
-const isoLocal = (value: string): Date => new Date(value);
+/**
+ * `datetime-local` has one fixed shape, so validate the shape and then prove the
+ * calendar agrees — `new Date("2026-02-30T00:00")` does not fail, it silently
+ * becomes 2 March, which would store a different day than the operator picked.
+ * `isNaN` alone cannot catch that, so every component is compared back.
+ */
+const DATETIME_LOCAL = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})(?::(\d{2}))?$/;
+
+export const parseLocalDateTime = (value: string): Date | null => {
+  const match = DATETIME_LOCAL.exec(value);
+  if (match === null) return null;
+
+  const [
+    ,
+    year = "",
+    month = "",
+    day = "",
+    hour = "",
+    minute = "",
+    second = "",
+  ] = match;
+  const date = new Date(
+    Number(year),
+    Number(month) - 1,
+    Number(day),
+    Number(hour),
+    Number(minute),
+    Number(second === "" ? 0 : second),
+  );
+
+  const same =
+    date.getFullYear() === Number(year) &&
+    date.getMonth() === Number(month) - 1 &&
+    date.getDate() === Number(day) &&
+    date.getHours() === Number(hour) &&
+    date.getMinutes() === Number(minute);
+
+  return same ? date : null;
+};
+
+const isOptionalDateTime = (value: string): boolean =>
+  value === "" || parseLocalDateTime(value) !== null;
 
 export const campaignFormSchema = z
   .object({
@@ -133,10 +174,19 @@ export const campaignFormSchema = z
     if (values.budget !== "" && !MONEY_PATTERN.test(values.budget)) {
       ctx.addIssue({ code: "custom", path: ["budget"], message: "invalid" });
     }
-    if (
-      values.endsAt !== "" &&
-      isoLocal(values.endsAt) < isoLocal(values.startsAt)
-    ) {
+    const startsAt = parseLocalDateTime(values.startsAt);
+    if (startsAt === null) {
+      ctx.addIssue({ code: "custom", path: ["startsAt"], message: "invalid" });
+      return;
+    }
+    if (!isOptionalDateTime(values.endsAt)) {
+      ctx.addIssue({ code: "custom", path: ["endsAt"], message: "invalid" });
+      return;
+    }
+
+    const endsAt =
+      values.endsAt === "" ? null : parseLocalDateTime(values.endsAt);
+    if (endsAt !== null && endsAt < startsAt) {
       ctx.addIssue({ code: "custom", path: ["endsAt"], message: "invalid" });
     }
   });
@@ -170,11 +220,21 @@ export const bannerFormSchema = z
         message: "invalid",
       });
     }
-    if (
-      values.startsAt !== "" &&
-      values.endsAt !== "" &&
-      isoLocal(values.endsAt) < isoLocal(values.startsAt)
-    ) {
+    if (!isOptionalDateTime(values.startsAt)) {
+      ctx.addIssue({ code: "custom", path: ["startsAt"], message: "invalid" });
+      return;
+    }
+    if (!isOptionalDateTime(values.endsAt)) {
+      ctx.addIssue({ code: "custom", path: ["endsAt"], message: "invalid" });
+      return;
+    }
+
+    const startsAt =
+      values.startsAt === "" ? null : parseLocalDateTime(values.startsAt);
+    const endsAt =
+      values.endsAt === "" ? null : parseLocalDateTime(values.endsAt);
+
+    if (startsAt !== null && endsAt !== null && endsAt < startsAt) {
       ctx.addIssue({ code: "custom", path: ["endsAt"], message: "invalid" });
     }
   });

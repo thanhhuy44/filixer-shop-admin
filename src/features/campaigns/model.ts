@@ -1,11 +1,11 @@
 import type {
   CampaignBanner,
-  CampaignListItem,
   CampaignStatus,
   CreateBannerInput,
   CreateCampaignInput,
 } from "@/orpc/schema/campaign";
 
+import { parseLocalDateTime } from "./schema";
 import type { BannerFormValues, CampaignFormValues } from "./schema";
 
 /**
@@ -177,8 +177,11 @@ export const campaignFormToInput = (
   title: values.title,
   description: values.description === "" ? null : values.description,
   status: values.status,
-  startsAt: new Date(values.startsAt),
-  endsAt: values.endsAt === "" ? null : new Date(values.endsAt),
+  startsAt: parseLocalDateTime(values.startsAt) ?? new Date(values.startsAt),
+  endsAt:
+    values.endsAt === ""
+      ? null
+      : (parseLocalDateTime(values.endsAt) ?? new Date(values.endsAt)),
   budget: values.budget === "" ? null : Number(values.budget),
   utmCampaign: values.utmCampaign === "" ? null : values.utmCampaign,
 });
@@ -187,8 +190,18 @@ export const campaignFormToInput = (
  * Accepts the list row or a `campaigns.get` payload: only the detail carries
  * `description`, and a missing one prefills as empty rather than as "undefined".
  */
+export interface CampaignFormSource {
+  readonly title: string;
+  readonly description?: string | null;
+  readonly status: CampaignStatus;
+  readonly utmCampaign?: string | null;
+  readonly budget?: string | null;
+  readonly startsAt: string;
+  readonly endsAt?: string | null;
+}
+
 export const campaignToFormValues = (
-  campaign: CampaignListItem & { readonly description?: string | null },
+  campaign: CampaignFormSource,
 ): CampaignFormValues => ({
   title: campaign.title,
   description: campaign.description ?? "",
@@ -213,8 +226,14 @@ export const bannerFormToInput = (
   desktopImageUrl: values.desktopImageUrl,
   mobileImageUrl: values.mobileImageUrl === "" ? null : values.mobileImageUrl,
   isActive: values.isActive,
-  startsAt: values.startsAt === "" ? null : new Date(values.startsAt),
-  endsAt: values.endsAt === "" ? null : new Date(values.endsAt),
+  startsAt:
+    values.startsAt === ""
+      ? null
+      : (parseLocalDateTime(values.startsAt) ?? new Date(values.startsAt)),
+  endsAt:
+    values.endsAt === ""
+      ? null
+      : (parseLocalDateTime(values.endsAt) ?? new Date(values.endsAt)),
   position,
 });
 

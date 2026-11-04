@@ -1,28 +1,31 @@
 import type { ReactNode } from "react";
 
-import { ArrowDownIcon, ArrowUpIcon, Trash2Icon } from "lucide-react";
+import {
+  ArrowDownIcon,
+  ArrowUpIcon,
+  PencilIcon,
+  PlusIcon,
+  Trash2Icon,
+} from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import type { CampaignBanner } from "@/orpc/schema/campaign";
+import type { BannerPlacement, CampaignBanner } from "@/orpc/schema/campaign";
 
 import { PLACEMENT_ORDER, placementLabelKey } from "./model";
 import type { BannerPosition } from "./model";
 
 /**
- * Banner placement manager — §4.7 second tab. The three placements are fixed by
- * the `banner_placement` enum, so the screen shows exactly those three groups
- * and cannot invent a fourth.
+ * Banner placement manager — §4.7 second tab.
  *
- * Orphan banners get their own group. `campaign_banners.campaign_id` is
- * `on delete set null`, so deleting a campaign deliberately leaves its banners
- * alive with no campaign — without this group they would be invisible, which is
- * the opposite of why the FK was changed. Orphans reorder and delete exactly
- * like attached banners.
+ * A banner is in exactly one group: placement groups exclude orphans and the
+ * orphan group owns them. Showing an orphan in both would let two groups write
+ * `position` for the same row from different numbering bases, so a swap in one
+ * group would be overwritten by the other.
  *
- * Ordering is the server's `position`, re-sent as a full list for the group, so
- * a swap costs one atomic `reorderBanners` call and no client-side guess about
- * what the other rows' positions are.
+ * Orphans keep the same controls as attached banners (reorder, edit, delete) —
+ * that is the whole reason `campaign_banners.campaign_id` is `on delete set null`
+ * instead of `cascade`.
  */
 
 export interface BannerPlacementsProps {
@@ -31,6 +34,8 @@ export interface BannerPlacementsProps {
   readonly loading?: boolean;
   readonly onReorder?: (items: readonly BannerPosition[]) => void;
   readonly onDelete?: (banner: CampaignBanner) => void;
+  readonly onEdit?: (banner: CampaignBanner) => void;
+  readonly onAdd?: (placement: BannerPlacement) => void;
 }
 
 const byPosition = (a: CampaignBanner, b: CampaignBanner): number =>
@@ -63,6 +68,8 @@ const BannerGroup = ({
   t,
   onReorder,
   onDelete,
+  onEdit,
+  onAdd,
 }: {
   readonly testId: string;
   readonly title: string;
@@ -70,13 +77,28 @@ const BannerGroup = ({
   readonly t: (key: string) => string;
   readonly onReorder?: (items: readonly BannerPosition[]) => void;
   readonly onDelete?: (banner: CampaignBanner) => void;
+  readonly onEdit?: (banner: CampaignBanner) => void;
+  readonly onAdd?: () => void;
 }): ReactNode => {
   const ordered = [...banners].sort(byPosition);
 
   return (
     <Card data-testid={testId}>
       <CardHeader>
-        <CardTitle>{title}</CardTitle>
+        <div className="flex items-center justify-between gap-2">
+          <CardTitle>{title}</CardTitle>
+          {onAdd ? (
+            <Button
+              variant="outline"
+              size="sm"
+              data-testid="banner-add"
+              onClick={onAdd}
+            >
+              <PlusIcon aria-hidden="true" />
+              {t("campaigns.banner.add")}
+            </Button>
+          ) : null}
+        </div>
       </CardHeader>
       <CardContent className="flex flex-col gap-2 text-sm">
         <span className="font-mono text-xs text-fg-secondary">
@@ -139,6 +161,18 @@ const BannerGroup = ({
                   </div>
                 ) : null}
 
+                {onEdit ? (
+                  <Button
+                    variant="ghost"
+                    size="icon-sm"
+                    aria-label={`${t("campaigns.banner.edit")} — ${banner.title}`}
+                    data-testid="banner-edit"
+                    onClick={() => onEdit(banner)}
+                  >
+                    <PencilIcon aria-hidden="true" />
+                  </Button>
+                ) : null}
+
                 {onDelete ? (
                   <Button
                     variant="ghost"
@@ -159,18 +193,14 @@ const BannerGroup = ({
   );
 };
 
-/**
- * A banner is in exactly one group: placement groups exclude orphans, the
- * orphan group owns them. Showing an orphan in both would let two groups write
- * `position` for the same row from different numbering bases, so a swap in one
- * group would be overwritten by the other.
- */
 export const BannerPlacements = ({
   banners,
   t,
   loading = false,
   onReorder,
   onDelete,
+  onEdit,
+  onAdd,
 }: BannerPlacementsProps): ReactNode => {
   const orphans = banners.filter(isOrphan);
 
@@ -188,6 +218,8 @@ export const BannerPlacements = ({
             t={t}
             onReorder={onReorder}
             onDelete={onDelete}
+            onEdit={onEdit}
+            onAdd={onAdd ? () => onAdd(placement) : undefined}
           />
         ))}
       </div>
@@ -200,6 +232,8 @@ export const BannerPlacements = ({
           t={t}
           onReorder={onReorder}
           onDelete={onDelete}
+          onEdit={onEdit}
+          onAdd={onAdd ? () => onAdd("home_hero") : undefined}
         />
       )}
     </div>

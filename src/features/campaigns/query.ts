@@ -1,6 +1,7 @@
 import type { QueryClient } from "@tanstack/react-query";
 
 import { orpc } from "@/orpc/client";
+import type { UpdateCampaignInput } from "@/orpc/schema/campaign";
 
 import type { CampaignSearch } from "./schema";
 
@@ -95,5 +96,57 @@ export const deleteBannerMutationOptions = (queryClient: QueryClient) => ({
 
 export const reorderBannersMutationOptions = (queryClient: QueryClient) => ({
   ...orpc.campaigns.reorderBanners.mutationOptions(),
+  onSuccess: () => invalidateBanners(queryClient),
+});
+
+/**
+ * Detail query for the edit dialog.
+ *
+ * `campaigns.list` deliberately does not carry `description` (free text that no
+ * table cell renders), so editing reads the detail once per campaign instead of
+ * widening the list payload for every keystroke of the filter bar.
+ *
+ * `enabled` keeps that request from firing until a dialog actually opens: the
+ * route always calls the hook, but nothing is fetched for `id === null`.
+ */
+export const campaignGetQueryOptions = (id: string | null) => ({
+  ...orpc.campaigns.get.queryOptions({ input: { id: id ?? "" } }),
+  enabled: id !== null,
+  retry: false,
+});
+
+const invalidateCampaignDetail = (
+  queryClient: QueryClient,
+  id: string,
+): void => {
+  void queryClient.invalidateQueries({
+    queryKey: orpc.campaigns.get.key({ type: "query", input: { id } }),
+  });
+};
+
+export const createCampaignMutationOptions = (queryClient: QueryClient) => ({
+  ...orpc.campaigns.create.mutationOptions(),
+  onSuccess: () => invalidateCampaigns(queryClient),
+});
+
+/**
+ * An update also invalidates the detail entry: without it, reopening the same
+ * campaign shows the values from before the save.
+ */
+export const updateCampaignMutationOptions = (queryClient: QueryClient) => ({
+  ...orpc.campaigns.update.mutationOptions(),
+  onSuccess: (_data: unknown, variables: UpdateCampaignInput) => {
+    invalidateCampaigns(queryClient);
+    invalidateCampaignDetail(queryClient, variables.id);
+  },
+});
+
+export const createBannerMutationOptions = (queryClient: QueryClient) => ({
+  ...orpc.campaigns.createBanner.mutationOptions(),
+  onSuccess: () => invalidateBanners(queryClient),
+});
+
+export const updateBannerMutationOptions = (queryClient: QueryClient) => ({
+  ...orpc.campaigns.updateBanner.mutationOptions(),
   onSuccess: () => invalidateBanners(queryClient),
 });

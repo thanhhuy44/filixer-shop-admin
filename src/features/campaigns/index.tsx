@@ -1,31 +1,55 @@
 import { useState } from "react";
 import type { ReactNode } from "react";
 
+import { PlusIcon } from "lucide-react";
+
 import { DestructiveConfirm } from "@/components/destructive-confirm";
+import { Button } from "@/components/ui/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import type { CampaignBanner, CampaignListItem } from "@/orpc/schema/campaign";
 
 import { BannerPlacements } from "./banners";
+import { BannerDialog } from "./components/banner-dialog";
+import { CampaignDialog } from "./components/campaign-dialog";
 import { CampaignFilterBar } from "./filter";
 import { CampaignList } from "./list";
 import type { BannerPosition } from "./model";
 import { CAMPAIGN_TAB_KEYS, CAMPAIGN_TABS } from "./schema";
 import type {
+  BannerFormValues,
+  CampaignFormValues,
   CampaignSearch,
   CampaignSort,
   CampaignStatusFilter,
 } from "./schema";
 
 /**
- * `/admin/campaigns` — §4.7 assembly. The page takes data and callbacks as
- * props and holds no query of its own: the route calls the factories in
- * `query.ts`, which is the only place a procedure input is built, and every
- * filter change goes back through the URL.
+ * `/admin/campaigns` — §4.7 assembly (TASK-9.3 + 9.4).
  *
- * Deletion is confirmed here, once, for both tables: the pending row is local UI
- * state, and `DestructiveConfirm` supplies the two steps the spec requires, so a
- * mis-click never reaches the server.
+ * Presentational: the route owns dialog state, the detail query and the
+ * mutations (all built in `query.ts`); this file only decides what is on screen.
+ * Delete confirmations are local UI state and go through the shared two-step
+ * `DestructiveConfirm`.
  */
+
+export interface CampaignDialogView {
+  readonly open: boolean;
+  readonly mode: "create" | "edit";
+  readonly initial: CampaignFormValues | null;
+  readonly formKey: string;
+  readonly detailState: "loading" | "error" | "ready";
+  readonly detailError: string | null;
+  readonly utmLocked: boolean;
+  readonly saving: boolean;
+}
+
+export interface BannerDialogView {
+  readonly open: boolean;
+  readonly mode: "create" | "edit";
+  readonly initial: BannerFormValues;
+  readonly formKey: string;
+  readonly saving: boolean;
+}
 
 export interface CampaignsPageProps {
   readonly search: CampaignSearch;
@@ -35,6 +59,8 @@ export interface CampaignsPageProps {
   readonly t: (key: string) => string;
   readonly loading?: boolean;
   readonly bannersLoading?: boolean;
+  readonly campaignDialog: CampaignDialogView;
+  readonly bannerDialog: BannerDialogView;
   readonly onTabChange: (tab: CampaignSearch["tab"]) => void;
   readonly onSearchChange: (query: string) => void;
   readonly onStatusChange: (status: CampaignStatusFilter) => void;
@@ -42,6 +68,15 @@ export interface CampaignsPageProps {
   readonly onDeleteCampaign: (id: string) => void;
   readonly onDeleteBanner: (id: string) => void;
   readonly onReorderBanners: (items: readonly BannerPosition[]) => void;
+  readonly onRetryCampaignDetail: () => void;
+  readonly onOpenCreateCampaign: () => void;
+  readonly onOpenEditCampaign: (campaign: CampaignListItem) => void;
+  readonly onCampaignDialogChange: (open: boolean) => void;
+  readonly onSubmitCampaign: (values: CampaignFormValues) => void;
+  readonly onOpenCreateBanner: () => void;
+  readonly onOpenEditBanner: (banner: CampaignBanner) => void;
+  readonly onBannerDialogChange: (open: boolean) => void;
+  readonly onSubmitBanner: (values: BannerFormValues) => void;
 }
 
 export const CampaignsPage = ({
@@ -52,6 +87,8 @@ export const CampaignsPage = ({
   t,
   loading = false,
   bannersLoading = false,
+  campaignDialog,
+  bannerDialog,
   onTabChange,
   onSearchChange,
   onStatusChange,
@@ -59,6 +96,15 @@ export const CampaignsPage = ({
   onDeleteCampaign,
   onDeleteBanner,
   onReorderBanners,
+  onRetryCampaignDetail,
+  onOpenCreateCampaign,
+  onOpenEditCampaign,
+  onCampaignDialogChange,
+  onSubmitCampaign,
+  onOpenCreateBanner,
+  onOpenEditBanner,
+  onBannerDialogChange,
+  onSubmitBanner,
 }: CampaignsPageProps): ReactNode => {
   const [pendingCampaign, setPendingCampaign] =
     useState<CampaignListItem | null>(null);
@@ -68,11 +114,23 @@ export const CampaignsPage = ({
 
   return (
     <main data-testid="campaigns-page" className="flex flex-col gap-4 p-6">
-      <header className="flex flex-col gap-1">
-        <h1 className="text-lg font-semibold text-foreground">
-          {t("campaigns.title")}
-        </h1>
-        <p className="text-sm text-fg-secondary">{t("campaigns.subtitle")}</p>
+      <header className="flex items-start justify-between gap-4">
+        <div className="flex flex-col gap-1">
+          <h1 className="text-lg font-semibold text-foreground">
+            {t("campaigns.title")}
+          </h1>
+          <p className="text-sm text-fg-secondary">{t("campaigns.subtitle")}</p>
+        </div>
+        {search.tab === "campaigns" ? (
+          <Button
+            size="sm"
+            data-testid="campaign-create"
+            onClick={onOpenCreateCampaign}
+          >
+            <PlusIcon aria-hidden="true" />
+            {t("campaigns.dialog.create_title")}
+          </Button>
+        ) : null}
       </header>
 
       <Tabs
@@ -104,6 +162,7 @@ export const CampaignsPage = ({
                 loading={loading}
                 hasFilters={search.q !== "" || search.status !== "all"}
                 onDelete={setPendingCampaign}
+                onEdit={onOpenEditCampaign}
               />
             </div>
           </div>
@@ -116,9 +175,38 @@ export const CampaignsPage = ({
             loading={bannersLoading}
             onReorder={onReorderBanners}
             onDelete={setPendingBanner}
+            onEdit={onOpenEditBanner}
+            onAdd={() => onOpenCreateBanner()}
           />
         </TabsContent>
       </Tabs>
+
+      <CampaignDialog
+        open={campaignDialog.open}
+        onOpenChange={onCampaignDialogChange}
+        mode={campaignDialog.mode}
+        t={t}
+        initial={campaignDialog.initial}
+        formKey={campaignDialog.formKey}
+        detailState={campaignDialog.detailState}
+        detailError={campaignDialog.detailError}
+        onRetryDetail={onRetryCampaignDetail}
+        utmLocked={campaignDialog.utmLocked}
+        submitting={campaignDialog.saving}
+        onSubmit={onSubmitCampaign}
+      />
+
+      <BannerDialog
+        open={bannerDialog.open}
+        onOpenChange={onBannerDialogChange}
+        mode={bannerDialog.mode}
+        t={t}
+        initial={bannerDialog.initial}
+        formKey={bannerDialog.formKey}
+        campaigns={items}
+        submitting={bannerDialog.saving}
+        onSubmit={onSubmitBanner}
+      />
 
       <DestructiveConfirm
         open={pendingCampaign !== null}
