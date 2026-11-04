@@ -856,5 +856,35 @@
       "error_forbidden": "Chỉ chủ cửa hàng hoặc quản lý được lưu trữ đơn.",
       "error_generic": "Không lưu trữ được đơn. Vui lòng thử lại."
     }
+  },
+  "campaigns": {
+    "title": "Chiến dịch",
+    "subtitle": "Chiến dịch marketing và banner của từng chiến dịch.",
+    "tab_campaigns": "Chiến dịch",
+    "tab_banners": "Banner",
+    "col_title": "Chiến dịch",
+    "col_status": "Trạng thái",
+    "col_schedule": "Thời gian",
+    "col_budget": "Ngân sách",
+    "col_orders": "Đơn quy về",
+    "col_revenue": "Doanh thu",
+    "status": {
+      "draft": "Nháp",
+      "scheduled": "Đã lên lịch",
+      "active": "Đang chạy",
+      "ended": "Đã kết thúc"
+    },
+    "placement": {
+      "home_hero": "Hero trang chủ",
+      "category_top": "Banner đầu danh mục",
+      "cart_drawer": "Thông báo giỏ hàng"
+    },
+    "banner_assets": "Desktop 1920×600 · Mobile 750×600",
+    "banner_empty": "Chưa có banner ở vị trí này.",
+    "open_ended": "không thời hạn",
+    "empty_title": "Chưa có chiến dịch nào",
+    "empty_body": "Chiến dịch bạn tạo sẽ hiện ở đây kèm số đơn quy về và doanh thu.",
+    "no_results_title": "Không có chiến dịch khớp",
+    "no_results_body": "Thử từ khoá khác hoặc xoá bộ lọc."
   }
 }

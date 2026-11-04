@@ -856,5 +856,35 @@
       "error_forbidden": "Only an owner or a manager may archive an order.",
       "error_generic": "The order could not be archived. Please try again."
     }
+  },
+  "campaigns": {
+    "title": "Campaigns",
+    "subtitle": "Marketing campaigns and the banners they run.",
+    "tab_campaigns": "Campaigns",
+    "tab_banners": "Banners",
+    "col_title": "Campaign",
+    "col_status": "Status",
+    "col_schedule": "Schedule",
+    "col_budget": "Budget",
+    "col_orders": "Attributed orders",
+    "col_revenue": "Revenue",
+    "status": {
+      "draft": "Draft",
+      "scheduled": "Scheduled",
+      "active": "Active",
+      "ended": "Ended"
+    },
+    "placement": {
+      "home_hero": "Homepage hero carousel",
+      "category_top": "Category top banner",
+      "cart_drawer": "Cart drawer announcement"
+    },
+    "banner_assets": "Desktop 1920×600 · Mobile 750×600",
+    "banner_empty": "No banner in this placement yet.",
+    "open_ended": "open-ended",
+    "empty_title": "No campaigns yet",
+    "empty_body": "Campaigns you create will appear here with their attributed orders and revenue.",
+    "no_results_title": "No matching campaigns",
+    "no_results_body": "Try another search or clear the filters."
   }
 }
