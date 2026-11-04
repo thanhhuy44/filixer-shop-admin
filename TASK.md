@@ -4,8 +4,8 @@
 >
 > - **Remote**: `origin` -> `https://github.com/thanhhuy44/filixer-shop-admin` (private)
 > - **Default Branch**: `master` (production / release branch; currently at `a465283`)
-> - **Integration Branch**: `dev` (active integration branch; currently at `f0b803c`)
-> - **Current Working Baseline**: `dev` @ `f0b803c` (tree `24dddc6`; PR #52 through PR #134 merged into dev; `bun run verify` passing 86 files / 796 tests [+10 files / +53 tests skipped]; `bun run ui:gate` passing 56 files / 467 tests [+2 files / +6 tests skipped]; `bun run test:db` 53 passed across 10 test files on live Postgres; e2e suite 100% green with discounts 5 + orders 8 scenarios; `master` currently at `a465283`)
+> - **Integration Branch**: `dev` (active integration branch; currently at `8b3a77b`)
+> - **Current Working Baseline**: `dev` @ `8b3a77b` (tree `e0ac8f9`; PR #52 through PR #139 merged into dev; `bun run verify` passing 91 files / 850 tests [+11 files / +64 tests skipped]; `bun run ui:gate` passing 60 files / 494 tests [+2 files / +6 tests skipped]; `bun run test:db` 70 passed across 12 test files (`campaigns.db.test.ts` 9/9, `campaign-schema.db.test.ts` 8/8) on live Postgres; e2e suite 100% green with discounts 5 + orders 8 scenarios; `master` currently at `a465283`)
 > - **Branch Flow**: Feature / Chore branch (`feature/<phase>-<task-id>` or `chore/<name>` or `fix/<name>`) -> PR targeting `dev` integration branch. Only Chief merges PRs into `dev`. Master receives release PRs (`dev` -> `master`) opened by Chief for user self-testing and approval.
 > - **Pre-push Gate**: `bun run verify` is enforced by git hook before pushing.
 >
@@ -26,7 +26,7 @@
 | **Phase 6**   | Discounts & Vouchers Engine                               | 5           | Backend, Frontend, QC, Designer | `[ ] in_progress (4/5 completed)`            |
 | **Phase 7**   | Orders & Fulfillment State Machine                        | 5           | Backend, Frontend, QC, BA       | `[x] completed (2026-11-02)`                 |
 | **Phase 8**   | Shipping Zones, Regional Tax & Payment Gateways           | 3           | Backend, Frontend, QC           | `[x] completed (2026-11-02)`                 |
-| **Phase 9**   | Marketing Campaigns & Promotional Banners                 | 6           | Backend, Frontend, Designer, QC | `[ ] in_progress (1/6 completed)`            |
+| **Phase 9**   | Marketing Campaigns & Promotional Banners                 | 6           | Backend, Frontend, Designer, QC | `[ ] in_progress (3/6 completed)`            |
 | **Phase 10**  | Store Dashboard Analytics & Administrative Audit Trail    | 3           | Backend, Frontend               | `[ ] pending`                                |
 | **Phase 11**  | Production Hardening, Performance Gate & Launch Readiness | 3           | QC, Frontend, Backend           | `[ ] pending`                                |
 | **Phase 12**  | Storefront Public API (Contract-First oRPC 1.15.0)        | 7           | Backend, QC, DevOps             | `[x] completed (2026-11-03)`                 |
@@ -1301,14 +1301,14 @@
   - Behavioral check: deleting a campaign with 2 banners leaves both banners intact with `campaign_id = null`, fully editable and deletable.
   - Gate: `bunx tsc --noEmit` (Exit 0), `bun run verify` (Exit 0, 86 passed + 10 skipped (96 files) / 796 passed + 53 skipped), `bun run ui:gate` (Exit 0, 56 passed + 2 skipped (58 files) / 467 passed + 6 skipped), `test:db` (Exit 0, 10 files / 53 passed).
 
-### [ ] TASK-9.1b: Order Campaign Attribution Columns & Migration 0014
+### [x] TASK-9.1b: Order Campaign Attribution Columns & Migration 0014 [COMPLETED 2026-11-04]
 
 - **Owner**: Backend
 - **Size**: S
 - **Dependencies**: TASK-9.1
 - **Files**:
   - Modify: `src/db/schema.ts`
-  - Create: `drizzle/0014_*.sql`, `src/orpc/__test__/campaign-schema.db.test.ts`
+  - Create: `drizzle/0014_sleepy_surge.sql`, `src/orpc/__test__/campaign-schema.db.test.ts`
   - Delete: `src/test/campaign-schema.test.ts`
 - **Description**: Add campaign attribution columns to `orders` table and relocate constraint test to DB test suite:
   - Add `orders.utm_campaign text null` + index (captures UTM campaign snapshot upon order placement).
@@ -1316,43 +1316,62 @@
   - Both columns strictly nullable to ensure zero regressions or state changes on existing orders or order item flows.
   - Relocate `src/test/campaign-schema.test.ts` to `src/orpc/__test__/campaign-schema.db.test.ts` so `confdeltype = 'n'` constraint checks run inside the sequential `test:db` harness.
 - **Acceptance Criteria**:
-  - `bun run db:generate` produces clean forward-only migration `0014_*.sql` without schema drift.
+  - `bun run db:generate` produces clean forward-only migration `0014_sleepy_surge.sql` without schema drift.
   - Migration verified on both paths: fresh DB and upgrade from 0013 (orders table acquires 2 new nullable columns and indexes).
   - Deleting campaign cascades `orders.campaign_id = null` via `on delete set null`.
   - All existing orders tests (`orders-schema.db.test.ts`, unit tests, Playwright E2E) remain 100% green.
 - **Gate**: `bun run test:db && bun run verify` (Exit code: 0).
+- **Verification Evidence (2026-11-04)**:
+  - PR #137 (`417ab4c`) merged into `dev` as `8c72b38`.
+  - Migration 0014 verified on fresh DB (35 tables) and upgrade from 0013 (`orders` table expands from 24 to 26 columns, `orders_campaign_id_campaigns_id_fk` verified `confdeltype = 'n'`).
+  - Constraint tests in `src/orpc/__test__/campaign-schema.db.test.ts` pass 8/8 in `test:db`.
+  - Gate: `bunx tsc --noEmit` (Exit 0), `bun run verify` (Exit 0, 86 passed + 10 skipped (96 files) / 797 passed + 55 skipped), `bun run ui:gate` (Exit 0, 56 passed + 2 skipped (58 files) / 467 passed + 6 skipped), `bun run test:db` (Exit 0, 11 files / 61 passed).
 
-### [ ] TASK-9.2: Campaign & Banner oRPC Router & Attribution Procedures
+### [x] TASK-9.2: Campaign & Banner oRPC Router & Attribution Procedures [COMPLETED 2026-11-04]
 
-- **Owner**: Backend
+- **Owner**: Backend & Frontend
 - **Size**: M
 - **Dependencies**: TASK-9.1b
 - **Files**:
-  - Create: `src/orpc/router/campaigns.ts`
-  - Modify: `src/orpc/router/index.ts`, `src/orpc/schema.ts`
-  - Tests: `src/orpc/__test__/campaigns.test.ts`
+  - Create: `src/orpc/router/campaigns.ts`, `src/features/campaigns/query.ts`
+  - Modify: `src/orpc/router/index.ts`, `src/orpc/schema.ts`, `src/routes/_authed.admin.campaigns.tsx`, `src/features/campaigns/index.tsx`, `src/features/campaigns/banners.tsx`, `src/i18n/locales/en.json`, `src/i18n/locales/vi.json`
+  - Tests: `src/orpc/__test__/campaigns.test.ts`, `src/orpc/__test__/campaigns.db.test.ts`, `src/features/campaigns/__test__/query.test.ts`
 - **Description**: Implement oRPC CRUD procedures for campaigns, banners, and marketing attribution:
   - Zod schemas in `src/orpc/schema/campaign.ts`: `CreateCampaignInputSchema`, `UpdateCampaignInputSchema`, `ListCampaignsInputSchema`, `CreateBannerInputSchema`, `UpdateBannerInputSchema`, `ReorderBannersInputSchema`.
   - Procedures:
-    - `campaigns.list`: paginated list supporting search `q` (title/utm_campaign), status filter (`all`, `draft`, `scheduled`, `active`, `ended`), date window filter, and sorting. Includes aggregated metrics `attributedOrders` (number) and `revenueGenerated` (string formatted money) computed via single-pass SQL aggregate query (`LEFT JOIN orders ON orders.campaign_id = campaigns.id GROUP BY campaigns.id`) without N+1 query loops. If no orders exist, returns `0` and `"0.00"`.
+    - `campaigns.list`: paginated list supporting search `q` (title/utm_campaign), status filter (`all`, `draft`, `scheduled`, `active`, `ended`), and sorting (`sortBy` receives `created_at`, `title`, `starts_at`, `budget`, `attributed_orders`, `revenue_generated`).
+    - Attribution calculation: single-pass SQL aggregate query with subquery pre-aggregated by `campaign_id` (`LEFT JOIN orders ON orders.campaign_id = campaigns.id AND orders.status <> 'cancelled' GROUP BY orders.campaign_id`), completely eliminating N+1 and fan-out:
+      - `attributedOrders = COUNT(orders.id)` and `revenueGenerated = round(COALESCE(SUM(orders.totalPrice), 0.00), 2)::text` using identical predicate.
+      - Đơn `archived` và `pending` vẫn được tính vào attributed order value (tính cả thuế và cước vận chuyển); chỉ loại bỏ `cancelled`.
+      - MVP cố ý không trừ refund; dữ liệu `order_refunds.amount` (cấp đơn) đã sẵn sàng để tính số ròng sau này nếu cần, không phải do thiếu schema.
+      - Doanh thu được sort theo biểu thức số `round(COALESCE(SUM(total_price), 0), 2)`; giá trị 0 là giá trị thật của campaign chưa có đơn nên lên đầu khi `asc`.
+      - Thêm tie-breaker `asc(campaigns.id)` bảo đảm thứ tự phân trang ổn định giữa các lần gọi.
+      - Phân trang `total` tính độc lập trên bảng `campaigns` (`COUNT(*) FROM campaigns WHERE <filters>`).
     - `campaigns.get`: returns campaign detail with linked banners.
     - `campaigns.create`: creates campaign with budget and date validations.
-    - `campaigns.update`: updates campaign fields with date bounds check. Guard: if campaign already has attributed orders (`orders.campaign_id`), modifying `utm_campaign` is rejected with typed 409 `CONFLICT` (`{ field: "utm_campaign", reason: "utm_campaign_locked" }`).
+    - `campaigns.update`: updates campaign fields with date bounds check. Guard: `utm_campaign` bị khoá (ném typed 409 `CONFLICT` `{ field: "utm_campaign", reason: "utm_campaign_locked" }`) chỉ khi campaign có ít nhất 1 đơn không cancelled; campaign có 0 đơn hoặc chỉ có đơn huỷ vẫn được sửa `utm_campaign`.
     - `campaigns.delete`: deletes campaign, setting `campaign_id = null` on linked banners (orphaned banners remain visible and manageable in tab Banners under a dedicated "chưa gắn campaign" group).
     - `campaigns.listBanners`: returns banners filtered by `placement` (`home_hero`, `category_top`, `cart_drawer`) and `isActive`.
     - `campaigns.createBanner`: creates banner with placement, position, and optional campaign link.
     - `campaigns.updateBanner`: updates banner properties, position, and active status.
     - `campaigns.deleteBanner`: deletes banner record.
     - `campaigns.reorderBanners`: atomic batch reordering updating `position` integers across array of banner IDs.
+    - Frontend wiring: `src/features/campaigns/query.ts` provides single source for `queryOptions` (`campaignsListQueryOptions`, `campaignBannersQueryOptions`); route consumes both cleanly.
   - RBAC: Allowed for `owner`, `manager`, `marketing`. Blocked with 403 `FORBIDDEN` for `fulfillment`.
 - **Acceptance Criteria**:
   - Date validation rejects `endsAt < startsAt` with typed 422 `UNPROCESSABLE_CONTENT`.
-  - Single-pass SQL aggregate computes attribution without N+1 queries.
-  - Attempting to change `utm_campaign` on campaign with existing orders throws typed 409 `utm_campaign_locked`.
+  - Single-pass SQL aggregate computes attribution without N+1 queries (constant query count).
+  - Attempting to change `utm_campaign` on campaign with non-cancelled orders throws typed 409 `utm_campaign_locked`.
   - Deleting campaign preserves linked banners with `campaign_id = null`.
   - Reordering executes atomically in transaction.
   - Role check rejects fulfillment staff with 403.
 - **Gate**: `bun run test src/orpc/__test__/campaigns.test.ts && bun run verify` (Exit code: 0).
+- **Verification Evidence (2026-11-04)**:
+  - PR #138 (`b62a567`) merged into `dev` as `4c97943`. PR #139 (`267ab33`) merged into `dev` as `8b3a77b`.
+  - QC verified 23/23 behavioral checks on real PostgreSQL clone (attribution counting, revenue summing, 0/"0.00" defaults, numeric sorting, fan-out invariance across 3 banners, 409 utm lock, 404/422/403 guards).
+  - N+1 query count verified constant (N=6 queries across 20 and 40 campaigns).
+  - 4-way mutation proofs pass (overflow prevention via round(), numeric sorting, tie-breaker, utm lock predicate).
+  - Gate: `bunx tsc --noEmit` (Exit 0), `bun run verify` (Exit 0, 91 passed + 11 skipped (102 files) / 850 passed + 64 skipped), `bun run ui:gate` (Exit 0, 60 passed + 2 skipped (62 files) / 494 passed + 6 skipped), `bun run test:db` (Exit 0, 12 files / 70 passed).
 
 ### [ ] TASK-9.3: Campaign & Banner Directory Management UI (formerly TASK-9.4 in PR #130)
 
@@ -1366,6 +1385,7 @@
   - Tests: `src/features/campaigns/__test__/campaigns-list.test.tsx`
 - **Description**: Build tabbed marketing directory interface according to Design Spec Screen 7 (§4.7):
   - URL-driven navigation via search param: `?tab=campaigns|banners`.
+  - Route query optimization: áp dụng cờ `enabled` theo tab hoạt động hoặc tách query key để tránh refetch thừa toàn bộ banner khi người dùng đổi filter ở tab Campaigns.
   - Campaigns View:
     - 40px standard table rows (`h-10 py-0`).
     - Columns: Title & UTM (`utm_campaign`), Status badge (`Draft`: muted, `Scheduled`: amber, `Active`: emerald, `Ended`: neutral raised), Date Window (`starts_at` - `ends_at`), Budget formatted VND, Attributed Orders, Revenue Generated.
