@@ -4,6 +4,7 @@ import type { ReactNode } from "react";
 import { PlusIcon } from "lucide-react";
 
 import { DestructiveConfirm } from "@/components/destructive-confirm";
+import { InlineAlert } from "@/components/inline-alert";
 import { Button } from "@/components/ui/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import type { CampaignBanner, CampaignListItem } from "@/orpc/schema/campaign";
@@ -74,8 +75,15 @@ export interface CampaignsPageProps {
     banner: CampaignBanner,
     isActive: boolean,
   ) => void;
+  readonly onDismissToggleError: () => void;
   /** Which banner's switch is mid-flight, so only that switch is disabled. */
   readonly pendingToggleId?: string | null;
+  /**
+   * Debt 23: a refused toggle rolled the switch back with no explanation. The
+   * optimistic update makes that worse than silence — the control appears to
+   * work, then quietly undoes itself.
+   */
+  readonly toggleError?: string | null;
   readonly onUploadBannerImage?: (file: File) => Promise<string>;
   readonly onRetryCampaignDetail: () => void;
   readonly onOpenCreateCampaign: () => void;
@@ -106,7 +114,9 @@ export const CampaignsPage = ({
   onDeleteBanner,
   onReorderBanners,
   onToggleActiveBanner,
+  onDismissToggleError,
   pendingToggleId = null,
+  toggleError = null,
   onUploadBannerImage,
   onRetryCampaignDetail,
   onOpenCreateCampaign,
@@ -181,17 +191,28 @@ export const CampaignsPage = ({
         </TabsContent>
 
         <TabsContent value="banners">
-          <BannerPlacements
-            banners={banners}
-            t={t}
-            loading={bannersLoading}
-            onReorder={onReorderBanners}
-            onToggleActive={onToggleActiveBanner}
-            pendingToggleId={pendingToggleId}
-            onDelete={setPendingBanner}
-            onEdit={onOpenEditBanner}
-            onAdd={() => onOpenCreateBanner()}
-          />
+          <div className="flex flex-col gap-3">
+            {toggleError === null ? null : (
+              <InlineAlert
+                tone="error"
+                testId="banner-toggle-error"
+                message={toggleError}
+                dismissLabel={t("campaigns.dismiss")}
+                onDismiss={onDismissToggleError}
+              />
+            )}
+            <BannerPlacements
+              banners={banners}
+              t={t}
+              loading={bannersLoading}
+              onReorder={onReorderBanners}
+              onToggleActive={onToggleActiveBanner}
+              pendingToggleId={pendingToggleId}
+              onDelete={setPendingBanner}
+              onEdit={onOpenEditBanner}
+              onAdd={() => onOpenCreateBanner()}
+            />
+          </div>
         </TabsContent>
       </Tabs>
 

@@ -1,0 +1,101 @@
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { describe, expect, it, vi } from "vitest";
+
+import { MediaUploader } from "../media/media-uploader";
+
+const t = (key: string): string => key;
+
+const imageFile = (name = "hero.png"): File =>
+  new File([new Uint8Array([1])], name, { type: "image/png" });
+
+const renderUploader = (
+  handlers: { onUpload?: (file: File) => Promise<string> } = {},
+): ReturnType<typeof render> =>
+  render(
+    <MediaUploader
+      items={[]}
+      t={t}
+      onFiles={vi.fn()}
+      onRemove={vi.fn()}
+      onUpload={handlers.onUpload ?? (async () => "https://cdn/x.png")}
+    />,
+  );
+
+const drop = (file: File): void => {
+  fireEvent.change(screen.getByLabelText("media.input"), {
+    target: { files: [file] },
+  });
+};
+
+/**
+ * Debt 24: `handleFiles` used to be `try/finally` with no `catch`, so a rejected
+ * upload produced an unhandled rejection and **nothing** on screen — the
+ * spinner stopped and the image simply did not appear.
+ */
+
+describe("MediaUploader upload feedback", () => {
+  it("states a failed upload instead of failing silently", async () => {
+    const onUpload = vi.fn(async () => {
+      throw new Error("403 from the presigned POST");
+    });
+
+    renderUploader({ onUpload });
+
+    drop(imageFile());
+
+    const alert = await screen.findByTestId("media-upload-error");
+
+    expect(alert).toHaveTextContent("media.upload_failed");
+    expect(onUpload).toHaveBeenCalledTimes(1);
+  });
+
+  it("leaves the dropzone usable again after the failure", async () => {
+    const onUpload = vi.fn(async () => {
+      throw new Error("boom");
+    });
+
+    renderUploader({ onUpload });
+
+    drop(imageFile());
+
+    await screen.findByTestId("media-upload-error");
+
+    // The upload flag is cleared in `finally`: a stuck spinner would be the
+    // other half of the same silent failure.
+    expect(screen.getByTestId("media-add")).not.toBeDisabled();
+    expect(screen.getByTestId("media-add")).toHaveTextContent("media.add");
+  });
+
+  it("clears the message when the user dismisses it", async () => {
+    const user = userEvent.setup();
+    const onUpload = vi.fn(async () => {
+      throw new Error("boom");
+    });
+
+    renderUploader({ onUpload });
+
+    drop(imageFile());
+    await screen.findByTestId("media-upload-error");
+
+    await user.click(screen.getByRole("button", { name: "media.dismiss" }));
+
+    await waitFor(() => {
+      expect(screen.queryByTestId("media-upload-error")).toBeNull();
+    });
+  });
+
+  it("shows no error when the upload succeeds", async () => {
+    const onUpload = vi.fn(async () => "https://cdn/hero.webp");
+
+    renderUploader({ onUpload });
+
+    drop(imageFile());
+
+    await waitFor(() => {
+      expect(onUpload).toHaveBeenCalledTimes(1);
+    });
+
+    expect(screen.queryByTestId("media-upload-error")).toBeNull();
+  });
+});
