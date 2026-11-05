@@ -1596,16 +1596,16 @@
     - Bất biến an ninh cốt lõi (NFR-DATA-01, REQ-AUD-01): Trigger PostgreSQL `BEFORE UPDATE OR DELETE ON audit_logs` raise exception chặn triệt để mọi hành vi sửa/xoá log ở tầng DB.
   - RBAC & Procedures:
     - Bổ sung helper `canViewFinancials(role)` trong `src/lib/rbac.ts` (`role === "owner" || role === "manager"`).
-    - `dashboard.summary`: single-pass SQL aggregate query using `DATE_TRUNC` and conditional aggregations (`grossSales`, `netSales`, `totalOrders`, `aov`, `recentOrders`, `topProducts`, `lowStockItems`), hoàn toàn không tính toán bằng vòng lặp JS. Guard trực tiếp bằng `canViewFinancials(role)`; role `fulfillment` gọi procedure này nhận `403 FORBIDDEN` (vì `requireModule("dashboard")` vốn cho phép fulfillment nên không đủ để chặn rò rỉ dữ liệu tài chính).
-    - `dashboard.opsSummary`: procedure vận hành được bảo vệ bằng `requireModule("dashboard")` (dành cho role `fulfillment` và các ngữ cảnh vận hành), payload strictly CHỈ gồm `{ pendingFulfillment, lowStockItems, totalOrders }`, loại bỏ hoàn toàn các widget và dữ liệu tiền tệ. Phân tách schema riêng biệt ở tầng type, loại bỏ nhu cầu dùng deny-list hay hằng số masking.
+    - `dashboard.summary`: single-pass SQL aggregate query using `DATE_TRUNC` and conditional aggregations (`grossSales`, `netSales`, `totalOrders`, `aov`, `recentOrders`, `topProducts`, `lowStockItems`), hoàn toàn không tính toán bằng vòng lặp JS. Guard trực tiếp bằng `canViewFinancials(role)`; cả hai role `fulfillment` và `marketing` gọi procedure này đều nhận `403 FORBIDDEN` (vì `requireModule("dashboard")` vốn cho phép nên không đủ để chặn rò rỉ dữ liệu tài chính).
+    - `dashboard.opsSummary`: procedure vận hành được bảo vệ bằng `requireModule("dashboard")` (hỗ trợ `fulfillment`, `marketing`, `owner`, `manager`), payload strictly CHỈ gồm `{ pendingFulfillment, lowStockItems, totalOrders }`, loại bỏ hoàn toàn các widget và dữ liệu tiền tệ. Phân tách schema riêng biệt ở tầng type, loại bỏ nhu cầu dùng deny-list hay hằng số masking.
     - `audit.listAuditLogs`: paginated query supporting filters (`q`, `action`, `entityType`, `actorId`, `from`, `to`).
     - Date window helper `src/lib/date-window.ts`: chuẩn hoá khoảng thời gian theo `store.timezone` (`Asia/Ho_Chi_Minh`), cận dưới `>= from AT TIME ZONE tz` và cận trên `< (to + 1 day) AT TIME ZONE tz`, dùng chung cho cả Dashboard và Audit Logs.
 - **Acceptance Criteria**:
   - Test DB chứng minh trigger chặn đứng lệnh `UPDATE audit_logs` hoặc `DELETE FROM audit_logs` chạy bằng SQL trực tiếp.
   - Ghi audit log thực thi nguyên tử trong cùng `db.transaction` với thao tác nghiệp vụ chính.
   - Khóa ngoại `staff_id` liên kết chính xác tới `staff_members.id` (không trỏ nhầm `user.id`), trong khi URL search param / API filter nhận `actorId`.
-  - Kiểm thử `dashboard.summary` với role `fulfillment` trả về đúng mã lỗi `403 FORBIDDEN`.
-  - Kiểm thử response body của `dashboard.opsSummary` cho role `fulfillment` hoàn toàn không chứa bất kỳ key tiền tệ nào (assert trực tiếp theo key vắng mặt, không kiểm tra value null).
+  - Kiểm thử `dashboard.summary`: role `fulfillment` gọi trả về `403 FORBIDDEN`, role `marketing` gọi trả về `403 FORBIDDEN`.
+  - Kiểm thử `dashboard.opsSummary`: trả về `200 OK` cho cả role `fulfillment` và `marketing`, response body hoàn toàn không chứa bất kỳ key tiền tệ nào (assert trực tiếp theo key vắng mặt, không kiểm tra value null).
   - Toàn bộ metrics dashboard được tổng hợp qua SQL trong O(1) query cho period 30d.
 - **Gate**: `bun run test:db && bun run verify` (Exit code: 0).
 
