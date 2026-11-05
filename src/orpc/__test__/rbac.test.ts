@@ -4,6 +4,7 @@ import { describe, expect, it } from "vitest";
 import {
   requireCatalogWrite,
   requireCustomerDirectory,
+  requireFinancialView,
   requireModule,
 } from "@/orpc/procedure.ts";
 import {
@@ -14,6 +15,7 @@ import {
   canManageStoreFinancials,
   canMutateCatalog,
   canMutateDiscounts,
+  canViewFinancials,
   ForbiddenError,
   MODULE_IDS,
   ROLE_MODULES,
@@ -131,6 +133,12 @@ describe("canonical RBAC model (src/orpc/rbac.ts)", () => {
     expect(canAccessSettings("manager")).toBe(true);
     expect(canAccessSettings("fulfillment")).toBe(false);
     expect(canAccessSettings("marketing")).toBe(false);
+
+    // View store financials: owner and manager
+    expect(canViewFinancials("owner")).toBe(true);
+    expect(canViewFinancials("manager")).toBe(true);
+    expect(canViewFinancials("fulfillment")).toBe(false);
+    expect(canViewFinancials("marketing")).toBe(false);
 
     // Store financials: owner only
     expect(canManageStoreFinancials("owner")).toBe(true);
@@ -343,6 +351,56 @@ describe("staff.me procedure & server-side RBAC guards", () => {
     });
     const marketingRes = await marketingCaller();
     expect(marketingRes.customers).toEqual([]);
+  });
+
+  it("requireFinancialView permits owner and manager, rejects fulfillment and marketing with FORBIDDEN", async () => {
+    const viewFinancialsProc = requireFinancialView.handler(async () => ({
+      financials: true,
+    }));
+
+    const fulfillmentCaller = createProcedureClient(viewFinancialsProc, {
+      context: () => ({
+        user: mockUser,
+        staff: createMockStaff("fulfillment"),
+        store: mockStore,
+      }),
+    });
+    await expect(fulfillmentCaller()).rejects.toMatchObject({
+      code: "FORBIDDEN",
+      message: "Role 'fulfillment' is not authorized to view store financials",
+    });
+
+    const marketingCaller = createProcedureClient(viewFinancialsProc, {
+      context: () => ({
+        user: mockUser,
+        staff: createMockStaff("marketing"),
+        store: mockStore,
+      }),
+    });
+    await expect(marketingCaller()).rejects.toMatchObject({
+      code: "FORBIDDEN",
+      message: "Role 'marketing' is not authorized to view store financials",
+    });
+
+    const managerCaller = createProcedureClient(viewFinancialsProc, {
+      context: () => ({
+        user: mockUser,
+        staff: createMockStaff("manager"),
+        store: mockStore,
+      }),
+    });
+    const managerRes = await managerCaller();
+    expect(managerRes.financials).toBe(true);
+
+    const ownerCaller = createProcedureClient(viewFinancialsProc, {
+      context: () => ({
+        user: mockUser,
+        staff: createMockStaff("owner"),
+        store: mockStore,
+      }),
+    });
+    const ownerRes = await ownerCaller();
+    expect(ownerRes.financials).toBe(true);
   });
 
   it("staffProcedure throws FORBIDDEN when staff status is suspended", async () => {

@@ -105,6 +105,9 @@ export const canMutateDiscounts = (role: StaffRole): boolean =>
 export const canAccessSettings = (role: StaffRole): boolean =>
   role === "owner" || role === "manager";
 
+export const canViewFinancials = (role: StaffRole): boolean =>
+  role === "owner" || role === "manager";
+
 export const canManageStoreFinancials = (role: StaffRole): boolean =>
   role === "owner";
 

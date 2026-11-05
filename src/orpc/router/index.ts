@@ -1,3 +1,4 @@
+import { auditLogsRouter, auditRouter, listAuditLogs } from "./audit.ts";
 import {
   campaignsRouter,
   createBanner,
@@ -32,6 +33,7 @@ import {
   listCustomers,
   updateCustomer,
 } from "./customers.ts";
+import { dashboardRouter, opsSummary, summary } from "./dashboard.ts";
 import {
   createDiscount,
   deleteDiscount,
@@ -96,6 +98,12 @@ export default {
   tax: taxRouter,
   payments: paymentsRouter,
   storefront: storefrontRouter,
+  dashboard: dashboardRouter,
+  audit: auditRouter,
+  auditLogs: auditLogsRouter,
+  summary,
+  opsSummary,
+  listAuditLogs,
   listOrders,
   getOrder,
   createOrder,
