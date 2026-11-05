@@ -14,6 +14,28 @@ import type { DashboardLowStockItem } from "@/orpc/schema/dashboard";
 export const dashboardUsesFinancials = (role: StaffRole): boolean =>
   canViewFinancials(role);
 
+/**
+ * The two `enabled` flags for the two procedures, as a **pair**.
+ *
+ * The route derived the second flag with `!financial`, and that `!` was the one
+ * line no gate could catch: both flags are booleans, so swapping them
+ * type-checks, and the page tests still pass because the page receives
+ * `financial` as a prop instead of deciding it. Only an end-to-end run would
+ * notice a fulfillment session asking for revenue. Returning the pair from one
+ * place removes the operator that could be inverted — and a test can now assert
+ * "exactly one is true, never both, never neither" for every role without a
+ * router harness.
+ */
+export interface DashboardQueryFlags {
+  readonly summary: boolean;
+  readonly opsSummary: boolean;
+}
+
+export const dashboardQueryFlags = (role: StaffRole): DashboardQueryFlags =>
+  dashboardUsesFinancials(role)
+    ? { summary: true, opsSummary: false }
+    : { summary: false, opsSummary: true };
+
 const INTL_LOCALE: Record<string, string> = {
   vi: "vi-VN",
   en: "en-US",

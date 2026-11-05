@@ -8,7 +8,7 @@ import {
 } from "@tanstack/react-router";
 
 import { DashboardPage } from "@/features/dashboard";
-import { dashboardUsesFinancials } from "@/features/dashboard/model";
+import { dashboardQueryFlags } from "@/features/dashboard/model";
 import {
   dashboardOpsSummaryQueryOptions,
   dashboardSummaryQueryOptions,
@@ -29,8 +29,10 @@ import { useLocale } from "@/i18n/context";
  * Only **one** of the two procedures is ever enabled. `dashboard.summary` is
  * guarded by `requireFinancialView`, so asking for it with a fulfillment
  * session would return a 403 the screen must not treat as an error — it is the
- * wrong request, not a failure. `dashboardUsesFinancials` imports the same
- * `canViewFinancials` the server guard reads, so the two cannot disagree.
+ * wrong request, not a failure. `dashboardQueryFlags` imports the same
+ * `canViewFinancials` the server guard reads, so the two cannot disagree — and
+ * it returns the flags as a pair, so there is no `!` here that could be
+ * inverted without a single test noticing.
  */
 
 const Page = (): ReactNode => {
@@ -39,21 +41,21 @@ const Page = (): ReactNode => {
   const staff = useStaff();
   const { t, locale } = useLocale();
 
-  const financial = dashboardUsesFinancials(staff.role);
+  const flags = dashboardQueryFlags(staff.role);
 
   const summaryQuery = useQuery(
-    dashboardSummaryQueryOptions(search, financial),
+    dashboardSummaryQueryOptions(search, flags.summary),
   );
   const opsQuery = useQuery(
-    dashboardOpsSummaryQueryOptions(search, !financial),
+    dashboardOpsSummaryQueryOptions(search, flags.opsSummary),
   );
 
-  const active = financial ? summaryQuery : opsQuery;
+  const active = flags.summary ? summaryQuery : opsQuery;
 
   return (
     <DashboardPage
       search={search}
-      financial={financial}
+      financial={flags.summary}
       summary={summaryQuery.data ?? null}
       ops={opsQuery.data ?? null}
       locale={locale}
