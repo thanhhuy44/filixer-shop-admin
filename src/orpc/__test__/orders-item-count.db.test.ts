@@ -396,6 +396,120 @@ describe.skipIf(!TEST_URL)(
       });
     });
 
+    it("creates order with valid discountCode recomputing financials strictly from DB (Debt 26)", async () => {
+      const discountId = randomUUID();
+      const code = `VOUCH-${randomUUID().slice(0, 6)}`.toUpperCase();
+
+      // Seed a 10% discount on all_products
+      await sql!.query(
+        `insert into discounts (id, title, code, type, value, applies_to, target_ids, min_requirement_type, is_active, start_date)
+         values ($1, 'Debt 26 10% Off', $2, 'percentage', 10.00, 'all_products', array[]::uuid[], 'none', true, now() - interval '1 hour')`,
+        [discountId, code],
+      );
+
+      // Create order with 2x variant1 (150,000 VND each -> 300,000 subtotal)
+      const order = await createOrderProc({
+        customerId: ids.customer,
+        paymentMethod: "cod",
+        discountCode: code,
+        items: [{ variantId: ids.variant1, quantity: 2 }],
+      });
+
+      expect(order.discountCode).toBe(code);
+      expect(order.subtotalPrice).toBe("300000.00");
+      expect(order.totalDiscounts).toBe("30000.00"); // 10% of 300,000 = 30,000
+      expect(order.totalShipping).toBe("0.00"); // Free Under 500k tier
+      expect(order.totalPrice).toBe("270000.00"); // 300k - 30k = 270k
+
+      const item = order.items.find(
+        (row: any) => row.variantId === ids.variant1,
+      );
+      expect(item).toBeDefined();
+      expect(item.totalDiscount).toBe("30000.00");
+
+      // Verify discount_usage_records inserted on real DB
+      const usageRes = await sql!.query(
+        `select * from discount_usage_records where order_id = $1`,
+        [order.id],
+      );
+      expect(usageRes.rows.length).toBe(1);
+      expect(usageRes.rows[0].discount_id).toBe(discountId);
+      expect(Number(usageRes.rows[0].amount_subtotal)).toBe(300000);
+      expect(Number(usageRes.rows[0].amount_discounted)).toBe(30000);
+
+      // Clean up discount & usage record
+      await sql!.query(
+        `delete from discount_usage_records where discount_id = $1`,
+        [discountId],
+      );
+      await sql!.query(`delete from discounts where id = $1`, [discountId]);
+    });
+
+    it("strictly scopes discount to targeted products in multi-item order (Debt 26 scoping)", async () => {
+      const discountId = randomUUID();
+      const code = `TARGET-${randomUUID().slice(0, 6)}`.toUpperCase();
+      const product2Id = randomUUID();
+      const variant3Id = randomUUID();
+
+      // Seed product2 and variant3 (price 200,000 VND)
+      await sql!.query(
+        `insert into products (id, title, slug, status) values ($1, 'Target Scope Product 2', $2, 'active')`,
+        [product2Id, `target-prod-2-${randomUUID().slice(0, 6)}`],
+      );
+      await sql!.query(
+        `insert into product_variants (id, product_id, sku, price, title) values ($1, $2, $3, 200000.00, 'Default')`,
+        [variant3Id, product2Id, `SKU-PROD2-${randomUUID().slice(0, 6)}`],
+      );
+
+      // Seed 20% discount targeted specifically to ids.product only (variant1), NOT product2 (variant3)
+      await sql!.query(
+        `insert into discounts (id, title, code, type, value, applies_to, target_ids, min_requirement_type, is_active, start_date)
+         values ($1, 'Targeted 20%', $2, 'percentage', 20.00, 'specific_products', array[$3]::uuid[], 'none', true, now() - interval '1 hour')`,
+        [discountId, code, ids.product],
+      );
+
+      // Cart has 1x variant1 (150,000 VND - targeted) and 1x variant3 (200,000 VND - untargeted)
+      // Subtotal = 350,000 VND
+      // 20% applies ONLY to variant1 (150k) = 30,000 VND. Must NOT apply to variant3 (which would be 70k)!
+      const order = await createOrderProc({
+        customerId: ids.customer,
+        paymentMethod: "cod",
+        discountCode: code,
+        items: [
+          { variantId: ids.variant1, quantity: 1 },
+          { variantId: variant3Id, quantity: 1 },
+        ],
+      });
+
+      expect(order.subtotalPrice).toBe("350000.00");
+      expect(order.totalDiscounts).toBe("30000.00"); // 20% of 150k only!
+      expect(order.totalShipping).toBe("0.00"); // Free Under 500k tier
+      expect(order.totalPrice).toBe("320000.00"); // 350k - 30k = 320k
+
+      const item1 = order.items.find(
+        (row: any) => row.variantId === ids.variant1,
+      );
+      const item3 = order.items.find(
+        (row: any) => row.variantId === variant3Id,
+      );
+      expect(item1?.totalDiscount).toBe("30000.00");
+      expect(item3?.totalDiscount).toBe("0.00");
+
+      // Clean up
+      await sql!.query(
+        `delete from discount_usage_records where discount_id = $1`,
+        [discountId],
+      );
+      await sql!.query(`delete from discounts where id = $1`, [discountId]);
+      await sql!.query(`delete from order_items where variant_id = $1`, [
+        variant3Id,
+      ]);
+      await sql!.query(`delete from product_variants where id = $1`, [
+        variant3Id,
+      ]);
+      await sql!.query(`delete from products where id = $1`, [product2Id]);
+    });
+
     it("executes fulfillOrder lifecycle on real DB: partial & full fulfillment, ledger adjustments, and stock decrement", async () => {
       expect(sql).toBeDefined();
 

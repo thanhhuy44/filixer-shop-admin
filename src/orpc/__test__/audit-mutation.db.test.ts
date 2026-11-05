@@ -4,6 +4,7 @@ import { Client } from "pg";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
 import type { recordAuditLog as recordAuditLogType } from "@/orpc/audit-helper.ts";
+import type { auditRouter } from "@/orpc/router/audit.ts";
 import type { discountsRouter } from "@/orpc/router/discounts.ts";
 import type { inventoryRouter } from "@/orpc/router/inventory.ts";
 import type { ordersRouter } from "@/orpc/router/orders.ts";
@@ -14,6 +15,7 @@ type ProductsRouter = typeof productsRouter;
 type InventoryRouter = typeof inventoryRouter;
 type OrdersRouter = typeof ordersRouter;
 type DiscountsRouter = typeof discountsRouter;
+type AuditRouter = typeof auditRouter;
 
 const rawTestUrl = getTestDatabaseUrl();
 const TEST_URL = rawTestUrl
@@ -45,6 +47,8 @@ describe.skipIf(!TEST_URL)(
     let createDiscountProc: DiscountsRouter["create"];
     let updateDiscountProc: DiscountsRouter["update"];
     let deleteDiscountProc: DiscountsRouter["delete"];
+
+    let listAuditLogsProc: AuditRouter["list"];
 
     const ids = {
       store: randomUUID(),
@@ -118,6 +122,9 @@ describe.skipIf(!TEST_URL)(
       createDiscountProc = dRouter.createDiscount;
       updateDiscountProc = dRouter.updateDiscount;
       deleteDiscountProc = dRouter.deleteDiscount;
+
+      const auditMod = await import("@/orpc/router/audit.ts");
+      listAuditLogsProc = auditMod.auditRouter.list;
 
       dbInstance = dbMod.db;
 
@@ -538,6 +545,70 @@ describe.skipIf(!TEST_URL)(
         expect(log.actor_email).toBe(mockUser.email);
         expect(log.staff_id).toBe(ids.staff);
       }
+    });
+
+    it("proves end-to-end integration: real mutation audit row is readable via audit.listAuditLogs (owner) and rejects fulfillment with 403", async () => {
+      // 1. Create a product as Owner
+      const callerCreateProd = createProcedureClient(createProductProc, {
+        context: mockContext,
+      });
+
+      const uniqueTitle = `Ao Dai E2E Audit ${randomUUID().slice(0, 6)}`;
+      const prod = await callerCreateProd({
+        title: uniqueTitle,
+        status: "active",
+        options: [],
+        variants: [
+          {
+            title: "Default Variant",
+            sku: `E2E-AUD-${randomUUID().slice(0, 6)}`,
+            price: 250000,
+            optionValues: {},
+          },
+        ],
+        media: [],
+      });
+
+      // 2. Query audit logs as Owner -> 200 OK, finds the product.create audit log
+      const ownerAuditClient = createProcedureClient(listAuditLogsProc, {
+        context: mockContext,
+      });
+
+      const ownerLogs = await ownerAuditClient({
+        action: "product.create",
+        entityType: "product",
+      });
+
+      expect(ownerLogs.items).toBeDefined();
+      const createdLog = ownerLogs.items.find(
+        (item: any) => item.entityId === prod.id,
+      );
+      expect(createdLog).toBeDefined();
+      expect(createdLog?.actorName).toBe(mockUser.name);
+      expect(createdLog?.action).toBe("product.create");
+      expect((createdLog?.newValues as any)?.title).toBe(uniqueTitle);
+
+      // 3. Query audit logs as Fulfillment -> 403 FORBIDDEN
+      const fulfillmentAuditClient = createProcedureClient(listAuditLogsProc, {
+        context: () => ({
+          user: mockUser,
+          staff: {
+            ...mockStaff,
+            id: randomUUID(),
+            role: "fulfillment" as const,
+          },
+          store: mockStore,
+        }),
+      });
+
+      await expect(
+        fulfillmentAuditClient({
+          action: "product.create",
+        }),
+      ).rejects.toMatchObject({
+        code: "FORBIDDEN",
+        status: 403,
+      });
     });
   },
 );
