@@ -1,3 +1,4 @@
+import { STORE_TIME_ZONE } from "@/lib/datetime";
 import type { DiscountItem, DiscountStatus } from "@/orpc/schema/discount";
 
 /**
@@ -85,6 +86,7 @@ export const isExhausted = (
 
 const dateFormat = (locale: string): Intl.DateTimeFormat =>
   new Intl.DateTimeFormat(locale === "vi" ? "vi-VN" : "en-US", {
+    timeZone: STORE_TIME_ZONE,
     // Explicit parts, not `dateStyle: "short"`: the short style renders
     // "1/11/26" in vi-VN, which is unreadable next to a 2-digit money column.
     day: "2-digit",

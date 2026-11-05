@@ -234,6 +234,12 @@ const Page = (): ReactNode => {
       pendingToggleId={
         toggleBanner.isPending ? toggleBanner.variables.id : null
       }
+      toggleError={
+        toggleBanner.error === null ? null : t("campaigns.toggle_failed")
+      }
+      // The mutation owns the message: dismissing it clears the error so the
+      // banner does not outlive the attempt it describes.
+      onDismissToggleError={() => toggleBanner.reset()}
       onUploadBannerImage={(file) =>
         uploadMedia({
           file,

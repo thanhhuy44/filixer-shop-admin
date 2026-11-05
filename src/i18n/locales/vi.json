@@ -957,7 +957,9 @@
       "preview_untitled": "Banner chưa có tiêu đề"
     },
     "no_results_title": "Không có chiến dịch khớp",
-    "no_results_body": "Thử từ khoá khác hoặc xoá bộ lọc."
+    "no_results_body": "Thử từ khoá khác hoặc xoá bộ lọc.",
+    "toggle_failed": "Không cập nhật được banner. Trạng thái đã được khôi phục — thử lại.",
+    "dismiss": "Bỏ qua"
   },
   "dashboard": {
     "title": "Bảng điều khiển hoạt động",
@@ -1104,6 +1106,8 @@
     "uploading": "Đang tải lên…",
     "upload_pending": "Chưa nối được tải lên (chờ procedure presigned URL) — ảnh mới chỉ hiển thị tạm.",
     "move_left": "Chuyển sang trái",
-    "move_right": "Chuyển sang phải"
+    "move_right": "Chuyển sang phải",
+    "upload_failed": "Tải ảnh lên thất bại. Ảnh chưa được lưu — thử lại.",
+    "dismiss": "Bỏ qua"
   }
 }

@@ -7,6 +7,7 @@
  * rather than re-written, so the client cannot drift into asking for money on
  * behalf of a role the server would answer with 403.
  */
+import { STORE_TIME_ZONE } from "@/lib/datetime";
 import { canViewFinancials } from "@/orpc/rbac";
 import type { StaffRole } from "@/orpc/rbac";
 import type { DashboardLowStockItem } from "@/orpc/schema/dashboard";
@@ -68,6 +69,7 @@ export const formatOrderDate = (iso: string, locale: string): string => {
   if (Number.isNaN(date.getTime())) return "—";
 
   return new Intl.DateTimeFormat(intlLocale(locale), {
+    timeZone: STORE_TIME_ZONE,
     day: "2-digit",
     month: "2-digit",
     year: "numeric",

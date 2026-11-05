@@ -957,7 +957,9 @@
       "preview_untitled": "Untitled banner"
     },
     "no_results_title": "No matching campaigns",
-    "no_results_body": "Try another search or clear the filters."
+    "no_results_body": "Try another search or clear the filters.",
+    "toggle_failed": "The banner could not be updated. Its state was restored — try again.",
+    "dismiss": "Dismiss"
   },
   "dashboard": {
     "title": "Operational dashboard",
@@ -1104,6 +1106,8 @@
     "uploading": "Uploading…",
     "upload_pending": "Upload is not wired yet (waits on the presigned-URL procedure) — images are previewed only.",
     "move_left": "Move left",
-    "move_right": "Move right"
+    "move_right": "Move right",
+    "upload_failed": "Upload failed. The image was not saved — try again.",
+    "dismiss": "Dismiss"
   }
 }

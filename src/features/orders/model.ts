@@ -1,3 +1,4 @@
+import { STORE_TIME_ZONE } from "@/lib/datetime";
 import type {
   OrderDetail,
   OrderFinancialStatus,
@@ -59,6 +60,7 @@ export const formatOrderDate = (iso: string, locale: string): string => {
   const formatter = new Intl.DateTimeFormat(
     locale === "vi" ? "vi-VN" : "en-US",
     {
+      timeZone: STORE_TIME_ZONE,
       day: "2-digit",
       month: "2-digit",
       year: "numeric",

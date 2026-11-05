@@ -3,6 +3,7 @@ import type { ReactNode } from "react";
 
 import { ImagePlusIcon, StarIcon, Trash2Icon } from "lucide-react";
 
+import { InlineAlert } from "@/components/inline-alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { isAcceptedImage } from "@/lib/media";
@@ -46,6 +47,7 @@ export const MediaUploader = ({
 }: MediaUploaderProps): ReactNode => {
   const inputRef = useRef<HTMLInputElement>(null);
   const [uploading, setUploading] = useState(false);
+  const [uploadErrorKey, setUploadErrorKey] = useState<string | null>(null);
   const [draggedId, setDraggedId] = useState<string | null>(null);
 
   const handleFiles = async (fileList: FileList | null): Promise<void> => {
@@ -63,6 +65,7 @@ export const MediaUploader = ({
     }
 
     setUploading(true);
+    setUploadErrorKey(null);
     try {
       for (const file of accepted) {
         const compressed =
@@ -72,6 +75,13 @@ export const MediaUploader = ({
 
         await onUpload(compressed);
       }
+    } catch {
+      // Debt 24: this used to be a bare `finally`, so a rejected upload left an
+      // unhandled rejection in the console and nothing on screen — the user saw
+      // a spinner stop and no image, with no way to tell why. The failure is
+      // now stated, and the caller's own error surface (dialog `submitError`)
+      // is not needed for it: the dropzone is where the action happened.
+      setUploadErrorKey("media.upload_failed");
     } finally {
       setUploading(false);
     }
@@ -84,6 +94,7 @@ export const MediaUploader = ({
         <Button
           size="sm"
           variant="secondary"
+          data-testid="media-add"
           disabled={uploading}
           onClick={() => inputRef.current?.click()}
         >
@@ -117,6 +128,16 @@ export const MediaUploader = ({
           </span>
         )}
       </label>
+
+      {uploadErrorKey === null ? null : (
+        <InlineAlert
+          tone="error"
+          testId="media-upload-error"
+          message={t(uploadErrorKey)}
+          dismissLabel={t("media.dismiss")}
+          onDismiss={() => setUploadErrorKey(null)}
+        />
+      )}
 
       {items.length > 0 ? (
         <ul className="flex flex-wrap gap-2">
