@@ -5,7 +5,7 @@
 > - **Remote**: `origin` -> `https://github.com/thanhhuy44/filixer-shop-admin` (private)
 > - **Default Branch**: `master` (production / release branch; currently at `a465283`)
 > - **Integration Branch**: `dev` (active integration branch; currently at `f5bf6e4`)
-> - **Current Working Baseline**: `dev` @ `f5bf6e4` (tree `289d73e`; PR #52 through PR #158 merged into dev; `bun run verify` passing 112 files / 1061 tests [+14 files / +77 tests skipped]; `bun run ui:gate` passing 76 files / 642 tests [+2 files / +6 tests skipped]; `bun run test:db` 78 passed across 13 test files on live Postgres; e2e suite 100% green with discounts 5 + orders 8 scenarios; `master` currently at `a465283`)
+> - **Current Working Baseline**: `dev` @ `f5bf6e4` (tree `289d73e`; PR #52 through PR #158 merged into dev; `bun run verify` passing 112 files / 1061 tests [+14 files / +77 tests skipped]; `bun run ui:gate` passing 76 files / 642 tests [+2 files / +6 tests skipped]; `bun run test:db` 83 passed across 15 test files on live Postgres; `master` currently at `a465283`)
 > - **Branch Flow**: Feature / Chore branch (`feature/<phase>-<task-id>` or `chore/<name>` or `fix/<name>`) -> PR targeting `dev` integration branch. Only Chief merges PRs into `dev`. Master receives release PRs (`dev` -> `master`) opened by Chief for user self-testing and approval.
 > - **Pre-push Gate**: `bun run verify` is enforced by git hook before pushing.
 >
@@ -1573,7 +1573,7 @@
       5. Delete campaign and confirm linked banners remain with `campaign_id = null`.
       6. RBAC verification: marketing role can access and create; fulfillment role receives 403 and sidebar link is hidden.
     - **Phase 10 (Dashboard & Operations Route `/admin`)**:
-      1. Role `owner`: hiển thị đầy đủ 4 thẻ KPI tài chính + số tiền, biểu đồ xu hướng doanh thu và bảng top sản phẩm bán chạy.
+      1. Role `owner`: hiển thị đầy đủ 2 thẻ tiền (`kpi-gross`, `kpi-aov`) + 2 thẻ đếm (`kpi-orders`, `kpi-pending`), biểu đồ xu hướng doanh thu và bảng top sản phẩm bán chạy.
       2. Role `manager`: hiển thị giao diện phân tích tài chính đầy đủ tương tự `owner`.
       3. Role `fulfillment`: chỉ hiển thị 3 widget vận hành (`pendingFulfillment`, `lowStockItems`, `totalOrders`); giao diện tuyệt đối không có ký hiệu tiền tệ `₫` và toàn bộ testid tài chính đều vắng mặt.
       4. Role `marketing`: hiển thị giao diện vận hành tương tự `fulfillment`, không truy cập dữ liệu tiền tệ.
