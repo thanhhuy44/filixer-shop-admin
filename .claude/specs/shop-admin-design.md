@@ -175,19 +175,76 @@ The sidebar operates on a 240px fixed width desktop shell (`lg:w-60`), collapsib
 
 ### 4.1 Screen 1: Executive Operations Dashboard (`/admin`)
 
-- **Purpose**: Real-time sales telemetry, fulfillment bottlenecks, and inventory hazard alerts.
-- **Layout**:
-  - **Row 1 (Date Range Picker & Live Bar)**: Presets (`Today`, `Last 7 Days`, `Last 30 Days`, `Custom Range`).
-  - **Row 2 (KPI Metric Cards - 4 Columns)**:
-    1. _Gross Sales_: Value (`128,450,000 ₫`), delta badge (`+14.2% vs last period`, green).
-    2. _Total Orders_: Count (`342`), delta badge (`+8.1%`).
-    3. _Average Order Value (AOV)_: (`375,500 ₫`).
-    4. _Unfulfilled Orders_: Count (`18` orders requiring warehouse action, warning alert).
-  - **Row 3 (Telemetry Split 2:1)**:
-    - _Left (2/3)_: Sales trend bar/line chart with dual comparison series.
-    - _Right (1/3)_: Low-Stock Critical Attention List (Items $\le$ low-stock threshold with direct 1-click "Adjust" trigger).
-  - **Row 4 (Recent Activity & Audit Highlights)**:
-    - Recent orders table with immediate packing status.
+- **Purpose**: Bảng tổng hành dinh vận hành thời gian thực (Executive Operational Cockpit), theo dõi nhịp đập doanh thu, lượng đơn hàng, điểm nghẽn giao hàng và cảnh báo nguy cơ hết hàng kho bãi.
+- **Wireframe Reference**: `.claude/specs/shop-admin-design/02-dashboard.svg`
+- **URL Search Params & Filter Schema (`dashboardSearchSchema`)**:
+  - `period`: `today` | `7d` (mặc định) | `30d` | `custom`
+  - `from`: `YYYY-MM-DD` (bắt buộc khi `period === 'custom'`)
+  - `to`: `YYYY-MM-DD` (bắt buộc khi `period === 'custom'`)
+  - **Anti-useState**: Đồng bộ trạng thái cửa sổ thời gian trực tiếp qua TanStack Router search params (`navigate({ search: ... })`), không giữ state trong bộ nhớ component cục bộ. Khi thay đổi preset, router tự động refetch qua TanStack Query options.
+- **Component Hierarchy & Layout Architecture**:
+  - **Header Section**:
+    - Title: "Bảng điều khiển hoạt động" (`Operational Dashboard`).
+    - Subtitle: "Số liệu bán hàng thời gian thực, cảnh báo rủi ro tồn kho, và điều phối đơn hàng đang chờ xử lý."
+    - Action / Filter Controls (Góc trên phải):
+      - Cụm nút chuyển khoảng thời gian (Date Preset Pill): Segmented control hoặc Popover hiển thị `Hôm nay` | `7 ngày qua` | `30 ngày qua` | `Tuỳ chọn...`.
+      - Badge trạng thái dữ liệu: Icon `Radio` nhấp nháy xanh `border-success/40 bg-success-soft text-success text-xs font-semibold px-2 py-0.5 rounded` ("Trực tiếp / Live").
+  - **Row 1: 4 Thẻ chỉ số hoạt động cốt lõi (KPI Metric Stat Cards)** (`grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4`):
+    1. **Doanh thu gộp (Gross Sales)**:
+       - Label: `text-xs font-medium text-muted-foreground` ("Doanh thu gộp (VNPay, COD & Chuyển khoản)").
+       - Value: `font-mono text-2xl font-bold text-foreground` (e.g. `128.450.000 ₫`).
+       - Comparison Badge: `border-success/40 bg-success-soft text-success text-2xs font-semibold` (`+14.2% so với kỳ trước`).
+       - Subtitle: "Tổng giá trị đơn hàng hoàn tất & đã thanh toán".
+    2. **Đơn hàng hoàn tất (Total Completed Orders)**:
+       - Label: `text-xs font-medium text-muted-foreground` ("Tổng đơn hàng thành công").
+       - Value: `font-mono text-2xl font-bold text-foreground` (e.g. `342`).
+       - Comparison Badge: `border-success/40 bg-success-soft text-success text-2xs font-semibold` (`+8.1% lượng đơn`).
+       - Subtitle: "318 đã thanh toán • 24 COD chờ thu".
+    3. **Giá trị trung bình đơn (Average Order Value - AOV)**:
+       - Label: `text-xs font-medium text-muted-foreground` ("Giá trị đơn trung bình (AOV)").
+       - Value: `font-mono text-2xl font-bold text-foreground` (e.g. `375.500 ₫`).
+       - Comparison Badge: `border-success/40 bg-success-soft text-success text-2xs font-semibold` (`+2.4% giá trị`).
+       - Subtitle: "Doanh thu gộp / tổng đơn thành công".
+    4. **Chờ xuất kho & Giao hàng (Action Alert - Pending Fulfillment)**:
+       - Alert Styling: Thẻ viền cảnh báo nổi bật `border-warning/60 bg-warning-soft/20 shadow-xs`.
+       - Label: `text-xs font-semibold text-warning` ("Đơn hàng chờ xuất kho khẩn cấp").
+       - Value: `font-mono text-2xl font-bold text-destructive` (e.g. `18 Đơn`).
+       - Action Button: Nút chuyển nhanh `Xem đơn cần giao ->` (`/admin/orders?fulfillmentStatus=unfulfilled`) kích thước nhỏ, bấm trực tiếp để xử lý đơn tồn đọng.
+  - **Row 2: Telemetry Split 2:1 (Biểu đồ doanh thu 2/3 + Cảnh báo tồn kho 1/3)** (`grid grid-cols-1 lg:grid-cols-3 gap-4`):
+    - **Cột trái (2/3): Biểu đồ xu hướng doanh thu (`SalesTrendChart`)**:
+      - Card Header: Tiêu đề "Xu hướng doanh thu & Lượng đơn theo ngày" kèm Toggle hiển thị (`Doanh thu (₫)` và `Lượng đơn`).
+      - Dữ liệu chuỗi thời gian: Phân nhóm thời gian theo ngày (`DATE_TRUNC('day', created_at)`) hoặc theo giờ nếu chọn preset `today`.
+      - Visual Rendering: Biểu đồ kết hợp cột và đường, chiều cao cố định `h-[260px]`, đảm bảo **Zero Layout Shift (CLS < 0.05)**.
+      - Hover Tooltip: Tooltip tương tác hiển thị rõ Ngày, Doanh thu trong ngày (`18.250.000 ₫`), và Số đơn phát sinh (`48 đơn`).
+      - Skeleton Loading: Khung xương shimmer với 7 hoặc 30 thanh bar giữ chỗ chính xác trước khi dữ liệu tải xong.
+    - **Cột phải (1/3): Danh sách mặt hàng chạm đáy tồn kho (`LowStockAlertList`)**:
+      - Card Header: Tiêu đề "Cảnh báo hết hàng khẩn cấp" + Badge đếm tổng số mặt hàng nguy cơ (`font-mono text-xs`).
+      - Danh sách danh mục sản phẩm có tồn kho khả dụng $\le 5$ hoặc $= 0$ (Stockout):
+        - Mỗi item (chiều cao 54px):
+          - Thumbnail nhỏ + Tên biến thể (e.g. "Áo Thun Basic - Trắng / M").
+          - SKU + Tên kho lưu trữ (`font-mono text-xs text-muted-foreground`, e.g. `SKU: AT-WHT-M • Kho Quận 1`).
+          - Badge trạng thái tồn kho semantic:
+            - `0 left`: `border-destructive/40 bg-destructive-soft text-destructive text-2xs font-bold` ("0 chiếc - Hết sạch hàng").
+            - `<= 5 left`: `border-warning/40 bg-warning-soft text-warning text-2xs font-bold` ("4 chiếc - Dưới mức tối thiểu 15").
+        - Thao tác 1 chạm (`1-Click Fast Adjust`): Nút điều chỉnh mở trực tiếp sang `/admin/inventory` với filter vị trí kho và SKU tương ứng.
+  - **Row 3: Hàng đợi đơn hàng mới cần xử lý (`IncomingOrdersQueue`)**:
+    - Card Header: Tiêu đề "Đơn hàng gần đây cần điều phối" + Nút liên kết phụ `Xem toàn bộ đơn hàng ->` (`/admin/orders`).
+    - Bảng danh sách đơn hàng mới nhất (Top 5 bản ghi, chuẩn 40px row `h-10 py-0`):
+      - Col 1: Mã đơn hàng `#1005` (`font-mono text-xs font-bold text-accent hover:underline cursor-pointer`).
+      - Col 2: Thời gian đặt (`Hôm nay, 14:20`).
+      - Col 3: Khách hàng snapshot (`text-xs font-semibold text-foreground`).
+      - Col 4: Badge Thanh toán (`Paid`: Green, `Pending`: Amber).
+      - Col 5: Badge Giao hàng (`Partially Fulfilled`: Amber, `Unfulfilled`: Gray, `Fulfilled`: Green).
+      - Col 6: Số lượng món (`3 món`, `text-xs text-fg-secondary text-right pr-4`).
+      - Col 7: Tổng tiền (`font-mono text-xs font-bold text-foreground text-right pr-4`).
+      - Col 8: Action `Pack ->` (`Button size-xs bg-primary text-primary-foreground`) chuyển thẳng vào màn chi tiết đơn để đóng gói giao hàng.
+  - **Row 4: Top sản phẩm bán chạy nhất (`TopSellingProductsCard`)**:
+    - Thống kê 5 sản phẩm/biến thể có số lượng tiêu thụ và doanh thu đóng góp cao nhất trong khoảng thời gian đã chọn:
+      - Xếp hạng `#1` đến `#5`, Thumbnail, Tên sản phẩm, SKU, Lượng bán (`font-mono`), và Doanh thu tích luỹ.
+- **Phân quyền RBAC trên Dashboard**:
+  - `Owner` & `Manager`: Toàn quyền xem mọi chỉ số tài chính, doanh thu, AOV, biểu đồ xu hướng, đơn hàng gần đây và cảnh báo tồn kho.
+  - `Fulfillment`: Tự động che mờ các chỉ số tài chính doanh thu nhạy cảm (`Doanh thu gộp` và `AOV` hiển thị `•••••• ₫`), chỉ tập trung toàn lực vào 2 widget vận hành: **Chờ xuất kho & Giao hàng** và **Cảnh báo tồn kho khẩn cấp**.
+  - `Marketing`: Được xem các chỉ số doanh thu, AOV, biểu đồ xu hướng và top sản phẩm bán chạy; các nút điều chuyển tồn kho bị ẩn/disable.
 
 ### 4.2 Screen 2: Product Catalog List (`/admin/products`)
 
@@ -959,6 +1016,90 @@ The sidebar operates on a 240px fixed width desktop shell (`lg:w-60`), collapsib
   - Thanh footer trượt lên từ đáy màn hình (`fixed bottom-0 inset-x-0 bg-background/95 backdrop-blur border-t border-border z-40 p-4`):
     - Trái: "Có thay đổi cấu hình chưa được lưu." (`text-sm text-muted-foreground font-medium`).
     - Phải: Nút `Huỷ bỏ` (`variant-outline`) và Nút `Lưu thay đổi` (`variant-default`, hiển thị spinner loading khi đang mutate).
+
+---
+
+### 4.18 Screen 18: Administrative Audit Trail & Forensic Activity Log (`/admin/audit-logs`)
+
+- **Purpose**: Bảng nhật ký kiểm toán quản trị bất biến (Administrative Audit Trail & Forensic Activity Log), giám sát mọi biến động dữ liệu nhạy cảm trên hệ thống (giá bán sản phẩm, điều chỉnh sổ cái tồn kho, tạo/huỷ/hoàn tiền đơn hàng, cấp quyền nhân sự, và cấu hình thanh toán/thuế).
+- **Wireframe Reference**: `.claude/specs/shop-admin-design/11-audit-trail.svg`
+- **Core Security & Governance Invariant (Non-negotiable Guard)**:
+  - **Bất biến tuyệt đối (NFR-DATA-01, REQ-AUD-01)**: Bảng `audit_logs` **hoàn toàn không có thao tác Sửa (Update) hoặc Xoá (Delete)** ở cả tầng database (không có trigger/procedure xoá), tầng oRPC router (chỉ có `audit.listAuditLogs`), lẫn giao diện UI.
+  - Không có bất kỳ nút "Xoá nhật ký", "Sửa bản ghi", hay chức năng "Dọn dẹp lịch sử (Purge logs)".
+- **URL Search Params & Filter Schema (`auditLogsSearchSchema`)**:
+  - `q`: Search string debounced (tìm theo tên nhân sự, email, mã đối tượng UUID/SKU/Order#, địa chỉ IP).
+  - `action`: Filter nhóm hành động (`all` | `product.create` | `product.update_price` | `inventory.adjust` | `order.refund` | `order.cancel` | `staff.change_role` | `settings.update_payment`).
+  - `entityType`: Filter loại thực thể (`all` | `product` | `inventory_level` | `order` | `customer` | `discount` | `campaign` | `staff_member` | `setting`).
+  - `actorId`: UUID nhân sự thực hiện.
+  - `from`: `YYYY-MM-DD` (ngày bắt đầu).
+  - `to`: `YYYY-MM-DD` (ngày kết thúc).
+  - `page`: Integer (default `1`).
+  - `pageSize`: Integer (default `50`, options: `20`, `50`, `100`).
+  - **Anti-useState**: Mọi bộ lọc đồng bộ qua TanStack Router search params (`navigate({ search: ... })`), không dùng state cục bộ.
+- **Top Header & Security Notice**:
+  - Title: "Nhật ký hệ thống & Kiểm toán an trị" (`Administrative Audit Trail`).
+  - Subtitle: "Ghi nhận dòng thời gian bất biến về các biến động thực thể, thay đổi giá, điều chuyển kho và phân quyền nhân sự."
+  - Security Badge: `border-success/40 bg-success-soft text-success text-xs font-semibold px-2.5 py-1 rounded-md` kèm icon `ShieldCheck` ("IMMUTABLE LEDGER - SỔ KIỂM TOÁN BẤT BIẾN").
+  - Secondary Action: `Xuất dữ liệu CSV` (`Export CSV`).
+- **Table Structure (Standard 40px row height: `h-10 py-0`)**:
+  - **Col 1 (Thời gian - Timestamp)**:
+    - `font-mono text-xs text-muted-foreground whitespace-nowrap` (e.g. `05/11/2026 10:45:12`).
+  - **Col 2 (Nhân sự thực hiện - Staff Actor)**:
+    - Avatar tròn 24px (chữ cái đầu) + Tên nhân sự (`text-xs font-semibold text-foreground`) + Role badge mini (`Owner`: Slate, `Manager`: Blue, `Fulfillment`: Amber, `Marketing`: Emerald) + Email `font-mono text-2xs text-muted-foreground`.
+  - **Col 3 (Hành động - Action Badge)**:
+    - Badge semantic chuẩn token:
+      - `product.create`: `border-success/40 bg-success-soft text-success text-2xs font-semibold`
+      - `product.update_price`: `border-warning/40 bg-warning-soft text-warning text-2xs font-semibold`
+      - `product.archive`: `border-destructive/40 bg-destructive-soft text-destructive text-2xs font-semibold`
+      - `inventory.adjust`: `border-accent/40 bg-accent-soft text-accent text-2xs font-semibold`
+      - `inventory.transfer`: `border-accent/40 bg-accent-soft text-accent text-2xs font-semibold`
+      - `order.mark_paid`: `border-success/40 bg-success-soft text-success text-2xs font-semibold`
+      - `order.fulfill`: `border-success/40 bg-success-soft text-success text-2xs font-semibold`
+      - `order.refund`: `border-warning/40 bg-warning-soft text-warning text-2xs font-semibold`
+      - `order.cancel`: `border-destructive/40 bg-destructive-soft text-destructive text-2xs font-semibold`
+      - `staff.invite`: `border-accent/40 bg-accent-soft text-accent text-2xs font-semibold`
+      - `staff.change_role`: `border-warning/40 bg-warning-soft text-warning text-2xs font-semibold`
+      - `staff.remove`: `border-destructive/40 bg-destructive-soft text-destructive text-2xs font-semibold`
+      - `settings.update`: `border-border bg-surface-raised text-fg-secondary text-2xs font-semibold`
+  - **Col 4 (Đối tượng tác động - Target Entity)**:
+    - Loại thực thể + Định danh rõ ràng:
+      - Order: `#1005` (`font-mono text-xs font-bold text-accent`).
+      - Product: `Áo Thun Basic (White/M)` (`SKU: AT-WHT-M`).
+      - Staff: `john.doe@filixer.shop`.
+      - Location / Inventory: `Kho Quận 1 (Central)`.
+  - **Col 5 (Tóm tắt thay đổi - Change Summary)**:
+    - Dòng mô tả ngắn gọn, dễ quét mắt (F-pattern scannability):
+      - Thay đổi giá: `Price: 250.000 ₫ → 290.000 ₫ (+16%)`
+      - Biến động kho: `Stock: 46 → 66 (+20, Received)`
+      - Hoàn tiền: `Refund: 320.000 ₫ (Restock: 1 item)`
+      - Phân quyền: `Role: fulfillment → manager`
+      - Chiến dịch: `Created: Budget 15.000.000 ₫`
+  - **Col 6 (Địa chỉ IP & Môi trường - IP & Client)**:
+    - `font-mono text-xs text-muted-foreground whitespace-nowrap` (e.g. `113.161.45.12 • macOS/Chrome`).
+  - **Col 7 (Thao tác kiểm tra - Inspection Action)**:
+    - Nút icon `Xem diff` (`Eye` icon button `variant-ghost size-8 p-0 rounded`) -> Kích hoạt `AuditDiffDialog`.
+- **JSON Diff Inspector Dialog (`AuditDiffDialog`)**:
+  - Modal kích thước `max-w-2xl w-full`:
+    - Header:
+      - Tiêu đề: "Chi tiết biến động dữ liệu (JSON Diff Inspector)".
+      - Phụ đề: `{action}` thực hiện bởi `{actorName} ({actorEmail})` lúc `{timestamp}`.
+    - Metadata Box:
+      - Thẻ tóm tắt thông tin: Mã thực thể (Entity ID), Bảng cơ sở dữ liệu (Entity Type), Địa chỉ IP, Vai trò nhân sự.
+    - Diff Container (Side-by-side Layout):
+      - Cột trái: **Dữ liệu cũ (Old Values - Trước khi sửa)**:
+        - Khung nền đỏ nhạt `bg-destructive-soft/50 border border-destructive/30 p-3 rounded-md font-mono text-xs text-destructive overflow-x-auto`.
+        - Đánh dấu `-` ở các trường bị xoá hoặc giá trị trước khi sửa.
+        - Hiển thị `null / (Không có)` nếu là hành động tạo mới (`create`).
+      - Cột phải: **Dữ liệu mới (New Values - Sau khi sửa)**:
+        - Khung nền xanh nhạt `bg-success-soft/50 border border-success/30 p-3 rounded-md font-mono text-xs text-success overflow-x-auto`.
+        - Đánh dấu `+` ở các trường được thêm mới hoặc giá trị sau khi sửa.
+    - Footer:
+      - Thông báo bảo vệ: "Sổ kiểm toán ghi nhận dạng append-only. Không hỗ trợ chỉnh sửa hay thu hồi theo tiêu chuẩn an ninh NFR-DATA-01."
+      - Nút `Đóng` (`variant-default`).
+- **Phân quyền RBAC**:
+  - `Owner`: Toàn quyền xem và tra cứu toàn bộ lịch sử kiểm toán của mọi nhân sự và đối tượng.
+  - `Manager`: Quyền xem nhật ký hệ thống (Read Only).
+  - `Fulfillment` & `Marketing`: Bị chặn hoàn toàn menu Nhật ký hệ thống (`403 Forbidden` - ẩn liên kết trên sidebar, nếu truy cập trực tiếp route `/admin/audit-logs` sẽ trả về `ForbiddenCard`).
 
 ---
 
