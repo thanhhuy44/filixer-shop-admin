@@ -4,6 +4,7 @@ import { canViewFinancials, STAFF_ROLES } from "@/orpc/rbac";
 import type { DashboardLowStockItem } from "@/orpc/schema/dashboard";
 
 import {
+  activeDashboardQuery,
   dashboardQueryFlags,
   dashboardUsesFinancials,
   financialLabel,
@@ -89,6 +90,35 @@ describe("dashboardQueryFlags", () => {
       summary: false,
       opsSummary: true,
     });
+  });
+});
+
+describe("activeDashboardQuery", () => {
+  // Two distinct objects, compared by identity: the assertion is about which
+  // one was returned, not about a field both could share.
+  const summaryResult = { source: "summary" };
+  const opsResult = { source: "ops" };
+
+  it("returns the summary result itself for owner and manager", () => {
+    for (const role of ["owner", "manager"] as const) {
+      expect(
+        activeDashboardQuery(dashboardQueryFlags(role), {
+          summary: summaryResult,
+          ops: opsResult,
+        }),
+      ).toBe(summaryResult);
+    }
+  });
+
+  it("returns the ops result itself for fulfillment and marketing", () => {
+    for (const role of ["fulfillment", "marketing"] as const) {
+      expect(
+        activeDashboardQuery(dashboardQueryFlags(role), {
+          summary: summaryResult,
+          ops: opsResult,
+        }),
+      ).toBe(opsResult);
+    }
   });
 });
 

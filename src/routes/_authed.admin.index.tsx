@@ -8,7 +8,10 @@ import {
 } from "@tanstack/react-router";
 
 import { DashboardPage } from "@/features/dashboard";
-import { dashboardQueryFlags } from "@/features/dashboard/model";
+import {
+  activeDashboardQuery,
+  dashboardQueryFlags,
+} from "@/features/dashboard/model";
 import {
   dashboardOpsSummaryQueryOptions,
   dashboardSummaryQueryOptions,
@@ -48,7 +51,10 @@ const Page = (): ReactNode => {
   const summaryQuery = useQuery(dashboardSummaryQueryOptions(search, flags));
   const opsQuery = useQuery(dashboardOpsSummaryQueryOptions(search, flags));
 
-  const active = flags.summary ? summaryQuery : opsQuery;
+  const active = activeDashboardQuery(flags, {
+    summary: summaryQuery,
+    ops: opsQuery,
+  });
 
   return (
     <DashboardPage
