@@ -28,6 +28,7 @@ import {
   shippingRates,
   taxRates,
 } from "@/db/schema.ts";
+import { recordAuditLog, runMutationTx } from "@/orpc/audit-helper.ts";
 import { handleOrderDbError } from "@/orpc/db-error.ts";
 import { requireModule, requireOrderManage } from "@/orpc/procedure.ts";
 import {
@@ -297,7 +298,7 @@ export const getOrder = requireModule("orders")
 export const createOrder = requireOrderManage
   .input(CreateOrderInputSchema)
   .output(OrderDetailSchema)
-  .handler(async ({ input }): Promise<OrderDetail> => {
+  .handler(async ({ input, context }): Promise<OrderDetail> => {
     if (input.discountCode && input.discountCode.trim()) {
       throw new ORPCError("UNPROCESSABLE_CONTENT", {
         status: 422,
@@ -586,6 +587,22 @@ export const createOrder = requireOrderManage
           )
           .returning();
 
+        await recordAuditLog({
+          tx,
+          context,
+          action: "order.create",
+          entityType: "order",
+          entityId: insertedOrder.id,
+          newValues: {
+            orderNumber: insertedOrder.orderNumber,
+            customerId: insertedOrder.customerId,
+            totalPrice: insertedOrder.totalPrice,
+            status: insertedOrder.status,
+            financialStatus: insertedOrder.financialStatus,
+            fulfillmentStatus: insertedOrder.fulfillmentStatus,
+          },
+        });
+
         return {
           id: insertedOrder.id,
           orderNumber: insertedOrder.orderNumber,
@@ -642,105 +659,117 @@ export const createOrder = requireOrderManage
 export const markOrderPaid = requireOrderManage
   .input(MarkOrderPaidInputSchema)
   .output(OrderDetailSchema)
-  .handler(async ({ input }): Promise<OrderDetail> => {
-    const order = await db.query.orders.findFirst({
-      where: (table) => eq(table.id, input.orderId),
+  .handler(async ({ input, context }): Promise<OrderDetail> => {
+    return await runMutationTx(async (tx) => {
+      const order = await tx.query.orders.findFirst({
+        where: (table) => eq(table.id, input.orderId),
+      });
+
+      if (!order) {
+        throw new ORPCError("NOT_FOUND", {
+          message: "Order not found",
+        });
+      }
+
+      if (order.status !== "open" || order.financialStatus !== "pending") {
+        throw new ORPCError("INVALID_STATE_TRANSITION", {
+          status: 400,
+          message: `Cannot mark order as paid in its current state (${order.status}/${order.financialStatus})`,
+          data: {
+            from: order.financialStatus,
+            to: "paid",
+            reason:
+              order.status !== "open"
+                ? `Order is ${order.status}, not open`
+                : `Order financial status is ${order.financialStatus}, not pending`,
+          },
+        });
+      }
+
+      const [updatedOrder] = await tx
+        .update(orders)
+        .set({
+          financialStatus: "paid",
+          updatedAt: new Date(),
+        })
+        .where(eq(orders.id, order.id))
+        .returning();
+
+      await recordAuditLog({
+        tx,
+        context,
+        action: "order.mark_paid",
+        entityType: "order",
+        entityId: updatedOrder.id,
+        oldValues: { financialStatus: "pending" },
+        newValues: { financialStatus: "paid" },
+      });
+
+      const items = await tx
+        .select()
+        .from(orderItems)
+        .where(eq(orderItems.orderId, updatedOrder.id))
+        .orderBy(orderItems.createdAt);
+
+      const refunds = await tx
+        .select()
+        .from(orderRefunds)
+        .where(eq(orderRefunds.orderId, updatedOrder.id))
+        .orderBy(orderRefunds.createdAt);
+
+      return {
+        id: updatedOrder.id,
+        orderNumber: updatedOrder.orderNumber,
+        customerId: updatedOrder.customerId,
+        customerName: updatedOrder.customerName,
+        customerPhone: updatedOrder.customerPhone,
+        customerEmail: updatedOrder.customerEmail,
+        status: updatedOrder.status,
+        financialStatus: updatedOrder.financialStatus,
+        fulfillmentStatus: updatedOrder.fulfillmentStatus,
+        currency: updatedOrder.currency,
+        subtotalPrice: updatedOrder.subtotalPrice,
+        totalDiscounts: updatedOrder.totalDiscounts,
+        totalTax: updatedOrder.totalTax,
+        totalShipping: updatedOrder.totalShipping,
+        shippingPrice: updatedOrder.totalShipping,
+        totalPrice: updatedOrder.totalPrice,
+        paymentMethod: updatedOrder.paymentMethod,
+        discountCode: updatedOrder.discountCode,
+        notes: updatedOrder.notes,
+        shippingAddress: updatedOrder.shippingAddress,
+        billingAddress: updatedOrder.billingAddress,
+        cancelReason: updatedOrder.cancelReason,
+        cancelledAt: updatedOrder.cancelledAt
+          ? updatedOrder.cancelledAt.toISOString()
+          : null,
+        createdAt: updatedOrder.createdAt.toISOString(),
+        updatedAt: updatedOrder.updatedAt.toISOString(),
+        items: items.map((it) => ({
+          id: it.id,
+          orderId: it.orderId,
+          variantId: it.variantId,
+          productTitle: it.productTitle,
+          variantTitle: it.variantTitle,
+          sku: it.sku,
+          unitPrice: it.unitPrice,
+          quantity: it.quantity,
+          fulfilledQuantity: it.fulfilledQuantity,
+          totalDiscount: it.totalDiscount,
+          createdAt: it.createdAt.toISOString(),
+        })),
+        refunds: refunds.map((r) => ({
+          id: r.id,
+          orderId: r.orderId,
+          staffId: r.staffId,
+          amount: r.amount,
+          reason: r.reason,
+          restocked: r.restocked,
+          createdAt: r.createdAt.toISOString(),
+        })),
+        fulfillments: [],
+      };
     });
-
-    if (!order) {
-      throw new ORPCError("NOT_FOUND", {
-        message: "Order not found",
-      });
-    }
-
-    if (order.status !== "open" || order.financialStatus !== "pending") {
-      throw new ORPCError("INVALID_STATE_TRANSITION", {
-        status: 400,
-        message: `Cannot mark order as paid in its current state (${order.status}/${order.financialStatus})`,
-        data: {
-          from: order.financialStatus,
-          to: "paid",
-          reason:
-            order.status !== "open"
-              ? `Order is ${order.status}, not open`
-              : `Order financial status is ${order.financialStatus}, not pending`,
-        },
-      });
-    }
-
-    const [updatedOrder] = await db
-      .update(orders)
-      .set({
-        financialStatus: "paid",
-        updatedAt: new Date(),
-      })
-      .where(eq(orders.id, order.id))
-      .returning();
-
-    const items = await db
-      .select()
-      .from(orderItems)
-      .where(eq(orderItems.orderId, updatedOrder.id))
-      .orderBy(orderItems.createdAt);
-
-    const refunds = await db
-      .select()
-      .from(orderRefunds)
-      .where(eq(orderRefunds.orderId, updatedOrder.id))
-      .orderBy(orderRefunds.createdAt);
-
-    return {
-      id: updatedOrder.id,
-      orderNumber: updatedOrder.orderNumber,
-      customerId: updatedOrder.customerId,
-      customerName: updatedOrder.customerName,
-      customerPhone: updatedOrder.customerPhone,
-      customerEmail: updatedOrder.customerEmail,
-      status: updatedOrder.status,
-      financialStatus: updatedOrder.financialStatus,
-      fulfillmentStatus: updatedOrder.fulfillmentStatus,
-      currency: updatedOrder.currency,
-      subtotalPrice: updatedOrder.subtotalPrice,
-      totalDiscounts: updatedOrder.totalDiscounts,
-      totalTax: updatedOrder.totalTax,
-      totalShipping: updatedOrder.totalShipping,
-      shippingPrice: updatedOrder.totalShipping,
-      totalPrice: updatedOrder.totalPrice,
-      paymentMethod: updatedOrder.paymentMethod,
-      discountCode: updatedOrder.discountCode,
-      notes: updatedOrder.notes,
-      shippingAddress: updatedOrder.shippingAddress,
-      billingAddress: updatedOrder.billingAddress,
-      cancelReason: updatedOrder.cancelReason,
-      cancelledAt: updatedOrder.cancelledAt
-        ? updatedOrder.cancelledAt.toISOString()
-        : null,
-      createdAt: updatedOrder.createdAt.toISOString(),
-      updatedAt: updatedOrder.updatedAt.toISOString(),
-      items: items.map((it) => ({
-        id: it.id,
-        orderId: it.orderId,
-        variantId: it.variantId,
-        productTitle: it.productTitle,
-        variantTitle: it.variantTitle,
-        sku: it.sku,
-        unitPrice: it.unitPrice,
-        quantity: it.quantity,
-        fulfilledQuantity: it.fulfilledQuantity,
-        totalDiscount: it.totalDiscount,
-        createdAt: it.createdAt.toISOString(),
-      })),
-      refunds: refunds.map((r) => ({
-        id: r.id,
-        orderId: r.orderId,
-        staffId: r.staffId,
-        amount: r.amount,
-        reason: r.reason,
-        restocked: r.restocked,
-        createdAt: r.createdAt.toISOString(),
-      })),
-      fulfillments: [],
-    };
   });
 
 /**
@@ -976,6 +1005,23 @@ export const fulfillOrder = requireModule("orders")
           })
           .where(eq(orders.id, order.id));
 
+        await recordAuditLog({
+          tx,
+          context,
+          action: "order.fulfill",
+          entityType: "order",
+          entityId: order.id,
+          oldValues: {
+            fulfillmentStatus: order.fulfillmentStatus,
+          },
+          newValues: {
+            fulfillmentStatus: newFulfillmentStatus,
+            fulfillmentId: fulfillment.id,
+            trackingCompany: input.trackingCompany,
+            trackingNumber: input.trackingNumber,
+          },
+        });
+
         return {
           fulfillmentId: fulfillment.id,
           orderId: order.id,
@@ -1098,6 +1144,24 @@ export const cancelOrder = requireOrderManage
             })
             .where(eq(orders.id, order.id));
 
+          await recordAuditLog({
+            tx,
+            context,
+            action: "order.cancel",
+            entityType: "order",
+            entityId: order.id,
+            oldValues: {
+              status: order.status,
+              financialStatus: order.financialStatus,
+            },
+            newValues: {
+              status: "cancelled",
+              financialStatus: "refunded",
+              cancelReason: input.reason || null,
+              refundAmount,
+            },
+          });
+
           return {
             orderId: order.id,
             status: "cancelled" as const,
@@ -1115,6 +1179,23 @@ export const cancelOrder = requireOrderManage
             updatedAt: new Date(),
           })
           .where(eq(orders.id, order.id));
+
+        await recordAuditLog({
+          tx,
+          context,
+          action: "order.cancel",
+          entityType: "order",
+          entityId: order.id,
+          oldValues: {
+            status: order.status,
+            financialStatus: order.financialStatus,
+          },
+          newValues: {
+            status: "cancelled",
+            financialStatus: order.financialStatus,
+            cancelReason: input.reason || null,
+          },
+        });
 
         return {
           orderId: order.id,
@@ -1410,6 +1491,24 @@ export const refundOrder = requireOrderManage
           })
           .where(eq(orders.id, order.id));
 
+        await recordAuditLog({
+          tx,
+          context,
+          action: "order.refund",
+          entityType: "order",
+          entityId: order.id,
+          oldValues: {
+            financialStatus: order.financialStatus,
+          },
+          newValues: {
+            financialStatus: newFinancialStatus,
+            refundAmount: input.amount,
+            refundId: refund.id,
+            reason: input.reason || null,
+            restocked,
+          },
+        });
+
         return {
           refundId: refund.id,
           orderId: order.id,
@@ -1430,53 +1529,66 @@ export const refundOrder = requireOrderManage
 export const archiveOrder = requireOrderManage
   .input(ArchiveOrderInputSchema)
   .output(ArchiveOrderOutputSchema)
-  .handler(async ({ input }): Promise<ArchiveOrderOutput> => {
-    const order = await db.query.orders.findFirst({
-      where: (table) => eq(table.id, input.orderId),
+  .handler(async ({ input, context }): Promise<ArchiveOrderOutput> => {
+    return await runMutationTx(async (tx) => {
+      const order = await tx.query.orders.findFirst({
+        where: (table) => eq(table.id, input.orderId),
+      });
+
+      if (!order) {
+        throw new ORPCError("NOT_FOUND", {
+          message: "Order not found",
+        });
+      }
+
+      const isFinanciallySettled =
+        order.financialStatus === "paid" ||
+        order.financialStatus === "refunded";
+
+      if (
+        order.status !== "open" ||
+        order.fulfillmentStatus !== "fulfilled" ||
+        !isFinanciallySettled
+      ) {
+        throw new ORPCError("INVALID_STATE_TRANSITION", {
+          status: 400,
+          message: `Cannot archive order: order must be open, fulfilled, and financially settled. Current: ${order.status}/${order.fulfillmentStatus}/${order.financialStatus}`,
+          data: {
+            from: order.status,
+            to: "archived",
+            reason:
+              order.status !== "open"
+                ? `Order is ${order.status}, not open`
+                : order.fulfillmentStatus !== "fulfilled"
+                  ? `Order fulfillment status is ${order.fulfillmentStatus}, not fulfilled`
+                  : `Order financial status is ${order.financialStatus}, not settled (paid or refunded)`,
+          },
+        });
+      }
+
+      await tx
+        .update(orders)
+        .set({
+          status: "archived",
+          updatedAt: new Date(),
+        })
+        .where(eq(orders.id, order.id));
+
+      await recordAuditLog({
+        tx,
+        context,
+        action: "order.archive",
+        entityType: "order",
+        entityId: order.id,
+        oldValues: { status: "open" },
+        newValues: { status: "archived" },
+      });
+
+      return {
+        orderId: order.id,
+        status: "archived" as const,
+      };
     });
-
-    if (!order) {
-      throw new ORPCError("NOT_FOUND", {
-        message: "Order not found",
-      });
-    }
-
-    const isFinanciallySettled =
-      order.financialStatus === "paid" || order.financialStatus === "refunded";
-
-    if (
-      order.status !== "open" ||
-      order.fulfillmentStatus !== "fulfilled" ||
-      !isFinanciallySettled
-    ) {
-      throw new ORPCError("INVALID_STATE_TRANSITION", {
-        status: 400,
-        message: `Cannot archive order: order must be open, fulfilled, and financially settled. Current: ${order.status}/${order.fulfillmentStatus}/${order.financialStatus}`,
-        data: {
-          from: order.status,
-          to: "archived",
-          reason:
-            order.status !== "open"
-              ? `Order is ${order.status}, not open`
-              : order.fulfillmentStatus !== "fulfilled"
-                ? `Order fulfillment status is ${order.fulfillmentStatus}, not fulfilled`
-                : `Order financial status is ${order.financialStatus}, not settled (paid or refunded)`,
-        },
-      });
-    }
-
-    await db
-      .update(orders)
-      .set({
-        status: "archived",
-        updatedAt: new Date(),
-      })
-      .where(eq(orders.id, order.id));
-
-    return {
-      orderId: order.id,
-      status: "archived" as const,
-    };
   });
 
 export const ordersRouter = {

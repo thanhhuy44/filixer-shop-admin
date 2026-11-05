@@ -10,6 +10,7 @@ import {
   products,
   productVariants,
 } from "@/db/schema.ts";
+import { recordAuditLog } from "@/orpc/audit-helper.ts";
 import { requireInventoryWrite, requireModule } from "@/orpc/procedure.ts";
 import {
   AdjustLevelInputSchema,
@@ -289,6 +290,24 @@ export const adjustLevel = requireInventoryWrite
         })
         .returning();
 
+      await recordAuditLog({
+        tx,
+        context,
+        action: "inventory.adjust",
+        entityType: "inventory_level",
+        entityId: level.id,
+        oldValues: {
+          quantity: level.quantity,
+          locationId: input.locationId,
+          variantId: input.variantId,
+        },
+        newValues: {
+          quantity: newQuantity,
+          delta: input.delta,
+          reason: input.reason,
+        },
+      });
+
       return {
         quantity: newQuantity,
         adjustmentId: adjustment.id,
@@ -439,6 +458,26 @@ export const transferStock = requireInventoryWrite
           newQuantity: newToQuantity,
         },
       ]);
+
+      await recordAuditLog({
+        tx,
+        context,
+        action: "inventory.transfer",
+        entityType: "inventory_level",
+        entityId: fromLevel.id,
+        oldValues: {
+          fromLocationId: input.fromLocationId,
+          toLocationId: input.toLocationId,
+          variantId: input.variantId,
+          fromQuantity: fromLevel.quantity,
+          toQuantity: toLevel.quantity,
+        },
+        newValues: {
+          quantityTransferred: input.quantity,
+          newFromQuantity,
+          newToQuantity,
+        },
+      });
 
       return {
         from: {

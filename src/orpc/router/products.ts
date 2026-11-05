@@ -25,6 +25,11 @@ import {
   productVariantOptionValues,
   productVariants,
 } from "@/db/schema.ts";
+import {
+  computeDiff,
+  recordAuditLog,
+  runMutationTx,
+} from "@/orpc/audit-helper.ts";
 import { handleProductDbError } from "@/orpc/db-error.ts";
 import { requireCatalogWrite, staffProcedure } from "@/orpc/procedure.ts";
 import type { GeneratedVariant } from "@/orpc/schema/product.ts";
@@ -540,6 +545,21 @@ export const createProduct = requireCatalogWrite
           );
         }
 
+        await recordAuditLog({
+          tx,
+          context,
+          action: "product.create",
+          entityType: "product",
+          entityId: insertedProduct.id,
+          newValues: {
+            title: insertedProduct.title,
+            slug: insertedProduct.slug,
+            status: insertedProduct.status,
+            vendor: insertedProduct.vendor,
+            productType: insertedProduct.productType,
+          },
+        });
+
         return {
           id: insertedProduct.id,
           title: insertedProduct.title,
@@ -559,7 +579,7 @@ export const createProduct = requireCatalogWrite
 export const updateProduct = requireCatalogWrite
   .input(UpdateProductInputSchema)
   .output(ProductMutationOutputSchema)
-  .handler(async ({ input }) => {
+  .handler(async ({ input, context }) => {
     const existing = await db.query.products.findFirst({
       where: eq(products.id, input.id),
       with: { variants: true },
@@ -947,6 +967,33 @@ export const updateProduct = requireCatalogWrite
           }
         }
 
+        const { oldValues, newValues } = computeDiff(
+          {
+            title: existing.title,
+            slug: existing.slug,
+            status: existing.status,
+            vendor: existing.vendor,
+            productType: existing.productType,
+          },
+          {
+            title: updatedProduct.title,
+            slug: updatedProduct.slug,
+            status: updatedProduct.status,
+            vendor: updatedProduct.vendor,
+            productType: updatedProduct.productType,
+          },
+        );
+
+        await recordAuditLog({
+          tx,
+          context,
+          action: "product.update",
+          entityType: "product",
+          entityId: updatedProduct.id,
+          oldValues,
+          newValues,
+        });
+
         return {
           id: updatedProduct.id,
           title: updatedProduct.title,
@@ -966,73 +1013,101 @@ export const updateProduct = requireCatalogWrite
 export const archiveProduct = requireCatalogWrite
   .input(ArchiveProductInputSchema)
   .output(ProductMutationOutputSchema)
-  .handler(async ({ input }) => {
-    const archivedList = await db
-      .update(products)
-      .set({
-        status: "archived",
-        updatedAt: new Date(),
-      })
-      .where(eq(products.id, input.id))
-      .returning();
+  .handler(async ({ input, context }) => {
+    return await runMutationTx(async (tx) => {
+      const archivedList = await tx
+        .update(products)
+        .set({
+          status: "archived",
+          updatedAt: new Date(),
+        })
+        .where(eq(products.id, input.id))
+        .returning();
 
-    if (archivedList.length === 0) {
-      throw new ORPCError("NOT_FOUND", {
-        message: "Product not found",
+      if (archivedList.length === 0) {
+        throw new ORPCError("NOT_FOUND", {
+          message: "Product not found",
+        });
+      }
+      const archived = archivedList[0];
+
+      await recordAuditLog({
+        tx,
+        context,
+        action: "product.archive",
+        entityType: "product",
+        entityId: archived.id,
+        oldValues: { status: "active" },
+        newValues: { status: "archived" },
       });
-    }
-    const archived = archivedList[0];
 
-    return {
-      id: archived.id,
-      title: archived.title,
-      slug: archived.slug,
-      status: archived.status,
-      createdAt: archived.createdAt,
-      updatedAt: archived.updatedAt,
-    };
+      return {
+        id: archived.id,
+        title: archived.title,
+        slug: archived.slug,
+        status: archived.status,
+        createdAt: archived.createdAt,
+        updatedAt: archived.updatedAt,
+      };
+    });
   });
 
 export const deleteProduct = requireCatalogWrite
   .input(DeleteProductInputSchema)
   .output(ProductMutationOutputSchema)
-  .handler(async ({ input }) => {
-    const existing = await db.query.products.findFirst({
-      where: eq(products.id, input.id),
+  .handler(async ({ input, context }) => {
+    return await runMutationTx(async (tx) => {
+      const existing = await tx.query.products.findFirst({
+        where: eq(products.id, input.id),
+      });
+
+      if (!existing) {
+        throw new ORPCError("NOT_FOUND", {
+          message: "Product not found",
+        });
+      }
+
+      if (existing.status !== "draft") {
+        throw new ORPCError("FORBIDDEN", {
+          message: "Only draft products can be deleted; archive instead",
+        });
+      }
+
+      const deletedList = await tx
+        .delete(products)
+        .where(eq(products.id, input.id))
+        .returning();
+
+      if (deletedList.length === 0) {
+        throw new ORPCError("NOT_FOUND", {
+          message: "Product not found",
+        });
+      }
+      const deleted = deletedList[0];
+
+      await recordAuditLog({
+        tx,
+        context,
+        action: "product.delete",
+        entityType: "product",
+        entityId: deleted.id,
+        oldValues: {
+          title: deleted.title,
+          slug: deleted.slug,
+          status: deleted.status,
+        },
+        newValues: null,
+      });
+
+      return {
+        id: deleted.id,
+        title: deleted.title,
+        slug: deleted.slug,
+        status: deleted.status,
+        createdAt: deleted.createdAt,
+        updatedAt: deleted.updatedAt,
+      };
     });
-
-    if (!existing) {
-      throw new ORPCError("NOT_FOUND", {
-        message: "Product not found",
-      });
-    }
-
-    if (existing.status !== "draft") {
-      throw new ORPCError("FORBIDDEN", {
-        message: "Only draft products can be deleted; archive instead",
-      });
-    }
-
-    const deletedList = await db
-      .delete(products)
-      .where(eq(products.id, input.id))
-      .returning();
-
-    if (deletedList.length === 0) {
-      throw new ORPCError("NOT_FOUND", {
-        message: "Product not found",
-      });
-    }
-    const deleted = deletedList[0];
-
-    return {
-      id: deleted.id,
-      title: deleted.title,
-      slug: deleted.slug,
-      status: deleted.status,
-      createdAt: deleted.createdAt,
-      updatedAt: deleted.updatedAt,
-    };
   });
 
 export const generateVariantCombinations = staffProcedure
