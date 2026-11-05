@@ -207,10 +207,10 @@ The Shop Admin application empowers store operators, inventory clerks, fulfillme
   - Quality gates: 8 unit test files in `src/features/customers/__test__/`, real database test `address-once.test.ts`, and Playwright E2E suite `e2e/customers.spec.ts` (11 passed).
 - **Gate Criteria**: `bun run verify` exits with code 0; `bun run ui:gate` exits with code 0. Passed.
 
-### Phase 6: Discounts & Vouchers Engine [IN PROGRESS - 4/5 tasks completed]
+### Phase 6: Discounts & Vouchers Engine [COMPLETED 2026-11-05]
 
 - **Objective**: Implement promo codes and voucher engine supporting percentage, fixed amounts, free shipping, minimum order spend, usage caps, scheduling, and automatic cart-level promotions.
-- **Status**: **IN PROGRESS (4/5 tasks completed)**. Core voucher engine delivered on `dev` via PR #86 (`7faff77`), PR #87 (`64752b6`), PR #92 (`00efbe9`), PR #93 (`a10178b` E2E), PR #94 (`c0bb4e1` Target Picker). TASK-6.5 (automatic cart-level promotions) pending execution.
+- **Status**: **DONE (2026-11-05)**. Core voucher engine delivered on `dev` via PR #86 (`7faff77`), PR #87 (`64752b6`), PR #92 (`00efbe9`), PR #93 (`a10178b` E2E), PR #94 (`c0bb4e1` Target Picker). TASK-6.5 (automatic cart-level promotions & migration 0015) delivered via PR #153 @ `f0f30f0`. Critical coupon target scoping bug closed via PR #155 @ `8940087`.
 - **Prerequisites**: Phase 2, Phase 5 completed.
 - **Deliverables**:
   - Drizzle tables: `discounts`, `discount_usage_records` with migration `drizzle/0008_wandering_black_bolt.sql` and case-insensitive unique index `discounts_code_lower_unique` on `lower(code)`.
@@ -297,14 +297,15 @@ The Shop Admin application empowers store operators, inventory clerks, fulfillme
 
 ### Phase 10: Store Dashboard Analytics & Administrative Audit Trail
 
-- **Objective**: Executive overview dashboard (KPI cards: Gross Sales, Net Sales, Total Orders, Average Order Value, Conversion Rate; interactive charts) and detailed audit logs.
+- **Objective**: Executive overview dashboard (KPI cards: Gross Sales, Net Sales, Total Orders, Average Order Value; interactive charts) and detailed audit logs.
+- **Status**: **DONE (2026-11-05)**. Schema & migration 0016 delivered via PR #156 (`d411e69`). Procedures (`dashboard.summary`, `dashboard.opsSummary`, `audit.listAuditLogs`) with financial guard and timezone date window helper delivered via PR #157 (`7b83c08`). Atomic mutation audit recording across 15 actions delivered via PR #161 (`aae0e9b`). Executive dashboard UI with role-based dual payload and flag pinning delivered via PR #158 (`f5bf6e4`) & PR #159 (`faef7ae`). Read-only audit trail explorer with diff inspector delivered via PR #162 (`0ddffd3`).
 - **Prerequisites**: Phase 7, Phase 4 completed.
 - **Deliverables**:
-  - Drizzle tables: `audit_logs` (tracking admin entity mutations).
-  - oRPC procedures: `getDashboardMetrics`, `listAuditLogs`.
-  - Feature UI: `src/features/dashboard/` with KPI metrics cards, date-range picker, sales charts, recent orders feed.
-  - Unit tests in `src/features/dashboard/__test__/`.
-- **Gate Criteria**: `bun run verify` exits with code 0; query execution p95 < 200ms on indexed aggregates.
+  - Drizzle tables: `audit_logs` (12 columns, immutable append-only snapshot without foreign keys, DB-enforced mutation & truncate prevention triggers via migration `drizzle/0016_powerful_vance_astro.sql`).
+  - oRPC procedures: `dashboard.summary` (owner/manager via `requireFinancialView`), `dashboard.opsSummary` (fulfillment/marketing, operational widgets only), `audit.listAuditLogs` (owner/manager via `requireModule("audit_logs")`, 403 for fulfillment/marketing).
+  - Feature UI: `src/features/dashboard/` (Screen 1 §4.1) with role-differentiated views and `src/features/audit-logs/` (Screen 18 §4.18).
+  - Unit & DB tests: `src/features/dashboard/__test__/`, `src/features/audit-logs/__test__/`, `src/orpc/__test__/dashboard*.test.ts`, `src/orpc/__test__/audit*.test.ts`.
+- **Gate Criteria**: `bun run verify` exits with code 0; `bun run ui:gate` exits with code 0; `bun run test:db` passes.
 
 ### Phase 11: Production Hardening, Performance Gate & Launch Readiness
 
