@@ -7,6 +7,7 @@
  * of disappearing — an audit screen that hides a row it does not recognise is
  * worse than one with an unstyled badge.
  */
+import { STORE_TIME_ZONE } from "@/lib/datetime";
 import type { AuditLogItem } from "@/orpc/schema/audit";
 
 /** What a `null` in the ledger looks like on screen. Never the word "null". */
@@ -60,6 +61,9 @@ export const formatAuditTimestamp = (iso: string, locale: string): string => {
   if (Number.isNaN(date.getTime())) return EMPTY_VALUE;
 
   return new Intl.DateTimeFormat(intlLocale(locale), {
+    // Pinned: the server renders this row too, and an unpinned formatter makes
+    // the two sides disagree by the host's UTC offset.
+    timeZone: STORE_TIME_ZONE,
     day: "2-digit",
     month: "2-digit",
     year: "numeric",

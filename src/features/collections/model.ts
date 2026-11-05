@@ -7,6 +7,7 @@
  * classes only, the same shape as `products/model.ts` `STATUS_TONE`.
  */
 import type { Locale } from "@/i18n/locale";
+import { STORE_TIME_ZONE } from "@/lib/datetime";
 
 export const COLLECTION_TYPES = ["manual", "smart"] as const;
 
@@ -121,7 +122,7 @@ export const slugify = (title: string): string =>
 
 const UPDATED_FORMATS: Readonly<Record<Locale, Intl.DateTimeFormat>> = {
   vi: new Intl.DateTimeFormat("vi-VN", {
-    timeZone: "Asia/Ho_Chi_Minh",
+    timeZone: STORE_TIME_ZONE,
     day: "2-digit",
     month: "2-digit",
     year: "numeric",
@@ -129,7 +130,7 @@ const UPDATED_FORMATS: Readonly<Record<Locale, Intl.DateTimeFormat>> = {
     minute: "2-digit",
   }),
   en: new Intl.DateTimeFormat("en-GB", {
-    timeZone: "Asia/Ho_Chi_Minh",
+    timeZone: STORE_TIME_ZONE,
     day: "2-digit",
     month: "2-digit",
     year: "numeric",
