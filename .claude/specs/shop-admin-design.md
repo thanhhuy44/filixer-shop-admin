@@ -173,6 +173,8 @@ The sidebar operates on a 240px fixed width desktop shell (`lg:w-60`), collapsib
 
 ## 4. Screen Specifications (8 Priority Surfaces)
 
+> **Lưu ý quy chuẩn wireframe vector**: Các file wireframe vector trong thư mục `.claude/specs/shop-admin-design/*.svg` sử dụng mã màu hex cố định theo convention chuẩn của tài liệu đồ hoạ SVG độc lập (standalone rendering). Quy tắc **100% Pure Semantic Tokens** (không raw palette class) là yêu cầu kỹ thuật bắt buộc áp dụng cho toàn bộ mã nguồn code giao diện thực tế (`src/`).
+
 ### 4.1 Screen 1: Executive Operations Dashboard (`/admin`)
 
 - **Purpose**: Bảng tổng hành dinh vận hành thời gian thực (Executive Operational Cockpit), theo dõi nhịp đập doanh thu, lượng đơn hàng, điểm nghẽn giao hàng và cảnh báo nguy cơ hết hàng kho bãi.
@@ -181,6 +183,12 @@ The sidebar operates on a 240px fixed width desktop shell (`lg:w-60`), collapsib
   - `period`: `today` | `7d` (mặc định) | `30d` | `custom`
   - `from`: `YYYY-MM-DD` (bắt buộc khi `period === 'custom'`)
   - `to`: `YYYY-MM-DD` (bắt buộc khi `period === 'custom'`)
+  - **Quy tắc chuẩn hoá & Kiểm tra hợp lệ (Contract Rules)**:
+    - Khi `period === 'custom'`: Bắt buộc cung cấp đủ cả cặp `from` và `to`. Thiếu một trong hai ném lỗi 400 (`zod refine`, mã lỗi `"period_range_required"`).
+    - Khi `period !== 'custom'`: Tham số `from`/`to` bị **loại bỏ hoàn toàn khỏi output query** (transform trong schema), không chuyển tiếp xuống backend để tránh phân mảnh cache key của TanStack Query cho cùng một khoảng thời gian.
+    - Điều kiện thời gian: Bắt buộc `from <= to`, nếu `from > to` ném lỗi 400 (mã lỗi `"period_range_invalid"`).
+    - Giới hạn khoảng truy vấn: Khoảng cách giữa `from` và `to` tối đa 366 ngày, nếu vượt quá ném lỗi 400 (mã lỗi `"period_range_too_wide"`), chặn đứng các query quét toàn bảng tốn kém trực tiếp từ contract.
+    - **Quy đổi mốc thời gian (Timezone Alignment)**: `from` và `to` là ngày dạng chuỗi (`YYYY-MM-DD`). Biểu thức SQL chuẩn trên PostgreSQL: `created_at >= (${from}::date::timestamp AT TIME ZONE ${tz})` và `created_at < ((${to}::date + 1)::timestamp AT TIME ZONE ${tz})`. Trong đó `${tz}` đọc động từ `store.timezone` trong context (giá trị thực tế trong DB là `Asia/Ho_Chi_Minh`), tuyệt đối không hardcode; dùng chung **một helper duy nhất** để quy đổi khoảng thời gian giữa `dashboard.summary` và `auditLogs.list` nhằm loại bỏ hoàn toàn nguy cơ lệch một ngày giữa hai màn hình. Cận trên `< to + 1 day` đảm bảo quét trọn vẹn 23:59:59 của ngày kết thúc thay vì tạo khoảng rỗng khi chọn trong cùng ngày.
   - **Anti-useState**: Đồng bộ trạng thái cửa sổ thời gian trực tiếp qua TanStack Router search params (`navigate({ search: ... })`), không giữ state trong bộ nhớ component cục bộ. Khi thay đổi preset, router tự động refetch qua TanStack Query options.
 - **Component Hierarchy & Layout Architecture**:
   - **Header Section**:
@@ -243,7 +251,7 @@ The sidebar operates on a 240px fixed width desktop shell (`lg:w-60`), collapsib
       - Xếp hạng `#1` đến `#5`, Thumbnail, Tên sản phẩm, SKU, Lượng bán (`font-mono`), và Doanh thu tích luỹ.
 - **Phân quyền RBAC trên Dashboard**:
   - `Owner` & `Manager`: Toàn quyền xem mọi chỉ số tài chính, doanh thu, AOV, biểu đồ xu hướng, đơn hàng gần đây và cảnh báo tồn kho.
-  - `Fulfillment`: Tự động che mờ các chỉ số tài chính doanh thu nhạy cảm (`Doanh thu gộp` và `AOV` hiển thị `•••••• ₫`), chỉ tập trung toàn lực vào 2 widget vận hành: **Chờ xuất kho & Giao hàng** và **Cảnh báo tồn kho khẩn cấp**.
+  - `Fulfillment` (Server-enforced Data Masking): Thủ tục `analytics.getDashboardMetrics` bắt buộc **không trả về** các trường tài chính nhạy cảm (`grossSales`, `aov`, `revenueGenerated` trả về `null` hoặc bỏ field khỏi response payload) đối với vai trò fulfillment. Trên UI, khi nhận giá trị `null` do phân quyền server, các thẻ này hiển thị ký tự che mờ `•••••• ₫` kèm chú thích "Chỉ dành cho Owner & Manager", tuyệt đối không render số liệu thật vào DOM hoặc để lộ qua network payload. Bộ test bắt buộc assert trực tiếp trên response body chứ không kiểm tra giao diện CSS. Nhân sự chỉ tập trung toàn lực vào 2 widget vận hành: **Chờ xuất kho & Giao hàng** và **Cảnh báo tồn kho khẩn cấp**.
   - `Marketing`: Được xem các chỉ số doanh thu, AOV, biểu đồ xu hướng và top sản phẩm bán chạy; các nút điều chuyển tồn kho bị ẩn/disable.
 
 ### 4.2 Screen 2: Product Catalog List (`/admin/products`)
@@ -1024,15 +1032,17 @@ The sidebar operates on a 240px fixed width desktop shell (`lg:w-60`), collapsib
 - **Purpose**: Bảng nhật ký kiểm toán quản trị bất biến (Administrative Audit Trail & Forensic Activity Log), giám sát mọi biến động dữ liệu nhạy cảm trên hệ thống (giá bán sản phẩm, điều chỉnh sổ cái tồn kho, tạo/huỷ/hoàn tiền đơn hàng, cấp quyền nhân sự, và cấu hình thanh toán/thuế).
 - **Wireframe Reference**: `.claude/specs/shop-admin-design/11-audit-trail.svg`
 - **Core Security & Governance Invariant (Non-negotiable Guard)**:
-  - **Bất biến tuyệt đối (NFR-DATA-01, REQ-AUD-01)**: Bảng `audit_logs` **hoàn toàn không có thao tác Sửa (Update) hoặc Xoá (Delete)** ở cả tầng database (không có trigger/procedure xoá), tầng oRPC router (chỉ có `audit.listAuditLogs`), lẫn giao diện UI.
-  - Không có bất kỳ nút "Xoá nhật ký", "Sửa bản ghi", hay chức năng "Dọn dẹp lịch sử (Purge logs)".
+  - **Bất biến tuyệt đối (NFR-DATA-01, REQ-AUD-01)**: Bảng `audit_logs` **hoàn toàn append-only: DB có trigger `BEFORE UPDATE OR DELETE ON audit_logs` raise exception; router chỉ có `audit.listAuditLogs`; test chứng minh `UPDATE audit_logs` bằng SQL thẳng bị chặn.**
+  - Tuyệt đối không cung cấp bất kỳ nút "Xoá nhật ký", "Sửa bản ghi", hay chức năng "Dọn dẹp lịch sử (Purge logs)" trên toàn bộ ứng dụng và API.
+  - **Nguyên tắc ACID**: Ghi nhận dòng nhật ký audit bắt buộc nằm **bên trong cùng database transaction (`db.transaction`) với hành động biến động dữ liệu chính** (tuyệt đối không ghi sau khi commit để loại trừ hoàn toàn rủi ro mất dấu kiểm toán nếu tiến trình bị gián đoạn giữa chừng).
+  - **Định danh Actor**: Cột `actor_id` trong DB lưu trữ khóa ngoại liên kết bắt buộc tới **`staff_members.id` (không dùng `user_id`)** — cùng nguyên tắc thiết kế với sổ cái kho hàng (`inventory_adjustments.staff_id`), tránh hoàn toàn lỗi trỏ nhầm bảng người dùng auth.
 - **URL Search Params & Filter Schema (`auditLogsSearchSchema`)**:
   - `q`: Search string debounced (tìm theo tên nhân sự, email, mã đối tượng UUID/SKU/Order#, địa chỉ IP).
   - `action`: Filter nhóm hành động (`all` | `product.create` | `product.update_price` | `inventory.adjust` | `order.refund` | `order.cancel` | `staff.change_role` | `settings.update_payment`).
   - `entityType`: Filter loại thực thể (`all` | `product` | `inventory_level` | `order` | `customer` | `discount` | `campaign` | `staff_member` | `setting`).
-  - `actorId`: UUID nhân sự thực hiện.
-  - `from`: `YYYY-MM-DD` (ngày bắt đầu).
-  - `to`: `YYYY-MM-DD` (ngày kết thúc).
+  - `actorId`: UUID nhân sự thực hiện (FK trỏ `staff_members.id`).
+  - `from`: `YYYY-MM-DD` (ngày bắt đầu, chuẩn hoá múi giờ cùng helper với dashboard).
+  - `to`: `YYYY-MM-DD` (ngày kết thúc, chuẩn hoá `< to + 1 day`).
   - `page`: Integer (default `1`).
   - `pageSize`: Integer (default `50`, options: `20`, `50`, `100`).
   - **Anti-useState**: Mọi bộ lọc đồng bộ qua TanStack Router search params (`navigate({ search: ... })`), không dùng state cục bộ.
@@ -1040,7 +1050,7 @@ The sidebar operates on a 240px fixed width desktop shell (`lg:w-60`), collapsib
   - Title: "Nhật ký hệ thống & Kiểm toán an trị" (`Administrative Audit Trail`).
   - Subtitle: "Ghi nhận dòng thời gian bất biến về các biến động thực thể, thay đổi giá, điều chuyển kho và phân quyền nhân sự."
   - Security Badge: `border-success/40 bg-success-soft text-success text-xs font-semibold px-2.5 py-1 rounded-md` kèm icon `ShieldCheck` ("IMMUTABLE LEDGER - SỔ KIỂM TOÁN BẤT BIẾN").
-  - Secondary Action: `Xuất dữ liệu CSV` (`Export CSV`).
+  - **Chức năng Export CSV**: Tách thành task riêng ở Phase 11; nếu triển khai bắt buộc tuân thủ 2 điều kiện: cùng phân quyền RBAC và cùng server-side masking với màn hình giao diện (không cấp phép cho fulfillment xem/xuất số liệu tài chính); MVP không dựng nút này trên UI để ngăn chặn mọi rủi ro rò rỉ dữ liệu.
 - **Table Structure (Standard 40px row height: `h-10 py-0`)**:
   - **Col 1 (Thời gian - Timestamp)**:
     - `font-mono text-xs text-muted-foreground whitespace-nowrap` (e.g. `05/11/2026 10:45:12`).
