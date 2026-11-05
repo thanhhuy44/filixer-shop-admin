@@ -4,8 +4,8 @@
 >
 > - **Remote**: `origin` -> `https://github.com/thanhhuy44/filixer-shop-admin` (private)
 > - **Default Branch**: `master` (production / release branch; currently at `a465283`)
-> - **Integration Branch**: `dev` (active integration branch; currently at `c8ba5a6`)
-> - **Current Working Baseline**: `dev` @ `c8ba5a6` (tree `f92821d`; PR #52 through PR #154 merged into dev; `bun run verify` passing 96 files / 947 tests [+12 files / +72 tests skipped]; `bun run ui:gate` passing 64 files / 568 tests [+2 files / +6 tests skipped]; `bun run test:db` 78 passed across 13 test files on live Postgres; e2e suite 100% green with discounts 5 + orders 8 scenarios; `master` currently at `a465283`)
+> - **Integration Branch**: `dev` (active integration branch; currently at `f5bf6e4`)
+> - **Current Working Baseline**: `dev` @ `f5bf6e4` (tree `289d73e`; PR #52 through PR #158 merged into dev; `bun run verify` passing 112 files / 1061 tests [+14 files / +77 tests skipped]; `bun run ui:gate` passing 76 files / 642 tests [+2 files / +6 tests skipped]; `bun run test:db` 83 passed across 15 test files on live Postgres; `master` currently at `a465283`)
 > - **Branch Flow**: Feature / Chore branch (`feature/<phase>-<task-id>` or `chore/<name>` or `fix/<name>`) -> PR targeting `dev` integration branch. Only Chief merges PRs into `dev`. Master receives release PRs (`dev` -> `master`) opened by Chief for user self-testing and approval.
 > - **Pre-push Gate**: `bun run verify` is enforced by git hook before pushing.
 >
@@ -1565,12 +1565,21 @@
 - **Description**: Quality assurance test suite for Phase 9 covering database constraints, procedures, and browser E2E flows:
   - Trạng thái hiện tại: **BLOCKED BY ENVIRONMENT**. Playwright webServer không thể khởi chạy bên trong môi trường agent sandbox do giới hạn proxy kết nối nội bộ (`ERR_LOAD_URL`).
   - Toàn bộ kịch bản E2E đã sẵn sàng:
-    1. Create a scheduled marketing campaign with budget and date range.
-    2. Create a Homepage Hero banner linked to campaign with auto-generated UTM target URL.
-    3. Reorder banners within category top placement and verify persisted order.
-    4. Toggle banner active status and verify live preview state change.
-    5. Delete campaign and confirm linked banners remain with `campaign_id = null`.
-    6. RBAC verification: marketing role can access and create; fulfillment role receives 403 and sidebar link is hidden.
+    - **Phase 9 (Campaigns & Promotional Banners)**:
+      1. Create a scheduled marketing campaign with budget and date range.
+      2. Create a Homepage Hero banner linked to campaign with auto-generated UTM target URL.
+      3. Reorder banners within category top placement and verify persisted order.
+      4. Toggle banner active status and verify live preview state change.
+      5. Delete campaign and confirm linked banners remain with `campaign_id = null`.
+      6. RBAC verification: marketing role can access and create; fulfillment role receives 403 and sidebar link is hidden.
+    - **Phase 10 (Dashboard & Operations Route `/admin`)**:
+      1. Role `owner`: hiển thị đầy đủ 2 thẻ tiền (`kpi-gross`, `kpi-aov`) + 2 thẻ đếm (`kpi-orders`, `kpi-pending`), biểu đồ xu hướng doanh thu và bảng top sản phẩm bán chạy.
+      2. Role `manager`: hiển thị giao diện phân tích tài chính đầy đủ tương tự `owner`.
+      3. Role `fulfillment`: chỉ hiển thị 3 widget vận hành (`pendingFulfillment`, `lowStockItems`, `totalOrders`); giao diện tuyệt đối không có ký hiệu tiền tệ `₫` và toàn bộ testid tài chính đều vắng mặt.
+      4. Role `marketing`: hiển thị giao diện vận hành tương tự `fulfillment`, không truy cập dữ liệu tiền tệ.
+      5. URL Search Params invalid custom date: truy cập `?period=custom` nhưng thiếu một đầu (`from` hoặc `to`) tự động fallback về preset mặc định `7d`.
+      6. URL Search Params inverted date range: truy cập khoảng thời gian nghịch đảo `from > to` tự động fallback về preset `7d`.
+      7. Backend outage / 500 error: truy cập `/admin` khi procedure `summary` trả lỗi 500 thì role `owner`/`manager` thấy thẻ báo lỗi `BackendErrorCard`, nút Thử lại (`retry`) hoạt động và màn hình tuyệt đối không render số tiền `₫` giả.
   - Kế hoạch thực thi: Chuyển sang thực thi nghiệm thu trên môi trường triển khai thực tế đầu tiên (Coolify staging/production không bị hạn chế proxy sandbox) cùng với Debt 20 (kiểm chứng POST form multipart S3).
 - **Acceptance Criteria**:
   - Bộ kịch bản E2E hoàn chỉnh được chuẩn bị sẵn, sẵn sàng chạy ngay khi app được deploy lên máy chủ thực tế.
