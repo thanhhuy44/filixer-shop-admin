@@ -36,31 +36,6 @@ export const dashboardQueryFlags = (role: StaffRole): DashboardQueryFlags =>
     ? { summary: true, opsSummary: false }
     : { summary: false, opsSummary: true };
 
-/**
- * Which of the two query results the page reads its loading/error state from.
- *
- * Written as a named-pair helper for two reasons, both measured as holes before
- * this existed:
- *
- * 1. **The condition is testable.** Inlined as `flags.summary ? summaryQuery :
- *    opsQuery`, inverting it type-checks and leaves every test green — and the
- *    consequence is not cosmetic: a query with `enabled: false` is `isPending`
- *    forever, so the wrong pick shows a skeleton that never resolves and hides
- *    the error card when the backend is down.
- * 2. **The two values cannot be swapped.** They arrive under the names
- *    `summary` and `ops` and carry different types, so exchanging them is a
- *    compile error rather than a silent mis-wire.
- */
-export interface DashboardQueryPair<TSummary, TOps> {
-  readonly summary: TSummary;
-  readonly ops: TOps;
-}
-
-export const activeDashboardQuery = <TSummary, TOps>(
-  flags: DashboardQueryFlags,
-  queries: DashboardQueryPair<TSummary, TOps>,
-): TSummary | TOps => (flags.summary ? queries.summary : queries.ops);
-
 const INTL_LOCALE: Record<string, string> = {
   vi: "vi-VN",
   en: "en-US",

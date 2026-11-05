@@ -8,10 +8,7 @@ import {
 } from "@tanstack/react-router";
 
 import { DashboardPage } from "@/features/dashboard";
-import {
-  activeDashboardQuery,
-  dashboardQueryFlags,
-} from "@/features/dashboard/model";
+import { dashboardQueryFlags } from "@/features/dashboard/model";
 import {
   dashboardOpsSummaryQueryOptions,
   dashboardSummaryQueryOptions,
@@ -51,11 +48,6 @@ const Page = (): ReactNode => {
   const summaryQuery = useQuery(dashboardSummaryQueryOptions(search, flags));
   const opsQuery = useQuery(dashboardOpsSummaryQueryOptions(search, flags));
 
-  const active = activeDashboardQuery(flags, {
-    summary: summaryQuery,
-    ops: opsQuery,
-  });
-
   return (
     <DashboardPage
       search={search}
@@ -64,12 +56,8 @@ const Page = (): ReactNode => {
       ops={opsQuery.data ?? null}
       locale={locale}
       t={t}
-      loading={active.isPending}
-      error={active.isError}
-      isRetrying={active.isFetching}
-      onRetry={() => {
-        void active.refetch();
-      }}
+      summaryState={summaryQuery}
+      opsState={opsQuery}
       onPeriodChange={(period) => {
         void navigate({
           to: "/admin",
