@@ -510,6 +510,105 @@ describe.skipIf(!TEST_URL)(
       await sql!.query(`delete from products where id = $1`, [product2Id]);
     });
 
+    it("records rawShipping in discount_usage_records for free_shipping coupon on real DB", async () => {
+      const discountId = randomUUID();
+      const code = `FREESHIP-${randomUUID().slice(0, 6)}`.toUpperCase();
+
+      // Seed free_shipping discount
+      await sql!.query(
+        `insert into discounts (id, title, code, type, value, applies_to, target_ids, min_requirement_type, is_active, start_date)
+         values ($1, 'Free Shipping Voucher', $2, 'free_shipping', 0.00, 'all_products', array[]::uuid[], 'none', true, now() - interval '1 hour')`,
+        [discountId, code],
+      );
+
+      // Order with 4x variant1 (150,000 VND each -> 600,000 VND subtotal)
+      // Tier 500k-1M triggers rate price = 30,000 VND
+      const order = await createOrderProc({
+        customerId: ids.customer,
+        paymentMethod: "cod",
+        discountCode: code,
+        items: [{ variantId: ids.variant1, quantity: 4 }],
+      });
+
+      expect(order.subtotalPrice).toBe("600000.00");
+      expect(order.totalShipping).toBe("0.00"); // Free shipping
+      expect(order.totalPrice).toBe("600000.00");
+
+      const usageRes = await sql!.query(
+        `select * from discount_usage_records where order_id = $1`,
+        [order.id],
+      );
+      expect(usageRes.rows.length).toBe(1);
+      expect(Number(usageRes.rows[0].amount_discounted)).toBe(30000); // Saved rawShipping
+
+      // Clean up
+      await sql!.query(
+        `delete from discount_usage_records where discount_id = $1`,
+        [discountId],
+      );
+      await sql!.query(`delete from discounts where id = $1`, [discountId]);
+    });
+
+    it("proves concurrent coupon redemption race prevention with FOR UPDATE: 10 parallel requests across 3 rounds", async () => {
+      for (let round = 1; round <= 3; round++) {
+        const discountId = randomUUID();
+        const code = `RACE-${round}-${randomUUID().slice(0, 6)}`.toUpperCase();
+
+        // Seed coupon strictly limited to 1 total use
+        await sql!.query(
+          `insert into discounts (id, title, code, type, value, applies_to, target_ids, min_requirement_type, usage_limit_total, is_active, start_date)
+           values ($1, 'Race Coupon', $2, 'percentage', 10.00, 'all_products', array[]::uuid[], 'none', 1, true, now() - interval '1 hour')`,
+          [discountId, code],
+        );
+
+        // Fire 10 parallel createOrder requests competing for the single coupon
+        const results = await Promise.allSettled(
+          Array.from({ length: 10 }).map(() =>
+            createOrderProc({
+              customerId: ids.customer,
+              paymentMethod: "cod",
+              discountCode: code,
+              items: [{ variantId: ids.variant1, quantity: 1 }],
+            }),
+          ),
+        );
+
+        const fulfilled = results.filter((r) => r.status === "fulfilled");
+        const rejected = results.filter((r) => r.status === "rejected");
+
+        expect(fulfilled.length).toBe(1);
+        expect(rejected.length).toBe(9);
+
+        for (const rej of rejected) {
+          expect(rej.reason).toMatchObject({
+            code: "UNPROCESSABLE_CONTENT",
+            status: 422,
+          });
+        }
+
+        // Assert DB usage records: strictly exactly 1 usage record inserted
+        const usageRes = await sql!.query(
+          `select count(*)::int as count from discount_usage_records where discount_id = $1`,
+          [discountId],
+        );
+        expect(usageRes.rows[0].count).toBe(1);
+
+        // Assert DB orders: strictly exactly 1 order with this code
+        const orderRes = await sql!.query(
+          `select count(*)::int as count from orders where discount_code = $1`,
+          [code],
+        );
+        expect(orderRes.rows[0].count).toBe(1);
+
+        // Cleanup before next round
+        await sql!.query(
+          `delete from discount_usage_records where discount_id = $1`,
+          [discountId],
+        );
+        await sql!.query(`delete from discounts where id = $1`, [discountId]);
+      }
+    });
+
     it("executes fulfillOrder lifecycle on real DB: partial & full fulfillment, ledger adjustments, and stock decrement", async () => {
       expect(sql).toBeDefined();
 

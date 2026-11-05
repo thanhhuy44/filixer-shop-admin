@@ -53,11 +53,19 @@ export const recomputeOrderDiscount = async ({
     });
   }
 
-  // 1. Fetch discount record by code
+  // 1. Fetch discount record by code with FOR UPDATE lock on the single discount row.
+  // Lock Hierarchy:
+  //   1. discounts (locked here during order creation before any usage count queries)
+  //   2. orders (locked in status transition procedures like markOrderPaid / cancelOrder / refundOrder)
+  //   3. inventory_levels (locked in fulfillOrder / inventory adjustment procedures)
+  // In orders.create, only `discounts` is locked (orders/items/records are inserted, inventory is untouched until fulfillment).
+  // Locking discounts with `.for("update")` ensures serial execution for concurrent coupon redemptions,
+  // preventing race conditions on usageLimitTotal and usageLimitPerCustomer without deadlocks.
   const discountRows = await tx
     .select()
     .from(discounts)
     .where(sql`lower(${discounts.code}) = lower(${cleanCode})`)
+    .for("update")
     .limit(1);
 
   if (discountRows.length === 0 || discountRows[0].isAutomatic) {

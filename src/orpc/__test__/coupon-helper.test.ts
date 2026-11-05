@@ -13,7 +13,8 @@ describe("Coupon Helper - recomputeOrderDiscount (Debt 26)", () => {
       select: vi.fn().mockImplementation((fields?: any) => ({
         from: vi.fn().mockImplementation((_table: any) => ({
           where: vi.fn().mockImplementation(() => {
-            return {
+            const chain = {
+              for: vi.fn().mockReturnThis(),
               limit: vi.fn().mockImplementation(() => {
                 if (overrides.discount !== undefined) {
                   return overrides.discount ? [overrides.discount] : [];
@@ -28,6 +29,7 @@ describe("Coupon Helper - recomputeOrderDiscount (Debt 26)", () => {
                 return resolve(overrides.collectionProducts ?? []);
               },
             };
+            return chain;
           }),
         })),
       })),

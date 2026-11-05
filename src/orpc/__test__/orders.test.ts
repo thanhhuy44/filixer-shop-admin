@@ -303,6 +303,7 @@ describe("Orders Procedures RBAC (TASK-7.2 PR A)", () => {
           select: vi.fn().mockImplementation(() => ({
             from: vi.fn().mockImplementation(() => ({
               where: vi.fn().mockImplementation(() => ({
+                for: vi.fn().mockReturnThis(),
                 limit: vi.fn().mockImplementation(() => {
                   callCount++;
                   if (callCount === 1) {

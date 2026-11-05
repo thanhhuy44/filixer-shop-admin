@@ -619,13 +619,17 @@ export const createOrder = requireOrderManage
           .returning();
 
         if (appliedDiscountId) {
+          const recordedDiscountAmount = isFreeShippingDiscount
+            ? rawShipping
+            : totalDiscounts;
+
           await tx.insert(discountUsageRecords).values({
             discountId: appliedDiscountId,
             customerId: cust.id,
             customerEmail,
             orderId: insertedOrder.id,
             amountSubtotal: subtotal.toFixed(2),
-            amountDiscounted: totalDiscounts.toFixed(2),
+            amountDiscounted: recordedDiscountAmount.toFixed(2),
           });
         }
 
