@@ -250,12 +250,11 @@ The sidebar operates on a 240px fixed width desktop shell (`lg:w-60`), collapsib
     - Thống kê 5 sản phẩm/biến thể có số lượng tiêu thụ và doanh thu đóng góp cao nhất trong khoảng thời gian đã chọn:
       - Xếp hạng `#1` đến `#5`, Thumbnail, Tên sản phẩm, SKU, Lượng bán (`font-mono`), và Doanh thu tích luỹ.
 - **Phân quyền RBAC & Kiến trúc hai Endpoint tách biệt trên Dashboard**:
-  - `Owner` & `Manager`: Gọi thủ tục `dashboard.summary` nhận đầy đủ payload tài chính (`grossSales`, `netSales`, `totalOrders`, `aov`, `salesTrend`, `topProducts`, `recentOrders`).
-  - `Fulfillment` (Tách biệt Endpoint bảo vệ an toàn dữ liệu tuyệt đối):
-    - Thủ tục `dashboard.summary` **chặn 403 Forbidden** đối với vai trò `fulfillment`.
-    - Vai trò `fulfillment` chỉ được phép gọi thủ tục riêng biệt **`dashboard.opsSummary`** — response schema hoàn toàn không chứa bất kỳ trường hay mảng dữ liệu tài chính nào (`grossSales`, `netSales`, `aov`, `salesTrend`, `topProducts`, `recentOrders` không tồn tại trong type/payload), chỉ trả về các widget vận hành thuần túy: `{ pendingFulfillment, lowStockItems, totalOrders }`.
-    - Trên UI route `/admin`, router tự động chọn procedure theo vai trò người dùng (`role === "fulfillment" ? opsSummary : summary`). Các thẻ tài chính hiển thị `•••••• ₫` theo trạng thái "không khả dụng", tuyệt đối không render số liệu thật vào DOM. Bộ test assert trực tiếp rằng response body của `opsSummary` hoàn toàn vắng bóng mọi key tài chính, và `dashboard.summary` trả về 403 khi gọi với session fulfillment.
-  - `Marketing`: Được xem các chỉ số doanh thu, AOV, biểu đồ xu hướng và top sản phẩm bán chạy; các nút điều chuyển tồn kho bị ẩn/disable.
+  - `Owner` & `Manager`: Có quyền tài chính `canViewFinancials = (role === "owner" || role === "manager")` trong `rbac.ts`. Được phép gọi thủ tục `dashboard.summary` bảo vệ bởi guard `canViewFinancials`, nhận đầy đủ payload có số liệu tài chính (`grossSales`, `netSales`, `totalOrders`, `aov`, `salesTrend`, `topProducts`, `recentOrders`).
+  - `Fulfillment` & `Marketing` (Tách biệt Endpoint bảo vệ an toàn dữ liệu tài chính):
+    - Thủ tục `dashboard.summary` **bắt buộc chặn 403 Forbidden** đối với vai trò `fulfillment` và `marketing` qua guard `canViewFinancials` (chặn đứng mọi truy cập số liệu tài chính toàn cửa hàng ngay tại procedure, không dựa vào module visibility vì fulfillment cũng có module dashboard).
+    - Vai trò `fulfillment` và `marketing` chỉ được phép gọi thủ tục riêng biệt **`dashboard.opsSummary`** bảo vệ bởi guard `requireModule("dashboard")` — response schema hoàn toàn không chứa bất kỳ trường hay mảng dữ liệu tài chính nào (`grossSales`, `netSales`, `aov`, `salesTrend`, `topProducts`, `recentOrders` không tồn tại trong type/payload), chỉ trả về các widget vận hành thuần túy: `{ pendingFulfillment, lowStockItems, totalOrders }`.
+    - Trên UI route `/admin`, router tự động chọn procedure theo vai trò người dùng: `(role === "owner" || role === "manager") ? summary : opsSummary`. Với `fulfillment` và `marketing`, các thẻ tài chính hiển thị `•••••• ₫` theo trạng thái "không khả dụng", tuyệt đối không render số liệu thật vào DOM. Bộ test assert trực tiếp rằng response body của `opsSummary` hoàn toàn vắng bóng mọi key tài chính, và `dashboard.summary` trả về 403 khi gọi với session fulfillment hoặc marketing.
 
 ### 4.2 Screen 2: Product Catalog List (`/admin/products`)
 
