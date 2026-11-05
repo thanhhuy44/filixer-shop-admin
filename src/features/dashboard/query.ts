@@ -8,6 +8,7 @@
  */
 import { orpc } from "@/orpc/client";
 
+import type { DashboardQueryFlags } from "./model";
 import { resolvePeriod } from "./schema";
 import type { DashboardSearch } from "./schema";
 
@@ -36,9 +37,10 @@ const dashboardInput = (search: DashboardSearch): DashboardInput => {
 };
 
 /**
- * `enabled` is a parameter, not a guess inside the factory: the route knows the
- * role, and a fulfillment session must never fire `summary` at all — the 403 it
- * would get is not an error state, it is the wrong request.
+ * Both factories take the **same flags pair** and each reads its own field, so
+ * a call site never passes a bare boolean that could be handed to the wrong
+ * procedure. A fulfillment session must never fire `summary` at all — the 403
+ * it would get is not an error state, it is the wrong request.
  *
  * `retry: false` for the same reason the campaign lists use it: a 403 does not
  * become a 200 on the third attempt, so retries only delay the state the user
@@ -46,18 +48,18 @@ const dashboardInput = (search: DashboardSearch): DashboardInput => {
  */
 export const dashboardSummaryQueryOptions = (
   search: DashboardSearch,
-  enabled: boolean,
+  flags: DashboardQueryFlags,
 ) => ({
   ...orpc.dashboard.summary.queryOptions({ input: dashboardInput(search) }),
   retry: false,
-  enabled,
+  enabled: flags.summary,
 });
 
 export const dashboardOpsSummaryQueryOptions = (
   search: DashboardSearch,
-  enabled: boolean,
+  flags: DashboardQueryFlags,
 ) => ({
   ...orpc.dashboard.opsSummary.queryOptions({ input: dashboardInput(search) }),
   retry: false,
-  enabled,
+  enabled: flags.opsSummary,
 });

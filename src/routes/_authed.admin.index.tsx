@@ -43,12 +43,10 @@ const Page = (): ReactNode => {
 
   const flags = dashboardQueryFlags(staff.role);
 
-  const summaryQuery = useQuery(
-    dashboardSummaryQueryOptions(search, flags.summary),
-  );
-  const opsQuery = useQuery(
-    dashboardOpsSummaryQueryOptions(search, flags.opsSummary),
-  );
+  // Both factories receive the same pair and read their own field, so there is
+  // no boolean at this call site that could be handed to the wrong procedure.
+  const summaryQuery = useQuery(dashboardSummaryQueryOptions(search, flags));
+  const opsQuery = useQuery(dashboardOpsSummaryQueryOptions(search, flags));
 
   const active = flags.summary ? summaryQuery : opsQuery;
 
