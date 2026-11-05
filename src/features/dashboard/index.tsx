@@ -1,0 +1,121 @@
+import type { ReactNode } from "react";
+
+import { RadioIcon } from "lucide-react";
+
+import { Badge } from "@/components/ui/badge";
+import { BackendErrorCard } from "@/features/shell/components/backend-error-card";
+import type { Translate } from "@/i18n/context";
+import type {
+  DashboardSummaryOutput,
+  OpsSummaryOutput,
+} from "@/orpc/schema/dashboard";
+
+import { DashboardFilter } from "./filter";
+import { DashboardOps } from "./ops";
+import { DashboardOverview } from "./overview";
+import type { DashboardPeriod, DashboardSearch } from "./schema";
+
+/**
+ * `/admin` — §4.1 page assembly.
+ *
+ * Presentational on purpose: the route owns the queries, the role decision and
+ * the navigation handlers; this file only decides what is on screen.
+ *
+ * `financial` is not a style flag. It selects **which payload the screen was
+ * built for**, and the two bodies share no widget that reads a number the other
+ * one is not allowed to see.
+ */
+
+export interface DashboardPageProps {
+  readonly search: DashboardSearch;
+  readonly financial: boolean;
+  readonly summary: DashboardSummaryOutput | null;
+  readonly ops: OpsSummaryOutput | null;
+  readonly locale: string;
+  readonly t: Translate;
+  readonly loading?: boolean;
+  readonly error?: boolean;
+  readonly onRetry: () => void;
+  readonly isRetrying?: boolean;
+  readonly onPeriodChange: (period: DashboardPeriod) => void;
+  readonly onCustomRangeChange: (from: string, to: string) => void;
+  readonly onOpenInventory: (sku: string | null) => void;
+  readonly onOpenOrder: (id: string) => void;
+  readonly onOpenOrders: () => void;
+  readonly onOpenPendingFulfillment: () => void;
+}
+
+export const DashboardPage = ({
+  search,
+  financial,
+  summary,
+  ops,
+  locale,
+  t,
+  loading = false,
+  error = false,
+  onRetry,
+  isRetrying = false,
+  onPeriodChange,
+  onCustomRangeChange,
+  onOpenInventory,
+  onOpenOrder,
+  onOpenOrders,
+  onOpenPendingFulfillment,
+}: DashboardPageProps): ReactNode => (
+  <main data-testid="dashboard-page" className="flex flex-col gap-4 p-6">
+    <header className="flex flex-wrap items-start justify-between gap-3">
+      <div className="flex flex-col gap-1">
+        <h1 className="text-lg font-semibold text-foreground">
+          {t("dashboard.title")}
+        </h1>
+        <p className="text-sm text-fg-secondary">{t("dashboard.subtitle")}</p>
+      </div>
+
+      <div className="flex flex-wrap items-center gap-2">
+        {/* The badge only claims "live" while a payload is actually on screen:
+            during an outage the same badge would be a lie. */}
+        {loading || error ? null : (
+          <Badge
+            variant="outline"
+            data-testid="dashboard-live"
+            className="border-success/40 bg-success-soft text-success"
+          >
+            <RadioIcon aria-hidden="true" className="size-3" />
+            {t("dashboard.live")}
+          </Badge>
+        )}
+        <DashboardFilter
+          search={search}
+          t={t}
+          onPeriodChange={onPeriodChange}
+          onCustomRangeChange={onCustomRangeChange}
+        />
+      </div>
+    </header>
+
+    {error ? (
+      <BackendErrorCard t={t} onRetry={onRetry} isRetrying={isRetrying} />
+    ) : financial ? (
+      <DashboardOverview
+        summary={summary}
+        locale={locale}
+        t={t}
+        loading={loading}
+        onOpenInventory={onOpenInventory}
+        onOpenOrder={onOpenOrder}
+        onOpenOrders={onOpenOrders}
+        onOpenPendingFulfillment={onOpenPendingFulfillment}
+      />
+    ) : (
+      <DashboardOps
+        summary={ops}
+        t={t}
+        loading={loading}
+        onOpenInventory={onOpenInventory}
+        onOpenPendingFulfillment={onOpenPendingFulfillment}
+        onOpenOrders={onOpenOrders}
+      />
+    )}
+  </main>
+);
