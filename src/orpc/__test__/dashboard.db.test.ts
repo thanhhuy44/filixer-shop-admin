@@ -3,7 +3,14 @@ import { randomUUID } from "node:crypto";
 import { Client } from "pg";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
+import type { dashboardRouter } from "@/orpc/router/dashboard.ts";
+import type {
+  DashboardLowStockItem,
+  DashboardTopProduct,
+} from "@/orpc/schema/dashboard.ts";
 import { getTestDatabaseUrl } from "@/test/db-url.ts";
+
+type DashboardRouter = typeof dashboardRouter;
 
 const rawTestUrl = getTestDatabaseUrl();
 const TEST_URL = rawTestUrl
@@ -14,8 +21,8 @@ describe.skipIf(!TEST_URL)(
   "Dashboard Analytics & Operations (real PostgreSQL)",
   () => {
     let client!: Client;
-    let summaryProc: (input: any) => Promise<any>;
-    let opsSummaryProc: (input: any) => Promise<any>;
+    let summaryProc: DashboardRouter["summary"];
+    let opsSummaryProc: DashboardRouter["opsSummary"];
 
     const ids = {
       store: randomUUID(),
@@ -285,7 +292,7 @@ describe.skipIf(!TEST_URL)(
       // Low stock items: executed without MAX(uuid) error and returns variant1
       expect(res.lowStockItems.length).toBeGreaterThanOrEqual(1);
       const foundLowStock = res.lowStockItems.find(
-        (i) => i.variantId === ids.variant1,
+        (i: DashboardLowStockItem) => i.variantId === ids.variant1,
       );
       expect(foundLowStock).toBeDefined();
       expect(foundLowStock?.inventoryQuantity).toBe(2);
@@ -294,7 +301,9 @@ describe.skipIf(!TEST_URL)(
 
       // Top products
       expect(res.topProducts.length).toBeGreaterThanOrEqual(1);
-      const topP = res.topProducts.find((p) => p.variantId === ids.variant1);
+      const topP = res.topProducts.find(
+        (p: DashboardTopProduct) => p.variantId === ids.variant1,
+      );
       expect(topP).toBeDefined();
       expect(topP?.unitsSold).toBe(1);
     });
