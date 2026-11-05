@@ -56,7 +56,9 @@ const getLowStockItems = async (): Promise<DashboardLowStockItem[]> => {
       locationName: sql<string | null>`MAX(${locations.name})`.as(
         "location_name",
       ),
-      locationId: sql<string | null>`MAX(${locations.id})`.as("location_id"),
+      locationId: sql<string | null>`MAX(${locations.id}::text)`.as(
+        "location_id",
+      ),
       imageUrl: sql<string | null>`MAX(${productMedia.url})`.as("image_url"),
     })
     .from(productVariants)
@@ -157,7 +159,9 @@ export const summary = requireFinancialView
     });
 
     const step = window.step;
-    const dateTruncExpr = sql`DATE_TRUNC(${step}, ${orders.createdAt} AT TIME ZONE ${window.timezone})`;
+    const stepLiteral = sql.raw(`'${step}'`);
+    const tzLiteral = sql.raw(`'${window.timezone.replace(/'/g, "''")}'`);
+    const dateTruncExpr = sql`DATE_TRUNC(${stepLiteral}, ${orders.createdAt} AT TIME ZONE ${tzLiteral})`;
     const labelFormat = step === "hour" ? "HH24:00" : "DD/MM";
     const dateKeyFormat = step === "hour" ? "YYYY-MM-DD HH24" : "YYYY-MM-DD";
 
@@ -166,7 +170,7 @@ export const summary = requireFinancialView
       .select({
         orderId: orderRefunds.orderId,
         totalRefunded:
-          sql<string>`COALESCE(SUM(${orderRefunds.amount}), 0.00)::text`.as(
+          sql<string>`COALESCE(SUM(${orderRefunds.amount}), 0.00)`.as(
             "total_refunded",
           ),
       })
