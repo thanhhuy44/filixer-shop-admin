@@ -159,7 +159,7 @@ export const listOrders = requireModule("orders")
       })
       .from(orders)
       .where(whereClause)
-      .orderBy(desc(orders.createdAt))
+      .orderBy(sql`${orders.createdAt} desc nulls last`)
       .limit(limit)
       .offset(offset);
 

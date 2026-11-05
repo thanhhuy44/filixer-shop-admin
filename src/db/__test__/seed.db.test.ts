@@ -224,5 +224,65 @@ describe.skipIf(!TEST_URL)(
       expect(colRes.body.title).toBe("Bộ Sưu Tập Áo Dài Tết");
       expect(colRes.body.products.items).toHaveLength(3);
     });
+
+    it("proves full demo parity seed (TASK-11.1): 50 products, 10 collections, 100 orders, 3 warehouses", async () => {
+      const { drizzle } = await import("drizzle-orm/node-postgres");
+      const { migrate } = await import("drizzle-orm/node-postgres/migrator");
+      const { seed } = await import("@/db/seed.ts");
+      const schema = await import("@/db/schema.ts");
+
+      // Create an isolated database specifically for parity verification so shared TEST_URL stays pristine
+      const parityDbName = `qc_seed_parity_${randomUUID().slice(0, 8)}`;
+      await pgClient!.query(`CREATE DATABASE "${parityDbName}";`);
+
+      const parityUrl = new URL(TEST_URL!);
+      parityUrl.pathname = `/${parityDbName}`;
+      const parityDbUrl = parityUrl.toString();
+
+      const parityClient = new Client({ connectionString: parityDbUrl });
+      await parityClient.connect();
+      const parityDb = drizzle(parityClient, { schema });
+
+      try {
+        await migrate(parityDb, { migrationsFolder: "./drizzle" });
+
+        const runParity = await seed({
+          ownerEmail: testOwnerEmail,
+          ownerPassword: testOwnerPassword,
+          withDemoParity: true,
+          database: parityDb,
+        });
+
+        expect(runParity.totalProducts).toBe(53); // 3 original Ao Dai + 50 demo products
+        expect(runParity.totalOrders).toBe(100);
+
+        // Verify warehouses in isolated parity DB
+        const locRes = await parityClient.query(
+          `SELECT count(*)::int as count FROM locations WHERE is_active = true`,
+        );
+        expect(locRes.rows[0].count).toBeGreaterThanOrEqual(3);
+
+        // Verify collections in isolated parity DB
+        const colRes = await parityClient.query(
+          `SELECT count(*)::int as count FROM collections`,
+        );
+        expect(colRes.rows[0].count).toBeGreaterThanOrEqual(10);
+
+        // Verify orders in isolated parity DB
+        const ordRes = await parityClient.query(
+          `SELECT count(*)::int as count FROM orders WHERE order_number LIKE 'ORD-%'`,
+        );
+        expect(ordRes.rows[0].count).toBeGreaterThanOrEqual(100);
+
+        // Verify order items in isolated parity DB
+        const itemRes = await parityClient.query(
+          `SELECT count(*)::int as count FROM order_items`,
+        );
+        expect(itemRes.rows[0].count).toBeGreaterThanOrEqual(100);
+      } finally {
+        await parityClient.end();
+        await pgClient!.query(`DROP DATABASE IF EXISTS "${parityDbName}";`);
+      }
+    });
   },
 );

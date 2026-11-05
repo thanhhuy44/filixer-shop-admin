@@ -1,4 +1,4 @@
-import { and, desc, eq, ilike, or, sql } from "drizzle-orm";
+import { and, eq, ilike, or, sql } from "drizzle-orm";
 import type { SQL } from "drizzle-orm";
 
 import { db } from "@/db/index.ts";
@@ -88,13 +88,13 @@ export const listAuditLogs = requireModule("audit_logs")
       .where(whereClause);
     const total = totalRes[0]?.count ?? 0;
 
-    // Fetch paginated records ordered by occurred_at DESC
+    // Fetch paginated records ordered by occurred_at DESC (NULLS LAST aligns with audit_logs_occurred_at_idx)
     const offset = (input.page - 1) * input.pageSize;
     const rows = await db
       .select()
       .from(auditLogs)
       .where(whereClause)
-      .orderBy(desc(auditLogs.occurredAt))
+      .orderBy(sql`${auditLogs.occurredAt} desc nulls last`)
       .limit(input.pageSize)
       .offset(offset);
 

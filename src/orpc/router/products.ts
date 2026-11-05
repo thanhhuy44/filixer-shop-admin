@@ -1,15 +1,5 @@
 import { ORPCError } from "@orpc/server";
-import {
-  and,
-  asc,
-  count,
-  desc,
-  eq,
-  ilike,
-  inArray,
-  or,
-  sql,
-} from "drizzle-orm";
+import { and, asc, count, eq, ilike, inArray, or, sql } from "drizzle-orm";
 
 import { db } from "@/db/index.ts";
 import {
@@ -104,7 +94,7 @@ export const listProducts = staffProcedure
       where: whereClause,
       limit,
       offset,
-      orderBy: [desc(products.updatedAt)],
+      orderBy: [sql`${products.updatedAt} desc nulls last`],
       with: {
         variants: true,
         media: {
