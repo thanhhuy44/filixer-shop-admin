@@ -188,7 +188,7 @@ The sidebar operates on a 240px fixed width desktop shell (`lg:w-60`), collapsib
     - Khi `period !== 'custom'`: Tham số `from`/`to` bị **loại bỏ hoàn toàn khỏi output query** (transform trong schema), không chuyển tiếp xuống backend để tránh phân mảnh cache key của TanStack Query cho cùng một khoảng thời gian.
     - Điều kiện thời gian: Bắt buộc `from <= to`, nếu `from > to` ném lỗi 400 (mã lỗi `"period_range_invalid"`).
     - Giới hạn khoảng truy vấn: Khoảng cách giữa `from` và `to` tối đa 366 ngày, nếu vượt quá ném lỗi 400 (mã lỗi `"period_range_too_wide"`), chặn đứng các query quét toàn bảng tốn kém trực tiếp từ contract.
-    - **Quy đổi mốc thời gian (Timezone Alignment)**: `from` và `to` là ngày dạng chuỗi (`YYYY-MM-DD`). Biểu thức SQL chuẩn trên PostgreSQL: `created_at >= (${from}::date::timestamp AT TIME ZONE ${tz})` và `created_at < ((${to}::date + 1)::timestamp AT TIME ZONE ${tz})`. Trong đó `${tz}` đọc động từ `store.timezone` trong context (giá trị thực tế trong DB là `Asia/Ho_Chi_Minh`), tuyệt đối không hardcode; dùng chung **một helper duy nhất** để quy đổi khoảng thời gian giữa `dashboard.summary` và `auditLogs.list` nhằm loại bỏ hoàn toàn nguy cơ lệch một ngày giữa hai màn hình. Cận trên `< to + 1 day` đảm bảo quét trọn vẹn 23:59:59 của ngày kết thúc thay vì tạo khoảng rỗng khi chọn trong cùng ngày.
+    - **Quy đổi mốc thời gian (Timezone Alignment)**: `from` và `to` là ngày dạng chuỗi (`YYYY-MM-DD`). Biểu thức SQL chuẩn trên PostgreSQL: `created_at >= (${from}::date::timestamp AT TIME ZONE ${tz})` và `created_at < ((${to}::date + 1)::timestamp AT TIME ZONE ${tz})`. Trong đó `${tz}` đọc động từ `store.timezone` trong context (giá trị thực tế trong DB là `Asia/Ho_Chi_Minh`), tuyệt đối không hardcode; dùng chung **một helper duy nhất** để quy đổi khoảng thời gian giữa `dashboard.summary` và `audit.listAuditLogs` nhằm loại bỏ hoàn toàn nguy cơ lệch một ngày giữa hai màn hình. Cận trên `< to + 1 day` đảm bảo quét trọn vẹn 23:59:59 của ngày kết thúc thay vì tạo khoảng rỗng khi chọn trong cùng ngày.
   - **Anti-useState**: Đồng bộ trạng thái cửa sổ thời gian trực tiếp qua TanStack Router search params (`navigate({ search: ... })`), không giữ state trong bộ nhớ component cục bộ. Khi thay đổi preset, router tự động refetch qua TanStack Query options.
 - **Component Hierarchy & Layout Architecture**:
   - **Header Section**:
@@ -249,9 +249,12 @@ The sidebar operates on a 240px fixed width desktop shell (`lg:w-60`), collapsib
   - **Row 4: Top sản phẩm bán chạy nhất (`TopSellingProductsCard`)**:
     - Thống kê 5 sản phẩm/biến thể có số lượng tiêu thụ và doanh thu đóng góp cao nhất trong khoảng thời gian đã chọn:
       - Xếp hạng `#1` đến `#5`, Thumbnail, Tên sản phẩm, SKU, Lượng bán (`font-mono`), và Doanh thu tích luỹ.
-- **Phân quyền RBAC trên Dashboard**:
-  - `Owner` & `Manager`: Toàn quyền xem mọi chỉ số tài chính, doanh thu, AOV, biểu đồ xu hướng, đơn hàng gần đây và cảnh báo tồn kho.
-  - `Fulfillment` (Server-enforced Data Masking): Thủ tục `analytics.getDashboardMetrics` bắt buộc **không trả về** các trường tài chính nhạy cảm (`grossSales`, `aov`, `revenueGenerated` trả về `null` hoặc bỏ field khỏi response payload) đối với vai trò fulfillment. Trên UI, khi nhận giá trị `null` do phân quyền server, các thẻ này hiển thị ký tự che mờ `•••••• ₫` kèm chú thích "Chỉ dành cho Owner & Manager", tuyệt đối không render số liệu thật vào DOM hoặc để lộ qua network payload. Bộ test bắt buộc assert trực tiếp trên response body chứ không kiểm tra giao diện CSS. Nhân sự chỉ tập trung toàn lực vào 2 widget vận hành: **Chờ xuất kho & Giao hàng** và **Cảnh báo tồn kho khẩn cấp**.
+- **Phân quyền RBAC & Kiến trúc hai Endpoint tách biệt trên Dashboard**:
+  - `Owner` & `Manager`: Gọi thủ tục `dashboard.summary` nhận đầy đủ payload tài chính (`grossSales`, `netSales`, `totalOrders`, `aov`, `salesTrend`, `topProducts`, `recentOrders`).
+  - `Fulfillment` (Tách biệt Endpoint bảo vệ an toàn dữ liệu tuyệt đối):
+    - Thủ tục `dashboard.summary` **chặn 403 Forbidden** đối với vai trò `fulfillment`.
+    - Vai trò `fulfillment` chỉ được phép gọi thủ tục riêng biệt **`dashboard.opsSummary`** — response schema hoàn toàn không chứa bất kỳ trường hay mảng dữ liệu tài chính nào (`grossSales`, `netSales`, `aov`, `salesTrend`, `topProducts`, `recentOrders` không tồn tại trong type/payload), chỉ trả về các widget vận hành thuần túy: `{ pendingFulfillment, lowStockItems, totalOrders }`.
+    - Trên UI route `/admin`, router tự động chọn procedure theo vai trò người dùng (`role === "fulfillment" ? opsSummary : summary`). Các thẻ tài chính hiển thị `•••••• ₫` theo trạng thái "không khả dụng", tuyệt đối không render số liệu thật vào DOM. Bộ test assert trực tiếp rằng response body của `opsSummary` hoàn toàn vắng bóng mọi key tài chính, và `dashboard.summary` trả về 403 khi gọi với session fulfillment.
   - `Marketing`: Được xem các chỉ số doanh thu, AOV, biểu đồ xu hướng và top sản phẩm bán chạy; các nút điều chuyển tồn kho bị ẩn/disable.
 
 ### 4.2 Screen 2: Product Catalog List (`/admin/products`)
@@ -1035,12 +1038,12 @@ The sidebar operates on a 240px fixed width desktop shell (`lg:w-60`), collapsib
   - **Bất biến tuyệt đối (NFR-DATA-01, REQ-AUD-01)**: Bảng `audit_logs` **hoàn toàn append-only: DB có trigger `BEFORE UPDATE OR DELETE ON audit_logs` raise exception; router chỉ có `audit.listAuditLogs`; test chứng minh `UPDATE audit_logs` bằng SQL thẳng bị chặn.**
   - Tuyệt đối không cung cấp bất kỳ nút "Xoá nhật ký", "Sửa bản ghi", hay chức năng "Dọn dẹp lịch sử (Purge logs)" trên toàn bộ ứng dụng và API.
   - **Nguyên tắc ACID**: Ghi nhận dòng nhật ký audit bắt buộc nằm **bên trong cùng database transaction (`db.transaction`) với hành động biến động dữ liệu chính** (tuyệt đối không ghi sau khi commit để loại trừ hoàn toàn rủi ro mất dấu kiểm toán nếu tiến trình bị gián đoạn giữa chừng).
-  - **Định danh Actor**: Cột `actor_id` trong DB lưu trữ khóa ngoại liên kết bắt buộc tới **`staff_members.id` (không dùng `user_id`)** — cùng nguyên tắc thiết kế với sổ cái kho hàng (`inventory_adjustments.staff_id`), tránh hoàn toàn lỗi trỏ nhầm bảng người dùng auth.
+  - **Định danh Actor (Cột `staff_id`)**: Cột lưu trữ trong DB bắt buộc đặt tên là **`staff_id`** (FK liên kết tới `staff_members.id`, không dùng `user_id` và không đặt tên `actor_id` trong DDL) — thống nhất với sổ cái kho hàng (`inventory_adjustments.staff_id`). Tên trường trên URL search param và API input schema giữ nguyên là **`actorId`** (nhận UUID của staff member).
 - **URL Search Params & Filter Schema (`auditLogsSearchSchema`)**:
   - `q`: Search string debounced (tìm theo tên nhân sự, email, mã đối tượng UUID/SKU/Order#, địa chỉ IP).
   - `action`: Filter nhóm hành động (`all` | `product.create` | `product.update_price` | `inventory.adjust` | `order.refund` | `order.cancel` | `staff.change_role` | `settings.update_payment`).
   - `entityType`: Filter loại thực thể (`all` | `product` | `inventory_level` | `order` | `customer` | `discount` | `campaign` | `staff_member` | `setting`).
-  - `actorId`: UUID nhân sự thực hiện (FK trỏ `staff_members.id`).
+  - `actorId`: UUID nhân sự thực hiện (tham số URL/API, lọc theo cột `staff_id` trong DB).
   - `from`: `YYYY-MM-DD` (ngày bắt đầu, chuẩn hoá múi giờ cùng helper với dashboard).
   - `to`: `YYYY-MM-DD` (ngày kết thúc, chuẩn hoá `< to + 1 day`).
   - `page`: Integer (default `1`).
