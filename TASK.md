@@ -1596,13 +1596,13 @@
     - Bất biến an ninh cốt lõi (NFR-DATA-01, REQ-AUD-01): Trigger PostgreSQL `BEFORE UPDATE OR DELETE ON audit_logs` raise exception chặn triệt để mọi hành vi sửa/xoá log ở tầng DB.
   - Procedures:
     - `dashboard.summary`: single-pass SQL aggregate query using `DATE_TRUNC` and conditional aggregations (`grossSales`, `netSales`, `totalOrders`, `aov`, `recentOrders`, `topProducts`, `lowStockItems`), hoàn toàn không tính toán bằng vòng lặp JS.
-    - Server-side Data Masking: procedure kiểm tra role của staff context; nếu role là `fulfillment`, trường tài chính (`grossSales`, `netSales`, `aov`) bắt buộc trả về `null` (hoặc omit field), test assert trực tiếp trên response body.
+    - Server-side Data Masking: procedure kiểm tra role của staff context; nếu role là `fulfillment`, trường tài chính (`grossSales`, `netSales`, `aov` định nghĩa tập trung qua hằng `DASHBOARD_MONEY_FIELDS`) bắt buộc trả về `null` (output schema nullable), test assert trực tiếp trên response body.
     - `audit.listAuditLogs`: paginated query supporting filters (`q`, `action`, `entityType`, `actorId`, `from`, `to`).
     - Date window helper `src/lib/date-window.ts`: chuẩn hoá khoảng thời gian theo `store.timezone` (`Asia/Ho_Chi_Minh`), cận dưới `>= from AT TIME ZONE tz` và cận trên `< (to + 1 day) AT TIME ZONE tz`, dùng chung cho cả Dashboard và Audit Logs.
 - **Acceptance Criteria**:
   - Test DB chứng minh trigger chặn đứng lệnh `UPDATE audit_logs` hoặc `DELETE FROM audit_logs` chạy bằng SQL trực tiếp.
   - Ghi audit log thực thi nguyên tử trong cùng `db.transaction` với thao tác nghiệp vụ chính.
-  - Khóa ngoại `actor_id` liên kết chính xác tới `staff_members.id` (không trỏ nhầm `user.id`).
+  - Khóa ngoại `staff_id` liên kết chính xác tới `staff_members.id` (không trỏ nhầm `user.id`), trong khi URL search param / API filter nhận `actorId`.
   - Response của `dashboard.summary` cho role `fulfillment` không chứa dữ liệu tài chính thật (trả `null`).
   - Toàn bộ metrics dashboard được tổng hợp qua SQL trong O(1) query cho period 30d.
 - **Gate**: `bun run test:db && bun run verify` (Exit code: 0).
