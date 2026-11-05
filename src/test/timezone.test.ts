@@ -24,6 +24,7 @@ import { formatAuditTimestamp } from "@/features/audit-logs/model.ts";
 import { formatOrderDate as dashboardDate } from "@/features/dashboard/model.ts";
 import { formatOrderDate as orderDate } from "@/features/orders/model.ts";
 import { formatDateRange } from "@/features/campaigns/model.ts";
+import { formatUpdatedAt } from "@/features/collections/model.ts";
 import { formatWindow } from "@/features/discounts/model.ts";
 
 const iso = "2026-11-05T03:45:12.000Z";
@@ -35,6 +36,7 @@ console.log(
     orders: orderDate(iso, "vi"),
     campaigns: formatDateRange(iso, null, "vi", "open"),
     discounts: formatWindow({ startDate: iso, endDate: null }, "vi", "from"),
+    collections: formatUpdatedAt(iso, "vi"),
   }),
 );
 `;
@@ -66,6 +68,7 @@ describe("date formatters under different host timezones", () => {
     expect(parsed.orders).toContain("10:45");
     expect(parsed.campaigns).toContain("05/11/2026");
     expect(parsed.discounts).toContain("05/11/2026");
+    expect(parsed.collections).toContain("10:45");
   });
 
   it("keeps the pinned zone in one place", () => {
