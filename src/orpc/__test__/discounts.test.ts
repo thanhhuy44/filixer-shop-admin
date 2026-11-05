@@ -455,6 +455,9 @@ describe("Coupon Code Validation Engine (TASK-6.1)", () => {
       }),
     });
 
+    const txSpy = vi
+      .spyOn(db, "transaction")
+      .mockImplementation(async (cb: any) => cb(db));
     const insertSpy = vi.spyOn(db, "insert").mockImplementation(() => {
       const err = new Error("Failed query");
       (err as any).cause = {
@@ -478,6 +481,7 @@ describe("Coupon Code Validation Engine (TASK-6.1)", () => {
       data: { field: "code" },
     });
 
+    txSpy.mockRestore();
     insertSpy.mockRestore();
   });
 
@@ -579,6 +583,9 @@ describe("Coupon Code Validation Engine (TASK-6.1)", () => {
       }),
     });
 
+    const txSpy = vi
+      .spyOn(db, "transaction")
+      .mockImplementation(async (cb: any) => cb(db));
     const insertSpy = vi.spyOn(db, "insert").mockImplementation(() => {
       const err = new Error("duplicate key value violates unique constraint");
       (err as any).code = "23505";
@@ -600,6 +607,7 @@ describe("Coupon Code Validation Engine (TASK-6.1)", () => {
       data: { field: "code" },
     });
 
+    txSpy.mockRestore();
     insertSpy.mockRestore();
   });
 

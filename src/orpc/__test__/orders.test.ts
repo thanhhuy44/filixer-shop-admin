@@ -1,5 +1,5 @@
 import { createProcedureClient } from "@orpc/server";
-import { describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { db } from "@/db/index.ts";
 import type { AuthenticatedUser } from "@/orpc/procedure.ts";
@@ -325,6 +325,10 @@ describe("Orders Procedures RBAC (TASK-7.2 PR A)", () => {
 });
 
 describe("Order markOrderPaid State Transition Guard", () => {
+  beforeEach(() => {
+    vi.spyOn(db, "transaction").mockImplementation(async (cb: any) => cb(db));
+  });
+
   it("rejects markOrderPaid on non-existent order with NOT_FOUND", async () => {
     vi.spyOn(db.query.orders, "findFirst").mockResolvedValueOnce(undefined);
 
@@ -927,6 +931,10 @@ describe("Order cancelOrder & refundOrder Guards (TASK-7.2 PR B)", () => {
 });
 
 describe("Order archiveOrder (TASK-7.2 PR B)", () => {
+  beforeEach(() => {
+    vi.spyOn(db, "transaction").mockImplementation(async (cb: any) => cb(db));
+  });
+
   it("denies archiveOrder to fulfillment staff (owner/manager only)", async () => {
     const client = createProcedureClient(archiveOrder, {
       context: {
@@ -979,6 +987,10 @@ describe("Order archiveOrder (TASK-7.2 PR B)", () => {
       set: vi.fn().mockReturnValue({
         where: vi.fn().mockResolvedValue([]),
       }),
+    } as any);
+
+    vi.spyOn(db, "insert").mockReturnValue({
+      values: vi.fn().mockResolvedValue([]),
     } as any);
 
     const client = createProcedureClient(archiveOrder, {

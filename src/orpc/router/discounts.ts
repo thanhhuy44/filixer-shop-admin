@@ -7,6 +7,11 @@ import {
   discounts,
   discountUsageRecords,
 } from "@/db/schema.ts";
+import {
+  computeDiff,
+  recordAuditLog,
+  runMutationTx,
+} from "@/orpc/audit-helper.ts";
 import { handleDiscountDbError } from "@/orpc/db-error.ts";
 import { requireModule } from "@/orpc/procedure.ts";
 import { evaluateCartPromotions } from "@/orpc/router/automatic-discounts.ts";
@@ -259,59 +264,77 @@ export const createDiscount = requireModule("discounts")
   .use(discountCodeValidationMiddleware)
   .input(CreateDiscountInputSchema)
   .output(DiscountItemSchema)
-  .handler(async ({ input }) => {
+  .handler(async ({ input, context }) => {
     try {
-      const cleanCode = input.isAutomatic
-        ? null
-        : (input.code?.trim().toUpperCase() ?? null);
+      return await runMutationTx(async (tx) => {
+        const cleanCode = input.isAutomatic
+          ? null
+          : (input.code?.trim().toUpperCase() ?? null);
 
-      const [inserted] = await db
-        .insert(discounts)
-        .values({
-          title: input.title.trim(),
-          isAutomatic: input.isAutomatic,
-          code: cleanCode,
-          type: input.type,
-          value: input.value.toFixed(2),
-          appliesTo: input.appliesTo,
-          targetIds: input.targetIds,
-          minRequirementType: input.minRequirementType,
-          minRequirementValue: input.minRequirementValue.toFixed(2),
-          usageLimitTotal: input.usageLimitTotal ?? null,
-          usageLimitPerCustomer: input.usageLimitPerCustomer ?? null,
-          isActive: input.isActive,
-          startDate: parseDiscountStartDate(input.startDate),
-          endDate: input.endDate ? parseDiscountEndDate(input.endDate) : null,
-        })
-        .returning();
+        const [inserted] = await tx
+          .insert(discounts)
+          .values({
+            title: input.title.trim(),
+            isAutomatic: input.isAutomatic,
+            code: cleanCode,
+            type: input.type,
+            value: input.value.toFixed(2),
+            appliesTo: input.appliesTo,
+            targetIds: input.targetIds,
+            minRequirementType: input.minRequirementType,
+            minRequirementValue: input.minRequirementValue.toFixed(2),
+            usageLimitTotal: input.usageLimitTotal ?? null,
+            usageLimitPerCustomer: input.usageLimitPerCustomer ?? null,
+            isActive: input.isActive,
+            startDate: parseDiscountStartDate(input.startDate),
+            endDate: input.endDate ? parseDiscountEndDate(input.endDate) : null,
+          })
+          .returning();
 
-      const computedStatus = discountStatusOf({
-        isActive: inserted.isActive,
-        startDate: inserted.startDate,
-        endDate: inserted.endDate,
+        await recordAuditLog({
+          tx,
+          context,
+          action: "discount.create",
+          entityType: "discount",
+          entityId: inserted.id,
+          newValues: {
+            title: inserted.title,
+            code: inserted.code,
+            isAutomatic: inserted.isAutomatic,
+            type: inserted.type,
+            value: inserted.value,
+            isActive: inserted.isActive,
+          },
+        });
+
+        const computedStatus = discountStatusOf({
+          isActive: inserted.isActive,
+          startDate: inserted.startDate,
+          endDate: inserted.endDate,
+        });
+
+        return {
+          id: inserted.id,
+          title: inserted.title,
+          code: inserted.code,
+          isAutomatic: inserted.isAutomatic,
+          type: inserted.type,
+          value: inserted.value,
+          appliesTo: inserted.appliesTo,
+          targetIds: inserted.targetIds,
+          minRequirementType: inserted.minRequirementType,
+          minRequirementValue: inserted.minRequirementValue,
+          usageLimitTotal: inserted.usageLimitTotal,
+          usageLimitPerCustomer: inserted.usageLimitPerCustomer,
+          isActive: inserted.isActive,
+          status: computedStatus,
+          timesUsed: 0,
+          startDate: inserted.startDate.toISOString(),
+          endDate: inserted.endDate ? inserted.endDate.toISOString() : null,
+          createdAt: inserted.createdAt.toISOString(),
+          updatedAt: inserted.updatedAt.toISOString(),
+        };
       });
-
-      return {
-        id: inserted.id,
-        title: inserted.title,
-        code: inserted.code,
-        isAutomatic: inserted.isAutomatic,
-        type: inserted.type,
-        value: inserted.value,
-        appliesTo: inserted.appliesTo,
-        targetIds: inserted.targetIds,
-        minRequirementType: inserted.minRequirementType,
-        minRequirementValue: inserted.minRequirementValue,
-        usageLimitTotal: inserted.usageLimitTotal,
-        usageLimitPerCustomer: inserted.usageLimitPerCustomer,
-        isActive: inserted.isActive,
-        status: computedStatus,
-        timesUsed: 0,
-        startDate: inserted.startDate.toISOString(),
-        endDate: inserted.endDate ? inserted.endDate.toISOString() : null,
-        createdAt: inserted.createdAt.toISOString(),
-        updatedAt: inserted.updatedAt.toISOString(),
-      };
     } catch (error) {
       return handleDiscountDbError(error);
     }
@@ -321,7 +344,7 @@ export const updateDiscount = requireModule("discounts")
   .use(discountCodeValidationMiddleware)
   .input(UpdateDiscountInputSchema)
   .output(DiscountItemSchema)
-  .handler(async ({ input }) => {
+  .handler(async ({ input, context }) => {
     try {
       return await db.transaction(async (tx) => {
         const rows = await tx
@@ -420,6 +443,35 @@ export const updateDiscount = requireModule("discounts")
           endDate: updated.endDate,
         });
 
+        const { oldValues, newValues } = computeDiff(
+          {
+            title: existing.title,
+            code: existing.code,
+            isAutomatic: existing.isAutomatic,
+            type: existing.type,
+            value: existing.value,
+            isActive: existing.isActive,
+          },
+          {
+            title: updated.title,
+            code: updated.code,
+            isAutomatic: updated.isAutomatic,
+            type: updated.type,
+            value: updated.value,
+            isActive: updated.isActive,
+          },
+        );
+
+        await recordAuditLog({
+          tx,
+          context,
+          action: "discount.update",
+          entityType: "discount",
+          entityId: updated.id,
+          oldValues,
+          newValues,
+        });
+
         return {
           id: updated.id,
           title: updated.title,
@@ -449,23 +501,41 @@ export const updateDiscount = requireModule("discounts")
 
 export const deleteDiscount = requireModule("discounts")
   .input(GetDiscountInputSchema)
-  .handler(async ({ input }) => {
-    const existing = await db.query.discounts.findFirst({
-      where: (t, { eq: opEq }) => opEq(t.id, input.id),
-    });
-
-    if (!existing) {
-      throw new ORPCError("NOT_FOUND", {
-        message: "Discount not found",
+  .handler(async ({ input, context }) => {
+    return await runMutationTx(async (tx) => {
+      const existing = await tx.query.discounts.findFirst({
+        where: (t, { eq: opEq }) => opEq(t.id, input.id),
       });
-    }
 
-    await db.delete(discounts).where(eq(discounts.id, input.id));
+      if (!existing) {
+        throw new ORPCError("NOT_FOUND", {
+          message: "Discount not found",
+        });
+      }
 
-    return {
-      success: true,
-      id: input.id,
-    };
+      await tx.delete(discounts).where(eq(discounts.id, input.id));
+
+      await recordAuditLog({
+        tx,
+        context,
+        action: "discount.delete",
+        entityType: "discount",
+        entityId: input.id,
+        oldValues: {
+          title: existing.title,
+          code: existing.code,
+          isAutomatic: existing.isAutomatic,
+          type: existing.type,
+          value: existing.value,
+        },
+        newValues: null,
+      });
+
+      return {
+        success: true,
+        id: input.id,
+      };
+    });
   });
 
 export const validateCouponCode = requireModule("discounts")
