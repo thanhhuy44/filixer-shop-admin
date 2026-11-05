@@ -1015,6 +1015,16 @@ export const archiveProduct = requireCatalogWrite
   .output(ProductMutationOutputSchema)
   .handler(async ({ input, context }) => {
     return await runMutationTx(async (tx) => {
+      const existing = await tx.query.products.findFirst({
+        where: eq(products.id, input.id),
+      });
+
+      if (!existing) {
+        throw new ORPCError("NOT_FOUND", {
+          message: "Product not found",
+        });
+      }
+
       const archivedList = await tx
         .update(products)
         .set({
@@ -1024,11 +1034,6 @@ export const archiveProduct = requireCatalogWrite
         .where(eq(products.id, input.id))
         .returning();
 
-      if (archivedList.length === 0) {
-        throw new ORPCError("NOT_FOUND", {
-          message: "Product not found",
-        });
-      }
       const archived = archivedList[0];
 
       await recordAuditLog({
@@ -1037,7 +1042,7 @@ export const archiveProduct = requireCatalogWrite
         action: "product.archive",
         entityType: "product",
         entityId: archived.id,
-        oldValues: { status: "active" },
+        oldValues: { status: existing.status },
         newValues: { status: "archived" },
       });
 

@@ -1356,17 +1356,35 @@ describe("Database Operation & Conflict Mapping via Mocks", () => {
       updatedAt: new Date("2026-10-29T11:00:00Z"),
     };
 
-    const updateSpy = vi.spyOn(db, "update").mockReturnValueOnce({
-      set: () => ({
-        where: () => ({
-          returning: async () => [mockArchived],
-        }),
-      }),
-    } as any);
+    const txSpy = vi
+      .spyOn(db, "transaction")
+      .mockImplementationOnce(async (cb: any) => {
+        const mockTx = {
+          query: {
+            products: {
+              findFirst: async () => ({
+                id: mockArchived.id,
+                status: "active",
+              }),
+            },
+          },
+          update: () => ({
+            set: () => ({
+              where: () => ({
+                returning: async () => [mockArchived],
+              }),
+            }),
+          }),
+          insert: () => ({
+            values: async () => {},
+          }),
+        };
+        return cb(mockTx);
+      });
 
     const res = await client({ id: mockArchived.id });
     expect(res.status).toBe("archived");
-    updateSpy.mockRestore();
+    txSpy.mockRestore();
   });
 
   it("deleteProduct permits deleting draft products (must succeed)", async () => {
@@ -1387,25 +1405,35 @@ describe("Database Operation & Conflict Mapping via Mocks", () => {
       updatedAt: new Date("2026-10-29T11:00:00Z"),
     };
 
-    const findFirstSpy = vi
-      .spyOn(db.query.products, "findFirst")
-      .mockResolvedValueOnce({
-        id: mockDeleted.id,
-        status: "draft",
-      } as any);
-
-    const deleteSpy = vi.spyOn(db, "delete").mockReturnValueOnce({
-      where: () => ({
-        returning: async () => [mockDeleted],
-      }),
-    } as any);
+    const txSpy = vi
+      .spyOn(db, "transaction")
+      .mockImplementationOnce(async (cb: any) => {
+        const mockTx = {
+          query: {
+            products: {
+              findFirst: async () => ({
+                id: mockDeleted.id,
+                status: "draft",
+              }),
+            },
+          },
+          delete: () => ({
+            where: () => ({
+              returning: async () => [mockDeleted],
+            }),
+          }),
+          insert: () => ({
+            values: async () => {},
+          }),
+        };
+        return cb(mockTx);
+      });
 
     const res = await client({ id: mockDeleted.id });
     expect(res.id).toBe(mockDeleted.id);
     expect(res.status).toBe("draft");
 
-    findFirstSpy.mockRestore();
-    deleteSpy.mockRestore();
+    txSpy.mockRestore();
   });
 
   it("deleteProduct forbids deleting active products (must fail with FORBIDDEN)", async () => {
@@ -1419,19 +1447,28 @@ describe("Database Operation & Conflict Mapping via Mocks", () => {
 
     const activeProductId = crypto.randomUUID();
 
-    const findFirstSpy = vi
-      .spyOn(db.query.products, "findFirst")
-      .mockResolvedValueOnce({
-        id: activeProductId,
-        status: "active",
-      } as any);
+    const txSpy = vi
+      .spyOn(db, "transaction")
+      .mockImplementationOnce(async (cb: any) => {
+        const mockTx = {
+          query: {
+            products: {
+              findFirst: async () => ({
+                id: activeProductId,
+                status: "active",
+              }),
+            },
+          },
+        };
+        return cb(mockTx);
+      });
 
     await expect(client({ id: activeProductId })).rejects.toMatchObject({
       code: "FORBIDDEN",
       message: "Only draft products can be deleted; archive instead",
     });
 
-    findFirstSpy.mockRestore();
+    txSpy.mockRestore();
   });
 
   it("deleteProduct forbids deleting archived products (must fail with FORBIDDEN)", async () => {
@@ -1445,19 +1482,28 @@ describe("Database Operation & Conflict Mapping via Mocks", () => {
 
     const archivedProductId = crypto.randomUUID();
 
-    const findFirstSpy = vi
-      .spyOn(db.query.products, "findFirst")
-      .mockResolvedValueOnce({
-        id: archivedProductId,
-        status: "archived",
-      } as any);
+    const txSpy = vi
+      .spyOn(db, "transaction")
+      .mockImplementationOnce(async (cb: any) => {
+        const mockTx = {
+          query: {
+            products: {
+              findFirst: async () => ({
+                id: archivedProductId,
+                status: "archived",
+              }),
+            },
+          },
+        };
+        return cb(mockTx);
+      });
 
     await expect(client({ id: archivedProductId })).rejects.toMatchObject({
       code: "FORBIDDEN",
       message: "Only draft products can be deleted; archive instead",
     });
 
-    findFirstSpy.mockRestore();
+    txSpy.mockRestore();
   });
 
   it("listProducts parses ListProductsInputSchema and returns items with total", async () => {

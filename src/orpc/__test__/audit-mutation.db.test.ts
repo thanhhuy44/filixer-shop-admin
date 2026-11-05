@@ -38,6 +38,7 @@ describe.skipIf(!TEST_URL)(
     let createOrderProc: OrdersRouter["create"];
     let markOrderPaidProc: OrdersRouter["markPaid"];
     let fulfillOrderProc: OrdersRouter["fulfill"];
+    let cancelOrderProc: OrdersRouter["cancel"];
     let refundOrderProc: OrdersRouter["refund"];
     let archiveOrderProc: OrdersRouter["archive"];
 
@@ -110,6 +111,7 @@ describe.skipIf(!TEST_URL)(
       createOrderProc = oRouter.createOrder;
       markOrderPaidProc = oRouter.markOrderPaid;
       fulfillOrderProc = oRouter.fulfillOrder;
+      cancelOrderProc = oRouter.cancelOrder;
       refundOrderProc = oRouter.refundOrder;
       archiveOrderProc = oRouter.archiveOrder;
 
@@ -305,6 +307,9 @@ describe.skipIf(!TEST_URL)(
       const callerFulfill = createProcedureClient(fulfillOrderProc, {
         context: mockContext,
       });
+      const callerCancelOrder = createProcedureClient(cancelOrderProc, {
+        context: mockContext,
+      });
       const callerRefund = createProcedureClient(refundOrderProc, {
         context: mockContext,
       });
@@ -322,10 +327,10 @@ describe.skipIf(!TEST_URL)(
         context: mockContext,
       });
 
-      // 1. Product Lifecycle: Create -> Update -> Archive
+      // 1. Product Lifecycle: Create (draft) -> Update -> Archive
       const prod = await callerCreateProd({
         title: "Ao Thun Audit Test",
-        status: "active",
+        status: "draft",
         options: [],
         variants: [
           {
@@ -459,9 +464,28 @@ describe.skipIf(!TEST_URL)(
 
       await callerArchiveOrder({ orderId: order.id });
 
+      // 5. Order Cancel Lifecycle: Create -> Cancel
+      const orderToCancel = await callerCreateOrder({
+        customerId: ids.customer,
+        shippingAddress: "789 Hai Ba Trung, Q3",
+        paymentMethod: "cod",
+        items: [
+          {
+            variantId,
+            quantity: 1,
+          },
+        ],
+      });
+      expect(orderToCancel.id).toBeDefined();
+
+      await callerCancelOrder({
+        orderId: orderToCancel.id,
+        reason: "Customer changed mind",
+      });
+
       // VERIFICATION: Check recorded audit_logs in real DB
       const logsRes = await client.query(
-        `SELECT action, entity_type, entity_id, actor_name, actor_email, staff_id
+        `SELECT action, entity_type, entity_id, actor_name, actor_email, staff_id, old_values, new_values
          FROM audit_logs
          WHERE staff_id = $1
          ORDER BY occurred_at ASC`,
@@ -469,7 +493,7 @@ describe.skipIf(!TEST_URL)(
       );
 
       const logs = logsRes.rows;
-      expect(logs.length).toBeGreaterThanOrEqual(14);
+      expect(logs.length).toBeGreaterThanOrEqual(16);
 
       // Verify all actions were recorded with correct metadata snapshot
       const actions = logs.map((l: any) => l.action);
@@ -485,8 +509,28 @@ describe.skipIf(!TEST_URL)(
       expect(actions).toContain("order.create");
       expect(actions).toContain("order.mark_paid");
       expect(actions).toContain("order.fulfill");
+      expect(actions).toContain("order.cancel");
       expect(actions).toContain("order.refund");
       expect(actions).toContain("order.archive");
+
+      // Verify product.archive captured real previous status (draft, not hardcoded active)
+      const archiveLog = logs.find((l: any) => l.action === "product.archive");
+      expect(archiveLog).toBeDefined();
+      expect(archiveLog.old_values).toEqual({ status: "draft" });
+      expect(archiveLog.new_values).toEqual({ status: "archived" });
+
+      // Verify order.cancel recorded properly
+      const cancelLog = logs.find((l: any) => l.action === "order.cancel");
+      expect(cancelLog).toBeDefined();
+      expect(cancelLog.old_values).toEqual({
+        status: "open",
+        financialStatus: "pending",
+      });
+      expect(cancelLog.new_values).toEqual({
+        status: "cancelled",
+        financialStatus: "pending",
+        cancelReason: "Customer changed mind",
+      });
 
       // Verify actor snapshot identity
       for (const log of logs) {

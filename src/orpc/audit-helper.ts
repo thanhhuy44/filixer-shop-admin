@@ -1,14 +1,14 @@
 import { db } from "@/db/index.ts";
 import { auditLogs } from "@/db/schema.ts";
-import { extractPgError } from "@/orpc/db-error.ts";
 import type { AuthenticatedUser } from "@/orpc/procedure.ts";
 
+export type AuditTransaction = Parameters<
+  Parameters<typeof db.transaction>[0]
+>[0];
+export type AuditTx = typeof db | AuditTransaction;
+
 export interface RecordAuditParams {
-  tx: {
-    insert: (table: typeof auditLogs) => {
-      values: (val: any) => Promise<any> | { returning: () => Promise<any> };
-    };
-  };
+  tx: AuditTx;
   context: {
     user?: AuthenticatedUser;
     staff?: { id: string };
@@ -23,24 +23,13 @@ export interface RecordAuditParams {
 
 /**
  * Executes a mutation handler within a database transaction.
- * In unit test environments without a live PostgreSQL connection (where setup.ts sets a fake URL
- * and legacy unit tests only mock individual methods on `db`), seamlessly falls back to `db`
- * so existing unit tests do not fail on connection acquisition.
  */
 export const runMutationTx = async <T>(
-  handler: (tx: typeof db) => Promise<T>,
+  handler: (tx: AuditTx) => Promise<T>,
 ): Promise<T> => {
-  try {
-    return await db.transaction(async (tx) => {
-      return await handler(tx as unknown as typeof db);
-    });
-  } catch (error: unknown) {
-    const pgErr = extractPgError(error);
-    if (pgErr?.code === "28P01") {
-      return await handler(db);
-    }
-    throw error;
-  }
+  return await db.transaction(async (tx) => {
+    return await handler(tx);
+  });
 };
 
 /**
@@ -94,25 +83,16 @@ export const recordAuditLog = async ({
     null;
   const userAgent = context.headers?.get("user-agent") || null;
 
-  try {
-    await tx.insert(auditLogs).values({
-      staffId,
-      actorName,
-      actorEmail,
-      action,
-      entityType,
-      entityId: entityId ?? null,
-      oldValues: oldValues ?? null,
-      newValues: newValues ?? null,
-      ip,
-      userAgent,
-    });
-  } catch (err: unknown) {
-    // If in unit test without DB connection (28P01), don't fail unit test on mock-less audit insert
-    const pgErr = extractPgError(err);
-    if (pgErr?.code === "28P01") {
-      return;
-    }
-    throw err;
-  }
+  await tx.insert(auditLogs).values({
+    staffId,
+    actorName,
+    actorEmail,
+    action,
+    entityType,
+    entityId: entityId ?? null,
+    oldValues: oldValues ?? null,
+    newValues: newValues ?? null,
+    ip,
+    userAgent,
+  });
 };
