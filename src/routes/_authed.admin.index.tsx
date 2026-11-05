@@ -8,7 +8,7 @@ import {
 } from "@tanstack/react-router";
 
 import { DashboardPage } from "@/features/dashboard";
-import { dashboardUsesFinancials } from "@/features/dashboard/model";
+import { dashboardQueryFlags } from "@/features/dashboard/model";
 import {
   dashboardOpsSummaryQueryOptions,
   dashboardSummaryQueryOptions,
@@ -29,8 +29,10 @@ import { useLocale } from "@/i18n/context";
  * Only **one** of the two procedures is ever enabled. `dashboard.summary` is
  * guarded by `requireFinancialView`, so asking for it with a fulfillment
  * session would return a 403 the screen must not treat as an error — it is the
- * wrong request, not a failure. `dashboardUsesFinancials` imports the same
- * `canViewFinancials` the server guard reads, so the two cannot disagree.
+ * wrong request, not a failure. `dashboardQueryFlags` imports the same
+ * `canViewFinancials` the server guard reads, so the two cannot disagree — and
+ * it returns the flags as a pair, so there is no `!` here that could be
+ * inverted without a single test noticing.
  */
 
 const Page = (): ReactNode => {
@@ -39,31 +41,23 @@ const Page = (): ReactNode => {
   const staff = useStaff();
   const { t, locale } = useLocale();
 
-  const financial = dashboardUsesFinancials(staff.role);
+  const flags = dashboardQueryFlags(staff.role);
 
-  const summaryQuery = useQuery(
-    dashboardSummaryQueryOptions(search, financial),
-  );
-  const opsQuery = useQuery(
-    dashboardOpsSummaryQueryOptions(search, !financial),
-  );
-
-  const active = financial ? summaryQuery : opsQuery;
+  // Both factories receive the same pair and read their own field, so there is
+  // no boolean at this call site that could be handed to the wrong procedure.
+  const summaryQuery = useQuery(dashboardSummaryQueryOptions(search, flags));
+  const opsQuery = useQuery(dashboardOpsSummaryQueryOptions(search, flags));
 
   return (
     <DashboardPage
       search={search}
-      financial={financial}
+      flags={flags}
       summary={summaryQuery.data ?? null}
       ops={opsQuery.data ?? null}
       locale={locale}
       t={t}
-      loading={active.isPending}
-      error={active.isError}
-      isRetrying={active.isFetching}
-      onRetry={() => {
-        void active.refetch();
-      }}
+      summaryState={summaryQuery}
+      opsState={opsQuery}
       onPeriodChange={(period) => {
         void navigate({
           to: "/admin",

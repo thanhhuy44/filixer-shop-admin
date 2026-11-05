@@ -1,4 +1,5 @@
 import { render, screen } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 
 import type {
@@ -7,8 +8,13 @@ import type {
 } from "@/orpc/schema/dashboard";
 
 import { DashboardPage } from "..";
+import type { DashboardQueryState } from "..";
+import type { DashboardQueryFlags } from "../model";
 
 const t = (key: string): string => key;
+
+const financeFlags: DashboardQueryFlags = { summary: true, opsSummary: false };
+const opsFlags: DashboardQueryFlags = { summary: false, opsSummary: true };
 
 const summary: DashboardSummaryOutput = {
   grossSales: 128450000,
@@ -28,11 +34,34 @@ const ops: OpsSummaryOutput = {
   lowStockItems: [],
 };
 
+const idle = <TData,>(): DashboardQueryState<TData> => ({
+  isPending: false,
+  isError: false,
+  isFetching: false,
+  refetch: vi.fn(),
+  data: undefined,
+});
+
+const pending = <TData,>(): DashboardQueryState<TData> => ({
+  isPending: true,
+  isError: false,
+  isFetching: true,
+  refetch: vi.fn(),
+  data: undefined,
+});
+
+const failed = <TData,>(): DashboardQueryState<TData> => ({
+  isPending: false,
+  isError: true,
+  isFetching: false,
+  refetch: vi.fn(),
+  data: undefined,
+});
+
 const baseProps = {
   search: { period: "7d" as const },
   locale: "vi",
   t,
-  onRetry: vi.fn(),
   onPeriodChange: vi.fn(),
   onCustomRangeChange: vi.fn(),
   onOpenInventory: vi.fn(),
@@ -44,7 +73,14 @@ const baseProps = {
 describe("DashboardPage", () => {
   it("renders the financial body for a role that may see financials", () => {
     render(
-      <DashboardPage {...baseProps} financial summary={summary} ops={null} />,
+      <DashboardPage
+        {...baseProps}
+        flags={financeFlags}
+        summary={summary}
+        ops={null}
+        summaryState={idle<DashboardSummaryOutput>()}
+        opsState={idle<OpsSummaryOutput>()}
+      />,
     );
 
     expect(screen.getByTestId("dashboard-overview")).toBeInTheDocument();
@@ -56,9 +92,11 @@ describe("DashboardPage", () => {
     const { container } = render(
       <DashboardPage
         {...baseProps}
-        financial={false}
+        flags={opsFlags}
         summary={null}
         ops={ops}
+        summaryState={idle<DashboardSummaryOutput>()}
+        opsState={idle<OpsSummaryOutput>()}
       />,
     );
 
@@ -67,14 +105,50 @@ describe("DashboardPage", () => {
     expect(container.textContent).not.toContain("₫");
   });
 
+  it("follows the financial query's state, not the ops query's", () => {
+    // The case that used to be invisible: a query with `enabled: false` is
+    // `isPending` forever, so picking the wrong one shows a skeleton that never
+    // resolves and never surfaces the outage.
+    render(
+      <DashboardPage
+        {...baseProps}
+        flags={financeFlags}
+        summary={null}
+        ops={null}
+        summaryState={pending<DashboardSummaryOutput>()}
+        opsState={failed<OpsSummaryOutput>()}
+      />,
+    );
+
+    expect(screen.getByTestId("kpi-gross-loading")).toBeInTheDocument();
+    expect(screen.queryByTestId("backend-error")).toBeNull();
+  });
+
+  it("follows the ops query's state for an operations role", () => {
+    render(
+      <DashboardPage
+        {...baseProps}
+        flags={opsFlags}
+        summary={null}
+        ops={null}
+        summaryState={failed<DashboardSummaryOutput>()}
+        opsState={pending<OpsSummaryOutput>()}
+      />,
+    );
+
+    expect(screen.getByTestId("ops-pending-loading")).toBeInTheDocument();
+    expect(screen.queryByTestId("backend-error")).toBeNull();
+  });
+
   it("renders the outage card instead of the widgets, and does not claim to be live", () => {
     render(
       <DashboardPage
         {...baseProps}
-        financial
+        flags={financeFlags}
         summary={null}
         ops={null}
-        error
+        summaryState={failed<DashboardSummaryOutput>()}
+        opsState={idle<OpsSummaryOutput>()}
       />,
     );
 
@@ -83,14 +157,37 @@ describe("DashboardPage", () => {
     expect(screen.queryByTestId("dashboard-live")).toBeNull();
   });
 
+  it("retries the query that actually failed", async () => {
+    const user = userEvent.setup();
+    const summaryState = failed<DashboardSummaryOutput>();
+    const opsState = failed<OpsSummaryOutput>();
+
+    render(
+      <DashboardPage
+        {...baseProps}
+        flags={opsFlags}
+        summary={null}
+        ops={null}
+        summaryState={summaryState}
+        opsState={opsState}
+      />,
+    );
+
+    await user.click(screen.getByTestId("backend-error-retry"));
+
+    expect(opsState.refetch).toHaveBeenCalledTimes(1);
+    expect(summaryState.refetch).not.toHaveBeenCalled();
+  });
+
   it("does not claim to be live while the first payload is still loading", () => {
     render(
       <DashboardPage
         {...baseProps}
-        financial
+        flags={financeFlags}
         summary={null}
         ops={null}
-        loading
+        summaryState={pending<DashboardSummaryOutput>()}
+        opsState={idle<OpsSummaryOutput>()}
       />,
     );
 
@@ -100,7 +197,14 @@ describe("DashboardPage", () => {
 
   it("keeps the period control on both bodies", () => {
     const { rerender } = render(
-      <DashboardPage {...baseProps} financial summary={summary} ops={null} />,
+      <DashboardPage
+        {...baseProps}
+        flags={financeFlags}
+        summary={summary}
+        ops={null}
+        summaryState={idle<DashboardSummaryOutput>()}
+        opsState={idle<OpsSummaryOutput>()}
+      />,
     );
 
     expect(screen.getByTestId("dashboard-filter")).toBeInTheDocument();
@@ -108,9 +212,11 @@ describe("DashboardPage", () => {
     rerender(
       <DashboardPage
         {...baseProps}
-        financial={false}
+        flags={opsFlags}
         summary={null}
         ops={ops}
+        summaryState={idle<DashboardSummaryOutput>()}
+        opsState={idle<OpsSummaryOutput>()}
       />,
     );
 

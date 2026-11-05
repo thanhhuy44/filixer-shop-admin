@@ -4,6 +4,7 @@ import { canViewFinancials, STAFF_ROLES } from "@/orpc/rbac";
 import type { DashboardLowStockItem } from "@/orpc/schema/dashboard";
 
 import {
+  dashboardQueryFlags,
   dashboardUsesFinancials,
   financialLabel,
   financialTone,
@@ -49,6 +50,45 @@ describe("dashboardUsesFinancials", () => {
     expect(dashboardUsesFinancials("manager")).toBe(true);
     expect(dashboardUsesFinancials("fulfillment")).toBe(false);
     expect(dashboardUsesFinancials("marketing")).toBe(false);
+  });
+});
+
+describe("dashboardQueryFlags", () => {
+  it("enables exactly one procedure for every role", () => {
+    // The route no longer derives the second flag with `!financial`, so this is
+    // the assertion that replaces the end-to-end run: never both, never
+    // neither.
+    for (const role of STAFF_ROLES) {
+      const flags = dashboardQueryFlags(role);
+      const enabled = [flags.summary, flags.opsSummary].filter(Boolean);
+
+      expect(enabled).toHaveLength(1);
+    }
+  });
+
+  it("never enables revenue for a role the server would 403", () => {
+    for (const role of STAFF_ROLES) {
+      expect(dashboardQueryFlags(role).summary).toBe(canViewFinancials(role));
+    }
+  });
+
+  it("pins the pair per role", () => {
+    expect(dashboardQueryFlags("owner")).toEqual({
+      summary: true,
+      opsSummary: false,
+    });
+    expect(dashboardQueryFlags("manager")).toEqual({
+      summary: true,
+      opsSummary: false,
+    });
+    expect(dashboardQueryFlags("fulfillment")).toEqual({
+      summary: false,
+      opsSummary: true,
+    });
+    expect(dashboardQueryFlags("marketing")).toEqual({
+      summary: false,
+      opsSummary: true,
+    });
   });
 });
 
