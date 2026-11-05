@@ -4,8 +4,8 @@
 >
 > - **Remote**: `origin` -> `https://github.com/thanhhuy44/filixer-shop-admin` (private)
 > - **Default Branch**: `master` (production / release branch; currently at `a465283`)
-> - **Integration Branch**: `dev` (active integration branch; currently at `f5bf6e4`)
-> - **Current Working Baseline**: `dev` @ `f5bf6e4` (tree `289d73e`; PR #52 through PR #158 merged into dev; `bun run verify` passing 112 files / 1061 tests [+14 files / +77 tests skipped]; `bun run ui:gate` passing 76 files / 642 tests [+2 files / +6 tests skipped]; `bun run test:db` 83 passed across 15 test files on live Postgres; `master` currently at `a465283`)
+> - **Integration Branch**: `dev` (active integration branch; currently at `7ca3896`)
+> - **Current Working Baseline**: `dev` @ `7ca3896` (tree `f0a7413`; PR #52 through PR #164 merged into dev; `bun run verify` passing 121 files / 1136 tests [+15 files / +79 tests skipped]; `bun run ui:gate` passing 84 files / 714 tests [+2 files / +6 tests skipped]; `bun run test:db` 85 passed across 16 test files on live Postgres; baseline đo tại `7ca3896`; `master` currently at `a465283`)
 > - **Branch Flow**: Feature / Chore branch (`feature/<phase>-<task-id>` or `chore/<name>` or `fix/<name>`) -> PR targeting `dev` integration branch. Only Chief merges PRs into `dev`. Master receives release PRs (`dev` -> `master`) opened by Chief for user self-testing and approval.
 > - **Pre-push Gate**: `bun run verify` is enforced by git hook before pushing.
 >
@@ -23,11 +23,11 @@
 | **Phase 3**   | Collections & Smart Categorization                        | 3           | Backend, Frontend, QC, Designer | `[x] completed (2026-10-30)`                 |
 | **Phase 4**   | Multi-Location Inventory & Stock Adjustments              | 4           | Backend, Frontend, QC           | `[x] completed (2026-10-31)`                 |
 | **Phase 5**   | Customers & Address Book Management                       | 3           | Backend, Frontend, QC           | `[x] completed (2026-11-01)`                 |
-| **Phase 6**   | Discounts & Vouchers Engine                               | 5           | Backend, Frontend, QC, Designer | `[ ] in_progress (4/5 completed)`            |
+| **Phase 6**   | Discounts & Vouchers Engine                               | 5           | Backend, Frontend, QC, Designer | `[x] completed (2026-11-05) (5/5 completed)` |
 | **Phase 7**   | Orders & Fulfillment State Machine                        | 5           | Backend, Frontend, QC, BA       | `[x] completed (2026-11-02)`                 |
 | **Phase 8**   | Shipping Zones, Regional Tax & Payment Gateways           | 3           | Backend, Frontend, QC           | `[x] completed (2026-11-02)`                 |
 | **Phase 9**   | Marketing Campaigns & Promotional Banners                 | 9           | Backend, Frontend, Designer, QC | `[ ] in_progress (8/9 completed)`            |
-| **Phase 10**  | Store Dashboard Analytics & Administrative Audit Trail    | 3           | Backend, Frontend               | `[ ] pending`                                |
+| **Phase 10**  | Store Dashboard Analytics & Administrative Audit Trail    | 5           | Backend, Frontend, QC           | `[x] completed (2026-11-05) (5/5 completed)` |
 | **Phase 11**  | Production Hardening, Performance Gate & Launch Readiness | 3           | QC, Frontend, Backend           | `[ ] pending`                                |
 | **Phase 12**  | Storefront Public API (Contract-First oRPC 1.15.0)        | 7           | Backend, QC, DevOps             | `[x] completed (2026-11-03)`                 |
 
@@ -652,29 +652,27 @@
 23. **Banner Active Toggle Inline Error Feedback**: Thao tác switch toggle `isActive` trên thẻ banner khi gặp lỗi mạng/server sẽ tự động rollback công tắc về vị trí cũ an toàn, nhưng hiện chưa có câu giải thích lỗi trực quan (toast hoặc inline feedback dùng chung) do hệ thống thiếu feedback primitive (Debt 22). Sẽ hoàn thiện thông báo lỗi tại chỗ khi triển khai feedback primitive ở Phase 11.
 24. **Media Uploader Silent Upload Failure**: Trong `MediaUploader` (`src/components/media/media-uploader.tsx:55`), hàm `handleFiles` sử dụng khối `try { ... await onUpload(...) } finally { setUploading(false) }` thiếu khối `catch`. Khi upload thất bại (presign 403, lỗi mạng, sai định dạng), spinner tắt và lỗi văng ra console dưới dạng unhandled rejection mà không có thông báo lỗi hiển thị cho người dùng. Cần bổ sung `catch` để đẩy mã lỗi lên bề mặt sẵn có (`saveErrorKey` ở banner dialog, `submitError` ở product editor), giải quyết dứt điểm cùng đợt chuẩn hoá feedback primitive ở Phase 11.
 25. **Discount Time Window Process JS Clock Inconsistency**: Hai vị trí hiện tại trong `src/orpc/router/discounts.ts` (dòng 32 và 380) sử dụng JS `new Date()` của process để kiểm tra cửa sổ hiệu lực voucher thay vì mốc thời gian `now()` chuẩn hoá từ database server PostgreSQL. Cần chuẩn hoá câu điều kiện thời gian sử dụng SQL `now()` ở Phase 11 kèm bộ test kiểm chứng độ lệch múi giờ và biên thời gian.
+26. **Order Creation Client Subtotal Tampering Prevention (`orders.create`)**: Thủ tục `orders.create` cần tính toán lại tổng tiền giỏ hàng (recompute `cartSubtotal` từ `order_items` và giá niêm yết trong DB) thay vì tin giá trị do client gửi lên trước khi áp dụng coupon/discount, loại bỏ nguy cơ gian lận số tiền giảm giá từ client tự khai. Cần có test mutation bỏ WHERE/scoping phải đỏ (đang xử lý).
 
 ### Active Critical Monetary Bugs Registry:
 
-1. **[CRITICAL / MONETARY BUG] Voucher Evaluation Target Scoping Omission (`validateCouponCode`)**:
-   - **Vấn đề**: Thủ tục `validateCouponCode` (`src/orpc/router/discounts.ts`) hiện hoàn toàn bỏ qua `targetIds` và `appliesTo` khi tính toán số tiền giảm. Khi một voucher có cấu hình `applies_to = specific_products` hoặc `specific_collections`, voucher vẫn tính giảm giá trên **toàn bộ giỏ hàng** (`cartSubtotal`), gây thất thoát tài chính trực tiếp cho merchant (phát hiện ngày 2026-11-05).
-   - **Kế hoạch xử lý**: Mở PR fix nóng `fix/discount-target-scoping` ngay sau `TASK-6.5` để áp dụng đúng bộ lọc target scoping cho đường voucher.
-   - **Ranh giới TASK-6.5**: Động cơ `discounts.evaluateCartPromotions` (TASK-6.5) tách bạch rạch ròi 2 biến: điều kiện đủ (eligibility) kiểm tra trên toàn giỏ (`cartSubtotal`, `cartQuantity`), nhưng nền tính tiền giảm strictly chỉ tính trên tổng các dòng hàng thoả mãn target (`eligibleSubtotal`). Bộ test của TASK-6.5 lấy engine làm chuẩn, không lấy voucher hiện tại làm đối chứng.
-   - **Điều kiện đóng**: Đóng khi PR fix `fix/discount-target-scoping` được merge vào `dev`, `validateCouponCode` có nhánh xử lý `applies_to` và `target_ids` thực sự đọc từ DB, và test kiểm chứng cart 2 dòng (voucher 10% chỉ target 1 dòng -> giảm đúng 10% trên dòng khớp) pass xanh.
+(No active critical monetary bugs at present).
 
 ### Fixed Bugs & Completed Debts Registry:
 
-1. **Conflict mapping unwrap for Postgres 23505 (PR #88 @ `33c61e0`)**: `products/create` (SKU), `collections/create` (slug), `customers/create` (email), và `discounts/create` (code) trước đó trả về 500 `INTERNAL_SERVER_ERROR` thay vì typed `409 CONFLICT` do Drizzle 0.45.2 bọc lỗi pg trong `DrizzleQueryError.cause`. Đã tạo helper dùng chung `src/orpc/db-error.ts` (`extractPgError`, `handleDatabaseError`, `handleDiscountDbError`) với whitelist constraint cụ thể và test kiểm chứng trên PostgreSQL thật (`conflict-mapping.db.test.ts`). (Phát hiện 2026-11-01, sửa ở PR fix riêng #88).
-2. **Interactive Row Menus & Account Sign-Out (PR #91 @ `14b1c4e`)**: Các menu thao tác dòng (archive/delete cho products, staff role/remove) và dropdown menu tài khoản góc trên trước đó không nhận click do thiếu event wiring; đã sửa với router navigation và hàm logout xóa session sạch sẽ.
-3. **Customer Address Dialog Remount & Deduplication (PR #85 @ `8872cce`)**: Dialog địa chỉ sau khi submit thành công không tự đóng và không reset form, dẫn đến nguy cơ người dùng bấm lưu lần 2 tạo địa chỉ trùng; đã sửa bằng key-based remounting và `setAddressOpen(false)` sau khi mutation resolve kèm test kiểm chứng trên DB thật (`address-once.test.ts`).
-4. **Timestamp Without Time Zone Migration (PR #97 @ `6cac73b`)**: Toàn bộ 46 cột `timestamp` trên 23 bảng đã được chuyển đổi sang `timestamp with time zone` (`timestamptz`) qua migration `drizzle/0009_wild_frog_thor.sql`. 100% lệnh migration sử dụng cú pháp an toàn `USING "<col>" AT TIME ZONE 'UTC'`, đảm bảo drift = 0ms giữa session UTC và Asia/Ho_Chi_Minh, session auth của better-auth giữ nguyên hạn 7 ngày không nhảy.
-5. **Discounts Target Picker Dialog (PR #94 @ `c0bb4e1`)**: Đã xây dựng `TargetPickerDialog` multi-select cho `specific_collections` và `specific_products` trong discount editor, bật lại 2 option phạm vi kèm validation chặn rỗng ở draft.
-6. **Product Editor Route (PR #99 @ `df3e0d8`)**: Đã tạo route `/admin/products/$productId` hiển thị giao diện chỉnh sửa sản phẩm đã có, kết nối nút Edit từ menu dòng của danh sách sản phẩm.
-7. **HTTP 422 Standard Error Code (PR #105 @ `5fe6463`)**: Thay thế toàn bộ mã `VALIDATION_FAILED` thành `UNPROCESSABLE_CONTENT` (HTTP 422) trên products và orders procedures theo chuẩn REST/oRPC.
-8. **Initial Owner Account Idempotent Bootstrap (PR #114 @ `a8d3649`)**: Seed initial owner account vào PostgreSQL bằng câu lệnh idempotent `ON CONFLICT DO NOTHING`, khắc phục tình trạng thiếu tài khoản owner ban đầu trong cơ sở dữ liệu clone sạch.
-9. **VNPay IPN C12 URI Decode & Single-Pass Fallback Removal (PR #118 @ `150710c`)**: Đóng 2 lỗ hổng bảo mật trong xử lý IPN: (1) `vnp_TxnRef` được decode đúng 1 lần (`decodeURIComponent`) trong `try/catch` để ánh xạ chính xác định dạng `#1001` trong database, không double-decode làm lọt chuỗi lạ; (2) loại bỏ hoàn toàn nhánh fallback decode chữ ký (chỉ chấp nhận HMAC-SHA512 trên raw query string), bảo vệ cơ chế chữ ký nguyên bản tuyệt đối chống giả mạo query.
-10. **Database Tests Concurrency Interleaved Failure (`test:db`) (PR #122 @ `2877b54`)**: Trước PR #122, lệnh `bun run test:db` chạy vitest song song các file test DB (`orders-item-count.db.test`, `storefront.db.test`, `shipping-tax.db.test`, `seed.db.test`...) trên cùng một cơ sở dữ liệu `QC_TEST_DATABASE_URL`, dẫn đến tranh chấp fixtures và xoá dữ liệu của nhau gây lỗi chập chờn (2 failed / 38 passed). Đã bổ sung cờ `--no-file-parallelism` vào script `test:db` trong `package.json` và cập nhật tài liệu `README.md` / `e2e/README.md`, đưa toàn bộ 8 file / 40 test DB thật về trạng thái pass 100% ổn định.
-11. **Atomicity & Fail-Closed Guard in `updateProduct` Options Update (PR #125 @ `7b05896`)**: Trước PR #125, khi gọi API `updateProduct` với `options` mới nhưng bỏ qua `variants`, procedure tiếp tục xử lý và chỉ dựng lại liên kết cho các variant title cũ còn trùng tên option, dẫn đến variant bị mất một phần option values trong bảng nối `product_variant_option_values` một cách âm thầm. Đã bổ sung guard fail-closed ném typed 422 `UNPROCESSABLE_CONTENT` (`field: "variants", reason: "options_changed_without_variants"`) nằm ngay trước khối `db.transaction`, đảm bảo tính nguyên tử all-or-nothing (toàn bộ options, variants, links và `updated_at` của sản phẩm được giữ nguyên vẹn).
-12. **Variant Reconciliation In-Place & Guard Against Deleting Variants with Orders or Stock (PR #129 @ `d8e9353`)**: Trước PR #129, form sửa sản phẩm (`/admin/products/$productId`) gửi mảng `variants` không kèm `id`, khiến procedure `updateProduct` xoá toàn bộ variants cũ và insert lại mới. Điều này gây lỗi 500 ném ra từ PostgreSQL FK RESTRICT khi sản phẩm đã có đơn hàng trong `order_items`, đồng thời làm mất toàn bộ lịch sử tồn kho và reset số lượng về 0. PR #129 đã xử lý triệt để 2 đầu: (1) Frontend mang `variant.id` qua `VariantDraft`, gán `id` theo key option values, đổi ô stock thành link `/admin/inventory?q=<sku>`, map lỗi server theo từng dòng và khoá nút Save khi có lỗi; (2) Backend reconcile in-place trong `db.transaction` (variant có `id` update tại chỗ giữ nguyên UUID và tồn kho; variant không có `id` insert mới; variant bị bỏ khỏi payload bị từ chối 409 `variant_has_orders` hoặc `variant_has_inventory`, chỉ xoá khi variant hoàn toàn sạch; fail-closed 422 trước transaction cho `variant_not_in_product`, `duplicate_variant_id`, `unknown_variant_id` và trùng SKU; bỏ qua `initialStock` trên variant update). Đã kiểm chứng qua 15 probe cases độc lập và 9 files / 46 tests DB (`variant-reconcile.db.test.ts`).
+1. **Voucher Evaluation Target Scoping Omission (`validateCouponCode`) (PR #155 @ `8940087`)**: Đã bổ sung logic scoping `applies_to = specific_products | specific_collections` vào `validateCouponCode` (`src/orpc/router/discounts.ts`), batch query indexed kiểm tra collection match không N+1, lấy tổng các dòng hàng khớp làm nền tính giảm (`eligibleSubtotal`), và ưu tiên tổng tiền dòng hàng thực tế thay vì tin `cartSubtotal` client tự khai. Kiểm chứng qua unit test cart 2 dòng và DB test trên PostgreSQL thật (`src/orpc/__test__/discounts.test.ts`, `src/orpc/__test__/automatic-discounts.db.test.ts`). (Phát hiện 2026-11-05, đóng bởi PR fix #155).
+2. **Conflict mapping unwrap for Postgres 23505 (PR #88 @ `33c61e0`)**: `products/create` (SKU), `collections/create` (slug), `customers/create` (email), và `discounts/create` (code) trước đó trả về 500 `INTERNAL_SERVER_ERROR` thay vì typed `409 CONFLICT` do Drizzle 0.45.2 bọc lỗi pg trong `DrizzleQueryError.cause`. Đã tạo helper dùng chung `src/orpc/db-error.ts` (`extractPgError`, `handleDatabaseError`, `handleDiscountDbError`) với whitelist constraint cụ thể và test kiểm chứng trên PostgreSQL thật (`conflict-mapping.db.test.ts`). (Phát hiện 2026-11-01, sửa ở PR fix riêng #88).
+3. **Interactive Row Menus & Account Sign-Out (PR #91 @ `14b1c4e`)**: Các menu thao tác dòng (archive/delete cho products, staff role/remove) và dropdown menu tài khoản góc trên trước đó không nhận click do thiếu event wiring; đã sửa với router navigation và hàm logout xóa session sạch sẽ.
+4. **Customer Address Dialog Remount & Deduplication (PR #85 @ `8872cce`)**: Dialog địa chỉ sau khi submit thành công không tự đóng và không reset form, dẫn đến nguy cơ người dùng bấm lưu lần 2 tạo địa chỉ trùng; đã sửa bằng key-based remounting và `setAddressOpen(false)` sau khi mutation resolve kèm test kiểm chứng trên DB thật (`address-once.test.ts`).
+5. **Timestamp Without Time Zone Migration (PR #97 @ `6cac73b`)**: Toàn bộ 46 cột `timestamp` trên 23 bảng đã được chuyển đổi sang `timestamp with time zone` (`timestamptz`) qua migration `drizzle/0009_wild_frog_thor.sql`. 100% lệnh migration sử dụng cú pháp an toàn `USING "<col>" AT TIME ZONE 'UTC'`, đảm bảo drift = 0ms giữa session UTC và Asia/Ho_Chi_Minh, session auth của better-auth giữ nguyên hạn 7 ngày không nhảy.
+6. **Discounts Target Picker Dialog (PR #94 @ `c0bb4e1`)**: Đã xây dựng `TargetPickerDialog` multi-select cho `specific_collections` và `specific_products` trong discount editor, bật lại 2 option phạm vi kèm validation chặn rỗng ở draft.
+7. **Product Editor Route (PR #99 @ `df3e0d8`)**: Đã tạo route `/admin/products/$productId` hiển thị giao diện chỉnh sửa sản phẩm đã có, kết nối nút Edit từ menu dòng của danh sách sản phẩm.
+8. **HTTP 422 Standard Error Code (PR #105 @ `5fe6463`)**: Thay thế toàn bộ mã `VALIDATION_FAILED` thành `UNPROCESSABLE_CONTENT` (HTTP 422) trên products và orders procedures theo chuẩn REST/oRPC.
+9. **Initial Owner Account Idempotent Bootstrap (PR #114 @ `a8d3649`)**: Seed initial owner account vào PostgreSQL bằng câu lệnh idempotent `ON CONFLICT DO NOTHING`, khắc phục tình trạng thiếu tài khoản owner ban đầu trong cơ sở dữ liệu clone sạch.
+10. **VNPay IPN C12 URI Decode & Single-Pass Fallback Removal (PR #118 @ `150710c`)**: Đóng 2 lỗ hổng bảo mật trong xử lý IPN: (1) `vnp_TxnRef` được decode đúng 1 lần (`decodeURIComponent`) trong `try/catch` để ánh xạ chính xác định dạng `#1001` trong database, không double-decode làm lọt chuỗi lạ; (2) loại bỏ hoàn toàn nhánh fallback decode chữ ký (chỉ chấp nhận HMAC-SHA512 trên raw query string), bảo vệ cơ chế chữ ký nguyên bản tuyệt đối chống giả mạo query.
+11. **Database Tests Concurrency Interleaved Failure (`test:db`) (PR #122 @ `2877b54`)**: Trước PR #122, lệnh `bun run test:db` chạy vitest song song các file test DB (`orders-item-count.db.test`, `storefront.db.test`, `shipping-tax.db.test`, `seed.db.test`...) trên cùng một cơ sở dữ liệu `QC_TEST_DATABASE_URL`, dẫn đến tranh chấp fixtures và xoá dữ liệu của nhau gây lỗi chập chờn (2 failed / 38 passed). Đã bổ sung cờ `--no-file-parallelism` vào script `test:db` trong `package.json` và cập nhật tài liệu `README.md` / `e2e/README.md`, đưa toàn bộ 8 file / 40 test DB thật về trạng thái pass 100% ổn định.
+12. **Atomicity & Fail-Closed Guard in `updateProduct` Options Update (PR #125 @ `7b05896`)**: Trước PR #125, khi gọi API `updateProduct` với `options` mới nhưng bỏ qua `variants`, procedure tiếp tục xử lý và chỉ dựng lại liên kết cho các variant title cũ còn trùng tên option, dẫn đến variant bị mất một phần option values trong bảng nối `product_variant_option_values` một cách âm thầm. Đã bổ sung guard fail-closed ném typed 422 `UNPROCESSABLE_CONTENT` (`field: "variants", reason: "options_changed_without_variants"`) nằm ngay trước khối `db.transaction`, đảm bảo tính nguyên tử all-or-nothing (toàn bộ options, variants, links và `updated_at` của sản phẩm được giữ nguyên vẹn).
+13. **Variant Reconciliation In-Place & Guard Against Deleting Variants with Orders or Stock (PR #129 @ `d8e9353`)**: Trước PR #129, form sửa sản phẩm (`/admin/products/$productId`) gửi mảng `variants` không kèm `id`, khiến procedure `updateProduct` xoá toàn bộ variants cũ và insert lại mới. Điều này gây lỗi 500 ném ra từ PostgreSQL FK RESTRICT khi sản phẩm đã có đơn hàng trong `order_items`, đồng thời làm mất toàn bộ lịch sử tồn kho và reset số lượng về 0. PR #129 đã xử lý triệt để 2 đầu: (1) Frontend mang `variant.id` qua `VariantDraft`, gán `id` theo key option values, đổi ô stock thành link `/admin/inventory?q=<sku>`, map lỗi server theo từng dòng và khoá nút Save khi có lỗi; (2) Backend reconcile in-place trong `db.transaction` (variant có `id` update tại chỗ giữ nguyên UUID và tồn kho; variant không có `id` insert mới; variant bị bỏ khỏi payload bị từ chối 409 `variant_has_orders` hoặc `variant_has_inventory`, chỉ xoá khi variant hoàn toàn sạch; fail-closed 422 trước transaction cho `variant_not_in_product`, `duplicate_variant_id`, `unknown_variant_id` và trùng SKU; bỏ qua `initialStock` trên variant update). Đã kiểm chứng qua 15 probe cases độc lập và 9 files / 46 tests DB (`variant-reconcile.db.test.ts`).
 
 ---
 
@@ -1019,13 +1017,13 @@
   - PR #93 merged into `dev` as `a10178b`: Playwright E2E suite `e2e/discounts.spec.ts` (5 passed on live PostgreSQL clone after timestamptz migration 0009).
   - Gate: `bun run verify` (Exit 0), `bun run ui:gate` (Exit 0).
 
-### [ ] TASK-6.5: Automatic Cart Discount Engine & Promotion Evaluation Procedure (Debt Close)
+### [x] TASK-6.5: Automatic Cart Discount Engine & Promotion Evaluation Procedure (Debt Close) [COMPLETED 2026-11-05]
 
 - **Owner**: Backend
 - **Size**: M
 - **Dependencies**: TASK-6.1, Phase 2, Phase 7
 - **Files**:
-  - Modify: `src/db/schema.ts`, `drizzle/0015_*.sql`, `src/orpc/router/discounts.ts`, `src/orpc/router/index.ts`
+  - Modify: `src/db/schema.ts`, `drizzle/0015_chubby_solo.sql`, `src/orpc/router/discounts.ts`, `src/orpc/router/index.ts`
   - Create: `src/orpc/router/automatic-discounts.ts`, `src/orpc/schema/automatic-discount.ts`
   - Tests: `src/orpc/__test__/automatic-discounts.test.ts`, `src/orpc/__test__/automatic-discounts.db.test.ts`
 - **Description**: Implement automatic cart-level discount evaluation procedure (completing deferred TASK-6.3 requirement):
@@ -1062,6 +1060,12 @@
   - Xử lý chuẩn xác `free_shipping` theo cờ `shippingFee` (không tự bịa phí ship).
   - Không nới lỏng bất kỳ guard bảo mật nào của cart hiện có (`requireModule` giữ nguyên).
 - **Gate**: `bun run test src/orpc/__test__/automatic-discounts.test.ts && bun run verify` (Exit code: 0).
+- **Verification Evidence (2026-11-05)**:
+  - PR #153 (`bb795dc`) merged into `dev` as `f0f30f0` (tree `361c278`).
+  - Migration 0015 (`0015_chubby_solo.sql`): `is_automatic boolean not null default false`, `code text null`, and XOR check constraint `discounts_code_xor_automatic`.
+  - Procedures: `discounts.evaluateCartPromotions` with best-single-deal engine, time window evaluated directly in SQL via `sql`now()``, target batch matching without N+1, strict `shippingFee` rule, and 422 mapping (`code_not_allowed`, `code_required`) under `SELECT ... FOR UPDATE` lock.
+  - Tests: `src/orpc/__test__/automatic-discounts.test.ts` (14/14 passed) and `src/orpc/__test__/automatic-discounts.db.test.ts` (concurrency serialized lock verification, poison-pill XOR check, deterministic tie-breaking).
+  - Gate: `bunx tsc --noEmit` (Exit 0), `bun run verify` (Exit 0, 96 passed + 12 skipped (108 files) / 947 passed + 72 skipped (1019 tests)), `bun run test:db` (Exit 0, 13 files / 78 passed).
 
 ---
 
@@ -1354,7 +1358,7 @@
   - `bun run db:generate` produces clean forward-only migration `0014_sleepy_surge.sql` without schema drift.
   - Migration verified on both paths: fresh DB and upgrade from 0013 (orders table acquires 2 new nullable columns and indexes).
   - Deleting campaign cascades `orders.campaign_id = null` via `on delete set null`.
-  - All existing orders tests (`orders-schema.db.test.ts`, unit tests, Playwright E2E) remain 100% green.
+  - All existing orders tests (`orders-schema.db.test.ts`, unit tests, Playwright E2E — ghi chú: đây là trạng thái lịch sử tại thời điểm hoàn thành task; hiện tại E2E toàn dự án đang tạm hoãn nghiệm thu theo TASK-9.5 do giới hạn proxy sandbox) remain 100% green.
 - **Gate**: `bun run test:db && bun run verify` (Exit code: 0).
 - **Verification Evidence (2026-11-04)**:
   - PR #137 (`417ab4c`) merged into `dev` as `8c72b38`.
@@ -1590,75 +1594,128 @@
 
 ## Phase 10: Store Dashboard Analytics & Administrative Audit Trail
 
-### [ ] TASK-10.1: Dashboard Metrics & Append-Only Audit Trail Schema & Procedures
+### [x] TASK-10.1a: Audit Trail Database Schema, Append-Only Trigger & Migration 0016 [COMPLETED 2026-11-05]
+
+- **Owner**: Backend
+- **Size**: S
+- **Dependencies**: Phase 4, Phase 7
+- **Files**:
+  - Modify: `src/db/schema.ts`
+  - Create: `drizzle/0016_powerful_vance_astro.sql`, `src/orpc/__test__/audit-schema.test.ts`, `src/orpc/__test__/audit-schema.db.test.ts`
+- **Description**: Database schema and immutable append-only enforcement for administrative audit logs:
+  - Bảng `audit_logs` (12 cột, độc lập không tạo FK constraint với `staff_members` để audit log là snapshot bất biến khi staff bị xoá): `id` (UUID PK defaultRandom()), `occurred_at` (timestamptz defaultNow() not null), `staff_id` (uuid nullable), `actor_name` (text not null), `actor_email` (text nullable), `action` (text not null), `entity_type` (text not null), `entity_id` (uuid nullable), `old_values` (jsonb nullable), `new_values` (jsonb nullable), `ip` (text nullable), `user_agent` (text nullable).
+  - Bất biến an ninh cốt lõi (NFR-DATA-01, REQ-AUD-01): Hai trigger PostgreSQL viết tay trong migration: `audit_logs_prevent_mutation_trigger` (`BEFORE UPDATE OR DELETE ON audit_logs FOR EACH ROW`) và `audit_logs_prevent_truncate_trigger` (`BEFORE TRUNCATE ON audit_logs FOR EACH STATEMENT`) raise exception chặn đứng mọi hành vi can thiệp sửa/xoá/truncate log ở tầng DB.
+- **Acceptance Criteria**:
+  - Drizzle migration `0016_powerful_vance_astro.sql` tạo bảng `audit_logs` 12 cột không FK constraint, kèm 2 trigger thủ công `audit_logs_prevent_mutation_trigger` và `audit_logs_prevent_truncate_trigger`.
+  - Test DB chứng minh trigger chặn đứng lệnh `UPDATE audit_logs`, `DELETE FROM audit_logs` và `TRUNCATE audit_logs` chạy bằng SQL trực tiếp.
+  - Cột `staff_id` ghi nhận UUID nhân sự thực hiện (từ auth context), độc lập không ràng buộc khoá ngoại với bảng `staff_members`.
+- **Gate**: `bun run test:db && bun run verify` (Exit code: 0).
+- **Verification Evidence (2026-11-05)**:
+  - PR #156 (`d411e69`) merged into `dev`.
+  - Migration 0016 tạo bảng `audit_logs` và trigger append-only cưỡng chế ở DB.
+  - Test DB `src/orpc/__test__/audit-schema.db.test.ts` pass chứng minh UPDATE/DELETE bị raise exception.
+
+### [x] TASK-10.1b: Dashboard Analytics & Audit Log Retrieval Procedures [COMPLETED 2026-11-05]
 
 - **Owner**: Backend
 - **Size**: M
-- **Dependencies**: Phase 4, Phase 7
+- **Dependencies**: TASK-10.1a
 - **Files**:
-  - Modify: `src/db/schema.ts`, `drizzle/0016_*.sql`, `src/orpc/router/index.ts`, `src/orpc/rbac.ts`, `src/orpc/procedure.ts`
+  - Modify: `src/orpc/rbac.ts`, `src/orpc/procedure.ts`, `src/orpc/router/index.ts`
   - Create: `src/orpc/router/dashboard.ts`, `src/orpc/router/audit.ts`, `src/orpc/schema/dashboard.ts`, `src/orpc/schema/audit.ts`, `src/lib/date-window.ts`
-  - Tests: `src/orpc/__test__/dashboard.test.ts`, `src/orpc/__test__/audit.test.ts`, `src/orpc/__test__/audit.db.test.ts`
-- **Description**: Implement database schema, triggers, and backend procedures for dashboard analytics and administrative audit logs:
-  - Database schema & migration `0016`:
-    - Table `audit_logs`: `id` (UUID PK defaultRandom()), `staff_id` (FK -> `staff_members.id` not null), `action` (text not null), `entity_type` (text not null), `entity_id` (uuid not null), `summary` (text not null), `old_values` (jsonb), `new_values` (jsonb), `client_ip` (text), `user_agent` (text), `created_at` (timestamptz defaultNow()).
-    - Bất biến an ninh cốt lõi (NFR-DATA-01, REQ-AUD-01): Trigger PostgreSQL `BEFORE UPDATE OR DELETE ON audit_logs` raise exception chặn triệt để mọi hành vi sửa/xoá log ở tầng DB.
-  - RBAC & Procedures:
-    - Bổ sung helper `canViewFinancials(role)` trong `src/orpc/rbac.ts` (`role === "owner" || role === "manager"`) (giữ nguyên `canManageStoreFinancials` là owner-only).
-    - Bổ sung factory guard `requireFinancialView = staffProcedure.use(...)` trong `src/orpc/procedure.ts` bọc `dashboard.summary` (theo khuôn `requireCatalogWrite`, cấm if-rải trong handler).
-    - `dashboard.summary`: single-pass SQL aggregate query using `DATE_TRUNC` and conditional aggregations (`grossSales`, `netSales`, `totalOrders`, `aov`, `recentOrders`, `topProducts`, `lowStockItems`), hoàn toàn không tính toán bằng vòng lặp JS. Guard trực tiếp bằng `requireFinancialView`; cả hai role `fulfillment` và `marketing` gọi procedure này đều nhận `403 FORBIDDEN` (vì `requireModule("dashboard")` vốn cho phép nên không đủ để chặn rò rỉ dữ liệu tài chính).
-    - `dashboard.opsSummary`: procedure vận hành được bảo vệ bằng `requireModule("dashboard")` (hỗ trợ `fulfillment`, `marketing`, `owner`, `manager`), payload strictly CHỈ gồm `{ pendingFulfillment, lowStockItems, totalOrders }`, loại bỏ hoàn toàn các widget và dữ liệu tiền tệ. Phân tách schema riêng biệt ở tầng type, loại bỏ nhu cầu dùng deny-list hay hằng số masking.
-    - `audit.listAuditLogs`: paginated query supporting filters (`q`, `action`, `entityType`, `actorId`, `from`, `to`).
-    - Date window helper `src/lib/date-window.ts`: chuẩn hoá khoảng thời gian theo `store.timezone` (`Asia/Ho_Chi_Minh`), cận dưới `>= from AT TIME ZONE tz` và cận trên `< (to + 1 day) AT TIME ZONE tz`, dùng chung cho cả Dashboard và Audit Logs.
+  - Tests: `src/orpc/__test__/dashboard.test.ts`, `src/orpc/__test__/audit.test.ts`, `src/orpc/__test__/date-window.test.ts`, `src/orpc/__test__/dashboard.db.test.ts`
+- **Description**: Backend procedures for dashboard metrics and audit trail queries:
+  - RBAC: Bổ sung helper `canViewFinancials(role)` trong `src/orpc/rbac.ts` (`role === "owner" || role === "manager"`) và factory guard `requireFinancialView = staffProcedure.use(...)` trong `src/orpc/procedure.ts`.
+  - Procedure `dashboard.summary`: single-pass SQL aggregate O(1) query bằng `DATE_TRUNC` tổng hợp số liệu tài chính (`grossSales`, `netSales`, `totalOrders`, `aov`, `recentOrders`, `topProducts`, `lowStockItems`). Guard bởi `requireFinancialView`; `fulfillment` và `marketing` gọi nhận `403 FORBIDDEN`.
+  - Procedure `dashboard.opsSummary`: dành cho `fulfillment` (và `marketing`), guard bởi `requireModule("dashboard")`, payload strictly CHỈ gồm widget vận hành `{ pendingFulfillment, lowStockItems, totalOrders }`, type hoàn toàn vắng bóng key tài chính.
+  - Procedure `audit.listAuditLogs`: truy vấn phân trang hỗ trợ bộ lọc (`q`, `action`, `entityType`, `actorId`, `from`, `to`), guard bởi `requireModule("audit_logs")` (`owner` và `manager` được cấp quyền 200 OK; `fulfillment` và `marketing` nhận `403 FORBIDDEN`).
+  - Helper `src/orpc/date-window.ts` (re-export qua `src/lib/date-window.ts`): chuẩn hoá khoảng thời gian theo `store.timezone` (`Asia/Ho_Chi_Minh`), cận dưới `>= from AT TIME ZONE tz` và cận trên `< (to + 1 day) AT TIME ZONE tz`.
 - **Acceptance Criteria**:
-  - Test DB chứng minh trigger chặn đứng lệnh `UPDATE audit_logs` hoặc `DELETE FROM audit_logs` chạy bằng SQL trực tiếp.
-  - Ghi audit log thực thi nguyên tử trong cùng `db.transaction` với thao tác nghiệp vụ chính.
-  - Khóa ngoại `staff_id` liên kết chính xác tới `staff_members.id` (không trỏ nhầm `user.id`), trong khi URL search param / API filter nhận `actorId`.
-  - Kiểm thử `dashboard.summary`: role `fulfillment` gọi trả về `403 FORBIDDEN`, role `marketing` gọi trả về `403 FORBIDDEN`.
-  - Kiểm thử `dashboard.opsSummary`: trả về `200 OK` cho cả role `fulfillment` và `marketing`, response body hoàn toàn không chứa bất kỳ key tiền tệ nào (assert trực tiếp theo key vắng mặt, không kiểm tra value null).
-  - Toàn bộ metrics dashboard được tổng hợp qua SQL trong O(1) query cho period 30d.
+  - Role `fulfillment` và `marketing` gọi `dashboard.summary` nhận `403 FORBIDDEN`.
+  - Role `fulfillment` và `marketing` gọi `dashboard.opsSummary` nhận `200 OK`, response body không chứa bất kỳ key tài chính nào.
+  - Role `fulfillment` và `marketing` gọi `audit.listAuditLogs` nhận `403 FORBIDDEN`; `owner` và `manager` nhận `200 OK`.
+  - `dashboard.summary` tổng hợp metrics trong O(1) SQL query cho period 30d.
 - **Gate**: `bun run test:db && bun run verify` (Exit code: 0).
+- **Verification Evidence (2026-11-05)**:
+  - PR #157 (`7b83c08`) merged into `dev`.
+  - Độc lập kiểm thử 4 role trên `dashboard.summary` (403 cho fulfillment/marketing, 200 cho owner/manager) và `dashboard.opsSummary` (200, key tiền vắng mặt).
 
-### [ ] TASK-10.2: Executive Operations Dashboard UI (§4.1)
+### [x] TASK-10.1c: Atomic Audit Log Mutation Recording [COMPLETED 2026-11-05]
+
+- **Owner**: Backend
+- **Size**: M
+- **Dependencies**: TASK-10.1a
+- **Files**:
+  - Create: `src/orpc/audit-helper.ts`, `src/orpc/__test__/audit-helper.test.ts`, `src/orpc/__test__/audit-mutation.db.test.ts`
+  - Modify: `src/orpc/router/products.ts`, `src/orpc/router/inventory.ts`, `src/orpc/router/orders.ts`, `src/orpc/router/discounts.ts`
+- **Description**: Atomic audit log recording across administrative mutations:
+  - Ghi audit log nguyên tử trong `db.transaction` với `tx.insert(auditLogs)` trên 15 mutations:
+    - Nhóm đã có transaction: `product.create`, `product.update`, `inventory.adjust`, `inventory.transfer`, `order.create`, `order.fulfill`, `order.cancel`, `order.refund`, `discount.update`.
+    - Nhóm bọc transaction mới: `product.archive`, `product.delete`, `order.mark_paid`, `order.archive`, `discount.create`, `discount.delete`.
+  - Snapshot actor: `staff_id` từ `context.staff.id`, `actor_name` và `actor_email` từ `context.user` (không bao giờ null).
+  - Snapshot trạng thái cũ: `archiveProduct` đọc status thực tế trước khi update (hết nói dối status active khi archive draft).
+  - **Lưu ý bất biến nghiệp vụ**: `archiveOrder` và `markOrderPaid` ghi `oldValues` hardcode (`{ status: "open" }`, `{ financialStatus: "pending" }`) **đúng chỉ vì** guard ngay phía trên đã bắt buộc trạng thái đó; bất kỳ ai sửa guard trong tương lai bắt buộc phải cập nhật audit snapshot tương ứng.
+  - Gỡ bỏ hoàn toàn bypass `28P01`, type an toàn cho `tx` không dùng `any`.
+- **Acceptance Criteria**:
+  - Poison-pill test: vi phạm constraint sau khi audit insert kéo theo rollback cả nghiệp vụ lẫn audit row (0 orphan audit row).
+  - Đủ 15 mutation actions sinh audit row tương ứng với snapshot diff chính xác.
+- **Gate**: `bun run test:db && bun run verify` (Exit code: 0).
+- **Verification Evidence (2026-11-05)**:
+  - PR #161 (`d1dbf0a`) merged into `dev` as `aae0e9b` (tree `6d28573`).
+  - 16 test assertions trên PostgreSQL thật trong `audit-mutation.db.test.ts` pass 100%.
+  - Gate: `bunx tsc --noEmit` (Exit 0), `bun run verify` (Exit 0, 113 files / 1064 tests passed), `bun run test:db` (Exit 0, 16 files / 85 tests passed).
+
+### [x] TASK-10.2: Executive Operations Dashboard UI (§4.1) [COMPLETED 2026-11-05]
 
 - **Owner**: Frontend
 - **Size**: M
-- **Dependencies**: TASK-10.1
+- **Dependencies**: TASK-10.1b
 - **Files**:
-  - Create: `src/features/dashboard/index.tsx`, `src/features/dashboard/query.ts`, `src/features/dashboard/schema.ts`, `src/features/dashboard/components/kpi-card.tsx`, `src/features/dashboard/components/sales-chart.tsx`, `src/features/dashboard/components/low-stock-list.tsx`, `src/features/dashboard/components/recent-orders.tsx`
+  - Create: `src/features/dashboard/index.tsx`, `src/features/dashboard/query.ts`, `src/features/dashboard/schema.ts`, `src/features/dashboard/model.ts`, `src/features/dashboard/components/kpi-card.tsx`, `src/features/dashboard/components/sales-chart.tsx`, `src/features/dashboard/components/low-stock-list.tsx`, `src/features/dashboard/components/recent-orders.tsx`, `src/features/dashboard/components/top-products-card.tsx`, `src/features/dashboard/components/overview.tsx`, `src/features/dashboard/components/ops.tsx`, `src/features/dashboard/components/filter.tsx`
   - Modify: `src/routes/_authed.admin.index.tsx`
+  - Tests: 12 test files trong `src/features/dashboard/__test__/`
 - **Description**: Executive dashboard with metric stat cards, sales trend chart, low stock alerts, and recent orders:
   - URL Search Params Contract (`schema.ts`): `dashboardSearchSchema` (`period = today | 7d | 30d | custom`, `from`, `to`).
   - Validation: `period = custom` bắt buộc đủ `from` + `to`; `period != custom` transform loại bỏ `from`/`to` để không tách đôi TanStack Query cache key. Chặn `from > to` và khoảng cách > 366 ngày.
-  - Role-based Procedure Selection: route `/admin` chọn procedure theo role (`(role === "owner" || role === "manager") ? summary : opsSummary`).
-  - 4 KPI Cards: Gross Sales, Total Orders, AOV, Pending Fulfillment (thẻ cảnh báo nổi bật kèm nút chuyển trang).
+  - Phân nhánh procedure: `DashboardPage` nhận nguyên object `flags` (`flags={flags}`), tự đọc `financial = flags.summary`. Type an toàn riêng biệt giữa `summaryState: DashboardQueryState<DashboardSummaryOutput>` và `opsState: DashboardQueryState<OpsSummaryOutput>` ngăn chặn hoán vị call site ở tầng compile (`TS2322`).
+  - 4 KPI Cards: 2 thẻ tiền (`kpi-gross`, `kpi-aov`) + 2 thẻ đếm (`kpi-orders`, `kpi-pending`) (thẻ cảnh báo pending kèm nút chuyển trang sang hàng đợi thực hiện đơn).
   - Telemetry Split 2:1: `SalesTrendChart` (260px fixed, CLS < 0.05) và `LowStockAlertList` (tồn kho <= 5).
-  - UI Restricted State: 4 widget tiền tệ (`grossSales`/`netSales`/`aov`, `salesTrend`, `topProducts`, `recentOrders`) không tồn tại trong `opsSummary`; UI của role fulfillment và marketing render `•••••• ₫` như trạng thái "không có dữ liệu / bị giới hạn quyền", không phải che mờ số liệu.
+  - UI Restricted State: Role fulfillment và marketing chỉ nhận 3 widget vận hành, không chứa `₫` và vắng mặt mọi testid tài chính.
 - **Acceptance Criteria**:
   - Thay đổi preset `period` cập nhật URL search params và kích hoạt prefetch/query qua `query.ts`.
   - Layout tuân thủ nghiêm ngặt 40px table rows và semantic tokens.
-  - Role fulfillment và marketing hiển thị `•••••• ₫` cho các thẻ doanh thu mà DOM và network response không chứa số liệu thật.
+  - Role fulfillment và marketing hiển thị giao diện vận hành mà DOM và network response không chứa số liệu thật.
 - **Gate**: `bun run ui:gate && bun run verify` (Exit code: 0).
+- **Verification Evidence (2026-11-05)**:
+  - PR #158 (`d99e3a9`) merged into `dev` as `f5bf6e4` (tree `289d73e`).
+  - PR #159 (`3f85159`) merged into `dev` as `faef7ae` (tree `4288033`): đóng các mutation hoán cờ `M4`/`M4c`/`M4d`/`M4f`.
+  - Gates: `bunx tsc --noEmit` (Exit 0), `bun run verify` (Exit 0, 112 passed + 14 skipped (126 files) / 1068 passed + 77 skipped (1145 tests)), `bun run ui:gate` (Exit 0, 76 passed + 2 skipped (78 files) / 649 passed + 6 skipped (655 tests)).
 
-### [ ] TASK-10.3: Administrative Audit Trail & Forensic Log Explorer UI (§4.18)
+### [x] TASK-10.3: Administrative Audit Trail & Forensic Log Explorer UI (§4.18) [COMPLETED 2026-11-05]
 
 - **Owner**: Frontend & QC
 - **Size**: M
-- **Dependencies**: TASK-10.1
+- **Dependencies**: TASK-10.1b, TASK-10.1c
 - **Files**:
-  - Create: `src/features/audit/index.tsx`, `src/features/audit/query.ts`, `src/features/audit/schema.ts`, `src/features/audit/components/audit-diff-dialog.tsx`, `src/features/audit/components/audit-filter.tsx`
+  - Create: `src/features/audit-logs/index.tsx`, `src/features/audit-logs/query.ts`, `src/features/audit-logs/schema.ts`, `src/features/audit-logs/components/audit-diff-dialog.tsx`, `src/features/audit-logs/components/audit-filter.tsx`
   - Modify: `src/routes/_authed.admin.audit-logs.tsx`
-  - Tests: `src/features/audit/__test__/audit.test.tsx`
+  - Tests: `src/features/audit-logs/__test__/audit.test.tsx` (7 test files trong `src/features/audit-logs/__test__/`)
 - **Description**: Forensic audit trail log explorer with diff inspection:
-  - Bảng 40px row: Timestamp monospace, Staff Actor (avatar + tên + role badge + email), Action Badge semantic, Target Entity, Summary, Client IP & Platform.
+  - Bảng 40px row: Timestamp monospace, Staff Actor (avatar + tên + role badge + email), Action Badge semantic, Target Entity, Changed Keys summary, Client IP & Platform.
   - `AuditDiffDialog`: modal so sánh song song trực quan `old_values` (khung đỏ nhạt, `-`) và `new_values` (khung xanh nhạt, `+`).
   - RBAC: Owner xem đầy đủ; Manager xem Read-only; Fulfillment và Marketing bị chặn bởi `ForbiddenCard` (403).
   - Không render nút Export CSV ở MVP (dời sang Phase 11).
 - **Acceptance Criteria**:
-  - Màn hình audit log tuyệt đối không có bất kỳ nút hay hành động Sửa/Xoá nào.
-  - Diff modal hiển thị rành mạch các trường thay đổi dạng visual diff.
-  - Role fulfillment và marketing bị chặn 403 với `ForbiddenCard`.
+  - Màn hình audit log tuyệt đối không có bất kỳ nút hay hành động Sửa/Xoá nào (mỗi dòng đúng duy nhất 1 button `audit-inspect`).
+  - Diff modal hiển thị rành mạch các trường thay đổi dạng visual diff; `null`/empty hiển thị thành `—`, payload null hiển thị thông báo mô tả (`audit.diff_no_before`).
+  - Role fulfillment và marketing bị chặn 403 với `ForbiddenCard` thay thế hoàn toàn children.
 - **Gate**: `bun run ui:gate && bun run verify` (Exit code: 0).
+- **Verification Evidence (2026-11-05)**:
+  - PR #162 (`d76cd21`) merged into `dev` as `0ddffd3` (tree `8919baa`).
+  - Màn hình đọc log chỉ xem không sửa/xoá; diff modal so sánh trực quan old/new values.
+  - An toàn ngày tháng tuân thủ helper `date-window.ts`, client bỏ cặp ngày sai giữ nguyên filter khác.
+  - Render an toàn các action/entity động từ database kể cả khi không nằm trong enum định nghĩa trước.
+  - Gates: `bunx tsc --noEmit` (Exit 0), `bun run verify` (Exit 0, 120 passed + 15 skipped (135 files) / 1129 passed + 79 skipped (1208 tests)), `bun run ui:gate` (Exit 0, 83 passed + 2 skipped (85 files) / 707 passed + 6 skipped (713 tests)), audit-logs suite 7 files / 58 tests passed.
 
 ---
 
