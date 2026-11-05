@@ -11,6 +11,7 @@ import {
   canManageOrders,
   canMutateCatalog,
   canMutateInventory,
+  canViewFinancials,
   getAccessibleModules,
   getRolePermissions,
 } from "@/orpc/rbac.ts";
@@ -204,6 +205,18 @@ export const requireOrderManage = staffProcedure.use(
     if (!canManageOrders(context.staff.role)) {
       throw new ORPCError("FORBIDDEN", {
         message: `Role '${context.staff.role}' is not authorized to create or manage orders`,
+      });
+    }
+
+    return next({ context });
+  },
+);
+
+export const requireFinancialView = staffProcedure.use(
+  async ({ context, next }) => {
+    if (!canViewFinancials(context.staff.role)) {
+      throw new ORPCError("FORBIDDEN", {
+        message: `Role '${context.staff.role}' is not authorized to view store financials`,
       });
     }
 
