@@ -1587,23 +1587,25 @@
 - **Size**: M
 - **Dependencies**: Phase 4, Phase 7
 - **Files**:
-  - Modify: `src/db/schema.ts`, `drizzle/0016_*.sql`, `src/orpc/router/index.ts`
+  - Modify: `src/db/schema.ts`, `drizzle/0016_*.sql`, `src/orpc/router/index.ts`, `src/lib/rbac.ts`
   - Create: `src/orpc/router/dashboard.ts`, `src/orpc/router/audit.ts`, `src/orpc/schema/dashboard.ts`, `src/orpc/schema/audit.ts`, `src/lib/date-window.ts`
   - Tests: `src/orpc/__test__/dashboard.test.ts`, `src/orpc/__test__/audit.test.ts`, `src/orpc/__test__/audit.db.test.ts`
 - **Description**: Implement database schema, triggers, and backend procedures for dashboard analytics and administrative audit logs:
   - Database schema & migration `0016`:
     - Table `audit_logs`: `id` (UUID PK defaultRandom()), `staff_id` (FK -> `staff_members.id` not null), `action` (text not null), `entity_type` (text not null), `entity_id` (uuid not null), `summary` (text not null), `old_values` (jsonb), `new_values` (jsonb), `client_ip` (text), `user_agent` (text), `created_at` (timestamptz defaultNow()).
     - Bất biến an ninh cốt lõi (NFR-DATA-01, REQ-AUD-01): Trigger PostgreSQL `BEFORE UPDATE OR DELETE ON audit_logs` raise exception chặn triệt để mọi hành vi sửa/xoá log ở tầng DB.
-  - Procedures:
-    - `dashboard.summary`: single-pass SQL aggregate query using `DATE_TRUNC` and conditional aggregations (`grossSales`, `netSales`, `totalOrders`, `aov`, `recentOrders`, `topProducts`, `lowStockItems`), hoàn toàn không tính toán bằng vòng lặp JS.
-    - Server-side Data Masking: procedure kiểm tra role của staff context; nếu role là `fulfillment`, trường tài chính (`grossSales`, `netSales`, `aov` định nghĩa tập trung qua hằng `DASHBOARD_MONEY_FIELDS`) bắt buộc trả về `null` (output schema nullable), test assert trực tiếp trên response body.
+  - RBAC & Procedures:
+    - Bổ sung helper `canViewFinancials(role)` trong `src/lib/rbac.ts` (`role === "owner" || role === "manager"`).
+    - `dashboard.summary`: single-pass SQL aggregate query using `DATE_TRUNC` and conditional aggregations (`grossSales`, `netSales`, `totalOrders`, `aov`, `recentOrders`, `topProducts`, `lowStockItems`), hoàn toàn không tính toán bằng vòng lặp JS. Guard trực tiếp bằng `canViewFinancials(role)`; role `fulfillment` gọi procedure này nhận `403 FORBIDDEN` (vì `requireModule("dashboard")` vốn cho phép fulfillment nên không đủ để chặn rò rỉ dữ liệu tài chính).
+    - `dashboard.opsSummary`: procedure vận hành được bảo vệ bằng `requireModule("dashboard")` (dành cho role `fulfillment` và các ngữ cảnh vận hành), payload strictly CHỈ gồm `{ pendingFulfillment, lowStockItems, totalOrders }`, loại bỏ hoàn toàn các widget và dữ liệu tiền tệ. Phân tách schema riêng biệt ở tầng type, loại bỏ nhu cầu dùng deny-list hay hằng số masking.
     - `audit.listAuditLogs`: paginated query supporting filters (`q`, `action`, `entityType`, `actorId`, `from`, `to`).
     - Date window helper `src/lib/date-window.ts`: chuẩn hoá khoảng thời gian theo `store.timezone` (`Asia/Ho_Chi_Minh`), cận dưới `>= from AT TIME ZONE tz` và cận trên `< (to + 1 day) AT TIME ZONE tz`, dùng chung cho cả Dashboard và Audit Logs.
 - **Acceptance Criteria**:
   - Test DB chứng minh trigger chặn đứng lệnh `UPDATE audit_logs` hoặc `DELETE FROM audit_logs` chạy bằng SQL trực tiếp.
   - Ghi audit log thực thi nguyên tử trong cùng `db.transaction` với thao tác nghiệp vụ chính.
   - Khóa ngoại `staff_id` liên kết chính xác tới `staff_members.id` (không trỏ nhầm `user.id`), trong khi URL search param / API filter nhận `actorId`.
-  - Response của `dashboard.summary` cho role `fulfillment` không chứa dữ liệu tài chính thật (trả `null`).
+  - Kiểm thử `dashboard.summary` với role `fulfillment` trả về đúng mã lỗi `403 FORBIDDEN`.
+  - Kiểm thử response body của `dashboard.opsSummary` cho role `fulfillment` hoàn toàn không chứa bất kỳ key tiền tệ nào (assert trực tiếp theo key vắng mặt, không kiểm tra value null).
   - Toàn bộ metrics dashboard được tổng hợp qua SQL trong O(1) query cho period 30d.
 - **Gate**: `bun run test:db && bun run verify` (Exit code: 0).
 
@@ -1618,13 +1620,14 @@
 - **Description**: Executive dashboard with metric stat cards, sales trend chart, low stock alerts, and recent orders:
   - URL Search Params Contract (`schema.ts`): `dashboardSearchSchema` (`period = today | 7d | 30d | custom`, `from`, `to`).
   - Validation: `period = custom` bắt buộc đủ `from` + `to`; `period != custom` transform loại bỏ `from`/`to` để không tách đôi TanStack Query cache key. Chặn `from > to` và khoảng cách > 366 ngày.
+  - Role-based Procedure Selection: route `/admin` chọn procedure theo role (`role === "fulfillment" ? opsSummary : summary`).
   - 4 KPI Cards: Gross Sales, Total Orders, AOV, Pending Fulfillment (thẻ cảnh báo nổi bật kèm nút chuyển trang).
   - Telemetry Split 2:1: `SalesTrendChart` (260px fixed, CLS < 0.05) và `LowStockAlertList` (tồn kho <= 5).
-  - UI Masking: khi nhận `null` cho các trường tài chính từ server (role fulfillment), render `•••••• ₫`.
+  - UI Restricted State: 4 widget tiền tệ (`grossSales`/`netSales`/`aov`, `salesTrend`, `topProducts`, `recentOrders`) không tồn tại trong `opsSummary`; UI của role fulfillment render `•••••• ₫` như trạng thái "không có dữ liệu / bị giới hạn quyền", không phải che mờ số liệu.
 - **Acceptance Criteria**:
   - Thay đổi preset `period` cập nhật URL search params và kích hoạt prefetch/query qua `query.ts`.
   - Layout tuân thủ nghiêm ngặt 40px table rows và semantic tokens.
-  - Role fulfillment hiển thị `•••••• ₫` cho thẻ doanh thu mà DOM không chứa số liệu thật.
+  - Role fulfillment hiển thị `•••••• ₫` cho các thẻ doanh thu mà DOM và network response không chứa số liệu thật.
 - **Gate**: `bun run ui:gate && bun run verify` (Exit code: 0).
 
 ### [ ] TASK-10.3: Administrative Audit Trail & Forensic Log Explorer UI (§4.18)
