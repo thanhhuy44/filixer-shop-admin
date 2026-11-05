@@ -1622,3 +1622,37 @@ export type CampaignBanner = typeof campaignBanners.$inferSelect;
 export type NewCampaignBanner = typeof campaignBanners.$inferInsert;
 export type CampaignStatus = (typeof campaignStatusEnum.enumValues)[number];
 export type BannerPlacement = (typeof bannerPlacementEnum.enumValues)[number];
+
+export const auditLogs = pgTable(
+  "audit_logs",
+  {
+    id: uuid("id")
+      .default(sql`pg_catalog.gen_random_uuid()`)
+      .primaryKey(),
+    occurredAt: timestamp("occurred_at", { withTimezone: true, mode: "date" })
+      .defaultNow()
+      .notNull(),
+    staffId: uuid("staff_id"),
+    actorName: text("actor_name").notNull(),
+    actorEmail: text("actor_email"),
+    action: text("action").notNull(),
+    entityType: text("entity_type").notNull(),
+    entityId: uuid("entity_id"),
+    oldValues: jsonb("old_values"),
+    newValues: jsonb("new_values"),
+    ip: text("ip"),
+    userAgent: text("user_agent"),
+  },
+  (table) => [
+    index("audit_logs_occurred_at_idx").on(table.occurredAt.desc()),
+    index("audit_logs_entity_type_entity_id_idx").on(
+      table.entityType,
+      table.entityId,
+    ),
+    index("audit_logs_staff_id_idx").on(table.staffId),
+    index("audit_logs_action_idx").on(table.action),
+  ],
+);
+
+export type AuditLog = typeof auditLogs.$inferSelect;
+export type NewAuditLog = typeof auditLogs.$inferInsert;
