@@ -4,8 +4,8 @@
 >
 > - **Remote**: `origin` -> `https://github.com/thanhhuy44/filixer-shop-admin` (private)
 > - **Default Branch**: `master` (production / release branch; currently at `a465283`)
-> - **Integration Branch**: `dev` (active integration branch; currently at `90b8773`)
-> - **Current Working Baseline**: `dev` @ `90b8773` (tree `e878b98`; PR #52 through PR #151 merged into dev; `bun run verify` passing 95 files / 932 tests [+11 files / +68 tests skipped]; `bun run ui:gate` passing 64 files / 568 tests [+2 files / +6 tests skipped]; `bun run test:db` 74 passed across 12 test files (`campaigns.db.test.ts` 13/13, `campaign-schema.db.test.ts` 8/8) on live Postgres; e2e suite 100% green with discounts 5 + orders 8 scenarios; `master` currently at `a465283`)
+> - **Integration Branch**: `dev` (active integration branch; currently at `c8ba5a6`)
+> - **Current Working Baseline**: `dev` @ `c8ba5a6` (tree `f92821d`; PR #52 through PR #154 merged into dev; `bun run verify` passing 96 files / 947 tests [+12 files / +72 tests skipped]; `bun run ui:gate` passing 64 files / 568 tests [+2 files / +6 tests skipped]; `bun run test:db` 78 passed across 13 test files on live Postgres; e2e suite 100% green with discounts 5 + orders 8 scenarios; `master` currently at `a465283`)
 > - **Branch Flow**: Feature / Chore branch (`feature/<phase>-<task-id>` or `chore/<name>` or `fix/<name>`) -> PR targeting `dev` integration branch. Only Chief merges PRs into `dev`. Master receives release PRs (`dev` -> `master`) opened by Chief for user self-testing and approval.
 > - **Pre-push Gate**: `bun run verify` is enforced by git hook before pushing.
 >
