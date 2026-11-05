@@ -569,24 +569,17 @@ export const validateCouponCode = requireModule("discounts")
       }
     }
 
-    // Determine cart subtotal and quantity
-    const derivedSubtotal =
-      input.items && input.items.length > 0
-        ? input.items.reduce((sum, item) => sum + item.price * item.quantity, 0)
-        : 0;
-    const derivedQuantity =
-      input.items && input.items.length > 0
-        ? input.items.reduce((sum, item) => sum + item.quantity, 0)
-        : 0;
-
-    const cartSubtotal =
-      input.cartSubtotal && input.cartSubtotal > 0
-        ? input.cartSubtotal
-        : derivedSubtotal;
-    const cartQuantity =
-      input.cartQuantity && input.cartQuantity > 1
-        ? input.cartQuantity
-        : derivedQuantity || input.cartQuantity || 1;
+    // Determine cart subtotal and quantity:
+    // If items are provided, they are the authoritative ground truth for both
+    // eligibility and scoping. input.cartSubtotal/cartQuantity are only used
+    // on legacy calls where items are omitted.
+    const hasItems = Boolean(input.items && input.items.length > 0);
+    const cartSubtotal = hasItems
+      ? input.items!.reduce((sum, item) => sum + item.price * item.quantity, 0)
+      : input.cartSubtotal;
+    const cartQuantity = hasItems
+      ? input.items!.reduce((sum, item) => sum + item.quantity, 0)
+      : input.cartQuantity;
 
     // Check minimum requirements (evaluated on WHOLE CART)
     if (discount.minRequirementType === "minimum_amount") {

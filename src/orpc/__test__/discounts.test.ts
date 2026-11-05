@@ -948,5 +948,73 @@ describe("Coupon Code Validation Engine (TASK-6.1)", () => {
       findSpy.mockRestore();
       selectSpy.mockRestore();
     });
+
+    it("ignores client-declared cartSubtotal when items are present (items 300k + declared cartSubtotal 600k + min 500k -> 400 MIN_SPEND_NOT_MET)", async () => {
+      const client = createProcedureClient(validateCouponCode, {
+        context: () => ({
+          user: mockUser,
+          staff: createMockStaff("owner"),
+          store: mockStore,
+        }),
+      });
+
+      const mockDiscount = {
+        id: "90000000-0000-4000-a000-000000000006",
+        title: "Min 500k spend voucher",
+        code: "MIN500KVOUCHER",
+        type: "percentage",
+        value: "10.00",
+        appliesTo: "all_products",
+        targetIds: [],
+        usageLimitTotal: null,
+        usageLimitPerCustomer: null,
+        minRequirementType: "minimum_amount",
+        minRequirementValue: "500000.00",
+        isActive: true,
+        startDate: new Date("2026-01-01T00:00:00Z"),
+        endDate: null,
+      };
+
+      const findSpy = vi
+        .spyOn(db.query.discounts, "findFirst")
+        .mockResolvedValueOnce(mockDiscount as any);
+
+      const selectSpy = vi.spyOn(db, "select").mockReturnValueOnce({
+        from: () => ({
+          where: async () => [{ total: 0 }],
+        }),
+      } as any);
+
+      // Attack case: Client attempts to cheat min-spend requirement by declaring cartSubtotal: 600,000,
+      // but items array actually only totals 300,000 VND (100k + 200k < 500k requirement).
+      // Ground truth must strictly be derived from items, rejecting with MIN_SPEND_NOT_MET!
+      await expect(
+        client({
+          code: "MIN500KVOUCHER",
+          cartSubtotal: 600000, // client forged value > 500k
+          cartQuantity: 2,
+          items: [
+            {
+              productId: prodA,
+              title: "Product A",
+              price: 100000,
+              quantity: 1,
+            },
+            {
+              productId: prodB,
+              title: "Product B",
+              price: 200000,
+              quantity: 1,
+            },
+          ],
+        }),
+      ).rejects.toMatchObject({
+        code: "BAD_REQUEST",
+        data: { code: "MIN_SPEND_NOT_MET" },
+      });
+
+      findSpy.mockRestore();
+      selectSpy.mockRestore();
+    });
   });
 });
