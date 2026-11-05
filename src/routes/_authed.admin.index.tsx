@@ -51,7 +51,7 @@ const Page = (): ReactNode => {
   return (
     <DashboardPage
       search={search}
-      financial={flags.summary}
+      flags={flags}
       summary={summaryQuery.data ?? null}
       ops={opsQuery.data ?? null}
       locale={locale}

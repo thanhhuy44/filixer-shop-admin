@@ -11,6 +11,7 @@ import type {
 } from "@/orpc/schema/dashboard";
 
 import { DashboardFilter } from "./filter";
+import type { DashboardQueryFlags } from "./model";
 import { DashboardOps } from "./ops";
 import { DashboardOverview } from "./overview";
 import type { DashboardPeriod, DashboardSearch } from "./schema";
@@ -21,9 +22,11 @@ import type { DashboardPeriod, DashboardSearch } from "./schema";
  * Presentational on purpose: the route owns the queries, the role decision and
  * the navigation handlers; this file only decides what is on screen.
  *
- * `financial` is not a style flag. It selects **which payload the screen was
- * built for**, and the two bodies share no widget that reads a number the other
- * one is not allowed to see.
+ * The role decision arrives as the whole `flags` pair, never as one derived
+ * boolean: `financial={flags.opsSummary}` would type-check (both are booleans)
+ * and give an owner the state of the disabled query — a skeleton that never
+ * resolves. One object cannot be half-swapped, and the page's read of
+ * `flags.summary` is covered by the render tests below.
  */
 
 /**
@@ -49,7 +52,7 @@ export interface DashboardQueryState<TData> {
 
 export interface DashboardPageProps {
   readonly search: DashboardSearch;
-  readonly financial: boolean;
+  readonly flags: DashboardQueryFlags;
   readonly summary: DashboardSummaryOutput | null;
   readonly ops: OpsSummaryOutput | null;
   /**
@@ -77,7 +80,7 @@ export interface DashboardPageProps {
 
 export const DashboardPage = ({
   search,
-  financial,
+  flags,
   summary,
   ops,
   summaryState,
@@ -91,6 +94,8 @@ export const DashboardPage = ({
   onOpenOrders,
   onOpenPendingFulfillment,
 }: DashboardPageProps): ReactNode => {
+  const financial = flags.summary;
+
   const active = financial ? summaryState : opsState;
 
   const loading = active.isPending;

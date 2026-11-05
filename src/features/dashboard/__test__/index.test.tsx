@@ -9,8 +9,12 @@ import type {
 
 import { DashboardPage } from "..";
 import type { DashboardQueryState } from "..";
+import type { DashboardQueryFlags } from "../model";
 
 const t = (key: string): string => key;
+
+const financeFlags: DashboardQueryFlags = { summary: true, opsSummary: false };
+const opsFlags: DashboardQueryFlags = { summary: false, opsSummary: true };
 
 const summary: DashboardSummaryOutput = {
   grossSales: 128450000,
@@ -71,7 +75,7 @@ describe("DashboardPage", () => {
     render(
       <DashboardPage
         {...baseProps}
-        financial
+        flags={financeFlags}
         summary={summary}
         ops={null}
         summaryState={idle<DashboardSummaryOutput>()}
@@ -88,7 +92,7 @@ describe("DashboardPage", () => {
     const { container } = render(
       <DashboardPage
         {...baseProps}
-        financial={false}
+        flags={opsFlags}
         summary={null}
         ops={ops}
         summaryState={idle<DashboardSummaryOutput>()}
@@ -108,7 +112,7 @@ describe("DashboardPage", () => {
     render(
       <DashboardPage
         {...baseProps}
-        financial
+        flags={financeFlags}
         summary={null}
         ops={null}
         summaryState={pending<DashboardSummaryOutput>()}
@@ -124,7 +128,7 @@ describe("DashboardPage", () => {
     render(
       <DashboardPage
         {...baseProps}
-        financial={false}
+        flags={opsFlags}
         summary={null}
         ops={null}
         summaryState={failed<DashboardSummaryOutput>()}
@@ -140,7 +144,7 @@ describe("DashboardPage", () => {
     render(
       <DashboardPage
         {...baseProps}
-        financial
+        flags={financeFlags}
         summary={null}
         ops={null}
         summaryState={failed<DashboardSummaryOutput>()}
@@ -161,7 +165,7 @@ describe("DashboardPage", () => {
     render(
       <DashboardPage
         {...baseProps}
-        financial={false}
+        flags={opsFlags}
         summary={null}
         ops={null}
         summaryState={summaryState}
@@ -179,7 +183,7 @@ describe("DashboardPage", () => {
     render(
       <DashboardPage
         {...baseProps}
-        financial
+        flags={financeFlags}
         summary={null}
         ops={null}
         summaryState={pending<DashboardSummaryOutput>()}
@@ -195,7 +199,7 @@ describe("DashboardPage", () => {
     const { rerender } = render(
       <DashboardPage
         {...baseProps}
-        financial
+        flags={financeFlags}
         summary={summary}
         ops={null}
         summaryState={idle<DashboardSummaryOutput>()}
@@ -208,7 +212,7 @@ describe("DashboardPage", () => {
     rerender(
       <DashboardPage
         {...baseProps}
-        financial={false}
+        flags={opsFlags}
         summary={null}
         ops={ops}
         summaryState={idle<DashboardSummaryOutput>()}
