@@ -27,4 +27,14 @@ DROP TRIGGER IF EXISTS audit_logs_prevent_mutation_trigger ON "audit_logs";--> s
 CREATE TRIGGER audit_logs_prevent_mutation_trigger
 BEFORE UPDATE OR DELETE ON "audit_logs"
 FOR EACH ROW
-EXECUTE FUNCTION audit_logs_prevent_mutation();
+EXECUTE FUNCTION audit_logs_prevent_mutation();--> statement-breakpoint
+CREATE OR REPLACE FUNCTION audit_logs_prevent_truncate()
+RETURNS TRIGGER AS $$
+BEGIN
+  RAISE EXCEPTION 'audit_logs is append-only: % operations are prohibited', TG_OP;
+END;
+$$ LANGUAGE plpgsql;--> statement-breakpoint
+DROP TRIGGER IF EXISTS audit_logs_prevent_truncate_trigger ON "audit_logs";--> statement-breakpoint
+CREATE TRIGGER audit_logs_prevent_truncate_trigger
+BEFORE TRUNCATE ON "audit_logs"
+FOR EACH STATEMENT EXECUTE FUNCTION audit_logs_prevent_truncate();
