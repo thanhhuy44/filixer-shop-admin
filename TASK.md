@@ -1579,6 +1579,7 @@
       4. Role `marketing`: hiển thị giao diện vận hành tương tự `fulfillment`, không truy cập dữ liệu tiền tệ.
       5. URL Search Params invalid custom date: truy cập `?period=custom` nhưng thiếu một đầu (`from` hoặc `to`) tự động fallback về preset mặc định `7d`.
       6. URL Search Params inverted date range: truy cập khoảng thời gian nghịch đảo `from > to` tự động fallback về preset `7d`.
+      7. Backend outage / 500 error: truy cập `/admin` khi procedure `summary` trả lỗi 500 thì role `owner`/`manager` thấy thẻ báo lỗi `BackendErrorCard`, nút Thử lại (`retry`) hoạt động và màn hình tuyệt đối không render số tiền `₫` giả.
   - Kế hoạch thực thi: Chuyển sang thực thi nghiệm thu trên môi trường triển khai thực tế đầu tiên (Coolify staging/production không bị hạn chế proxy sandbox) cùng với Debt 20 (kiểm chứng POST form multipart S3).
 - **Acceptance Criteria**:
   - Bộ kịch bản E2E hoàn chỉnh được chuẩn bị sẵn, sẵn sàng chạy ngay khi app được deploy lên máy chủ thực tế.
