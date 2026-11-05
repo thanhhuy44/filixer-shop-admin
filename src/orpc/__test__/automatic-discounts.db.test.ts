@@ -20,6 +20,7 @@ describe.skipIf(!TEST_URL)(
     let updateDiscountProc: (input: any) => Promise<any>;
     let listDiscountsProc: (input: any) => Promise<any>;
     let evaluateCartPromotionsProc: (input: any) => Promise<any>;
+    let validateCouponCodeProc: (input: any) => Promise<any>;
 
     const ids = {
       store: randomUUID(),
@@ -85,6 +86,10 @@ describe.skipIf(!TEST_URL)(
       });
       evaluateCartPromotionsProc = createProcedureClient(
         discountsModule.evaluateCartPromotions,
+        { context },
+      );
+      validateCouponCodeProc = createProcedureClient(
+        discountsModule.validateCouponCode,
         { context },
       );
 
@@ -412,6 +417,98 @@ describe.skipIf(!TEST_URL)(
         d2.id,
         d3.id,
         dFuture.id,
+      ]);
+    });
+
+    it("verifies validateCouponCode target scoping against live PostgreSQL database", async () => {
+      // 1. Voucher targeted to specific_products (Product A only)
+      const vProdA = await createDiscountProc({
+        title: "Voucher 10% on Prod A",
+        code: "QC_VOUCHER_PRODA_10",
+        isAutomatic: false,
+        type: "percentage",
+        value: 10,
+        appliesTo: "specific_products",
+        targetIds: [ids.productA],
+        startDate: "2026-01-01",
+      });
+
+      // 2. Voucher targeted to specific_collections (Collection A, which contains Product A)
+      const vColA = await createDiscountProc({
+        title: "Voucher 20% on Col A",
+        code: "QC_VOUCHER_COLA_20",
+        isAutomatic: false,
+        type: "percentage",
+        value: 20,
+        appliesTo: "specific_collections",
+        targetIds: [ids.collectionA],
+        startDate: "2026-01-01",
+      });
+
+      // Cart 2 lines:
+      // Line 1: Product A (in Collection A), price 100,000, quantity 1
+      // Line 2: Product B (neither target nor in Collection A), price 200,000, quantity 1
+      // Whole cart subtotal: 300,000 VND
+      const cart2Lines = [
+        {
+          productId: ids.productA,
+          title: "Product A",
+          price: 100000,
+          quantity: 1,
+        },
+        {
+          productId: ids.productB,
+          title: "Product B",
+          price: 200000,
+          quantity: 1,
+        },
+      ];
+
+      // Test 1: Voucher targeted to Product A only -> reduces 10% on Product A = 10,000 VND (NOT 30,000 VND)
+      const resA = await validateCouponCodeProc({
+        code: "QC_VOUCHER_PRODA_10",
+        cartSubtotal: 300000,
+        cartQuantity: 2,
+        items: cart2Lines,
+      });
+
+      expect(resA.valid).toBe(true);
+      expect(resA.discount.discountAmount).toBe("10000.00");
+
+      // Test 2: Voucher targeted to Collection A -> reduces 20% on Product A = 20,000 VND (NOT 60,000 VND)
+      const resCol = await validateCouponCodeProc({
+        code: "QC_VOUCHER_COLA_20",
+        cartSubtotal: 300000,
+        cartQuantity: 2,
+        items: cart2Lines,
+      });
+
+      expect(resCol.valid).toBe(true);
+      expect(resCol.discount.discountAmount).toBe("20000.00");
+
+      // Test 3: Cart has only Product B -> rejected with COUPON_NOT_APPLICABLE
+      await expect(
+        validateCouponCodeProc({
+          code: "QC_VOUCHER_PRODA_10",
+          cartSubtotal: 200000,
+          cartQuantity: 1,
+          items: [
+            {
+              productId: ids.productB,
+              title: "Product B",
+              price: 200000,
+              quantity: 1,
+            },
+          ],
+        }),
+      ).rejects.toMatchObject({
+        code: "BAD_REQUEST",
+        data: { code: "COUPON_NOT_APPLICABLE" },
+      });
+
+      await client.query(`DELETE FROM discounts WHERE id IN ($1, $2)`, [
+        vProdA.id,
+        vColA.id,
       ]);
     });
   },

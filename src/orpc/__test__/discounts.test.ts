@@ -602,4 +602,351 @@ describe("Coupon Code Validation Engine (TASK-6.1)", () => {
 
     insertSpy.mockRestore();
   });
+
+  describe("Target Scoping for Vouchers (fix/discount-target-scoping)", () => {
+    const prodA = "00000000-0000-4000-a000-0000000000aa";
+    const prodB = "00000000-0000-4000-a000-0000000000bb";
+    const colC = "00000000-0000-4000-a000-0000000000cc";
+
+    it("scopes percentage voucher to specific_products in a 2-line cart (prevents whole-cart leakage)", async () => {
+      const client = createProcedureClient(validateCouponCode, {
+        context: () => ({
+          user: mockUser,
+          staff: createMockStaff("owner"),
+          store: mockStore,
+        }),
+      });
+
+      const mockDiscount = {
+        id: "90000000-0000-4000-a000-000000000001",
+        title: "10% on Prod A only",
+        code: "TARGETA10",
+        type: "percentage",
+        value: "10.00",
+        appliesTo: "specific_products",
+        targetIds: [prodA],
+        usageLimitTotal: null,
+        usageLimitPerCustomer: null,
+        minRequirementType: "none",
+        minRequirementValue: "0.00",
+        isActive: true,
+        startDate: new Date("2026-01-01T00:00:00Z"),
+        endDate: null,
+      };
+
+      const findSpy = vi
+        .spyOn(db.query.discounts, "findFirst")
+        .mockResolvedValueOnce(mockDiscount as any);
+
+      const selectSpy = vi.spyOn(db, "select").mockReturnValueOnce({
+        from: () => ({
+          where: async () => [{ total: 0 }],
+        }),
+      } as any);
+
+      // Cart 2 lines:
+      // Line 1 (target Prod A): 100,000 VND
+      // Line 2 (non-target Prod B): 200,000 VND
+      // Total cart: 300,000 VND.
+      // Expected discount: 10% * 100,000 = 10,000 VND (NOT 10% * 300,000 = 30,000 VND)
+      const res = await client({
+        code: "TARGETA10",
+        cartSubtotal: 300000,
+        cartQuantity: 2,
+        items: [
+          {
+            productId: prodA,
+            title: "Product A",
+            price: 100000,
+            quantity: 1,
+          },
+          {
+            productId: prodB,
+            title: "Product B",
+            price: 200000,
+            quantity: 1,
+          },
+        ],
+      });
+
+      expect(res.valid).toBe(true);
+      expect(res.discount.code).toBe("TARGETA10");
+      expect(res.discount.discountAmount).toBe("10000.00");
+
+      findSpy.mockRestore();
+      selectSpy.mockRestore();
+    });
+
+    it("scopes percentage voucher to specific_collections via batch collection query", async () => {
+      const client = createProcedureClient(validateCouponCode, {
+        context: () => ({
+          user: mockUser,
+          staff: createMockStaff("owner"),
+          store: mockStore,
+        }),
+      });
+
+      const mockDiscount = {
+        id: "90000000-0000-4000-a000-000000000002",
+        title: "20% on Collection C",
+        code: "COLC20",
+        type: "percentage",
+        value: "20.00",
+        appliesTo: "specific_collections",
+        targetIds: [colC],
+        usageLimitTotal: null,
+        usageLimitPerCustomer: null,
+        minRequirementType: "none",
+        minRequirementValue: "0.00",
+        isActive: true,
+        startDate: new Date("2026-01-01T00:00:00Z"),
+        endDate: null,
+      };
+
+      const findSpy = vi
+        .spyOn(db.query.discounts, "findFirst")
+        .mockResolvedValueOnce(mockDiscount as any);
+
+      const selectSpy = vi
+        .spyOn(db, "select")
+        .mockReturnValueOnce({
+          from: () => ({
+            where: async () => [{ total: 0 }], // usage
+          }),
+        } as any)
+        .mockReturnValueOnce({
+          from: () => ({
+            where: async () => [
+              { productId: prodA, collectionId: colC }, // prodA is in colC, prodB is not
+            ],
+          }),
+        } as any);
+
+      // Cart 2 lines:
+      // Line 1: prodA in colC, 150,000 * 2 = 300,000 VND
+      // Line 2: prodB not in colC, 200,000 * 1 = 200,000 VND
+      // Total cart: 500,000 VND.
+      // Expected discount: 20% * 300,000 = 60,000 VND (NOT 20% * 500,000 = 100,000 VND)
+      const res = await client({
+        code: "COLC20",
+        cartSubtotal: 500000,
+        cartQuantity: 3,
+        items: [
+          {
+            productId: prodA,
+            title: "Product A",
+            price: 150000,
+            quantity: 2,
+          },
+          {
+            productId: prodB,
+            title: "Product B",
+            price: 200000,
+            quantity: 1,
+          },
+        ],
+      });
+
+      expect(res.valid).toBe(true);
+      expect(res.discount.code).toBe("COLC20");
+      expect(res.discount.discountAmount).toBe("60000.00");
+
+      findSpy.mockRestore();
+      selectSpy.mockRestore();
+    });
+
+    it("caps fixed_amount voucher to eligibleSubtotal rather than whole cart", async () => {
+      const client = createProcedureClient(validateCouponCode, {
+        context: () => ({
+          user: mockUser,
+          staff: createMockStaff("owner"),
+          store: mockStore,
+        }),
+      });
+
+      const mockDiscount = {
+        id: "90000000-0000-4000-a000-000000000003",
+        title: "200k fixed off Prod A",
+        code: "FIXED200K",
+        type: "fixed_amount",
+        value: "200000.00",
+        appliesTo: "specific_products",
+        targetIds: [prodA],
+        usageLimitTotal: null,
+        usageLimitPerCustomer: null,
+        minRequirementType: "none",
+        minRequirementValue: "0.00",
+        isActive: true,
+        startDate: new Date("2026-01-01T00:00:00Z"),
+        endDate: null,
+      };
+
+      const findSpy = vi
+        .spyOn(db.query.discounts, "findFirst")
+        .mockResolvedValueOnce(mockDiscount as any);
+
+      const selectSpy = vi.spyOn(db, "select").mockReturnValueOnce({
+        from: () => ({
+          where: async () => [{ total: 0 }],
+        }),
+      } as any);
+
+      // Line 1: prodA 120,000 VND (eligibleSubtotal = 120,000)
+      // Line 2: prodB 400,000 VND (whole cart = 520,000)
+      // Discount value is 200,000 VND, but must be capped at eligibleSubtotal (120,000 VND), not cartSubtotal
+      const res = await client({
+        code: "FIXED200K",
+        cartSubtotal: 520000,
+        cartQuantity: 2,
+        items: [
+          {
+            productId: prodA,
+            title: "Product A",
+            price: 120000,
+            quantity: 1,
+          },
+          {
+            productId: prodB,
+            title: "Product B",
+            price: 400000,
+            quantity: 1,
+          },
+        ],
+      });
+
+      expect(res.valid).toBe(true);
+      expect(res.discount.discountAmount).toBe("120000.00");
+
+      findSpy.mockRestore();
+      selectSpy.mockRestore();
+    });
+
+    it("evaluates minRequirement on whole cart, but applies discount on eligibleSubtotal only", async () => {
+      const client = createProcedureClient(validateCouponCode, {
+        context: () => ({
+          user: mockUser,
+          staff: createMockStaff("owner"),
+          store: mockStore,
+        }),
+      });
+
+      const mockDiscount = {
+        id: "90000000-0000-4000-a000-000000000004",
+        title: "Min 250k spend for 10% on Prod A",
+        code: "MIN250K_TARGETA",
+        type: "percentage",
+        value: "10.00",
+        appliesTo: "specific_products",
+        targetIds: [prodA],
+        usageLimitTotal: null,
+        usageLimitPerCustomer: null,
+        minRequirementType: "minimum_amount",
+        minRequirementValue: "250000.00",
+        isActive: true,
+        startDate: new Date("2026-01-01T00:00:00Z"),
+        endDate: null,
+      };
+
+      const findSpy = vi
+        .spyOn(db.query.discounts, "findFirst")
+        .mockResolvedValueOnce(mockDiscount as any);
+
+      const selectSpy = vi.spyOn(db, "select").mockReturnValueOnce({
+        from: () => ({
+          where: async () => [{ total: 0 }],
+        }),
+      } as any);
+
+      // Cart 2 lines:
+      // Line 1: prodA 100,000 VND (less than 250k on its own!)
+      // Line 2: prodB 200,000 VND
+      // Whole cart: 300,000 VND >= 250,000 minimum spend -> ELIGIBLE!
+      // But discount applies ONLY on prodA: 10% * 100,000 = 10,000 VND
+      const res = await client({
+        code: "MIN250K_TARGETA",
+        cartSubtotal: 300000,
+        cartQuantity: 2,
+        items: [
+          {
+            productId: prodA,
+            title: "Product A",
+            price: 100000,
+            quantity: 1,
+          },
+          {
+            productId: prodB,
+            title: "Product B",
+            price: 200000,
+            quantity: 1,
+          },
+        ],
+      });
+
+      expect(res.valid).toBe(true);
+      expect(res.discount.discountAmount).toBe("10000.00");
+
+      findSpy.mockRestore();
+      selectSpy.mockRestore();
+    });
+
+    it("rejects with COUPON_NOT_APPLICABLE when cart has no matching products for targeted coupon", async () => {
+      const client = createProcedureClient(validateCouponCode, {
+        context: () => ({
+          user: mockUser,
+          staff: createMockStaff("owner"),
+          store: mockStore,
+        }),
+      });
+
+      const mockDiscount = {
+        id: "90000000-0000-4000-a000-000000000005",
+        title: "10% on Prod A only",
+        code: "TARGETA10",
+        type: "percentage",
+        value: "10.00",
+        appliesTo: "specific_products",
+        targetIds: [prodA],
+        usageLimitTotal: null,
+        usageLimitPerCustomer: null,
+        minRequirementType: "none",
+        minRequirementValue: "0.00",
+        isActive: true,
+        startDate: new Date("2026-01-01T00:00:00Z"),
+        endDate: null,
+      };
+
+      const findSpy = vi
+        .spyOn(db.query.discounts, "findFirst")
+        .mockResolvedValueOnce(mockDiscount as any);
+
+      const selectSpy = vi.spyOn(db, "select").mockReturnValueOnce({
+        from: () => ({
+          where: async () => [{ total: 0 }],
+        }),
+      } as any);
+
+      // Cart has ONLY prodB (not prodA)
+      await expect(
+        client({
+          code: "TARGETA10",
+          cartSubtotal: 200000,
+          cartQuantity: 1,
+          items: [
+            {
+              productId: prodB,
+              title: "Product B",
+              price: 200000,
+              quantity: 1,
+            },
+          ],
+        }),
+      ).rejects.toMatchObject({
+        code: "BAD_REQUEST",
+        data: { code: "COUPON_NOT_APPLICABLE" },
+      });
+
+      findSpy.mockRestore();
+      selectSpy.mockRestore();
+    });
+  });
 });

@@ -1,8 +1,12 @@
 import { ORPCError, os } from "@orpc/server";
-import { and, count, desc, eq, ilike, or, sql } from "drizzle-orm";
+import { and, count, desc, eq, ilike, inArray, or, sql } from "drizzle-orm";
 
 import { db } from "@/db/index.ts";
-import { discounts, discountUsageRecords } from "@/db/schema.ts";
+import {
+  collectionProducts,
+  discounts,
+  discountUsageRecords,
+} from "@/db/schema.ts";
 import { handleDiscountDbError } from "@/orpc/db-error.ts";
 import { requireModule } from "@/orpc/procedure.ts";
 import { evaluateCartPromotions } from "@/orpc/router/automatic-discounts.ts";
@@ -475,7 +479,7 @@ export const validateCouponCode = requireModule("discounts")
       where: sql`lower(${discounts.code}) = lower(${cleanCode})`,
     });
 
-    if (!discount) {
+    if (!discount || discount.isAutomatic) {
       throw new ORPCError("NOT_FOUND", {
         message: "Invalid coupon code",
         data: { code: "COUPON_NOT_FOUND" },
@@ -565,10 +569,29 @@ export const validateCouponCode = requireModule("discounts")
       }
     }
 
-    // Check minimum requirements
+    // Determine cart subtotal and quantity
+    const derivedSubtotal =
+      input.items && input.items.length > 0
+        ? input.items.reduce((sum, item) => sum + item.price * item.quantity, 0)
+        : 0;
+    const derivedQuantity =
+      input.items && input.items.length > 0
+        ? input.items.reduce((sum, item) => sum + item.quantity, 0)
+        : 0;
+
+    const cartSubtotal =
+      input.cartSubtotal && input.cartSubtotal > 0
+        ? input.cartSubtotal
+        : derivedSubtotal;
+    const cartQuantity =
+      input.cartQuantity && input.cartQuantity > 1
+        ? input.cartQuantity
+        : derivedQuantity || input.cartQuantity || 1;
+
+    // Check minimum requirements (evaluated on WHOLE CART)
     if (discount.minRequirementType === "minimum_amount") {
       const minAmount = Number(discount.minRequirementValue ?? 0);
-      if (input.cartSubtotal < minAmount) {
+      if (cartSubtotal < minAmount) {
         throw new ORPCError("BAD_REQUEST", {
           message: `Minimum order amount of ${minAmount} is required`,
           data: { code: "MIN_SPEND_NOT_MET" },
@@ -576,7 +599,7 @@ export const validateCouponCode = requireModule("discounts")
       }
     } else if (discount.minRequirementType === "minimum_quantity") {
       const minQuantity = Number(discount.minRequirementValue ?? 0);
-      if (input.cartQuantity < minQuantity) {
+      if (cartQuantity < minQuantity) {
         throw new ORPCError("BAD_REQUEST", {
           message: `Minimum item quantity of ${minQuantity} is required`,
           data: { code: "MIN_QUANTITY_NOT_MET" },
@@ -584,14 +607,104 @@ export const validateCouponCode = requireModule("discounts")
       }
     }
 
-    // Calculate discount amount
+    // Target scoping: determine eligibleSubtotal for calculation
+    let eligibleSubtotal = cartSubtotal;
+    const appliesTo =
+      (discount as { appliesTo?: typeof discount.appliesTo }).appliesTo ??
+      "all_products";
+
+    if (appliesTo === "all_products") {
+      if (input.items && input.items.length > 0) {
+        eligibleSubtotal = input.items.reduce(
+          (sum, item) => sum + item.price * item.quantity,
+          0,
+        );
+      } else {
+        eligibleSubtotal = cartSubtotal;
+      }
+    } else if (appliesTo === "specific_products") {
+      if (!input.items || input.items.length === 0) {
+        throw new ORPCError("BAD_REQUEST", {
+          message: "Cart items are required to validate a targeted coupon",
+          data: { code: "CART_ITEMS_REQUIRED" },
+        });
+      }
+      const targetSet = new Set(discount.targetIds);
+      const matchingItems = input.items.filter((it) =>
+        targetSet.has(it.productId),
+      );
+      if (matchingItems.length === 0) {
+        throw new ORPCError("BAD_REQUEST", {
+          message: "Coupon is not applicable to any items in your cart",
+          data: { code: "COUPON_NOT_APPLICABLE" },
+        });
+      }
+      eligibleSubtotal = matchingItems.reduce(
+        (sum, item) => sum + item.price * item.quantity,
+        0,
+      );
+    } else {
+      // appliesTo === "specific_collections"
+      if (!input.items || input.items.length === 0) {
+        throw new ORPCError("BAD_REQUEST", {
+          message: "Cart items are required to validate a targeted coupon",
+          data: { code: "CART_ITEMS_REQUIRED" },
+        });
+      }
+      const productIds = Array.from(
+        new Set(input.items.map((it) => it.productId)),
+      );
+      const productCollections =
+        productIds.length > 0
+          ? await db
+              .select({
+                productId: collectionProducts.productId,
+                collectionId: collectionProducts.collectionId,
+              })
+              .from(collectionProducts)
+              .where(inArray(collectionProducts.productId, productIds))
+          : [];
+
+      const productToCollectionsMap = new Map<string, Set<string>>();
+      for (const pc of productCollections) {
+        let colSet = productToCollectionsMap.get(pc.productId);
+        if (!colSet) {
+          colSet = new Set();
+          productToCollectionsMap.set(pc.productId, colSet);
+        }
+        colSet.add(pc.collectionId);
+      }
+
+      const targetSet = new Set(discount.targetIds);
+      const matchingItems = input.items.filter((it) => {
+        const colSet = productToCollectionsMap.get(it.productId);
+        if (!colSet) return false;
+        for (const cId of colSet) {
+          if (targetSet.has(cId)) return true;
+        }
+        return false;
+      });
+
+      if (matchingItems.length === 0) {
+        throw new ORPCError("BAD_REQUEST", {
+          message: "Coupon is not applicable to any items in your cart",
+          data: { code: "COUPON_NOT_APPLICABLE" },
+        });
+      }
+      eligibleSubtotal = matchingItems.reduce(
+        (sum, item) => sum + item.price * item.quantity,
+        0,
+      );
+    }
+
+    // Calculate discount amount based strictly on eligibleSubtotal
     const val = Number(discount.value);
     let discountAmount = 0;
 
     if (discount.type === "percentage") {
-      discountAmount = input.cartSubtotal * (val / 100);
+      discountAmount = eligibleSubtotal * (val / 100);
     } else if (discount.type === "fixed_amount") {
-      discountAmount = Math.min(input.cartSubtotal, val);
+      discountAmount = Math.min(eligibleSubtotal, val);
     } else {
       discountAmount = 0;
     }
@@ -605,6 +718,7 @@ export const validateCouponCode = requireModule("discounts")
         type: discount.type,
         value: discount.value,
         discountAmount: discountAmount.toFixed(2),
+        appliesTo: discount.appliesTo,
       },
     };
   });

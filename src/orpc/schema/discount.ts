@@ -295,12 +295,23 @@ export const UpdateDiscountInputSchema = z
   );
 export type UpdateDiscountInput = z.infer<typeof UpdateDiscountInputSchema>;
 
+export const CouponCartItemInputSchema = z.object({
+  productId: z.string().uuid("Product ID must be a valid UUID"),
+  variantId: z.string().uuid("Variant ID must be a valid UUID").optional(),
+  title: z.string().optional(),
+  sku: z.string().optional(),
+  price: z.number().min(0, "Price must be non-negative"),
+  quantity: z.number().int().min(1, "Quantity must be at least 1"),
+});
+export type CouponCartItemInput = z.infer<typeof CouponCartItemInputSchema>;
+
 export const ValidateCouponCodeInputSchema = z.object({
   code: z.string().min(1, "Coupon code is required"),
-  cartSubtotal: z.number().min(0, "Subtotal must be non-negative"),
+  cartSubtotal: z.number().min(0, "Subtotal must be non-negative").default(0),
   cartQuantity: z.number().int().min(0).default(1),
   customerId: z.string().uuid().optional().nullable(),
   customerEmail: z.string().email().optional().nullable(),
+  items: z.array(CouponCartItemInputSchema).optional(),
 });
 export type ValidateCouponCodeInput = z.infer<
   typeof ValidateCouponCodeInputSchema
@@ -315,6 +326,7 @@ export const ValidateCouponCodeOutputSchema = z.object({
     type: DiscountTypeSchema,
     value: z.string(),
     discountAmount: z.string(),
+    appliesTo: DiscountAppliesToSchema.optional(),
   }),
 });
 export type ValidateCouponCodeOutput = z.infer<
