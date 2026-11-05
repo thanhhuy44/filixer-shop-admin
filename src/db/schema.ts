@@ -987,7 +987,8 @@ export const discounts = pgTable(
       .default(sql`pg_catalog.gen_random_uuid()`)
       .primaryKey(),
     title: text("title").notNull(),
-    code: text("code").notNull(),
+    code: text("code"),
+    isAutomatic: boolean("is_automatic").default(false).notNull(),
     type: discountTypeEnum("type").notNull(),
     value: numeric("value", { precision: 12, scale: 2 })
       .default("0.00")
@@ -1022,8 +1023,13 @@ export const discounts = pgTable(
       .notNull(),
   },
   (table) => [
+    check(
+      "discounts_code_xor_automatic",
+      sql`(${table.isAutomatic} and ${table.code} is null) or (not ${table.isAutomatic} and ${table.code} is not null)`,
+    ),
     uniqueIndex("discounts_code_lower_unique").on(sql`lower(${table.code})`),
     index("discounts_is_active_idx").on(table.isActive),
+    index("discounts_is_automatic_idx").on(table.isAutomatic),
     index("discounts_start_date_idx").on(table.startDate),
     index("discounts_end_date_idx").on(table.endDate),
   ],

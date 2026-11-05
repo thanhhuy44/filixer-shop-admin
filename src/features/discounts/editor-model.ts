@@ -87,7 +87,7 @@ export const emptyDiscountDraft = (now: Date = new Date()): DiscountDraft => ({
 
 export const draftFromDiscount = (item: DiscountItem): DiscountDraft => ({
   title: item.title,
-  code: item.code,
+  code: item.code ?? "",
   type: item.type,
   value: item.value,
   appliesTo: item.appliesTo,
@@ -218,6 +218,7 @@ const positiveIntOrNull = (enabled: boolean, raw: string): number | null => {
 /** `discounts.create` / `discounts.update` payload (they share these fields). */
 export const toMutationInput = (draft: DiscountDraft): CreateDiscountInput => ({
   title: draft.title.trim(),
+  isAutomatic: false,
   // §4.6: the code is normalised to upper case; the unique index is on
   // `lower(code)`, so this is presentation only, not the uniqueness rule.
   code: draft.code.trim().toUpperCase(),

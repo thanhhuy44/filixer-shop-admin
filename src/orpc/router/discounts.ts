@@ -1,10 +1,11 @@
-import { ORPCError } from "@orpc/server";
+import { ORPCError, os } from "@orpc/server";
 import { and, count, desc, eq, ilike, or, sql } from "drizzle-orm";
 
 import { db } from "@/db/index.ts";
 import { discounts, discountUsageRecords } from "@/db/schema.ts";
 import { handleDiscountDbError } from "@/orpc/db-error.ts";
 import { requireModule } from "@/orpc/procedure.ts";
+import { evaluateCartPromotions } from "@/orpc/router/automatic-discounts.ts";
 import type { DiscountStatus } from "@/orpc/schema/discount.ts";
 import {
   CreateDiscountInputSchema,
@@ -23,6 +24,44 @@ import {
 export const escapeLikePattern = (str: string): string =>
   str.replace(/[%_\\]/g, "\\$&");
 
+/**
+ * Translates Zod code validation errors on discount creation/update to typed 422 UNPROCESSABLE_CONTENT.
+ */
+const discountCodeValidationMiddleware = os.middleware(async ({ next }) => {
+  try {
+    return await next();
+  } catch (err) {
+    if (err instanceof ORPCError && err.code === "BAD_REQUEST") {
+      const data = err.data as
+        | {
+            issues?: Array<{
+              path?: unknown[];
+              message?: string;
+              params?: { code?: string };
+            }>;
+          }
+        | undefined;
+      const codeIssue = data?.issues?.find(
+        (i) => i.path?.includes("code") && i.params?.code,
+      );
+      if (codeIssue && codeIssue.params?.code) {
+        const reason = codeIssue.params.code;
+        const message =
+          reason === "code_not_allowed"
+            ? "Automatic promotion cannot have a coupon code"
+            : "Coupon code is required for non-automatic discount vouchers";
+
+        throw new ORPCError("UNPROCESSABLE_CONTENT", {
+          status: 422,
+          message,
+          data: { field: "code", reason },
+        });
+      }
+    }
+    throw err;
+  }
+});
+
 export const listDiscounts = requireModule("discounts")
   .input(ListDiscountsInputSchema)
   .output(ListDiscountsOutputSchema)
@@ -32,6 +71,9 @@ export const listDiscounts = requireModule("discounts")
     const now = new Date();
 
     const conditions = [];
+
+    // listDiscounts only returns coupon vouchers, excluding automatic promotions
+    conditions.push(eq(discounts.isAutomatic, false));
 
     if (q && q.trim()) {
       const pattern = `%${escapeLikePattern(q.trim())}%`;
@@ -93,6 +135,7 @@ export const listDiscounts = requireModule("discounts")
         id: discounts.id,
         title: discounts.title,
         code: discounts.code,
+        isAutomatic: discounts.isAutomatic,
         type: discounts.type,
         value: discounts.value,
         appliesTo: discounts.appliesTo,
@@ -128,6 +171,7 @@ export const listDiscounts = requireModule("discounts")
         id: r.id,
         title: r.title,
         code: r.code,
+        isAutomatic: r.isAutomatic,
         type: r.type,
         value: r.value,
         appliesTo: r.appliesTo,
@@ -188,6 +232,7 @@ export const getDiscount = requireModule("discounts")
       id: record.id,
       title: record.title,
       code: record.code,
+      isAutomatic: record.isAutomatic,
       type: record.type,
       value: record.value,
       appliesTo: record.appliesTo,
@@ -207,16 +252,20 @@ export const getDiscount = requireModule("discounts")
   });
 
 export const createDiscount = requireModule("discounts")
+  .use(discountCodeValidationMiddleware)
   .input(CreateDiscountInputSchema)
   .output(DiscountItemSchema)
   .handler(async ({ input }) => {
     try {
-      const cleanCode = input.code.trim().toUpperCase();
+      const cleanCode = input.isAutomatic
+        ? null
+        : (input.code?.trim().toUpperCase() ?? null);
 
       const [inserted] = await db
         .insert(discounts)
         .values({
           title: input.title.trim(),
+          isAutomatic: input.isAutomatic,
           code: cleanCode,
           type: input.type,
           value: input.value.toFixed(2),
@@ -242,6 +291,7 @@ export const createDiscount = requireModule("discounts")
         id: inserted.id,
         title: inserted.title,
         code: inserted.code,
+        isAutomatic: inserted.isAutomatic,
         type: inserted.type,
         value: inserted.value,
         appliesTo: inserted.appliesTo,
@@ -264,88 +314,130 @@ export const createDiscount = requireModule("discounts")
   });
 
 export const updateDiscount = requireModule("discounts")
+  .use(discountCodeValidationMiddleware)
   .input(UpdateDiscountInputSchema)
   .output(DiscountItemSchema)
   .handler(async ({ input }) => {
     try {
-      const existing = await db.query.discounts.findFirst({
-        where: (t, { eq: opEq }) => opEq(t.id, input.id),
-      });
+      return await db.transaction(async (tx) => {
+        const rows = await tx
+          .select()
+          .from(discounts)
+          .where(eq(discounts.id, input.id))
+          .for("update");
 
-      if (!existing) {
-        throw new ORPCError("NOT_FOUND", {
-          message: "Discount not found",
+        const existing = rows[0] as typeof discounts.$inferSelect | undefined;
+        if (!existing) {
+          throw new ORPCError("NOT_FOUND", {
+            message: "Discount not found",
+          });
+        }
+
+        const effectiveIsAutomatic =
+          input.isAutomatic !== undefined
+            ? input.isAutomatic
+            : existing.isAutomatic;
+
+        let effectiveCode = existing.code;
+        if (input.code !== undefined) {
+          effectiveCode =
+            input.code === null || input.code.trim() === ""
+              ? null
+              : input.code.trim().toUpperCase();
+        }
+
+        if (effectiveIsAutomatic && effectiveCode !== null) {
+          throw new ORPCError("UNPROCESSABLE_CONTENT", {
+            status: 422,
+            message: "Automatic promotion cannot have a coupon code",
+            data: { field: "code", reason: "code_not_allowed" },
+          });
+        }
+
+        if (!effectiveIsAutomatic && effectiveCode === null) {
+          throw new ORPCError("UNPROCESSABLE_CONTENT", {
+            status: 422,
+            message:
+              "Coupon code is required for non-automatic discount vouchers",
+            data: { field: "code", reason: "code_required" },
+          });
+        }
+
+        const updateData: Partial<typeof discounts.$inferInsert> = {
+          updatedAt: new Date(),
+        };
+
+        if (input.title !== undefined) updateData.title = input.title.trim();
+        if (input.isAutomatic !== undefined)
+          updateData.isAutomatic = input.isAutomatic;
+        if (input.code !== undefined || input.isAutomatic !== undefined)
+          updateData.code = effectiveCode;
+        if (input.type !== undefined) updateData.type = input.type;
+        if (input.value !== undefined)
+          updateData.value = input.value.toFixed(2);
+        if (input.appliesTo !== undefined)
+          updateData.appliesTo = input.appliesTo;
+        if (input.targetIds !== undefined)
+          updateData.targetIds = input.targetIds;
+        if (input.minRequirementType !== undefined)
+          updateData.minRequirementType = input.minRequirementType;
+        if (input.minRequirementValue !== undefined)
+          updateData.minRequirementValue = (
+            input.minRequirementValue ?? 0
+          ).toFixed(2);
+        if (input.usageLimitTotal !== undefined)
+          updateData.usageLimitTotal = input.usageLimitTotal;
+        if (input.usageLimitPerCustomer !== undefined)
+          updateData.usageLimitPerCustomer = input.usageLimitPerCustomer;
+        if (input.isActive !== undefined) updateData.isActive = input.isActive;
+        if (input.startDate !== undefined)
+          updateData.startDate = parseDiscountStartDate(input.startDate);
+        if (input.endDate !== undefined)
+          updateData.endDate = input.endDate
+            ? parseDiscountEndDate(input.endDate)
+            : null;
+
+        const [updated] = await tx
+          .update(discounts)
+          .set(updateData)
+          .where(eq(discounts.id, input.id))
+          .returning();
+
+        const [usageRecord] = await tx
+          .select({ count: count() })
+          .from(discountUsageRecords)
+          .where(eq(discountUsageRecords.discountId, updated.id));
+
+        const timesUsed = Number(usageRecord.count);
+
+        const computedStatus = discountStatusOf({
+          isActive: updated.isActive,
+          startDate: updated.startDate,
+          endDate: updated.endDate,
         });
-      }
 
-      const updateData: Partial<typeof discounts.$inferInsert> = {
-        updatedAt: new Date(),
-      };
-
-      if (input.title !== undefined) updateData.title = input.title.trim();
-      if (input.code !== undefined)
-        updateData.code = input.code.trim().toUpperCase();
-      if (input.type !== undefined) updateData.type = input.type;
-      if (input.value !== undefined) updateData.value = input.value.toFixed(2);
-      if (input.appliesTo !== undefined) updateData.appliesTo = input.appliesTo;
-      if (input.targetIds !== undefined) updateData.targetIds = input.targetIds;
-      if (input.minRequirementType !== undefined)
-        updateData.minRequirementType = input.minRequirementType;
-      if (input.minRequirementValue !== undefined)
-        updateData.minRequirementValue = (
-          input.minRequirementValue ?? 0
-        ).toFixed(2);
-      if (input.usageLimitTotal !== undefined)
-        updateData.usageLimitTotal = input.usageLimitTotal;
-      if (input.usageLimitPerCustomer !== undefined)
-        updateData.usageLimitPerCustomer = input.usageLimitPerCustomer;
-      if (input.isActive !== undefined) updateData.isActive = input.isActive;
-      if (input.startDate !== undefined)
-        updateData.startDate = parseDiscountStartDate(input.startDate);
-      if (input.endDate !== undefined)
-        updateData.endDate = input.endDate
-          ? parseDiscountEndDate(input.endDate)
-          : null;
-
-      const [updated] = await db
-        .update(discounts)
-        .set(updateData)
-        .where(eq(discounts.id, input.id))
-        .returning();
-
-      const [usageRecord] = await db
-        .select({ count: count() })
-        .from(discountUsageRecords)
-        .where(eq(discountUsageRecords.discountId, updated.id));
-
-      const timesUsed = Number(usageRecord.count);
-
-      const computedStatus = discountStatusOf({
-        isActive: updated.isActive,
-        startDate: updated.startDate,
-        endDate: updated.endDate,
+        return {
+          id: updated.id,
+          title: updated.title,
+          code: updated.code,
+          isAutomatic: updated.isAutomatic,
+          type: updated.type,
+          value: updated.value,
+          appliesTo: updated.appliesTo,
+          targetIds: updated.targetIds,
+          minRequirementType: updated.minRequirementType,
+          minRequirementValue: updated.minRequirementValue,
+          usageLimitTotal: updated.usageLimitTotal,
+          usageLimitPerCustomer: updated.usageLimitPerCustomer,
+          isActive: updated.isActive,
+          status: computedStatus,
+          timesUsed,
+          startDate: updated.startDate.toISOString(),
+          endDate: updated.endDate ? updated.endDate.toISOString() : null,
+          createdAt: updated.createdAt.toISOString(),
+          updatedAt: updated.updatedAt.toISOString(),
+        };
       });
-
-      return {
-        id: updated.id,
-        title: updated.title,
-        code: updated.code,
-        type: updated.type,
-        value: updated.value,
-        appliesTo: updated.appliesTo,
-        targetIds: updated.targetIds,
-        minRequirementType: updated.minRequirementType,
-        minRequirementValue: updated.minRequirementValue,
-        usageLimitTotal: updated.usageLimitTotal,
-        usageLimitPerCustomer: updated.usageLimitPerCustomer,
-        isActive: updated.isActive,
-        status: computedStatus,
-        timesUsed,
-        startDate: updated.startDate.toISOString(),
-        endDate: updated.endDate ? updated.endDate.toISOString() : null,
-        createdAt: updated.createdAt.toISOString(),
-        updatedAt: updated.updatedAt.toISOString(),
-      };
     } catch (error) {
       return handleDiscountDbError(error);
     }
@@ -509,13 +601,15 @@ export const validateCouponCode = requireModule("discounts")
       discount: {
         id: discount.id,
         title: discount.title,
-        code: discount.code,
+        code: discount.code!,
         type: discount.type,
         value: discount.value,
         discountAmount: discountAmount.toFixed(2),
       },
     };
   });
+
+export { evaluateCartPromotions };
 
 export const discountsRouter = {
   list: listDiscounts,
@@ -524,4 +618,5 @@ export const discountsRouter = {
   update: updateDiscount,
   delete: deleteDiscount,
   validateCouponCode,
+  evaluateCartPromotions,
 };

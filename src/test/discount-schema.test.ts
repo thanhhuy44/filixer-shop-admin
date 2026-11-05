@@ -45,6 +45,7 @@ describe("Discounts Database Schema (TASK-6.1)", () => {
     expect(columns.usageLimitTotal).toBeDefined();
     expect(columns.usageLimitPerCustomer).toBeDefined();
     expect(columns.isActive).toBeDefined();
+    expect(columns.isAutomatic).toBeDefined();
     expect(columns.startDate).toBeDefined();
     expect(columns.endDate).toBeDefined();
 
@@ -59,6 +60,11 @@ describe("Discounts Database Schema (TASK-6.1)", () => {
     );
     expect(codeIndex).toBeDefined();
     expect(codeIndex?.config.unique).toBe(true);
+
+    const xorCheck = config.checks.find(
+      (c) => c.name === "discounts_code_xor_automatic",
+    );
+    expect(xorCheck).toBeDefined();
   });
 
   it("defines discount_usage_records table with FKs and indexes", () => {
@@ -95,6 +101,27 @@ describe("Discounts Database Schema (TASK-6.1)", () => {
     expect(sql).toContain('CREATE TABLE "discount_usage_records"');
     expect(sql).toContain(
       'CREATE UNIQUE INDEX "discounts_code_lower_unique" ON "discounts" USING btree (lower("code"));',
+    );
+  });
+
+  it("matches generated forward migration 0015_chubby_solo.sql (TASK-6.5)", () => {
+    const migrationPath = resolve(
+      process.cwd(),
+      "drizzle/0015_chubby_solo.sql",
+    );
+    const sql = readFileSync(migrationPath, "utf-8");
+
+    expect(sql).toContain(
+      'ALTER TABLE "discounts" ALTER COLUMN "code" DROP NOT NULL;',
+    );
+    expect(sql).toContain(
+      'ALTER TABLE "discounts" ADD COLUMN "is_automatic" boolean DEFAULT false NOT NULL;',
+    );
+    expect(sql).toContain(
+      'CREATE INDEX "discounts_is_automatic_idx" ON "discounts"',
+    );
+    expect(sql).toContain(
+      'ALTER TABLE "discounts" ADD CONSTRAINT "discounts_code_xor_automatic" CHECK',
     );
   });
 });

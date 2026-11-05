@@ -11,6 +11,7 @@ const item = (overrides: Partial<DiscountItem> = {}): DiscountItem => ({
   id: "0b1c2d3e-4f50-4172-8394-a5b6c7d8e9f0",
   title: "Flash sale tháng 11",
   code: "FLASH20",
+  isAutomatic: false,
   type: "percentage",
   value: "20",
   appliesTo: "all_products",
