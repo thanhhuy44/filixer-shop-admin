@@ -1620,14 +1620,14 @@
 - **Description**: Executive dashboard with metric stat cards, sales trend chart, low stock alerts, and recent orders:
   - URL Search Params Contract (`schema.ts`): `dashboardSearchSchema` (`period = today | 7d | 30d | custom`, `from`, `to`).
   - Validation: `period = custom` bắt buộc đủ `from` + `to`; `period != custom` transform loại bỏ `from`/`to` để không tách đôi TanStack Query cache key. Chặn `from > to` và khoảng cách > 366 ngày.
-  - Role-based Procedure Selection: route `/admin` chọn procedure theo role (`role === "fulfillment" ? opsSummary : summary`).
+  - Role-based Procedure Selection: route `/admin` chọn procedure theo role (`(role === "owner" || role === "manager") ? summary : opsSummary`).
   - 4 KPI Cards: Gross Sales, Total Orders, AOV, Pending Fulfillment (thẻ cảnh báo nổi bật kèm nút chuyển trang).
   - Telemetry Split 2:1: `SalesTrendChart` (260px fixed, CLS < 0.05) và `LowStockAlertList` (tồn kho <= 5).
-  - UI Restricted State: 4 widget tiền tệ (`grossSales`/`netSales`/`aov`, `salesTrend`, `topProducts`, `recentOrders`) không tồn tại trong `opsSummary`; UI của role fulfillment render `•••••• ₫` như trạng thái "không có dữ liệu / bị giới hạn quyền", không phải che mờ số liệu.
+  - UI Restricted State: 4 widget tiền tệ (`grossSales`/`netSales`/`aov`, `salesTrend`, `topProducts`, `recentOrders`) không tồn tại trong `opsSummary`; UI của role fulfillment và marketing render `•••••• ₫` như trạng thái "không có dữ liệu / bị giới hạn quyền", không phải che mờ số liệu.
 - **Acceptance Criteria**:
   - Thay đổi preset `period` cập nhật URL search params và kích hoạt prefetch/query qua `query.ts`.
   - Layout tuân thủ nghiêm ngặt 40px table rows và semantic tokens.
-  - Role fulfillment hiển thị `•••••• ₫` cho các thẻ doanh thu mà DOM và network response không chứa số liệu thật.
+  - Role fulfillment và marketing hiển thị `•••••• ₫` cho các thẻ doanh thu mà DOM và network response không chứa số liệu thật.
 - **Gate**: `bun run ui:gate && bun run verify` (Exit code: 0).
 
 ### [ ] TASK-10.3: Administrative Audit Trail & Forensic Log Explorer UI (§4.18)
