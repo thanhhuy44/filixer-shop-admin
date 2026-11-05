@@ -4,8 +4,8 @@
 >
 > - **Remote**: `origin` -> `https://github.com/thanhhuy44/filixer-shop-admin` (private)
 > - **Default Branch**: `master` (production / release branch; currently at `a465283`)
-> - **Integration Branch**: `dev` (active integration branch; currently at `3f6c99f`)
-> - **Current Working Baseline**: `dev` @ `3f6c99f` (tree `e543175`; PR #52 through PR #150 merged into dev; `bun run verify` passing 95 files / 932 tests [+11 files / +68 tests skipped]; `bun run ui:gate` passing 64 files / 568 tests [+2 files / +6 tests skipped]; `bun run test:db` 74 passed across 12 test files (`campaigns.db.test.ts` 13/13, `campaign-schema.db.test.ts` 8/8) on live Postgres; e2e suite 100% green with discounts 5 + orders 8 scenarios; `master` currently at `a465283`)
+> - **Integration Branch**: `dev` (active integration branch; currently at `90b8773`)
+> - **Current Working Baseline**: `dev` @ `90b8773` (tree `e878b98`; PR #52 through PR #151 merged into dev; `bun run verify` passing 95 files / 932 tests [+11 files / +68 tests skipped]; `bun run ui:gate` passing 64 files / 568 tests [+2 files / +6 tests skipped]; `bun run test:db` 74 passed across 12 test files (`campaigns.db.test.ts` 13/13, `campaign-schema.db.test.ts` 8/8) on live Postgres; e2e suite 100% green with discounts 5 + orders 8 scenarios; `master` currently at `a465283`)
 > - **Branch Flow**: Feature / Chore branch (`feature/<phase>-<task-id>` or `chore/<name>` or `fix/<name>`) -> PR targeting `dev` integration branch. Only Chief merges PRs into `dev`. Master receives release PRs (`dev` -> `master`) opened by Chief for user self-testing and approval.
 > - **Pre-push Gate**: `bun run verify` is enforced by git hook before pushing.
 >
@@ -1587,7 +1587,7 @@
 - **Size**: M
 - **Dependencies**: Phase 4, Phase 7
 - **Files**:
-  - Modify: `src/db/schema.ts`, `drizzle/0016_*.sql`, `src/orpc/router/index.ts`, `src/lib/rbac.ts`
+  - Modify: `src/db/schema.ts`, `drizzle/0016_*.sql`, `src/orpc/router/index.ts`, `src/orpc/rbac.ts`, `src/orpc/procedure.ts`
   - Create: `src/orpc/router/dashboard.ts`, `src/orpc/router/audit.ts`, `src/orpc/schema/dashboard.ts`, `src/orpc/schema/audit.ts`, `src/lib/date-window.ts`
   - Tests: `src/orpc/__test__/dashboard.test.ts`, `src/orpc/__test__/audit.test.ts`, `src/orpc/__test__/audit.db.test.ts`
 - **Description**: Implement database schema, triggers, and backend procedures for dashboard analytics and administrative audit logs:
@@ -1595,8 +1595,9 @@
     - Table `audit_logs`: `id` (UUID PK defaultRandom()), `staff_id` (FK -> `staff_members.id` not null), `action` (text not null), `entity_type` (text not null), `entity_id` (uuid not null), `summary` (text not null), `old_values` (jsonb), `new_values` (jsonb), `client_ip` (text), `user_agent` (text), `created_at` (timestamptz defaultNow()).
     - Bất biến an ninh cốt lõi (NFR-DATA-01, REQ-AUD-01): Trigger PostgreSQL `BEFORE UPDATE OR DELETE ON audit_logs` raise exception chặn triệt để mọi hành vi sửa/xoá log ở tầng DB.
   - RBAC & Procedures:
-    - Bổ sung helper `canViewFinancials(role)` trong `src/lib/rbac.ts` (`role === "owner" || role === "manager"`).
-    - `dashboard.summary`: single-pass SQL aggregate query using `DATE_TRUNC` and conditional aggregations (`grossSales`, `netSales`, `totalOrders`, `aov`, `recentOrders`, `topProducts`, `lowStockItems`), hoàn toàn không tính toán bằng vòng lặp JS. Guard trực tiếp bằng `canViewFinancials(role)`; cả hai role `fulfillment` và `marketing` gọi procedure này đều nhận `403 FORBIDDEN` (vì `requireModule("dashboard")` vốn cho phép nên không đủ để chặn rò rỉ dữ liệu tài chính).
+    - Bổ sung helper `canViewFinancials(role)` trong `src/orpc/rbac.ts` (`role === "owner" || role === "manager"`) (giữ nguyên `canManageStoreFinancials` là owner-only).
+    - Bổ sung factory guard `requireFinancialView = staffProcedure.use(...)` trong `src/orpc/procedure.ts` bọc `dashboard.summary` (theo khuôn `requireCatalogWrite`, cấm if-rải trong handler).
+    - `dashboard.summary`: single-pass SQL aggregate query using `DATE_TRUNC` and conditional aggregations (`grossSales`, `netSales`, `totalOrders`, `aov`, `recentOrders`, `topProducts`, `lowStockItems`), hoàn toàn không tính toán bằng vòng lặp JS. Guard trực tiếp bằng `requireFinancialView`; cả hai role `fulfillment` và `marketing` gọi procedure này đều nhận `403 FORBIDDEN` (vì `requireModule("dashboard")` vốn cho phép nên không đủ để chặn rò rỉ dữ liệu tài chính).
     - `dashboard.opsSummary`: procedure vận hành được bảo vệ bằng `requireModule("dashboard")` (hỗ trợ `fulfillment`, `marketing`, `owner`, `manager`), payload strictly CHỈ gồm `{ pendingFulfillment, lowStockItems, totalOrders }`, loại bỏ hoàn toàn các widget và dữ liệu tiền tệ. Phân tách schema riêng biệt ở tầng type, loại bỏ nhu cầu dùng deny-list hay hằng số masking.
     - `audit.listAuditLogs`: paginated query supporting filters (`q`, `action`, `entityType`, `actorId`, `from`, `to`).
     - Date window helper `src/lib/date-window.ts`: chuẩn hoá khoảng thời gian theo `store.timezone` (`Asia/Ho_Chi_Minh`), cận dưới `>= from AT TIME ZONE tz` và cận trên `< (to + 1 day) AT TIME ZONE tz`, dùng chung cho cả Dashboard và Audit Logs.
