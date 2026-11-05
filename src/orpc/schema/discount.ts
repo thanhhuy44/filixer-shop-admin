@@ -108,7 +108,8 @@ export const discountStatusOf = (
 export const DiscountItemSchema = z.object({
   id: z.string().uuid(),
   title: z.string(),
-  code: z.string(),
+  code: z.string().nullable(),
+  isAutomatic: z.boolean(),
   type: DiscountTypeSchema,
   value: z.string(),
   appliesTo: DiscountAppliesToSchema,
@@ -150,17 +151,21 @@ export const GetDiscountInputSchema = z.object({
 });
 export type GetDiscountInput = z.infer<typeof GetDiscountInputSchema>;
 
+export const CouponCodeSchema = z
+  .string()
+  .trim()
+  .min(3, "Code must be at least 3 characters")
+  .max(50, "Code cannot exceed 50 characters")
+  .regex(
+    /^[A-Za-z0-9_-]+$/,
+    "Code must contain only alphanumeric characters, underscores, or hyphens",
+  );
+
 export const CreateDiscountInputSchema = z
   .object({
     title: z.string().min(1, "Title is required").max(255),
-    code: z
-      .string()
-      .min(3, "Code must be at least 3 characters")
-      .max(50, "Code cannot exceed 50 characters")
-      .regex(
-        /^[A-Za-z0-9_-]+$/,
-        "Code must contain only alphanumeric characters, underscores, or hyphens",
-      ),
+    isAutomatic: z.boolean().default(false),
+    code: z.string().trim().optional().nullable(),
     type: DiscountTypeSchema,
     value: z.number().min(0, "Discount value must be non-negative").default(0),
     appliesTo: DiscountAppliesToSchema.default("all_products"),
@@ -172,6 +177,42 @@ export const CreateDiscountInputSchema = z
     isActive: z.boolean().default(true),
     startDate: DiscountDateStringSchema,
     endDate: DiscountDateStringSchema.optional().nullable(),
+  })
+  .superRefine((data, ctx) => {
+    if (data.isAutomatic) {
+      if (
+        data.code !== undefined &&
+        data.code !== null &&
+        data.code.trim() !== ""
+      ) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          message: "Automatic promotion cannot have a coupon code",
+          path: ["code"],
+          params: { code: "code_not_allowed" },
+        });
+      }
+    } else {
+      if (!data.code || data.code.trim() === "") {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          message:
+            "Coupon code is required for non-automatic discount vouchers",
+          path: ["code"],
+          params: { code: "code_required" },
+        });
+      } else {
+        const codeParsed = CouponCodeSchema.safeParse(data.code);
+        if (!codeParsed.success) {
+          for (const issue of codeParsed.error.issues) {
+            ctx.addIssue({
+              ...issue,
+              path: ["code"],
+            });
+          }
+        }
+      }
+    }
   })
   .refine(
     (data) => {
@@ -206,15 +247,8 @@ export const UpdateDiscountInputSchema = z
   .object({
     id: z.string().uuid(),
     title: z.string().min(1, "Title is required").max(255).optional(),
-    code: z
-      .string()
-      .min(3, "Code must be at least 3 characters")
-      .max(50, "Code cannot exceed 50 characters")
-      .regex(
-        /^[A-Za-z0-9_-]+$/,
-        "Code must contain only alphanumeric characters, underscores, or hyphens",
-      )
-      .optional(),
+    isAutomatic: z.boolean().optional(),
+    code: z.string().trim().optional().nullable(),
     type: DiscountTypeSchema.optional(),
     value: z.number().min(0).optional(),
     appliesTo: DiscountAppliesToSchema.optional(),
@@ -226,6 +260,23 @@ export const UpdateDiscountInputSchema = z
     isActive: z.boolean().optional(),
     startDate: DiscountDateStringSchema.optional(),
     endDate: DiscountDateStringSchema.optional().nullable(),
+  })
+  .superRefine((data, ctx) => {
+    if (
+      data.code !== undefined &&
+      data.code !== null &&
+      data.code.trim() !== ""
+    ) {
+      const codeParsed = CouponCodeSchema.safeParse(data.code);
+      if (!codeParsed.success) {
+        for (const issue of codeParsed.error.issues) {
+          ctx.addIssue({
+            ...issue,
+            path: ["code"],
+          });
+        }
+      }
+    }
   })
   .refine(
     (data) => {
