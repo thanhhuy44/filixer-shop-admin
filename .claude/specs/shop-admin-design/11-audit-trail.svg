@@ -1,0 +1,222 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 850" width="1200" height="850" style="background:#F9FAFB; font-family:'Geist', sans-serif;">
+  <style>
+    .card { fill:#FFFFFF; stroke:#E5E7EB; stroke-width:1; rx:8px; }
+    .title { font-size: 22px; font-weight: 700; fill: #111827; }
+    .subtitle { font-size: 13px; fill: #6B7280; }
+    .th { font-size: 11px; font-weight: 600; fill: #6B7280; letter-spacing: 0.5px; }
+    .td-txt { font-size: 12px; font-weight: 500; fill: #111827; }
+    .td-mono { font-family: monospace; font-size: 11px; fill: #4B5563; }
+    .td-bold { font-family: monospace; font-size: 12px; font-weight: 700; fill: #111827; }
+    .badge-gray { fill: #F3F4F6; stroke: #E5E7EB; rx: 4px; }
+    .badge-gray-t { fill: #4B5563; font-size: 10px; font-weight: 600; }
+    .badge-blue { fill: #EFF6FF; stroke: #BFDBFE; rx: 4px; }
+    .badge-blue-t { fill: #1E40AF; font-size: 10px; font-weight: 600; }
+    .badge-amber { fill: #FEF3C7; stroke: #FDE68A; rx: 4px; }
+    .badge-amber-t { fill: #B45309; font-size: 10px; font-weight: 600; }
+    .badge-green { fill: #DCFCE7; stroke: #86EFAC; rx: 4px; }
+    .badge-green-t { fill: #15803D; font-size: 10px; font-weight: 600; }
+    .badge-red { fill: #FEE2E2; stroke: #FCA5A5; rx: 4px; }
+    .badge-red-t { fill: #B91C1C; font-size: 10px; font-weight: 600; }
+    .input-box { fill: #FFFFFF; stroke: #D1D5DB; stroke-width: 1; rx: 6px; }
+  </style>
+
+  <!-- Header -->
+  <text x="32" y="44" class="title">Administrative Audit Trail &amp; Forensic Log</text>
+  <text x="32" y="66" class="subtitle">Immutable chronological ledger of critical entity mutations, price changes, inventory adjustments, and staff access</text>
+
+  <!-- Top Security Badge -->
+  <rect x="992" y="32" width="176" height="32" rx="6" fill="#F0FDF4" stroke="#BBF7D0" />
+  <circle cx="1008" cy="48" r="5" fill="#15803D" />
+  <text x="1020" y="53" font-size="11" font-weight="600" fill="#166534">IMMUTABLE LEDGER</text>
+
+  <!-- Search & Filter Bar (Anti-useState URL Search Params driven) -->
+  <rect x="32" y="86" width="1136" height="48" class="card" />
+
+  <!-- Search input (q) -->
+  <rect x="48" y="96" width="280" height="28" class="input-box" />
+  <text x="62" y="114" font-size="12" fill="#9CA3AF">Search actor, entity ID, or IP...</text>
+
+  <!-- Action filter dropdown -->
+  <rect x="338" y="96" width="160" height="28" class="input-box" />
+  <text x="352" y="114" font-size="12" fill="#374151">All Action Types ▾</text>
+
+  <!-- Entity type filter -->
+  <rect x="508" y="96" width="140" height="28" class="input-box" />
+  <text x="522" y="114" font-size="12" fill="#374151">All Entities ▾</text>
+
+  <!-- Date range filter -->
+  <rect x="658" y="96" width="170" height="28" class="input-box" />
+  <text x="672" y="114" font-size="12" fill="#374151">Last 30 Days ▾</text>
+
+  <!-- Export CSV Button -->
+  <rect x="1054" y="96" width="102" height="28" rx="6" fill="#FFFFFF" stroke="#D1D5DB" />
+  <text x="1072" y="114" font-size="12" font-weight="600" fill="#374151">Export CSV</text>
+
+  <!-- MAIN AUDIT LOGS TABLE -->
+  <rect x="32" y="146" width="1136" height="344" class="card" />
+
+  <!-- Table Header (40px) -->
+  <rect x="32" y="146" width="1136" height="36" fill="#F9FAFB" rx="8 8 0 0" />
+  <text x="52" y="169" class="th">TIMESTAMP</text>
+  <text x="190" y="169" class="th">STAFF ACTOR</text>
+  <text x="380" y="169" class="th">ACTION</text>
+  <text x="520" y="169" class="th">TARGET ENTITY</text>
+  <text x="730" y="169" class="th">CHANGE SUMMARY</text>
+  <text x="970" y="169" class="th">IP &amp; CLIENT</text>
+  <text x="1110" y="169" class="th" text-anchor="middle">DIFF</text>
+
+  <!-- Row 1: product.update_price -->
+  <line x1="32" y1="182" x2="1168" y2="182" stroke="#E5E7EB" />
+  <text x="52" y="207" class="td-mono">05/11/2026 10:45:12</text>
+  <circle cx="204" cy="204" r="12" fill="#E5E7EB" />
+  <text x="197" y="208" font-size="10" font-weight="700" fill="#374151">JD</text>
+  <text x="224" y="201" class="td-txt">John Doe</text>
+  <text x="224" y="214" class="td-mono" fill="#6B7280">john.doe@filixer.shop</text>
+  <rect x="380" y="195" width="118" height="20" class="badge-amber" />
+  <text x="388" y="209" class="badge-amber-t">product.update_price</text>
+  <text x="520" y="201" font-size="12" font-weight="600" fill="#111827">Áo Thun Basic (White/M)</text>
+  <text x="520" y="214" class="td-mono">SKU: AT-WHT-M</text>
+  <text x="730" y="207" font-size="12" fill="#B45309">Price: 250.000 ₫ → 290.000 ₫ (+16%)</text>
+  <text x="970" y="207" class="td-mono">113.161.45.12 • macOS</text>
+  <rect x="1092" y="194" width="36" height="22" rx="4" fill="#EFF6FF" stroke="#BFDBFE" />
+  <text x="1110" y="209" font-size="11" font-weight="600" fill="#2563EB" text-anchor="middle">Diff</text>
+
+  <!-- Row 2: inventory.adjust -->
+  <line x1="32" y1="222" x2="1168" y2="222" stroke="#E5E7EB" />
+  <text x="52" y="247" class="td-mono">05/11/2026 10:12:05</text>
+  <circle cx="204" cy="244" r="12" fill="#E5E7EB" />
+  <text x="197" y="248" font-size="10" font-weight="700" fill="#374151">SC</text>
+  <text x="224" y="241" class="td-txt">Sarah Connor</text>
+  <text x="224" y="254" class="td-mono" fill="#6B7280">sarah@filixer.shop</text>
+  <rect x="380" y="235" width="100" height="20" class="badge-blue" />
+  <text x="388" y="249" class="badge-blue-t">inventory.adjust</text>
+  <text x="520" y="241" font-size="12" font-weight="600" fill="#111827">Kho Quận 1 (Central)</text>
+  <text x="520" y="254" class="td-mono">SKU: AT-WHT-M</text>
+  <text x="730" y="247" font-size="12" fill="#15803D">Stock: 46 → 66 (+20, Received)</text>
+  <text x="970" y="247" class="td-mono">14.162.88.23 • Win/Edge</text>
+  <rect x="1092" y="234" width="36" height="22" rx="4" fill="#EFF6FF" stroke="#BFDBFE" />
+  <text x="1110" y="249" font-size="11" font-weight="600" fill="#2563EB" text-anchor="middle">Diff</text>
+
+  <!-- Row 3: order.refund -->
+  <line x1="32" y1="262" x2="1168" y2="262" stroke="#E5E7EB" />
+  <text x="52" y="287" class="td-mono">05/11/2026 09:30:40</text>
+  <circle cx="204" cy="284" r="12" fill="#E5E7EB" />
+  <text x="197" y="288" font-size="10" font-weight="700" fill="#374151">SC</text>
+  <text x="224" y="281" class="td-txt">Sarah Connor</text>
+  <text x="224" y="294" class="td-mono" fill="#6B7280">sarah@filixer.shop</text>
+  <rect x="380" y="275" width="85" height="20" class="badge-amber" />
+  <text x="388" y="289" class="badge-amber-t">order.refund</text>
+  <text x="520" y="281" class="td-bold" fill="#2563EB">Order #1004</text>
+  <text x="520" y="294" class="td-mono">Tran Thi B</text>
+  <text x="730" y="287" font-size="12" fill="#374151">Refund: 320.000 ₫ (Restock: 1 item)</text>
+  <text x="970" y="287" class="td-mono">14.162.88.23 • Win/Edge</text>
+  <rect x="1092" y="274" width="36" height="22" rx="4" fill="#EFF6FF" stroke="#BFDBFE" />
+  <text x="1110" y="289" font-size="11" font-weight="600" fill="#2563EB" text-anchor="middle">Diff</text>
+
+  <!-- Row 4: staff.change_role -->
+  <line x1="32" y1="302" x2="1168" y2="302" stroke="#E5E7EB" />
+  <text x="52" y="327" class="td-mono">05/11/2026 08:15:22</text>
+  <circle cx="204" cy="324" r="12" fill="#E5E7EB" />
+  <text x="197" y="328" font-size="10" font-weight="700" fill="#374151">JD</text>
+  <text x="224" y="321" class="td-txt">John Doe</text>
+  <text x="224" y="334" class="td-mono" fill="#6B7280">john.doe@filixer.shop</text>
+  <rect x="380" y="315" width="105" height="20" class="badge-amber" />
+  <text x="388" y="329" class="badge-amber-t">staff.change_role</text>
+  <text x="520" y="321" font-size="12" font-weight="600" fill="#111827">Mark Davis</text>
+  <text x="520" y="334" class="td-mono">mark@filixer.shop</text>
+  <text x="730" y="327" font-size="12" fill="#B45309">Role: fulfillment → manager</text>
+  <text x="970" y="327" class="td-mono">113.161.45.12 • macOS</text>
+  <rect x="1092" y="314" width="36" height="22" rx="4" fill="#EFF6FF" stroke="#BFDBFE" />
+  <text x="1110" y="329" font-size="11" font-weight="600" fill="#2563EB" text-anchor="middle">Diff</text>
+
+  <!-- Row 5: campaign.create -->
+  <line x1="32" y1="342" x2="1168" y2="342" stroke="#E5E7EB" />
+  <text x="52" y="367" class="td-mono">04/11/2026 18:20:10</text>
+  <circle cx="204" cy="364" r="12" fill="#E5E7EB" />
+  <text x="197" y="368" font-size="10" font-weight="700" fill="#374151">AR</text>
+  <text x="224" y="361" class="td-txt">Alex Rivera</text>
+  <text x="224" y="374" class="td-mono" fill="#6B7280">alex@filixer.shop</text>
+  <rect x="380" y="355" width="100" height="20" class="badge-green" />
+  <text x="388" y="369" class="badge-green-t">campaign.create</text>
+  <text x="520" y="361" font-size="12" font-weight="600" fill="#111827">Flash Sale Mùa Hè 2026</text>
+  <text x="520" y="374" class="td-mono">UTM: summer_flash_sale</text>
+  <text x="730" y="367" font-size="12" fill="#15803D">Created: Budget 15.000.000 ₫</text>
+  <text x="970" y="367" class="td-mono">42.112.90.15 • iOS/Safari</text>
+  <rect x="1092" y="354" width="36" height="22" rx="4" fill="#EFF6FF" stroke="#BFDBFE" />
+  <text x="1110" y="369" font-size="11" font-weight="600" fill="#2563EB" text-anchor="middle">Diff</text>
+
+  <!-- Row 6: order.fulfill -->
+  <line x1="32" y1="382" x2="1168" y2="382" stroke="#E5E7EB" />
+  <text x="52" y="407" class="td-mono">04/11/2026 16:45:00</text>
+  <circle cx="204" cy="404" r="12" fill="#E5E7EB" />
+  <text x="197" y="408" font-size="10" font-weight="700" fill="#374151">MD</text>
+  <text x="224" y="401" class="td-txt">Mark Davis</text>
+  <text x="224" y="414" class="td-mono" fill="#6B7280">mark@filixer.shop</text>
+  <rect x="380" y="395" width="85" height="20" class="badge-green" />
+  <text x="388" y="409" class="badge-green-t">order.fulfill</text>
+  <text x="520" y="401" class="td-bold" fill="#2563EB">Order #1003</text>
+  <text x="520" y="414" class="td-mono">Nguyen Van A</text>
+  <text x="730" y="407" font-size="12" fill="#374151">Fulfill: 2 items (GHN: GHN8829103)</text>
+  <text x="970" y="407" class="td-mono">113.161.45.12 • Android</text>
+  <rect x="1092" y="394" width="36" height="22" rx="4" fill="#EFF6FF" stroke="#BFDBFE" />
+  <text x="1110" y="409" font-size="11" font-weight="600" fill="#2563EB" text-anchor="middle">Diff</text>
+
+  <!-- Pagination Bar -->
+  <line x1="32" y1="440" x2="1168" y2="440" stroke="#E5E7EB" />
+  <text x="52" y="468" font-size="12" fill="#6B7280">Showing <tspan font-weight="600" fill="#111827">1 - 20</tspan> of <tspan font-weight="600" fill="#111827">1,482</tspan> recorded audit events</text>
+  <rect x="1010" y="454" width="32" height="24" rx="4" fill="#F3F4F6" stroke="#D1D5DB" />
+  <text x="1026" y="470" font-size="11" font-weight="600" fill="#374151" text-anchor="middle">1</text>
+  <rect x="1050" y="454" width="32" height="24" rx="4" fill="#FFFFFF" stroke="#E5E7EB" />
+  <text x="1066" y="470" font-size="11" fill="#6B7280" text-anchor="middle">2</text>
+  <rect x="1090" y="454" width="32" height="24" rx="4" fill="#FFFFFF" stroke="#E5E7EB" />
+  <text x="1106" y="470" font-size="11" fill="#6B7280" text-anchor="middle">3</text>
+  <text x="1136" y="470" font-size="11" fill="#9CA3AF">...</text>
+
+  <!-- LOWER SECTION: JSON DIFF INSPECTOR DIALOG MOCKUP -->
+  <rect x="32" y="508" width="1136" height="320" class="card" stroke="#BFDBFE" stroke-width="1.5" />
+  
+  <!-- Dialog Header -->
+  <rect x="32" y="508" width="1136" height="42" fill="#EFF6FF" rx="8 8 0 0" />
+  <text x="52" y="534" font-size="14" font-weight="700" fill="#1E40AF">JSON Diff Inspector — product.update_price</text>
+  <text x="400" y="534" class="td-mono" fill="#60A5FA">• Target ID: 8a9f24b0-7381-4322-92ab-781c81ef9422 (SKU: AT-WHT-M)</text>
+  <text x="1130" y="534" font-size="16" fill="#6B7280" font-weight="bold" text-anchor="middle">✕</text>
+
+  <!-- Metadata bar -->
+  <rect x="52" y="562" width="1096" height="32" rx="4" fill="#F8FAFC" stroke="#E2E8F0" />
+  <text x="68" y="582" font-size="11" fill="#64748B">ACTOR:</text>
+  <text x="120" y="582" font-size="11" font-weight="600" fill="#0F172A">John Doe (Owner)</text>
+  <text x="300" y="582" font-size="11" fill="#64748B">TIME:</text>
+  <text x="340" y="582" class="td-mono" fill="#0F172A">2026-11-05T10:45:12Z</text>
+  <text x="560" y="582" font-size="11" fill="#64748B">CLIENT IP:</text>
+  <text x="630" y="582" class="td-mono" fill="#0F172A">113.161.45.12 (Hanoi, VN)</text>
+  <text x="860" y="582" font-size="11" fill="#64748B">DATABASE ENTITY:</text>
+  <text x="980" y="582" class="td-mono" fill="#0F172A">product_variants</text>
+
+  <!-- Side-by-side JSON Diff -->
+  <!-- Left: old_values (Red tint) -->
+  <rect x="52" y="606" width="536" height="170" rx="6" fill="#FEF2F2" stroke="#FECACA" />
+  <text x="70" y="628" font-size="11" font-weight="700" fill="#991B1B">OLD VALUES (Trước khi chỉnh sửa)</text>
+  <text x="70" y="652" class="td-mono" fill="#B91C1C">{</text>
+  <text x="88" y="672" class="td-mono" fill="#B91C1C">"id": "8a9f24b0-7381-4322-92ab-781c81ef9422",</text>
+  <text x="88" y="692" class="td-mono" fill="#B91C1C">"sku": "AT-WHT-M",</text>
+  <text x="88" y="712" class="td-mono" font-weight="700" fill="#991B1B">- "price": "250000.00",</text>
+  <text x="88" y="732" class="td-mono" fill="#B91C1C">- "compare_at_price": null,</text>
+  <text x="88" y="752" class="td-mono" fill="#B91C1C">"updated_at": "2026-10-30T14:10:00Z"</text>
+  <text x="70" y="770" class="td-mono" fill="#B91C1C">}</text>
+
+  <!-- Right: new_values (Green tint) -->
+  <rect x="612" y="606" width="536" height="170" rx="6" fill="#F0FDF4" stroke="#BBF7D0" />
+  <text x="630" y="628" font-size="11" font-weight="700" fill="#166534">NEW VALUES (Sau khi chỉnh sửa)</text>
+  <text x="630" y="652" class="td-mono" fill="#15803D">{</text>
+  <text x="648" y="672" class="td-mono" fill="#15803D">"id": "8a9f24b0-7381-4322-92ab-781c81ef9422",</text>
+  <text x="648" y="692" class="td-mono" fill="#15803D">"sku": "AT-WHT-M",</text>
+  <text x="648" y="712" class="td-mono" font-weight="700" fill="#166534">+ "price": "290000.00",</text>
+  <text x="648" y="732" class="td-mono" fill="#15803D">+ "compare_at_price": "250000.00",</text>
+  <text x="648" y="752" class="td-mono" fill="#15803D">"updated_at": "2026-11-05T10:45:12Z"</text>
+  <text x="630" y="770" class="td-mono" fill="#15803D">}</text>
+
+  <!-- Footer notice -->
+  <text x="52" y="806" font-size="11" fill="#6B7280">Audit records are append-only. UPDATE and DELETE actions are strictly denied at both procedure and database schema levels (NFR-DATA-01).</text>
+  <rect x="1076" y="788" width="72" height="26" rx="4" fill="#0F172A" />
+  <text x="1112" y="805" font-size="11" fill="#FFFFFF" font-weight="600" text-anchor="middle">Close</text>
+</svg>
