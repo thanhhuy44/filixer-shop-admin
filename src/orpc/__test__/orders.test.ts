@@ -295,7 +295,57 @@ describe("Orders Procedures RBAC (TASK-7.2 PR A)", () => {
     });
   });
 
-  it("rejects createOrder with UNPROCESSABLE_CONTENT when discountCode is supplied", async () => {
+  it("rejects createOrder with UNPROCESSABLE_CONTENT when discountCode is invalid or unknown", async () => {
+    vi.spyOn(db, "transaction").mockImplementationOnce(
+      async (callback: any) => {
+        let callCount = 0;
+        const mockTx = {
+          select: vi.fn().mockImplementation(() => ({
+            from: vi.fn().mockImplementation(() => ({
+              where: vi.fn().mockImplementation(() => ({
+                for: vi.fn().mockReturnThis(),
+                limit: vi.fn().mockImplementation(() => {
+                  callCount++;
+                  if (callCount === 1) {
+                    // 1. Customer lookup
+                    return [
+                      {
+                        id: "a0000000-0000-4000-a000-000000000001",
+                        firstName: "Customer",
+                        lastName: "Test",
+                        phone: "0900000000",
+                        email: "cust@filixer.uk",
+                      },
+                    ];
+                  }
+                  // 2. Discount lookup -> not found
+                  return [];
+                }),
+                orderBy: vi.fn().mockReturnValue({
+                  limit: vi.fn().mockResolvedValue([]),
+                }),
+              })),
+              innerJoin: vi.fn().mockReturnValue({
+                where: vi.fn().mockResolvedValue([
+                  {
+                    id: "b0000000-0000-4000-a000-000000000001",
+                    productId: "c0000000-0000-4000-a000-000000000001",
+                    sku: "VAR-001",
+                    price: "100000.00",
+                    weight: "0.5",
+                    variantTitle: "Default",
+                    productTitle: "Test Product",
+                    productStatus: "active",
+                  },
+                ]),
+              }),
+            })),
+          })),
+        };
+        return callback(mockTx);
+      },
+    );
+
     const client = createProcedureClient(createOrder, {
       context: {
         user: mockUser,
@@ -308,7 +358,8 @@ describe("Orders Procedures RBAC (TASK-7.2 PR A)", () => {
       client({
         customerId: "a0000000-0000-4000-a000-000000000001",
         paymentMethod: "cod",
-        discountCode: "SAVE10",
+        shippingAddress: "123 Le Loi, Q1",
+        discountCode: "UNKNOWN-CODE",
         items: [
           {
             variantId: "b0000000-0000-4000-a000-000000000001",
@@ -319,7 +370,7 @@ describe("Orders Procedures RBAC (TASK-7.2 PR A)", () => {
     ).rejects.toMatchObject({
       code: "UNPROCESSABLE_CONTENT",
       status: 422,
-      message: expect.stringContaining("Discount code is not supported"),
+      data: { field: "discountCode", reason: "coupon_not_found" },
     });
   });
 });

@@ -16,6 +16,7 @@ import { db } from "@/db/index.ts";
 import {
   customerAddresses,
   customers,
+  discountUsageRecords,
   inventoryAdjustments,
   inventoryLevels,
   orderFulfillmentItems,
@@ -29,6 +30,7 @@ import {
   taxRates,
 } from "@/db/schema.ts";
 import { recordAuditLog, runMutationTx } from "@/orpc/audit-helper.ts";
+import { recomputeOrderDiscount } from "@/orpc/coupon-helper.ts";
 import { handleOrderDbError } from "@/orpc/db-error.ts";
 import { requireModule, requireOrderManage } from "@/orpc/procedure.ts";
 import {
@@ -299,14 +301,6 @@ export const createOrder = requireOrderManage
   .input(CreateOrderInputSchema)
   .output(OrderDetailSchema)
   .handler(async ({ input, context }): Promise<OrderDetail> => {
-    if (input.discountCode && input.discountCode.trim()) {
-      throw new ORPCError("UNPROCESSABLE_CONTENT", {
-        status: 422,
-        message: "Discount code is not supported in draft order creation",
-        data: { field: "discountCode" },
-      });
-    }
-
     try {
       return await db.transaction(async (tx) => {
         // 1. Verify customer
@@ -388,6 +382,7 @@ export const createOrder = requireOrderManage
         const variantRows = await tx
           .select({
             id: productVariants.id,
+            productId: productVariants.productId,
             sku: productVariants.sku,
             price: productVariants.price,
             weight: productVariants.weight,
@@ -440,7 +435,42 @@ export const createOrder = requireOrderManage
         });
 
         const finalWeightKg = hasMissingWeight ? undefined : totalWeightKg;
-        const totalDiscounts = 0;
+        let totalDiscounts = 0;
+        let appliedDiscountId: string | null = null;
+        let appliedDiscountCode: string | null = null;
+        let isFreeShippingDiscount = false;
+
+        if (input.discountCode && input.discountCode.trim()) {
+          const recomputeItems = input.items.map((item) => {
+            const v = variantMap.get(item.variantId)!;
+            return {
+              variantId: v.id,
+              productId: v.productId,
+              unitPrice: Math.round(parseFloat(v.price) * 100) / 100,
+              quantity: item.quantity,
+            };
+          });
+
+          const discountResult = await recomputeOrderDiscount({
+            tx,
+            code: input.discountCode,
+            items: recomputeItems,
+            customerId: cust.id,
+            customerEmail: customerEmail ?? undefined,
+          });
+
+          appliedDiscountId = discountResult.discount.id;
+          appliedDiscountCode = discountResult.discount.code;
+          if (discountResult.discount.type === "free_shipping") {
+            isFreeShippingDiscount = true;
+          } else {
+            totalDiscounts = discountResult.totalDiscount;
+            for (let i = 0; i < itemInserts.length; i++) {
+              itemInserts[i].totalDiscount =
+                discountResult.allocations[i].toFixed(2);
+            }
+          }
+        }
 
         // 6. Automatic server-side Shipping Fee Calculation via Shipping Zones & Rates
         const countryCode = destinationCountry.toUpperCase();
@@ -510,7 +540,8 @@ export const createOrder = requireOrderManage
 
         const sortedRates = sortShippingRates(matchingRates);
         const chosenRate = sortedRates[0];
-        const totalShipping = chosenRate.price;
+        const rawShipping = chosenRate.price;
+        const totalShipping = isFreeShippingDiscount ? 0 : rawShipping;
 
         // 7. Automatic server-side Tax Calculation via Regional Tax Rates
         const activeTaxRates = await tx.query.taxRates.findMany({
@@ -569,7 +600,7 @@ export const createOrder = requireOrderManage
             totalShipping: totalShipping.toFixed(2),
             totalPrice: totalPrice.toFixed(2),
             paymentMethod: input.paymentMethod,
-            discountCode: input.discountCode || null,
+            discountCode: appliedDiscountCode || null,
             notes: input.notes || null,
             shippingAddress,
             billingAddress: input.billingAddress || null,
@@ -587,6 +618,21 @@ export const createOrder = requireOrderManage
           )
           .returning();
 
+        if (appliedDiscountId) {
+          const recordedDiscountAmount = isFreeShippingDiscount
+            ? rawShipping
+            : totalDiscounts;
+
+          await tx.insert(discountUsageRecords).values({
+            discountId: appliedDiscountId,
+            customerId: cust.id,
+            customerEmail,
+            orderId: insertedOrder.id,
+            amountSubtotal: subtotal.toFixed(2),
+            amountDiscounted: recordedDiscountAmount.toFixed(2),
+          });
+        }
+
         await recordAuditLog({
           tx,
           context,
@@ -597,6 +643,8 @@ export const createOrder = requireOrderManage
             orderNumber: insertedOrder.orderNumber,
             customerId: insertedOrder.customerId,
             totalPrice: insertedOrder.totalPrice,
+            totalDiscounts: insertedOrder.totalDiscounts,
+            discountCode: insertedOrder.discountCode,
             status: insertedOrder.status,
             financialStatus: insertedOrder.financialStatus,
             fulfillmentStatus: insertedOrder.fulfillmentStatus,
