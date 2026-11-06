@@ -68,41 +68,47 @@ export const MediaUploader = ({
   const [uploadErrorKey, setUploadErrorKey] = useState<string | null>(null);
   const [draggedId, setDraggedId] = useState<string | null>(null);
 
+  // Every blob URL this component created and has not released yet. Revoking is
+  // a side effect, so it happens in handlers and in the unmount cleanup only —
+  // never inside a state updater, which React may call more than once.
+  const livePreviewsRef = useRef<Set<string>>(new Set());
+  // Two files with the same name and mtime would collide on a name-derived key;
+  // a counter is unique per drop and needs no secure-context browser API.
+  const previewSeqRef = useRef(0);
+
   // `URL.createObjectURL` is not implemented by every test environment, and the
   // preview is a nicety: without it the upload still works, it just shows no
   // optimistic tile.
-  const objectUrl = (file: File): string | null =>
-    typeof URL.createObjectURL === "function"
-      ? URL.createObjectURL(file)
-      : null;
+  const objectUrl = (file: File): string | null => {
+    if (typeof URL.createObjectURL !== "function") return null;
+
+    const url = URL.createObjectURL(file);
+    livePreviewsRef.current.add(url);
+
+    return url;
+  };
 
   const releasePreview = (url: string | null): void => {
-    if (url !== null && typeof URL.revokeObjectURL === "function") {
+    if (url === null) return;
+
+    livePreviewsRef.current.delete(url);
+    if (typeof URL.revokeObjectURL === "function") {
       URL.revokeObjectURL(url);
     }
   };
 
-  // Blob URLs are leaks until revoked; keep the live set in a ref so the
-  // unmount cleanup below does not need the state as a dependency.
-  const pendingRef = useRef<readonly PendingUpload[]>([]);
-  useEffect(() => {
-    pendingRef.current = pending;
-  }, [pending]);
-
+  // Unmount is the one exit no handler of ours runs, so whatever is still in
+  // flight has to be released here — otherwise the blob outlives the component.
   useEffect(
     () => () => {
-      for (const item of pendingRef.current) releasePreview(item.url);
+      for (const url of [...livePreviewsRef.current]) releasePreview(url);
     },
     [],
   );
 
-  const dropPending = (id: string): void => {
-    setPending((current) => {
-      const target = current.find((item) => item.id === id);
-      releasePreview(target?.url ?? null);
-
-      return current.filter((item) => item.id !== id);
-    });
+  const dropPending = (id: string, url: string | null): void => {
+    releasePreview(url);
+    setPending((current) => current.filter((item) => item.id !== id));
   };
 
   const handleFiles = async (fileList: FileList | null): Promise<void> => {
@@ -124,7 +130,8 @@ export const MediaUploader = ({
     try {
       for (const file of accepted) {
         const previewUrl = objectUrl(file);
-        const previewId = `pending-${file.name}-${file.lastModified}`;
+        previewSeqRef.current += 1;
+        const previewId = `pending-${previewSeqRef.current}`;
 
         if (previewUrl !== null) {
           setPending((current) => [
@@ -142,7 +149,7 @@ export const MediaUploader = ({
         // form that owns the media list (BUG-4).
         const url = await onUpload(compressed);
 
-        dropPending(previewId);
+        dropPending(previewId, previewUrl);
         onUploaded?.(file, url);
       }
     } catch {
@@ -151,11 +158,8 @@ export const MediaUploader = ({
       // a spinner stop and no image, with no way to tell why. The failure is
       // now stated, and the caller's own error surface (dialog `submitError`)
       // is not needed for it: the dropzone is where the action happened.
-      setPending((current) => {
-        for (const item of current) releasePreview(item.url);
-
-        return [];
-      });
+      for (const url of [...livePreviewsRef.current]) releasePreview(url);
+      setPending([]);
       setUploadErrorKey("media.upload_failed");
     } finally {
       setUploading(false);
