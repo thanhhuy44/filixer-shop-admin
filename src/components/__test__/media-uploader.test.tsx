@@ -85,6 +85,72 @@ describe("MediaUploader upload feedback", () => {
     });
   });
 
+  it("hands the stored URL back to the form that owns the list (BUG-4)", async () => {
+    const onUploaded = vi.fn();
+
+    render(
+      <MediaUploader
+        items={[]}
+        t={t}
+        onFiles={vi.fn()}
+        onRemove={vi.fn()}
+        onUpload={async () => "https://cdn.example/a.webp"}
+        onUploaded={onUploaded}
+      />,
+    );
+
+    const file = imageFile();
+
+    drop(file);
+
+    await waitFor(() => {
+      expect(onUploaded).toHaveBeenCalledWith(
+        file,
+        "https://cdn.example/a.webp",
+      );
+    });
+  });
+
+  it("shows an optimistic tile while the file is in flight, then clears it", async () => {
+    vi.stubGlobal("URL", {
+      ...URL,
+      createObjectURL: () => "blob:preview",
+      revokeObjectURL: vi.fn(),
+    });
+
+    let resolveUpload: (url: string) => void = () => {};
+    const onUpload = vi.fn(
+      () =>
+        new Promise<string>((resolve) => {
+          resolveUpload = resolve;
+        }),
+    );
+
+    render(
+      <MediaUploader
+        items={[]}
+        t={t}
+        onFiles={vi.fn()}
+        onRemove={vi.fn()}
+        onUpload={onUpload}
+        onUploaded={vi.fn()}
+      />,
+    );
+
+    drop(imageFile());
+
+    expect(await screen.findByTestId("media-pending")).toBeInTheDocument();
+    expect(screen.getByTestId("media-pending-item")).toBeInTheDocument();
+
+    resolveUpload("https://cdn.example/a.webp");
+
+    await waitFor(() => {
+      expect(screen.queryByTestId("media-pending")).toBeNull();
+    });
+
+    vi.unstubAllGlobals();
+  });
+
   it("shows no error when the upload succeeds", async () => {
     const onUpload = vi.fn(async () => "https://cdn/hero.webp");
 

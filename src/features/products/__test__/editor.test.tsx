@@ -7,7 +7,13 @@ import {
   createRouter,
   RouterProvider,
 } from "@tanstack/react-router";
-import { fireEvent, render, screen, within } from "@testing-library/react";
+import {
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 
@@ -17,6 +23,7 @@ import { translate } from "@/i18n/dictionaries";
 import { DEFAULT_LOCALE } from "@/i18n/locale";
 import { isAcceptedImage, planCompression } from "@/lib/media";
 
+import { toCreateProductInput } from "../adapters";
 import { GeneralSection } from "../components/form/general-section";
 import { OptionsSection } from "../components/form/options-section";
 import { VariantMatrix } from "../components/form/variant-matrix";
@@ -394,6 +401,78 @@ describe("ProductEditor", () => {
     await router.load();
     render(<RouterProvider router={router} />);
   };
+
+  it("puts the uploaded image into the product, not just the bucket (BUG-4)", async () => {
+    const storedUrl = "https://cdn.example/uploaded.webp";
+    const onUpload = vi.fn(async () => storedUrl);
+    const onSave = vi.fn();
+
+    const rootRoute = createRootRoute({
+      component: () => (
+        <LocaleProvider>
+          <ProductEditor
+            initial={{
+              title: "Áo thun",
+              variants: [
+                {
+                  key: "S",
+                  sku: "AT-S",
+                  price: "150000",
+                  compareAtPrice: "",
+                  cost: "",
+                  barcode: "",
+                  inventory: "",
+                },
+              ],
+            }}
+            onUpload={onUpload}
+            onSave={onSave}
+          />
+        </LocaleProvider>
+      ),
+    });
+    const router = createRouter({
+      routeTree: rootRoute,
+      context: {},
+      history: createMemoryHistory({ initialEntries: ["/admin/products/new"] }),
+    });
+
+    await router.load();
+    render(<RouterProvider router={router} />);
+
+    fireEvent.change(screen.getByLabelText(label("media.input")), {
+      target: {
+        files: [
+          new File([new Uint8Array([1])], "hero.png", { type: "image/png" }),
+        ],
+      },
+    });
+
+    // The gallery renders `draft.images`, so the tile is proof the URL landed
+    // in the draft rather than being dropped by the uploader.
+    await waitFor(() => {
+      const uploader = screen.getByTestId("media-uploader");
+
+      expect(uploader.querySelector(`img[src="${storedUrl}"]`)).not.toBeNull();
+    });
+
+    await userEvent.click(
+      screen.getByRole("button", { name: label("products.editor_save") }),
+    );
+
+    const saved = onSave.mock.calls[0]?.[0];
+    expect(saved).toBeDefined();
+    // The chain QC asked for: the row that would be POSTed, not just the tile.
+    expect(toCreateProductInput(saved).media).toEqual([
+      {
+        url: storedUrl,
+        altText: null,
+        position: 0,
+        mediaType: "image",
+        variantId: null,
+      },
+    ]);
+  });
 
   it("renders the two-column editor with the sticky action bar", async () => {
     await renderEditor();

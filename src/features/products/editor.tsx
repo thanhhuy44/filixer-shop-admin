@@ -230,6 +230,23 @@ export const ProductEditor = ({
             items={draft.images}
             t={t}
             onUpload={onUpload}
+            // BUG-4: the uploader now hands back the stored URL. Appending it
+            // here is what makes the product *have* an image — without it the
+            // gallery stayed empty and `toCreateProductInput` sent `media: []`,
+            // so the row was saved with the file already in the bucket.
+            onUploaded={(_file, url) => {
+              setDraft((current) => ({
+                ...current,
+                images: [
+                  ...current.images,
+                  {
+                    id: url,
+                    url,
+                    primary: current.images.length === 0,
+                  },
+                ],
+              }));
+            }}
             onMove={moveImage}
             onFiles={(files) => {
               const added: MediaItem[] = files.map((file, index) => ({
