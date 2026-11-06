@@ -28,7 +28,7 @@
 | **Phase 8**   | Shipping Zones, Regional Tax & Payment Gateways           | 3           | Backend, Frontend, QC           | `[x] completed (2026-11-02)`                                 |
 | **Phase 9**   | Marketing Campaigns & Promotional Banners                 | 9           | Backend, Frontend, Designer, QC | `[x] completed (8/8 delivered; TASK-9.5 handed to the user)` |
 | **Phase 10**  | Store Dashboard Analytics & Administrative Audit Trail    | 5           | Backend, Frontend, QC           | `[x] completed (2026-11-05) (5/5 completed)`                 |
-| **Phase 11**  | Production Hardening, Performance Gate & Launch Readiness | 3           | QC, Frontend, Backend           | `[ ] in_progress (2/3 completed)`                            |
+| **Phase 11**  | Production Hardening, Performance Gate & Launch Readiness | 3           | QC, Frontend, Backend           | `[x] completed (2026-11-06) (3/3 completed)`                 |
 | **Phase 12**  | Storefront Public API (Contract-First oRPC 1.15.0)        | 7           | Backend, QC, DevOps             | `[x] completed (2026-11-03)`                                 |
 
 ---
@@ -1596,6 +1596,7 @@
 - **Description**: Quality assurance test suite for Phase 9 covering database constraints, procedures, and browser E2E flows:
   - Trạng thái hiện tại: **HANDED OFF TO THE USER**. Người dùng sẽ tự chạy bộ E2E này riêng trên môi trường của họ. Đây **không** phải nợ kỹ thuật của dự án và **không** phải "blocked by environment" nữa — lý do thật là user chủ động nhận chạy riêng.
   - Task **không được tick hoàn thành**: chưa có bằng chứng chạy thật của bộ kịch bản dưới đây, và team không sở hữu bước nghiệm thu này nữa.
+  - **Quan trọng hơn cả chữ "handed off": bộ kịch bản này CHƯA TỪNG được chạy ở bất kỳ đâu** — không phải "đã xanh rồi chỉ chuyển chỗ chạy". Đây là bộ test **chưa chứng minh được gì** cho tới khi user chạy và xác nhận kết quả.
   - Toàn bộ kịch bản E2E đã sẵn sàng (giữ nguyên để user dùng trực tiếp):
     - **Phase 9 (Campaigns & Promotional Banners)**:
       1. Create a scheduled marketing campaign with budget and date range.
@@ -1818,7 +1819,7 @@
   - PR #166 (`eff7010`) merged into `dev` as `9795e95` (tree `e4c5bef`).
   - Gates: `bunx tsc --noEmit` (Exit 0), `bun run verify` (Exit 0, 128 passed + 15 skipped (143 files) / 1164 passed + 84 skipped (1248 tests)), `bun run ui:gate` (Exit 0, 85 passed + 2 skipped (87 files) / 717 passed + 6 skipped (723 tests)).
 
-### [ ] TASK-11.3: Final Project Verification Gate Sign-Off
+### [x] TASK-11.3: Final Project Verification Gate Sign-Off [COMPLETED 2026-11-06]
 
 - **Owner**: PM & QC
 - **Size**: S
@@ -1829,6 +1830,17 @@
 - **Acceptance Criteria**:
   - Full output of `bun run verify` pasted into delivery report.
 - **Gate**: `bun run verify` (Exit code: 0).
+- **Verification Evidence (2026-11-06)**:
+  - Baseline đo: `dev` = **`8994ad0`** (tree `7db737b`), `master` = `a465283`. Chạy trong worktree riêng, cây sạch (không file dirty).
+  - Bốn lệnh chạy **tuần tự, không song song** — vì `verify` từng cho kết quả khác khi nhiều Bot cùng chạy vitest trên một máy.
+  - Kết quả thật (QC chạy trên `dev` `8994ad0`; PM chạy lại `tsc` + `verify` trên chính nhánh docs này và khớp cùng con số 146 file / 1290 test):
+    - `bunx tsc --noEmit` → **exit 0**
+    - `bun run verify` → **exit 0** · `131 passed + 15 skipped (146 file)` / `1205 passed + 85 skipped (1290 test)`
+    - `bun run ui:gate` → **exit 0** · `85 passed + 2 skipped (87 file)` / `729 passed + 6 skipped (735 test)`
+    - `bun run test:db` → **exit 0** · `16 passed (16 file) / 91 test`, DB trắng migrate đủ 18 bản / 127 index
+  - `verify` bao gồm `prettier --check`, `eslint`, `vite build`, `scan:secrets` ("4 secret value(s) absent from 266 file(s)") và `vitest`.
+  - Cây hợp sau khi merge #174 vẫn giữ #177/#179: `livePreviewsRef` 5 chỗ, `removeImage` 2 chỗ — tức bản #174 này không ăn mất hai PR trước.
+  - Ghi chú vận hành: `test:db` cần container `qc-pg-test` sống (đã `Exited` từ trước, phải `docker start` rồi chờ `pg_isready`). Không phải vấn đề của code, nhưng ai chạy gate trên máy khác phải dựng DB trước.
 
 ---
 
