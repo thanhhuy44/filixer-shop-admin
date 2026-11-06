@@ -4,8 +4,8 @@
 >
 > - **Remote**: `origin` -> `https://github.com/thanhhuy44/filixer-shop-admin` (private)
 > - **Default Branch**: `master` (production / release branch; currently at `a465283`)
-> - **Integration Branch**: `dev` (active integration branch; currently at `7ca3896`)
-> - **Current Working Baseline**: `dev` @ `7ca3896` (tree `f0a7413`; PR #52 through PR #164 merged into dev; `bun run verify` passing 121 files / 1136 tests [+15 files / +79 tests skipped]; `bun run ui:gate` passing 84 files / 714 tests [+2 files / +6 tests skipped]; `bun run test:db` 85 passed across 16 test files on live Postgres; baseline đo tại `7ca3896`; `master` currently at `a465283`)
+> - **Integration Branch**: `dev` (active integration branch; currently at `1710889`)
+> - **Current Working Baseline**: `dev` @ `1710889` (tree `c40d466`; PR #52 through PR #167 merged into dev; `bun run verify` passing 128 files / 1164 tests [+15 files / +85 tests skipped]; `bun run ui:gate` passing 85 files / 717 tests [+2 files / +6 tests skipped]; `bun run test:db` 91 passed across 16 test files on live Postgres; baseline đo tại `1710889`; `master` currently at `a465283`)
 > - **Branch Flow**: Feature / Chore branch (`feature/<phase>-<task-id>` or `chore/<name>` or `fix/<name>`) -> PR targeting `dev` integration branch. Only Chief merges PRs into `dev`. Master receives release PRs (`dev` -> `master`) opened by Chief for user self-testing and approval.
 > - **Pre-push Gate**: `bun run verify` is enforced by git hook before pushing.
 >
@@ -28,7 +28,7 @@
 | **Phase 8**   | Shipping Zones, Regional Tax & Payment Gateways           | 3           | Backend, Frontend, QC           | `[x] completed (2026-11-02)`                 |
 | **Phase 9**   | Marketing Campaigns & Promotional Banners                 | 9           | Backend, Frontend, Designer, QC | `[ ] in_progress (8/9 completed)`            |
 | **Phase 10**  | Store Dashboard Analytics & Administrative Audit Trail    | 5           | Backend, Frontend, QC           | `[x] completed (2026-11-05) (5/5 completed)` |
-| **Phase 11**  | Production Hardening, Performance Gate & Launch Readiness | 3           | QC, Frontend, Backend           | `[ ] pending`                                |
+| **Phase 11**  | Production Hardening, Performance Gate & Launch Readiness | 3           | QC, Frontend, Backend           | `[ ] in_progress (2/3 completed)`            |
 | **Phase 12**  | Storefront Public API (Contract-First oRPC 1.15.0)        | 7           | Backend, QC, DevOps             | `[x] completed (2026-11-03)`                 |
 
 ---
@@ -648,11 +648,23 @@
 19. **S3 Bucket Policy Prefix Scoping**: Policy hiện tại trên Neon storage bucket `assets` đang cấp quyền đọc ẩn danh toàn bucket (`arn:aws:s3:::assets/*` cho action `s3:GetObject`), do API `PutBucketPolicy` từ SDK trả về `NotImplemented`. Cần merchant/owner cập nhật qua Neon storage console để siết chặt `Resource` về đúng hai prefix `arn:aws:s3:::assets/products/*` và `arn:aws:s3:::assets/collections/*` nhằm ngăn chặn việc đọc ẩn danh các thư mục khác ngoài catalog.
 20. **Presigned POST Multipart Browser E2E Verification**: Do proxy sandbox của môi trường agent chặn egress direct HTTP POST multipart (`ERR_PROXY_TUNNEL 403`), phép kiểm tra upload S3 của QC mới xác nhận cấu trúc policy/fields và thực hiện upload qua SDK tại đúng key, chưa kiểm chứng cú POST form multipart trực tiếp từ browser. Cần kiểm chứng end-to-end flow upload của admin trên môi trường staging/production đầu tiên (Coolify không bị hạn chế proxy sandbox).
 21. **Initial Stock Input Parsing & Boundary Hardening (`products/variant-matrix.tsx:160`)**: Ô tồn kho ban đầu nhận `type=number` nhưng giá trị đi qua `Number.parseInt` (`adapters.ts:71`), nên `1e5`→1, `3.7`→3 (browser báo hợp lệ, ghi sai tồn kho), `-5`→0 im lặng; `available` không có `max` nên giá trị > int4 trả 500. Sửa: một helper `parseWholeNumber()` fail-closed (trả `null` khi không phải số nguyên ≥ 0, không tự cắt), `validateVariants` thêm lỗi dòng `inventory` với key `products.error_inventory_invalid` (en+vi) khoá Save như `price` âm; BE thêm `.max(2147483647)` để ra 400. Test chứng minh khi sửa: `adapters.test.ts` — `inventory: "1e5"` phải không gửi `available: 1`; `editor.test.tsx` — dòng `1e5` và `-5` phải có `errors[key].inventory` và Save bị khoá.
-22. **Shared Feedback Primitive (Toast / Inline Banner)**: Repo hiện chưa có toast primitive (chưa có sonner hay primitive toast shadcn); các thao tác như banner active toggle phản hồi trạng thái tại chỗ trên card. Cần chuẩn hoá primitive thông báo phản hồi dùng chung (toast / inline feedback) ở Phase 11 khi có các luồng phản hồi ngoài ngữ cảnh (bulk action, upload lỗi...).
-23. **Banner Active Toggle Inline Error Feedback**: Thao tác switch toggle `isActive` trên thẻ banner khi gặp lỗi mạng/server sẽ tự động rollback công tắc về vị trí cũ an toàn, nhưng hiện chưa có câu giải thích lỗi trực quan (toast hoặc inline feedback dùng chung) do hệ thống thiếu feedback primitive (Debt 22). Sẽ hoàn thiện thông báo lỗi tại chỗ khi triển khai feedback primitive ở Phase 11.
-24. **Media Uploader Silent Upload Failure**: Trong `MediaUploader` (`src/components/media/media-uploader.tsx:55`), hàm `handleFiles` sử dụng khối `try { ... await onUpload(...) } finally { setUploading(false) }` thiếu khối `catch`. Khi upload thất bại (presign 403, lỗi mạng, sai định dạng), spinner tắt và lỗi văng ra console dưới dạng unhandled rejection mà không có thông báo lỗi hiển thị cho người dùng. Cần bổ sung `catch` để đẩy mã lỗi lên bề mặt sẵn có (`saveErrorKey` ở banner dialog, `submitError` ở product editor), giải quyết dứt điểm cùng đợt chuẩn hoá feedback primitive ở Phase 11.
-25. **Discount Time Window Process JS Clock Inconsistency**: Hai vị trí hiện tại trong `src/orpc/router/discounts.ts` (dòng 32 và 380) sử dụng JS `new Date()` của process để kiểm tra cửa sổ hiệu lực voucher thay vì mốc thời gian `now()` chuẩn hoá từ database server PostgreSQL. Cần chuẩn hoá câu điều kiện thời gian sử dụng SQL `now()` ở Phase 11 kèm bộ test kiểm chứng độ lệch múi giờ và biên thời gian.
-26. **Order Creation Client Subtotal Tampering Prevention (`orders.create`)**: Thủ tục `orders.create` cần tính toán lại tổng tiền giỏ hàng (recompute `cartSubtotal` từ `order_items` và giá niêm yết trong DB) thay vì tin giá trị do client gửi lên trước khi áp dụng coupon/discount, loại bỏ nguy cơ gian lận số tiền giảm giá từ client tự khai. Cần có test mutation bỏ WHERE/scoping phải đỏ (đang xử lý).
+22. **Shared Feedback Primitive (Toast & Inline Alert)**: `[Closed in #166 @ 9795e95]` Bổ sung component `InlineAlert` dùng chung với Base UI Nova preset và i18n support.
+23. **Banner Active Toggle Inline Error Feedback**: `[Closed in #166 @ 9795e95]` Cung cấp phản hồi trực quan khi toggle switch thất bại qua `InlineAlert` và rollback vị trí công tắc an toàn.
+24. **Media Uploader Silent Upload Failure**: `[Closed in #166 @ 9795e95]` Khối `try/catch` trong `MediaUploader` bắt trọn vẹn các lỗi upload ảnh và hiển thị trực quan qua `uploadErrorKey` ngay tại vùng dropzone (kèm lý do định dạng, dung lượng, hoặc lỗi mạng/presign) thay vì fail im lặng.
+25. **Discount Time Window Process JS Clock Inconsistency**: Hai vị trí hiện tại trong `src/orpc/router/discounts.ts` (dòng 32 và 380) sử dụng JS `new Date()` của process để kiểm tra cửa sổ hiệu lực voucher thay vì mốc thời gian `now()` chuẩn hoá từ database server PostgreSQL. Cần chuẩn hoá câu điều kiện thời gian sử dụng SQL `now()` kèm bộ test kiểm chứng độ lệch múi giờ và biên thời gian.
+26. **Order Creation Client Subtotal Tampering Prevention (`orders.create`)**: `[Closed in #165 @ fdb0e78]` Thủ tục `orders.create` gỡ bỏ chặn cứng `discountCode`, tự động recompute `cartSubtotal` từ `order_items` và giá DB trước khi áp dụng voucher. Đặt khoá `SELECT ... FOR UPDATE` trên đúng một dòng discount trước các câu đếm usage, chốt thứ tự khoá chuẩn (`discounts` -> `orders` -> `inventory_levels`), lưu `rawShipping` vào `amount_discounted` của `free_shipping`, và vượt qua bài test đua 10 request song song 3 vòng trên coupon `usage_limit_total = 1`.
+27. **Seed Parity Test CREATEDB Privilege Handling (`src/db/__test__/seed.db.test.ts`)**: Trong `seed.db.test.ts`, câu lệnh `CREATE DATABASE` trên môi trường database role không có quyền `CREATEDB` sẽ ném mã lỗi PostgreSQL `42501` (`insufficient_privilege`). Cần bổ sung khối bắt mã lỗi `42501` để graceful `ctx.skip()` kèm lý do rõ ràng, đồng thời kéo `parityClient.connect()` vào bên trong khối `try/finally` để đảm bảo kết nối luôn được dọn dẹp sạch sẽ khi gặp lỗi.
+28. **Schema Index Redundancy Cleanup (`src/db/schema.ts`)**: Ba index đơn (`inventory_levels_location_id_idx`, `inventory_adjustments_variant_id_idx`, `discount_usage_discount_id_idx`) đã có các composite index mới bao phủ tiền tố (`inventory_levels_location_id_updated_at_idx`, `inventory_adjustments_variant_id_created_at_idx`, `discount_usage_discount_id_created_at_idx`). Cần cập nhật các file test schema assert để không bắt buộc 3 index đơn này, sau đó tạo migration drop 3 index dư thừa nhằm tối ưu chi phí ghi.
+29. **Color Contrast Token Guard Extension (`src/test/contrast.test.ts`)**: Bổ sung cặp màu `fg-secondary / surface-raised` (hiện tại đạt tỉ lệ 6.87:1 ở light theme và 9.96:1 ở dark theme, vượt ngưỡng WCAG AA 4.5:1) vào mảng `PAIRS` trong `src/test/contrast.test.ts` ở đợt cập nhật CSS tiếp theo để có guard kiểm tra độ tương phản tự động.
+
+### Design System & Performance Guard Notes:
+
+1. **Light Theme Surface Token Usage Boundary (`muted-foreground` on `surface-raised`)**:
+   - Cặp `muted-foreground` trên nền `surface-raised` ở light theme có tỉ lệ tương phản là **4.39:1** (đạt ngưỡng 3.0:1 cho thành phần đồ họa / icon, nhưng dưới ngưỡng 4.5:1 của văn bản thông thường theo WCAG AA).
+   - Quy chuẩn: Token này **chỉ được phép sử dụng cho icon và thành phần đồ họa**, tuyệt đối không dùng để render văn bản (text).
+2. **Product Status Filtering Plan Benchmark under Data Skew**:
+   - Đối với truy vấn danh sách sản phẩm khi có bộ lọc `status`, trường hợp dữ liệu bị lệch nặng (toàn bộ sản phẩm thoả mãn trạng thái nằm ở cuối mốc `updated_at`), PostgreSQL planner sử dụng `Index Scan using products_updated_at_idx` kết hợp bộ lọc có thể phải quét 17,935 dòng và 39,999 buffers (thời gian thực thi 16.56ms so với 0.087ms ở trường hợp thông thường, chênh lệch 190× tại 20,000 dòng).
+   - Lưu ý kiến trúc: Composite index `(status, updated_at DESC)` không giải quyết được hiện tượng này do planner không nhận biết được sự tương quan phân bổ giữa status và updated_at.
 
 ### Active Critical Monetary Bugs Registry:
 
@@ -660,19 +672,23 @@
 
 ### Fixed Bugs & Completed Debts Registry:
 
-1. **Voucher Evaluation Target Scoping Omission (`validateCouponCode`) (PR #155 @ `8940087`)**: Đã bổ sung logic scoping `applies_to = specific_products | specific_collections` vào `validateCouponCode` (`src/orpc/router/discounts.ts`), batch query indexed kiểm tra collection match không N+1, lấy tổng các dòng hàng khớp làm nền tính giảm (`eligibleSubtotal`), và ưu tiên tổng tiền dòng hàng thực tế thay vì tin `cartSubtotal` client tự khai. Kiểm chứng qua unit test cart 2 dòng và DB test trên PostgreSQL thật (`src/orpc/__test__/discounts.test.ts`, `src/orpc/__test__/automatic-discounts.db.test.ts`). (Phát hiện 2026-11-05, đóng bởi PR fix #155).
-2. **Conflict mapping unwrap for Postgres 23505 (PR #88 @ `33c61e0`)**: `products/create` (SKU), `collections/create` (slug), `customers/create` (email), và `discounts/create` (code) trước đó trả về 500 `INTERNAL_SERVER_ERROR` thay vì typed `409 CONFLICT` do Drizzle 0.45.2 bọc lỗi pg trong `DrizzleQueryError.cause`. Đã tạo helper dùng chung `src/orpc/db-error.ts` (`extractPgError`, `handleDatabaseError`, `handleDiscountDbError`) với whitelist constraint cụ thể và test kiểm chứng trên PostgreSQL thật (`conflict-mapping.db.test.ts`). (Phát hiện 2026-11-01, sửa ở PR fix riêng #88).
-3. **Interactive Row Menus & Account Sign-Out (PR #91 @ `14b1c4e`)**: Các menu thao tác dòng (archive/delete cho products, staff role/remove) và dropdown menu tài khoản góc trên trước đó không nhận click do thiếu event wiring; đã sửa với router navigation và hàm logout xóa session sạch sẽ.
-4. **Customer Address Dialog Remount & Deduplication (PR #85 @ `8872cce`)**: Dialog địa chỉ sau khi submit thành công không tự đóng và không reset form, dẫn đến nguy cơ người dùng bấm lưu lần 2 tạo địa chỉ trùng; đã sửa bằng key-based remounting và `setAddressOpen(false)` sau khi mutation resolve kèm test kiểm chứng trên DB thật (`address-once.test.ts`).
-5. **Timestamp Without Time Zone Migration (PR #97 @ `6cac73b`)**: Toàn bộ 46 cột `timestamp` trên 23 bảng đã được chuyển đổi sang `timestamp with time zone` (`timestamptz`) qua migration `drizzle/0009_wild_frog_thor.sql`. 100% lệnh migration sử dụng cú pháp an toàn `USING "<col>" AT TIME ZONE 'UTC'`, đảm bảo drift = 0ms giữa session UTC và Asia/Ho_Chi_Minh, session auth của better-auth giữ nguyên hạn 7 ngày không nhảy.
-6. **Discounts Target Picker Dialog (PR #94 @ `c0bb4e1`)**: Đã xây dựng `TargetPickerDialog` multi-select cho `specific_collections` và `specific_products` trong discount editor, bật lại 2 option phạm vi kèm validation chặn rỗng ở draft.
-7. **Product Editor Route (PR #99 @ `df3e0d8`)**: Đã tạo route `/admin/products/$productId` hiển thị giao diện chỉnh sửa sản phẩm đã có, kết nối nút Edit từ menu dòng của danh sách sản phẩm.
-8. **HTTP 422 Standard Error Code (PR #105 @ `5fe6463`)**: Thay thế toàn bộ mã `VALIDATION_FAILED` thành `UNPROCESSABLE_CONTENT` (HTTP 422) trên products và orders procedures theo chuẩn REST/oRPC.
-9. **Initial Owner Account Idempotent Bootstrap (PR #114 @ `a8d3649`)**: Seed initial owner account vào PostgreSQL bằng câu lệnh idempotent `ON CONFLICT DO NOTHING`, khắc phục tình trạng thiếu tài khoản owner ban đầu trong cơ sở dữ liệu clone sạch.
-10. **VNPay IPN C12 URI Decode & Single-Pass Fallback Removal (PR #118 @ `150710c`)**: Đóng 2 lỗ hổng bảo mật trong xử lý IPN: (1) `vnp_TxnRef` được decode đúng 1 lần (`decodeURIComponent`) trong `try/catch` để ánh xạ chính xác định dạng `#1001` trong database, không double-decode làm lọt chuỗi lạ; (2) loại bỏ hoàn toàn nhánh fallback decode chữ ký (chỉ chấp nhận HMAC-SHA512 trên raw query string), bảo vệ cơ chế chữ ký nguyên bản tuyệt đối chống giả mạo query.
-11. **Database Tests Concurrency Interleaved Failure (`test:db`) (PR #122 @ `2877b54`)**: Trước PR #122, lệnh `bun run test:db` chạy vitest song song các file test DB (`orders-item-count.db.test`, `storefront.db.test`, `shipping-tax.db.test`, `seed.db.test`...) trên cùng một cơ sở dữ liệu `QC_TEST_DATABASE_URL`, dẫn đến tranh chấp fixtures và xoá dữ liệu của nhau gây lỗi chập chờn (2 failed / 38 passed). Đã bổ sung cờ `--no-file-parallelism` vào script `test:db` trong `package.json` và cập nhật tài liệu `README.md` / `e2e/README.md`, đưa toàn bộ 8 file / 40 test DB thật về trạng thái pass 100% ổn định.
-12. **Atomicity & Fail-Closed Guard in `updateProduct` Options Update (PR #125 @ `7b05896`)**: Trước PR #125, khi gọi API `updateProduct` với `options` mới nhưng bỏ qua `variants`, procedure tiếp tục xử lý và chỉ dựng lại liên kết cho các variant title cũ còn trùng tên option, dẫn đến variant bị mất một phần option values trong bảng nối `product_variant_option_values` một cách âm thầm. Đã bổ sung guard fail-closed ném typed 422 `UNPROCESSABLE_CONTENT` (`field: "variants", reason: "options_changed_without_variants"`) nằm ngay trước khối `db.transaction`, đảm bảo tính nguyên tử all-or-nothing (toàn bộ options, variants, links và `updated_at` của sản phẩm được giữ nguyên vẹn).
-13. **Variant Reconciliation In-Place & Guard Against Deleting Variants with Orders or Stock (PR #129 @ `d8e9353`)**: Trước PR #129, form sửa sản phẩm (`/admin/products/$productId`) gửi mảng `variants` không kèm `id`, khiến procedure `updateProduct` xoá toàn bộ variants cũ và insert lại mới. Điều này gây lỗi 500 ném ra từ PostgreSQL FK RESTRICT khi sản phẩm đã có đơn hàng trong `order_items`, đồng thời làm mất toàn bộ lịch sử tồn kho và reset số lượng về 0. PR #129 đã xử lý triệt để 2 đầu: (1) Frontend mang `variant.id` qua `VariantDraft`, gán `id` theo key option values, đổi ô stock thành link `/admin/inventory?q=<sku>`, map lỗi server theo từng dòng và khoá nút Save khi có lỗi; (2) Backend reconcile in-place trong `db.transaction` (variant có `id` update tại chỗ giữ nguyên UUID và tồn kho; variant không có `id` insert mới; variant bị bỏ khỏi payload bị từ chối 409 `variant_has_orders` hoặc `variant_has_inventory`, chỉ xoá khi variant hoàn toàn sạch; fail-closed 422 trước transaction cho `variant_not_in_product`, `duplicate_variant_id`, `unknown_variant_id` và trùng SKU; bỏ qua `initialStock` trên variant update). Đã kiểm chứng qua 15 probe cases độc lập và 9 files / 46 tests DB (`variant-reconcile.db.test.ts`).
+1. **Order Creation Client Subtotal Tampering Prevention (`orders.create`) & Concurrency Lock (Debt 26) (PR #165 @ `fdb0e78`)**: Thủ tục `orders.create` gỡ bỏ chặn cứng `discountCode`, tự động recompute `cartSubtotal` từ `order_items` và giá DB trước khi áp dụng voucher. Đặt khoá `SELECT ... FOR UPDATE` trên đúng một dòng discount trước các câu đếm usage, chốt thứ tự khoá chuẩn (`discounts` -> `orders` -> `inventory_levels`), lưu `rawShipping` vào `amount_discounted` của `free_shipping`, và vượt qua bài test đua 10 request song song 3 vòng trên coupon `usage_limit_total = 1` (đúng 1 đơn thành công, 9 đơn nhận 422 `voucher_exhausted`).
+2. **Shared Feedback Primitive (Toast & Inline Alert) (Debt 22) (PR #166 @ `9795e95`)**: Bổ sung component `InlineAlert` alert dùng chung với Base UI Nova preset và i18n support.
+3. **Banner Active Toggle Inline Error Feedback (Debt 23) (PR #166 @ `9795e95`)**: Cung cấp phản hồi trực quan khi toggle switch thất bại qua `InlineAlert` và rollback vị trí công tắc an toàn.
+4. **Media Uploader Silent Upload Failure (Debt 24) (PR #166 @ `9795e95`)**: Khối `try/catch` trong `MediaUploader` bắt trọn vẹn các lỗi upload ảnh và hiển thị trực quan qua `uploadErrorKey` ngay tại vùng dropzone (kèm lý do định dạng, dung lượng, hoặc lỗi mạng/presign) thay vì fail im lặng.
+5. **Voucher Evaluation Target Scoping Omission (`validateCouponCode`) (PR #155 @ `8940087`)**: Đã bổ sung logic scoping `applies_to = specific_products | specific_collections` vào `validateCouponCode` (`src/orpc/router/discounts.ts`), batch query indexed kiểm tra collection match không N+1, lấy tổng các dòng hàng khớp làm nền tính giảm (`eligibleSubtotal`), và ưu tiên tổng tiền dòng hàng thực tế thay vì tin `cartSubtotal` client tự khai. Kiểm chứng qua unit test cart 2 dòng và DB test trên PostgreSQL thật (`src/orpc/__test__/discounts.test.ts`, `src/orpc/__test__/automatic-discounts.db.test.ts`). (Phát hiện 2026-11-05, đóng bởi PR fix #155).
+6. **Conflict mapping unwrap for Postgres 23505 (PR #88 @ `33c61e0`)**: `products/create` (SKU), `collections/create` (slug), `customers/create` (email), và `discounts/create` (code) trước đó trả về 500 `INTERNAL_SERVER_ERROR` thay vì typed `409 CONFLICT` do Drizzle 0.45.2 bọc lỗi pg trong `DrizzleQueryError.cause`. Đã tạo helper dùng chung `src/orpc/db-error.ts` (`extractPgError`, `handleDatabaseError`, `handleDiscountDbError`) với whitelist constraint cụ thể và test kiểm chứng trên PostgreSQL thật (`conflict-mapping.db.test.ts`). (Phát hiện 2026-11-01, sửa ở PR fix riêng #88).
+7. **Interactive Row Menus & Account Sign-Out (PR #91 @ `14b1c4e`)**: Các menu thao tác dòng (archive/delete cho products, staff role/remove) và dropdown menu tài khoản góc trên trước đó không nhận click do thiếu event wiring; đã sửa với router navigation và hàm logout xóa session sạch sẽ.
+8. **Customer Address Dialog Remount & Deduplication (PR #85 @ `8872cce`)**: Dialog địa chỉ sau khi submit thành công không tự đóng và không reset form, dẫn đến nguy cơ người dùng bấm lưu lần 2 tạo địa chỉ trùng; đã sửa bằng key-based remounting và `setAddressOpen(false)` sau khi mutation resolve kèm test kiểm chứng trên DB thật (`address-once.test.ts`).
+9. **Timestamp Without Time Zone Migration (PR #97 @ `6cac73b`)**: Toàn bộ 46 cột `timestamp` trên 23 bảng đã được chuyển đổi sang `timestamp with time zone` (`timestamptz`) qua migration `drizzle/0009_wild_frog_thor.sql`. 100% lệnh migration sử dụng cú pháp an toàn `USING "<col>" AT TIME ZONE 'UTC'`, đảm bảo drift = 0ms giữa session UTC và Asia/Ho_Chi_Minh, session auth của better-auth giữ nguyên hạn 7 ngày không nhảy.
+10. **Discounts Target Picker Dialog (PR #94 @ `c0bb4e1`)**: Đã xây dựng `TargetPickerDialog` multi-select cho `specific_collections` và `specific_products` trong discount editor, bật lại 2 option phạm vi kèm validation chặn rỗng ở draft.
+11. **Product Editor Route (PR #99 @ `df3e0d8`)**: Đã tạo route `/admin/products/$productId` hiển thị giao diện chỉnh sửa sản phẩm đã có, kết nối nút Edit từ menu dòng của danh sách sản phẩm.
+12. **HTTP 422 Standard Error Code (PR #105 @ `5fe6463`)**: Thay thế toàn bộ mã `VALIDATION_FAILED` thành `UNPROCESSABLE_CONTENT` (HTTP 422) trên products và orders procedures theo chuẩn REST/oRPC.
+13. **Initial Owner Account Idempotent Bootstrap (PR #114 @ `a8d3649`)**: Seed initial owner account vào PostgreSQL bằng câu lệnh idempotent `ON CONFLICT DO NOTHING`, khắc phục tình trạng thiếu tài khoản owner ban đầu trong cơ sở dữ liệu clone sạch.
+14. **VNPay IPN C12 URI Decode & Single-Pass Fallback Removal (PR #118 @ `150710c`)**: Đóng 2 lỗ hổng bảo mật trong xử lý IPN: (1) `vnp_TxnRef` được decode đúng 1 lần (`decodeURIComponent`) trong `try/catch` để ánh xạ chính xác định dạng `#1001` trong database, không double-decode làm lọt chuỗi lạ; (2) loại bỏ hoàn toàn nhánh fallback decode chữ ký (chỉ chấp nhận HMAC-SHA512 trên raw query string), bảo vệ cơ chế chữ ký nguyên bản tuyệt đối chống giả mạo query.
+15. **Database Tests Concurrency Interleaved Failure (`test:db`) (PR #122 @ `2877b54`)**: Trước PR #122, lệnh `bun run test:db` chạy vitest song song các file test DB (`orders-item-count.db.test`, `storefront.db.test`, `shipping-tax.db.test`, `seed.db.test`...) trên cùng một cơ sở dữ liệu `QC_TEST_DATABASE_URL`, dẫn đến tranh chấp fixtures và xoá dữ liệu của nhau gây lỗi chập chờn (2 failed / 38 passed). Đã bổ sung cờ `--no-file-parallelism` vào script `test:db` trong `package.json` và cập nhật tài liệu `README.md` / `e2e/README.md`, đưa toàn bộ 8 file / 40 test DB thật về trạng thái pass 100% ổn định.
+16. **Atomicity & Fail-Closed Guard in `updateProduct` Options Update (PR #125 @ `7b05896`)**: Trước PR #125, khi gọi API `updateProduct` với `options` mới nhưng bỏ qua `variants`, procedure tiếp tục xử lý và chỉ dựng lại liên kết cho các variant title cũ còn trùng tên option, dẫn đến variant bị mất một phần option values trong bảng nối `product_variant_option_values` một cách âm thầm. Đã bổ sung guard fail-closed ném typed 422 `UNPROCESSABLE_CONTENT` (`field: "variants", reason: "options_changed_without_variants"`) nằm ngay trước khối `db.transaction`, đảm bảo tính nguyên tử all-or-nothing (toàn bộ options, variants, links và `updated_at` của sản phẩm được giữ nguyên vẹn).
+17. **Variant Reconciliation In-Place & Guard Against Deleting Variants with Orders or Stock (PR #129 @ `d8e9353`)**: Trước PR #129, form sửa sản phẩm (`/admin/products/$productId`) gửi mảng `variants` không kèm `id`, khiến procedure `updateProduct` xoá toàn bộ variants cũ và insert lại mới. Điều này gây lỗi 500 ném ra từ PostgreSQL FK RESTRICT khi sản phẩm đã có đơn hàng trong `order_items`, đồng thời làm mất toàn bộ lịch sử tồn kho và reset số lượng về 0. PR #129 đã xử lý triệt để 2 đầu: (1) Frontend mang `variant.id` qua `VariantDraft`, gán `id` theo key option values, đổi ô stock thành link `/admin/inventory?q=<sku>`, map lỗi server theo từng dòng và khoá nút Save khi có lỗi; (2) Backend reconcile in-place trong `db.transaction` (variant có `id` update tại chỗ giữ nguyên UUID và tồn kho; variant không có `id` insert mới; variant bị bỏ khỏi payload bị từ chối 409 `variant_has_orders` hoặc `variant_has_inventory`, chỉ xoá khi variant hoàn toàn sạch; fail-closed 422 trước transaction cho `variant_not_in_product`, `duplicate_variant_id`, `unknown_variant_id` và trùng SKU; bỏ qua `initialStock` trên variant update). Đã kiểm chứng qua 15 probe cases độc lập và 9 files / 46 tests DB (`variant-reconcile.db.test.ts`).
 
 ---
 
@@ -1721,30 +1737,74 @@
 
 ## Phase 11: Production Hardening, Performance Gate & Launch Readiness
 
-### [ ] TASK-11.1: Database Indexing, Query Plan Audit & Seed Parity
+### [x] TASK-11.1: Database Indexing, Query Plan Audit & Seed Parity [COMPLETED 2026-11-06]
 
 - **Owner**: Backend
 - **Size**: M
 - **Dependencies**: Phase 1 through 10
 - **Files**:
-  - Modify: `src/db/schema.ts`, `src/db/seed.ts`
-- **Description**: Audit all foreign keys, composite indexes on orders, products, and inventory. Populate seed script with realistic demo catalog (50 products, 10 collections, 100 orders, 3 warehouses).
+  - Modify: `src/db/schema.ts`, `src/db/seed.ts`, `src/db/seed-cli.ts`, `src/db/__test__/seed.db.test.ts`, `src/orpc/router/audit.ts`, `src/orpc/router/orders.ts`, `src/orpc/router/products.ts`, `src/orpc/router/inventory.ts`
+  - Create: `drizzle/0017_steady_ink.sql`, `src/db/seed-parity.ts`, `scripts/explain-11.1.sql`, `scripts/run-explain-benchmark.ts`
+- **Description**: Database indexing optimization, query plan verification, and comprehensive demo catalog parity seeding:
+  - Covering Indexes & Migration 0017 (`drizzle/0017_steady_ink.sql`):
+    - Thêm 13 index mới tối ưu các câu truy vấn lọc, sắp xếp và aggregate: `orders` (`(status, fulfillment_status, created_at DESC)`, `(status, created_at DESC)`, `(customer_id, created_at DESC)`), `products` (`(created_at DESC)`, `(updated_at DESC)`), `order_items` (`(order_id, quantity)`), `inventory_levels` (`(location_id, updated_at DESC)`), `inventory_adjustments` (`(variant_id, created_at DESC)`, `(staff_id)`), `discount_usage_records` (`(discount_id, created_at DESC)`, `(discount_id, customer_id)`, `(order_id)`), `customer_notes` (`(staff_id)`).
+    - DROP 3 index dư thừa bị che bởi composite index: `order_items_order_id_idx`, `orders_customer_id_idx`, `orders_status_idx`.
+    - Tổng số index trong schema: 127 index (117 ban đầu + 13 tạo mới - 3 xoá bỏ).
+  - Procedure Order Alignment:
+    - Cập nhật mệnh đề `ORDER BY` trong 4 router (`audit.ts`, `orders.ts`, `products.ts`, `inventory.ts`) ghim `nullsLast()` (khớp hoàn toàn định nghĩa `NULLS LAST` của index btree trong PostgreSQL), loại bỏ triệt để `Seq Scan` + `Sort`.
+  - Demo Seed Parity (`src/db/seed-parity.ts`):
+    - Cung cấp dataset demo thực tế: 3 kho hàng, 10 collections, 50 sản phẩm (kèm options/variants/tồn kho phân bổ tại 3 kho), 20 khách hàng, 100 đơn hàng (`ORD-1001` đến `ORD-1100` trải dài 90 ngày).
+    - Hoàn toàn idempotent bằng `ON CONFLICT DO NOTHING`, an toàn khi chạy lại trên cơ sở dữ liệu đã có dữ liệu mà không vi phạm trigger append-only.
+    - Cổng kích hoạt: mặc định `bun run db:seed` chỉ bootstrap store/warehouse/owner; chạy `bun run db:seed --parity` hoặc `SEED_DEMO_PARITY=true bun run db:seed` để nạp demo catalog.
+  - Query Plan Audit & Benchmarks (`scripts/explain-11.1.sql`):
+    - Thực hiện `EXPLAIN (ANALYZE, BUFFERS)` trên 50,000 orders và 20,000 products:
+      - Orders list (`status='open' AND fulfillment_status='unfulfilled' ORDER BY created_at DESC NULLS LAST LIMIT 20`): `Index Scan using orders_status_fulfillment_created_at_idx`, 6 shared hits, 0.050ms.
+      - Orders count: `Bitmap Index Scan using orders_status_fulfillment_created_at_idx`, 2.372ms.
+      - Orders theo customer: `Index Scan using orders_customer_id_created_at_idx`, 5 shared hits, 0.036ms.
+      - Products list (`status='active' ORDER BY updated_at DESC NULLS LAST LIMIT 20`): `Index Scan using products_updated_at_idx`, 42 buffers, 0.087ms.
+      - Audit logs (`ORDER BY occurred_at DESC NULLS LAST LIMIT 50`): `Index Scan using audit_logs_occurred_at_idx`, 1 buffer, 0.016ms.
 - **Acceptance Criteria**:
-  - `EXPLAIN ANALYZE` confirms index scans on primary filtering columns.
-- **Gate**: `bun run verify` (Exit code: 0).
+  - `EXPLAIN ANALYZE` xác nhận 100% các câu truy vấn lọc danh sách chính chuyển sang Index Scan / Bitmap Index Scan, không còn Seq Scan hay Sort đắt đỏ.
+  - Migration 0017 chạy trơn tru trên cả DB trắng lẫn DB đang ở 0016 có dữ liệu lớn (749ms trên 20k rows).
+  - Seed parity chạy 2 lần liên tiếp cho kết quả row count giữ nguyên (idempotent), không ném lỗi constraint.
+- **Gate**: `bun run test:db && bun run verify` (Exit code: 0).
+- **Verification Evidence (2026-11-06)**:
+  - PR #167 (`9d990ce`) merged into `dev` as `1710889` (tree `c40d466`).
+  - Gates: `bunx tsc --noEmit` (Exit 0), `bun run verify` (Exit 0, 128 passed + 15 skipped (143 files) / 1164 passed + 85 skipped (1249 tests)), `bun run ui:gate` (Exit 0, 87 files / 723 tests), `bun run test:db` (Exit 0, 16 files / 91 tests passed trên clean migrated PostgreSQL).
+  - EXPLAIN ANALYZE output kiểm chứng trên live PostgreSQL 50k rows: 100% index scan, thời gian thực thi < 2.5ms cho các đường truy vấn thông thường (riêng ca lệch trạng thái sản phẩm dồn về cuối đo được 16.56ms / 39,999 buffers ở 20k rows như đã ghi nhận trong mục Performance Guard).
 
-### [ ] TASK-11.2: End-to-End Build, Accessibility & Payload Audit
+### [x] TASK-11.2: End-to-End Build, Accessibility & Payload Audit [COMPLETED 2026-11-06]
 
 - **Owner**: QC & Frontend
 - **Size**: M
-- **Dependencies**: TASK-11.1
+- **Dependencies**: Phase 1 through 10
 - **Files**:
-  - Modify: `README.md`
-- **Description**: Verify production bundle size (`bun run build`), check a11y color contrast on Nova preset tokens, and verify zero hydration errors in SSR mode.
+  - Create: `src/components/inline-alert.tsx`, `src/components/__test__/inline-alert.test.tsx`, `src/components/__test__/media-uploader.test.tsx`, `src/features/campaigns/__test__/index.test.tsx`, `src/lib/datetime.ts`, `src/test/contrast.test.ts`, `src/test/timezone.test.ts`, `src/test/ssr-smoke.test.tsx`
+  - Modify: `src/components/media/media-uploader.tsx`, `src/features/audit-logs/model.ts`, `src/features/campaigns/index.tsx`, `src/features/campaigns/model.ts`, `src/features/collections/model.ts`, `src/features/dashboard/model.ts`, `src/features/discounts/model.ts`, `src/features/orders/model.ts`, `src/i18n/locales/en.json`, `src/i18n/locales/vi.json`, `src/routes/_authed.admin.campaigns.tsx`, `src/styles.css`
+- **Description**: Production bundle audit, accessibility color contrast enforcement, timezone-safe SSR formatting, and technical debt resolution (Debts 22, 23, 24):
+  - Bundle Size & Payload Audit:
+    - Client production bundle (`bun run build`): 417 KB gzip (tổng client code qua 112 chunks, chỉ tăng +1 KB so với baseline 416 KB, CSS 18.7 KB gzip). 0 module test/faker bị lọt vào client bundle.
+  - A11Y Color Contrast Enforcement (`src/test/contrast.test.ts`):
+    - Đảm bảo 100% token trong Nova preset đạt chuẩn WCAG AA:
+      - Light theme: `muted-foreground / surface-raised` đạt 4.393:1 (ngưỡng đồ hoạ 3.0:1), `text-fg-secondary / bg-surface-raised` đạt 6.87:1 (ngưỡng chữ 4.5:1).
+      - Dark theme: `accent-soft / accent` đạt 5.780:1.
+    - Test mutation tự động bắt lỗi: 4 kiểu lách (trả hex cũ #1e3a8a, đổi tên selector `.dark`, đổi tên token, xoá token) đều bị test phát hiện và báo đỏ ngay lập tức.
+  - Timezone-Safe Formatting & SSR Hydration Guard (`src/test/timezone.test.ts`):
+    - Chuẩn hoá toàn bộ format hiển thị ngày giờ trong ứng dụng theo đúng một múi giờ merchant duy nhất: `STORE_TIME_ZONE = "Asia/Ho_Chi_Minh"` (`src/lib/datetime.ts`).
+    - Ghim `timeZone: STORE_TIME_ZONE` trên 6 model formatter (`audit-logs`, `dashboard`, `orders`, `campaigns`, `discounts`, `collections`), triệt tiêu hoàn toàn nguy cơ chênh lệch 7 tiếng giữa server UTC và client GMT+7 gây hydration mismatch.
+    - Test chạy trên process con kiểm thử độc lập dưới 3 múi giờ (`TZ=UTC`, `TZ=Asia/Ho_Chi_Minh`, `TZ=America/New_York`) khẳng định output đồng nhất 100% và khớp đúng giá trị giờ Việt Nam (`10:45`).
+  - Technical Debts Resolution:
+    - Debt 22: Shared Feedback Primitive (Inline Alert) — bổ sung component `InlineAlert` dùng chung với Base UI Nova preset và i18n support.
+    - Debt 23: Banner Active Toggle Inline Error Feedback — xử lý bắt lỗi và rollback trạng thái trực quan qua `InlineAlert` khi switch toggle `isActive` gặp sự cố.
+    - Debt 24: Media Uploader Silent Upload Failure — bọc khối `try/catch` trong `MediaUploader.handleFiles`, bắt trọn vẹn lỗi và hiển thị mã lỗi trực quan qua `uploadErrorKey` ngay tại vùng dropzone (kèm lý do dung lượng, định dạng, hoặc lỗi kết nối).
 - **Acceptance Criteria**:
-  - Production build completes with zero warnings.
-  - Zero hydration mismatch errors in console.
-- **Gate**: `bun run verify` (Exit code: 0).
+  - `bun run build` hoàn thành sạch sẽ, không có warning, bundle size đạt ngân sách (< 450 KB client).
+  - Test tương phản màu `src/test/contrast.test.ts` pass, chặn đứng việc dùng raw palette classes hay token sai tỉ lệ.
+  - Test timezone `src/test/timezone.test.ts` pass dưới mọi biến môi trường TZ, đảm bảo zero hydration mismatch.
+- **Gate**: `bun run ui:gate && bun run verify` (Exit code: 0).
+- **Verification Evidence (2026-11-06)**:
+  - PR #166 (`eff7010`) merged into `dev` as `9795e95` (tree `e4c5bef`).
+  - Gates: `bunx tsc --noEmit` (Exit 0), `bun run verify` (Exit 0, 128 passed + 15 skipped (143 files) / 1164 passed + 84 skipped (1248 tests)), `bun run ui:gate` (Exit 0, 85 passed + 2 skipped (87 files) / 717 passed + 6 skipped (723 tests)).
 
 ### [ ] TASK-11.3: Final Project Verification Gate Sign-Off
 

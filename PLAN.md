@@ -307,14 +307,16 @@ The Shop Admin application empowers store operators, inventory clerks, fulfillme
   - Unit & DB tests: `src/features/dashboard/__test__/`, `src/features/audit-logs/__test__/`, `src/orpc/__test__/dashboard*.test.ts`, `src/orpc/__test__/audit*.test.ts`.
 - **Gate Criteria**: `bun run verify` exits with code 0; `bun run ui:gate` exits with code 0; `bun run test:db` passes.
 
-### Phase 11: Production Hardening, Performance Gate & Launch Readiness
+### Phase 11: Production Hardening, Performance Gate & Launch Readiness [IN PROGRESS - 2/3 tasks completed]
 
 - **Objective**: Comprehensive a11y review, payload budget audit, DB indexing & query plan check, seed data verification, and documentation wrap-up.
+- **Status**: **IN PROGRESS (2/3 tasks completed)**. TASK-11.1 (covering indexes via migration `0017_steady_ink.sql`, query plan alignment with `nullsLast()`, and idempotent demo seed parity) delivered on `dev` via PR #167 (`1710889`). TASK-11.2 (production bundle audit 417 KB, a11y contrast guard via `src/test/contrast.test.ts`, timezone-safe SSR formatting via `src/test/timezone.test.ts`, and Debts 22, 23, 24) delivered on `dev` via PR #166 (`9795e95`). TASK-11.3 pending final gate verification.
 - **Prerequisites**: All previous phases completed.
 - **Deliverables**:
-  - Production build audit (`bun run build`).
-  - Bundle size and payload budget report.
-  - Database indexing verification script (`EXPLAIN ANALYZE` on critical queries).
+  - Production build audit (`bun run build`) and payload budget report (client bundle 417 KB, 112 chunks, CSS 18.7 KB).
+  - Database indexing verification script (`scripts/explain-11.1.sql`, `scripts/run-explain-benchmark.ts`) and covering indexes via migration `drizzle/0017_steady_ink.sql` (13 created, 3 dropped).
+  - Seed parity script `src/db/seed-parity.ts` (50 products, 10 collections, 100 orders, 3 warehouses) executed via `bun run db:seed --parity` / `SEED_DEMO_PARITY=true`.
+  - Contrast and timezone guards: `src/test/contrast.test.ts`, `src/test/timezone.test.ts`.
   - Complete README and deployment runbook.
 - **Gate Criteria**: Full `bun run verify` PASS, zero ESLint/TypeScript warnings, test coverage > 85% on feature business logic.
 
