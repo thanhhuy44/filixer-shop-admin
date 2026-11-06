@@ -1105,6 +1105,7 @@
     "remove": "Xoá ảnh",
     "uploading": "Đang tải lên…",
     "upload_pending": "Chưa nối được tải lên (chờ procedure presigned URL) — ảnh mới chỉ hiển thị tạm.",
+    "upload_unavailable": "Máy chủ chưa cấu hình kho lưu trữ (S3) nên tạm tắt chức năng tải ảnh. Báo quản trị viên bổ sung các biến S3_* rồi khởi động lại.",
     "move_left": "Chuyển sang trái",
     "move_right": "Chuyển sang phải",
     "upload_failed": "Tải ảnh lên thất bại. Ảnh chưa được lưu — thử lại.",

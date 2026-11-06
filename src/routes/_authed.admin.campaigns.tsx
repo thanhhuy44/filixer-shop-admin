@@ -38,9 +38,8 @@ import type {
   CampaignFormValues,
   CampaignSearch,
 } from "@/features/campaigns/schema";
+import { useMediaUpload } from "@/hooks/use-media-upload";
 import { useLocale } from "@/i18n/context";
-import { uploadMedia } from "@/lib/media-upload";
-import { client } from "@/orpc/client";
 import type { CampaignBanner, CampaignListItem } from "@/orpc/schema/campaign";
 
 /**
@@ -70,6 +69,7 @@ const Page = (): ReactNode => {
   const { t, locale } = useLocale();
 
   const queryClient = useQueryClient();
+  const { upload: bannerUpload } = useMediaUpload("banner");
 
   const [campaignTarget, setCampaignTarget] = useState<
     CampaignListItem | "new" | null
@@ -240,19 +240,10 @@ const Page = (): ReactNode => {
       // The mutation owns the message: dismissing it clears the error so the
       // banner does not outlive the attempt it describes.
       onDismissToggleError={() => toggleBanner.reset()}
-      onUploadBannerImage={(file) =>
-        uploadMedia({
-          file,
-          presign: async (input) =>
-            client.media.generateMediaPresignedUrl({
-              filename: input.fileName,
-              contentType: input.contentType as
-                "image/jpeg" | "image/png" | "image/webp",
-              sizeBytes: input.sizeBytes,
-              scope: "banner",
-            }),
-        })
-      }
+      // Banner assets share the storage contract with product media: while the
+      // status is unknown or a key is missing there is no seam at all, and the
+      // uploader disables itself with the reason (BUG-1).
+      onUploadBannerImage={bannerUpload}
       onRetryCampaignDetail={() => {
         void detail.refetch();
       }}

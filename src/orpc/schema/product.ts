@@ -299,3 +299,11 @@ export const GeneratePresignedUrlOutputSchema = z.object({
 export type GeneratePresignedUrlOutput = z.infer<
   typeof GeneratePresignedUrlOutputSchema
 >;
+
+export const GetStorageStatusOutputSchema = z.object({
+  configured: z.boolean(),
+  missing: z.array(z.string()),
+});
+export type GetStorageStatusOutput = z.infer<
+  typeof GetStorageStatusOutputSchema
+>;

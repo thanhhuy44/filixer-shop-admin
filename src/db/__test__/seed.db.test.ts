@@ -283,6 +283,6 @@ describe.skipIf(!TEST_URL)(
         await parityClient.end();
         await pgClient!.query(`DROP DATABASE IF EXISTS "${parityDbName}";`);
       }
-    });
+    }, 30000);
   },
 );

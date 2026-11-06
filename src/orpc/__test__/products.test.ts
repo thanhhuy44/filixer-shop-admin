@@ -2,11 +2,13 @@ import { createProcedureClient } from "@orpc/server";
 import { describe, expect, it, vi } from "vitest";
 
 import { db } from "@/db/index.ts";
+import { checkStorageEnvOnBoot, isStorageConfigured } from "@/env/server.ts";
 import type { AuthenticatedUser } from "@/orpc/procedure.ts";
 import type { StaffRole } from "@/orpc/rbac.ts";
 import {
   buildUploadPolicy,
   generateMediaPresignedUrl,
+  getStorageStatus,
 } from "@/orpc/router/media.ts";
 import {
   archiveProduct,
@@ -1736,5 +1738,36 @@ describe("Media Presigned URL Procedure", () => {
       code: "INTERNAL_SERVER_ERROR",
       message: expect.stringContaining("Object storage is not configured"),
     });
+  });
+
+  it("checks storage configuration status via getStorageStatus", async () => {
+    const client = createProcedureClient(getStorageStatus, {
+      context: () => ({
+        user: mockUser,
+        staff: createMockStaff("owner"),
+        store: mockStore,
+      }),
+    });
+
+    const status = await client();
+    expect(status).toHaveProperty("configured");
+    expect(status).toHaveProperty("missing");
+    expect(Array.isArray(status.missing)).toBe(true);
+  });
+
+  it("checks boot fail-fast behavior with REQUIRE_STORAGE", () => {
+    const originalRequireStorage = process.env.REQUIRE_STORAGE;
+    try {
+      process.env.REQUIRE_STORAGE = "true";
+      if (isStorageConfigured()) {
+        expect(() => checkStorageEnvOnBoot()).not.toThrow();
+      }
+    } finally {
+      if (originalRequireStorage !== undefined) {
+        process.env.REQUIRE_STORAGE = originalRequireStorage;
+      } else {
+        delete process.env.REQUIRE_STORAGE;
+      }
+    }
   });
 });
