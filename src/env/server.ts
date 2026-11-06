@@ -58,9 +58,15 @@ const VNPAY_KEYS = [
 const missingKeys = (keys: ReadonlyArray<string>): Array<string> =>
   keys.filter((key) => !serverEnv[key as keyof typeof serverEnv]);
 
+export const getMissingStorageKeys = (): Array<string> =>
+  missingKeys(STORAGE_KEYS);
+
+export const isStorageConfigured = (): boolean =>
+  getMissingStorageKeys().length === 0;
+
 /** Throws when a feature needs object storage but the S3 contract is incomplete. */
 export const assertStorageEnv = (): void => {
-  const missing = missingKeys(STORAGE_KEYS);
+  const missing = getMissingStorageKeys();
 
   if (missing.length > 0) {
     throw new Error(
@@ -68,6 +74,25 @@ export const assertStorageEnv = (): void => {
     );
   }
 };
+
+/** Checks storage configuration at boot time: logs missing key names, or fails fast if REQUIRE_STORAGE=true. */
+export const checkStorageEnvOnBoot = (): void => {
+  const missing = getMissingStorageKeys();
+  if (missing.length > 0) {
+    if (process.env.REQUIRE_STORAGE === "true") {
+      throw new Error(
+        `Object storage is required (REQUIRE_STORAGE=true) but configuration is incomplete. Missing: ${missing.join(", ")}`,
+      );
+    }
+    if (process.env.NODE_ENV !== "test") {
+      console.warn(
+        `[storage] Warning: Object storage is not configured. Missing: ${missing.join(", ")}`,
+      );
+    }
+  }
+};
+
+checkStorageEnvOnBoot();
 
 /** Throws when the VNPay IPN handler runs without the gateway contract. */
 export const assertVnpayEnv = (): void => {

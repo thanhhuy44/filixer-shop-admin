@@ -2,12 +2,18 @@ import { S3Client } from "@aws-sdk/client-s3";
 import { createPresignedPost } from "@aws-sdk/s3-presigned-post";
 import { ORPCError } from "@orpc/server";
 
-import { assertStorageEnv, serverEnv } from "@/env/server.ts";
+import {
+  assertStorageEnv,
+  getMissingStorageKeys,
+  isStorageConfigured,
+  serverEnv,
+} from "@/env/server.ts";
 import { staffProcedure } from "@/orpc/procedure.ts";
 import { canAccessModule, canMutateCatalog } from "@/orpc/rbac.ts";
 import {
   GeneratePresignedUrlInputSchema,
   GeneratePresignedUrlOutputSchema,
+  GetStorageStatusOutputSchema,
 } from "@/orpc/schema/product.ts";
 
 export interface BuildUploadPolicyOptions {
@@ -138,7 +144,19 @@ export const generateMediaPresignedUrl = staffProcedure
     }
   });
 
+export const getStorageStatus = staffProcedure
+  .output(GetStorageStatusOutputSchema)
+  .handler(async () => {
+    const configured = isStorageConfigured();
+    const missing = getMissingStorageKeys();
+    return {
+      configured,
+      missing,
+    };
+  });
+
 export const mediaRouter = {
   generatePresignedUrl: generateMediaPresignedUrl,
   generateMediaPresignedUrl,
+  getStorageStatus,
 };

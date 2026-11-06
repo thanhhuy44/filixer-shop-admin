@@ -53,7 +53,11 @@ import {
   listLocations,
   transferStock,
 } from "./inventory.ts";
-import { generateMediaPresignedUrl, mediaRouter } from "./media.ts";
+import {
+  generateMediaPresignedUrl,
+  getStorageStatus,
+  mediaRouter,
+} from "./media.ts";
 import {
   archiveOrder,
   cancelOrder,
@@ -120,6 +124,7 @@ export default {
   deleteProduct,
   generateVariantCombinations,
   generateMediaPresignedUrl,
+  getStorageStatus,
   listCollections,
   getCollection,
   createCollection,
