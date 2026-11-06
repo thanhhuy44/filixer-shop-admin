@@ -4,6 +4,7 @@
  * The editor is a form over these drafts; nothing here touches the oRPC client
  * or the router, so the cartesian-variant rules can be unit tested directly.
  */
+import type { MediaItem } from "@/components/media/media-uploader";
 
 export const MAX_VARIANTS = 100;
 
@@ -159,6 +160,30 @@ export const buildVariantMatrix = (
 };
 
 export const canAddVariant = (total: number): boolean => total < MAX_VARIANTS;
+
+/**
+ * Removing one tile from the gallery (Debt 32).
+ *
+ * `primary` is what the products list uses as the thumbnail, so a product that
+ * still has images but lost its primary is contradictory data rather than a
+ * preference: the first image left inherits it. Removing a tile that was not
+ * primary changes nothing else, and removing the last one leaves the gallery
+ * empty with no primary at all — a valid state, not a gap to fill.
+ */
+export const removeImage = (
+  images: readonly MediaItem[],
+  id: string,
+): readonly MediaItem[] => {
+  const remaining = images.filter((item) => item.id !== id);
+
+  if (remaining.length === 0 || remaining.some((item) => item.primary)) {
+    return remaining;
+  }
+
+  return remaining.map((item, index) =>
+    index === 0 ? { ...item, primary: true } : item,
+  );
+};
 
 /**
  * Server refusal about one variant → the row it belongs to.

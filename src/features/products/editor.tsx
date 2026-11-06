@@ -23,6 +23,7 @@ import { SidebarCards } from "./components/form/sidebar-cards";
 import { VariantMatrix } from "./components/form/variant-matrix";
 import {
   buildVariantMatrix,
+  removeImage,
   validateVariants,
   variantErrorFrom,
 } from "./editor-model";
@@ -272,9 +273,7 @@ export const ProductEditor = ({
               });
               patch({ images: [...draft.images, ...added] });
             }}
-            onRemove={(id) =>
-              patch({ images: draft.images.filter((item) => item.id !== id) })
-            }
+            onRemove={(id) => patch({ images: removeImage(draft.images, id) })}
             onMakePrimary={(id) =>
               patch({
                 images: draft.images.map((item) => ({
