@@ -676,7 +676,7 @@
 
 - Reported: 2026-11-06 by the user, during product creation (/admin/products/new).
 - Symptom: Image upload presign and S3 direct upload succeed (HTTP 200, key and `fileUrl` generated properly), but the uploaded image never appears in the product form UI (`MediaUploader` preview area remains blank, `draft.images` remains empty).
-- Data Loss Impact: Hậu quả mất dữ liệu thực tế: khi lưu sản phẩm (`src/features/products/adapters.ts:109`), procedure gửi `media: draft.images.map(...)`. Do `draft.images` rỗng, payload gửi `media: []` khiến sản phẩm lưu xong hoàn toàn không có ảnh, biến mỗi lần upload thành một object mồ côi trên S3 mà không được liên kết vào catalog.
+- Data Loss Impact: Hậu quả mất dữ liệu thực tế: khi lưu sản phẩm (`src/features/products/adapters.ts:110` — `media: draft.images.map(...)` tại `dev` `fae73d8`), procedure gửi `media: draft.images.map(...)`. Do `draft.images` rỗng, payload gửi `media: []` khiến sản phẩm lưu xong hoàn toàn không có ảnh, biến mỗi lần upload thành một object mồ côi trên S3 mà không được liên kết vào catalog.
 - Source & Defect:
   1. `src/components/media/media-uploader.tsx:74-80`: `handleFiles` executes `await onUpload(compressed);` but completely discards the returned URL / response without updating `items` or propagating the result back.
   2. `src/features/products/editor.tsx:232`: `onUpload={onUpload}` passes through route handler directly without setting draft state. Unlike `banner-dialog.tsx:226-231` (which does `const url = await onUploadImage(file); form.setValue("desktopImageUrl", url)`), product editor never appends newly uploaded media to `draft.images`.
