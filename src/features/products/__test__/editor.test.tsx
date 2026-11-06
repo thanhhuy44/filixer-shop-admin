@@ -1,3 +1,6 @@
+import { useState } from "react";
+import type { ReactNode } from "react";
+
 import {
   createMemoryHistory,
   createRootRoute,
@@ -22,7 +25,9 @@ import type { OptionDraft, VariantDraft, VariantErrors } from "../editor-model";
 import {
   buildVariantMatrix,
   combinations,
+  formatOptionValues,
   MAX_VARIANTS,
+  parseOptionValues,
   skuFor,
   slugify,
   validateVariants,
@@ -33,8 +38,18 @@ const t = (key: string): string => key;
 const label = (key: string): string => translate(DEFAULT_LOCALE, key);
 
 const OPTIONS: readonly OptionDraft[] = [
-  { id: "option-1", name: "Size", values: ["S", "M", "L"] },
-  { id: "option-2", name: "Color", values: ["Đỏ", "Xanh"] },
+  {
+    id: "option-1",
+    name: "Size",
+    valuesRaw: "S, M, L",
+    values: ["S", "M", "L"],
+  },
+  {
+    id: "option-2",
+    name: "Color",
+    valuesRaw: "Đỏ, Xanh",
+    values: ["Đỏ", "Xanh"],
+  },
 ];
 
 const VARIANTS: readonly VariantDraft[] = [
@@ -70,9 +85,9 @@ describe("editor model", () => {
 
   it("computes the cartesian product of option values", () => {
     expect(combinations(OPTIONS)).toHaveLength(6);
-    expect(combinations([{ id: "o", name: "Empty", values: [] }])).toHaveLength(
-      0,
-    );
+    expect(
+      combinations([{ id: "o", name: "Empty", valuesRaw: "", values: [] }]),
+    ).toHaveLength(0);
   });
 
   it("caps the matrix at 100 variants and reports the real total", () => {
@@ -80,14 +95,16 @@ describe("editor model", () => {
       {
         id: "o1",
         name: "A",
+        valuesRaw: Array.from({ length: 10 }, (_, i) => `a${i}`).join(", "),
         values: Array.from({ length: 10 }, (_, i) => `a${i}`),
       },
       {
         id: "o2",
         name: "B",
+        valuesRaw: Array.from({ length: 10 }, (_, i) => `b${i}`).join(", "),
         values: Array.from({ length: 10 }, (_, i) => `b${i}`),
       },
-      { id: "o3", name: "C", values: ["x", "y"] },
+      { id: "o3", name: "C", valuesRaw: "x, y", values: ["x", "y"] },
     ];
 
     const matrix = buildVariantMatrix("BASE", big);
@@ -189,6 +206,59 @@ describe("VariantMatrix", () => {
   });
 });
 
+const SINGLE_OPTION: readonly OptionDraft[] = [
+  { id: "option-1", name: "Size", valuesRaw: "", values: [] },
+];
+
+/**
+ * `OptionsSection` is controlled: it reports the whole option list and the
+ * editor stores it. This wrapper reproduces that round trip, which is where the
+ * bug lived — the comma was lost between the input's own render and the
+ * parent's next pass.
+ */
+const ControlledOptions = ({
+  initial,
+}: {
+  readonly initial: readonly OptionDraft[];
+}): ReactNode => {
+  const [options, setOptions] = useState<readonly OptionDraft[]>(initial);
+
+  return (
+    <>
+      <OptionsSection
+        options={options}
+        totalVariants={combinations(options).length}
+        capped={false}
+        t={t}
+        onChange={setOptions}
+      />
+      <output data-testid="parsed-values">
+        {JSON.stringify(options[0]?.values ?? [])}
+      </output>
+    </>
+  );
+};
+
+describe("option value parsing", () => {
+  it("keeps the separator out of the parsed values", () => {
+    expect(parseOptionValues("S,")).toEqual(["S"]);
+    expect(parseOptionValues("S, M")).toEqual(["S", "M"]);
+    expect(parseOptionValues("  S ,  M , ")).toEqual(["S", "M"]);
+    expect(parseOptionValues("")).toEqual([]);
+    expect(parseOptionValues(" , ,")).toEqual([]);
+  });
+
+  it("drops a duplicate so it cannot become a second variant row", () => {
+    expect(parseOptionValues("S, S")).toEqual(["S"]);
+    expect(parseOptionValues("S, M, s")).toEqual(["S", "M", "s"]);
+  });
+
+  it("normalises back to the spaced form the placeholder advertises", () => {
+    expect(formatOptionValues(["S", "M", "L"])).toBe("S, M, L");
+    expect(formatOptionValues([])).toBe("");
+  });
+});
+
 describe("OptionsSection", () => {
   it("adds an option and shows the capped warning", async () => {
     const onChange = vi.fn();
@@ -209,8 +279,52 @@ describe("OptionsSection", () => {
 
     expect(onChange).toHaveBeenCalledWith([
       ...OPTIONS,
-      { id: "option-3", name: "", values: [] },
+      { id: "option-3", name: "", valuesRaw: "", values: [] },
     ]);
+  });
+
+  it("keeps the comma the operator just typed (BUG-3)", async () => {
+    const user = userEvent.setup();
+
+    render(<ControlledOptions initial={SINGLE_OPTION} />);
+
+    const input = screen.getByLabelText("products.option_values");
+
+    await user.type(input, "S,");
+
+    // The field the placeholder invites "S, M, L" into must accept the comma.
+    // Before the fix the input re-rendered from `values` and ate it.
+    expect(input).toHaveValue("S,");
+    expect(screen.getByTestId("parsed-values")).toHaveTextContent('["S"]');
+  });
+
+  it("builds the values up keystroke by keystroke", async () => {
+    const user = userEvent.setup();
+
+    render(<ControlledOptions initial={SINGLE_OPTION} />);
+
+    const input = screen.getByLabelText("products.option_values");
+
+    await user.type(input, "S, M");
+
+    expect(input).toHaveValue("S, M");
+    expect(screen.getByTestId("parsed-values")).toHaveTextContent('["S","M"]');
+  });
+
+  it("normalises and dedupes once the field loses focus", async () => {
+    const user = userEvent.setup();
+
+    render(<ControlledOptions initial={SINGLE_OPTION} />);
+
+    const input = screen.getByLabelText("products.option_values");
+
+    await user.type(input, "S,S ,  M ,");
+    expect(input).toHaveValue("S,S ,  M ,");
+
+    fireEvent.blur(input);
+
+    expect(input).toHaveValue("S, M");
+    expect(screen.getByTestId("parsed-values")).toHaveTextContent('["S","M"]');
   });
 
   it("warns when the matrix was capped", () => {

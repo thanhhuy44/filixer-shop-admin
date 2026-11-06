@@ -41,8 +41,13 @@ const DRAFT: EditorDraft = {
   tags: "",
   baseSku: "AT",
   options: [
-    { id: "option-1", name: "Size", values: ["S", "M"] },
-    { id: "option-2", name: "Color", values: ["Đỏ"] },
+    { id: "option-1", name: "Size", valuesRaw: "S, M", values: ["S", "M"] },
+    {
+      id: "option-2",
+      name: "Color",
+      valuesRaw: "Đỏ",
+      values: ["Đỏ"],
+    },
   ],
   variants: [
     {
@@ -241,7 +246,14 @@ describe("toEditorDraft", () => {
     expect(draft.handleTouched).toBe(true);
     expect(draft.tags).toBe("cotton, sale");
     expect(draft.options).toEqual([
-      { id: DETAIL.options[0].id, name: "Size", values: ["S", "M"] },
+      {
+        id: DETAIL.options[0].id,
+        name: "Size",
+        // The field is seeded with the normalised text, so opening an existing
+        // product does not start from an empty input next to a filled matrix.
+        valuesRaw: "S, M",
+        values: ["S", "M"],
+      },
     ]);
     // The matrix rebuilds variants from `optionName / value`, so the key has to
     // survive the round-trip unchanged.
