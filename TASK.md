@@ -14,22 +14,22 @@
 
 ## Summary Overview
 
-| Phase         | Description                                               | Tasks Count | Owners Involved                 | Status                                       |
-| ------------- | --------------------------------------------------------- | ----------- | ------------------------------- | -------------------------------------------- |
-| **Phase 0.5** | UI/UX Design System & Vector Wireframe Blueprint          | 2           | Designer                        | `[x] completed (2026-10-29)`                 |
-| **Phase 0**   | Engineering Foundation, Git Strategy & Baseline Gate      | 7           | Backend, DevOps, QC             | `[x] completed (2026-10-29)`                 |
-| **Phase 1**   | Store Setup, Staff RBAC & Layout Shell                    | 6           | Backend, Frontend, Designer     | `[x] completed (2026-10-29)`                 |
-| **Phase 2**   | Catalog Management (Products, Options, Variants, Media)   | 6           | Backend, Frontend, Designer, QC | `[x] completed (2026-11-03) (6/6 completed)` |
-| **Phase 3**   | Collections & Smart Categorization                        | 3           | Backend, Frontend, QC, Designer | `[x] completed (2026-10-30)`                 |
-| **Phase 4**   | Multi-Location Inventory & Stock Adjustments              | 4           | Backend, Frontend, QC           | `[x] completed (2026-10-31)`                 |
-| **Phase 5**   | Customers & Address Book Management                       | 3           | Backend, Frontend, QC           | `[x] completed (2026-11-01)`                 |
-| **Phase 6**   | Discounts & Vouchers Engine                               | 5           | Backend, Frontend, QC, Designer | `[x] completed (2026-11-05) (5/5 completed)` |
-| **Phase 7**   | Orders & Fulfillment State Machine                        | 5           | Backend, Frontend, QC, BA       | `[x] completed (2026-11-02)`                 |
-| **Phase 8**   | Shipping Zones, Regional Tax & Payment Gateways           | 3           | Backend, Frontend, QC           | `[x] completed (2026-11-02)`                 |
-| **Phase 9**   | Marketing Campaigns & Promotional Banners                 | 9           | Backend, Frontend, Designer, QC | `[ ] in_progress (8/9 completed)`            |
-| **Phase 10**  | Store Dashboard Analytics & Administrative Audit Trail    | 5           | Backend, Frontend, QC           | `[x] completed (2026-11-05) (5/5 completed)` |
-| **Phase 11**  | Production Hardening, Performance Gate & Launch Readiness | 3           | QC, Frontend, Backend           | `[ ] in_progress (2/3 completed)`            |
-| **Phase 12**  | Storefront Public API (Contract-First oRPC 1.15.0)        | 7           | Backend, QC, DevOps             | `[x] completed (2026-11-03)`                 |
+| Phase         | Description                                               | Tasks Count | Owners Involved                 | Status                                                       |
+| ------------- | --------------------------------------------------------- | ----------- | ------------------------------- | ------------------------------------------------------------ |
+| **Phase 0.5** | UI/UX Design System & Vector Wireframe Blueprint          | 2           | Designer                        | `[x] completed (2026-10-29)`                                 |
+| **Phase 0**   | Engineering Foundation, Git Strategy & Baseline Gate      | 7           | Backend, DevOps, QC             | `[x] completed (2026-10-29)`                                 |
+| **Phase 1**   | Store Setup, Staff RBAC & Layout Shell                    | 6           | Backend, Frontend, Designer     | `[x] completed (2026-10-29)`                                 |
+| **Phase 2**   | Catalog Management (Products, Options, Variants, Media)   | 6           | Backend, Frontend, Designer, QC | `[x] completed (2026-11-03) (6/6 completed)`                 |
+| **Phase 3**   | Collections & Smart Categorization                        | 3           | Backend, Frontend, QC, Designer | `[x] completed (2026-10-30)`                                 |
+| **Phase 4**   | Multi-Location Inventory & Stock Adjustments              | 4           | Backend, Frontend, QC           | `[x] completed (2026-10-31)`                                 |
+| **Phase 5**   | Customers & Address Book Management                       | 3           | Backend, Frontend, QC           | `[x] completed (2026-11-01)`                                 |
+| **Phase 6**   | Discounts & Vouchers Engine                               | 5           | Backend, Frontend, QC, Designer | `[x] completed (2026-11-05) (5/5 completed)`                 |
+| **Phase 7**   | Orders & Fulfillment State Machine                        | 5           | Backend, Frontend, QC, BA       | `[x] completed (2026-11-02)`                                 |
+| **Phase 8**   | Shipping Zones, Regional Tax & Payment Gateways           | 3           | Backend, Frontend, QC           | `[x] completed (2026-11-02)`                                 |
+| **Phase 9**   | Marketing Campaigns & Promotional Banners                 | 9           | Backend, Frontend, Designer, QC | `[x] completed (8/8 delivered; TASK-9.5 handed to the user)` |
+| **Phase 10**  | Store Dashboard Analytics & Administrative Audit Trail    | 5           | Backend, Frontend, QC           | `[x] completed (2026-11-05) (5/5 completed)`                 |
+| **Phase 11**  | Production Hardening, Performance Gate & Launch Readiness | 3           | QC, Frontend, Backend           | `[x] completed (2026-11-06) (3/3 completed)`                 |
+| **Phase 12**  | Storefront Public API (Contract-First oRPC 1.15.0)        | 7           | Backend, QC, DevOps             | `[x] completed (2026-11-03)`                                 |
 
 ---
 
@@ -1385,7 +1385,7 @@
   - `bun run db:generate` produces clean forward-only migration `0014_sleepy_surge.sql` without schema drift.
   - Migration verified on both paths: fresh DB and upgrade from 0013 (orders table acquires 2 new nullable columns and indexes).
   - Deleting campaign cascades `orders.campaign_id = null` via `on delete set null`.
-  - All existing orders tests (`orders-schema.db.test.ts`, unit tests, Playwright E2E — ghi chú: đây là trạng thái lịch sử tại thời điểm hoàn thành task; hiện tại E2E toàn dự án đang tạm hoãn nghiệm thu theo TASK-9.5 do giới hạn proxy sandbox) remain 100% green.
+  - All existing orders tests (`orders-schema.db.test.ts`, unit tests, Playwright E2E — ghi chú: đây là trạng thái lịch sử tại thời điểm hoàn thành task; bộ kịch bản E2E toàn dự án đã được bàn giao cho user tự chạy riêng theo `TASK-9.5` nên không còn là phạm vi nghiệm thu của team) remain 100% green.
 - **Gate**: `bun run test:db && bun run verify` (Exit code: 0).
 - **Verification Evidence (2026-11-04)**:
   - PR #137 (`417ab4c`) merged into `dev` as `8c72b38`.
@@ -1586,16 +1586,18 @@
   - PR #150 (`ebc70c9`) merged into `dev` as `3f6c99f` (tree `e543175`). Component `MediaUploader` integrated into `BannerFormDialog` for desktop and mobile uploads. Switch toggle disabled when pending (`toggleBanner.variables?.id === banner.id`) to block overlapping mutations.
   - Gates: `bunx tsc --noEmit` (Exit 0), `bun run verify` (Exit 0, 95 passed + 11 skipped (106 files) / 932 passed + 68 skipped (1000 tests)), `bun run ui:gate` (Exit 0, 64 passed + 2 skipped (66 files) / 568 passed + 6 skipped (574 tests)). Products suite 4 files / 69 tests unchanged.
 
-### [!] TASK-9.5: Campaign Lifecycle Integration & Playwright E2E Suite [BLOCKED BY ENVIRONMENT]
+### [−] TASK-9.5: Campaign Lifecycle Integration & Playwright E2E Suite [HANDED OFF TO THE USER]
 
-- **Owner**: QC
+- **Owner**: QC → handed off to the user (2026-11-06)
 - **Size**: M
 - **Dependencies**: TASK-9.2, TASK-9.4
 - **Files**:
   - Create: `e2e/campaigns.spec.ts`, `src/orpc/__test__/campaigns.db.test.ts`
 - **Description**: Quality assurance test suite for Phase 9 covering database constraints, procedures, and browser E2E flows:
-  - Trạng thái hiện tại: **BLOCKED BY ENVIRONMENT**. Playwright webServer không thể khởi chạy bên trong môi trường agent sandbox do giới hạn proxy kết nối nội bộ (`ERR_LOAD_URL`).
-  - Toàn bộ kịch bản E2E đã sẵn sàng:
+  - Trạng thái hiện tại: **HANDED OFF TO THE USER**. Người dùng sẽ tự chạy bộ E2E này riêng trên môi trường của họ. Đây **không** phải nợ kỹ thuật của dự án và **không** phải "blocked by environment" nữa — lý do thật là user chủ động nhận chạy riêng.
+  - Task **không được tick hoàn thành**: chưa có bằng chứng chạy thật của bộ kịch bản dưới đây, và team không sở hữu bước nghiệm thu này nữa.
+  - **Quan trọng hơn cả chữ "handed off": bộ kịch bản này CHƯA TỪNG được chạy ở bất kỳ đâu** — không phải "đã xanh rồi chỉ chuyển chỗ chạy". Đây là bộ test **chưa chứng minh được gì** cho tới khi user chạy và xác nhận kết quả.
+  - Toàn bộ kịch bản E2E đã sẵn sàng (giữ nguyên để user dùng trực tiếp):
     - **Phase 9 (Campaigns & Promotional Banners)**:
       1. Create a scheduled marketing campaign with budget and date range.
       2. Create a Homepage Hero banner linked to campaign with auto-generated UTM target URL.
@@ -1611,11 +1613,11 @@
       5. URL Search Params invalid custom date: truy cập `?period=custom` nhưng thiếu một đầu (`from` hoặc `to`) tự động fallback về preset mặc định `7d`.
       6. URL Search Params inverted date range: truy cập khoảng thời gian nghịch đảo `from > to` tự động fallback về preset `7d`.
       7. Backend outage / 500 error: truy cập `/admin` khi procedure `summary` trả lỗi 500 thì role `owner`/`manager` thấy thẻ báo lỗi `BackendErrorCard`, nút Thử lại (`retry`) hoạt động và màn hình tuyệt đối không render số tiền `₫` giả.
-  - Kế hoạch thực thi: Chuyển sang thực thi nghiệm thu trên môi trường triển khai thực tế đầu tiên (Coolify staging/production không bị hạn chế proxy sandbox) cùng với Debt 20 (kiểm chứng POST form multipart S3).
+  - Kế hoạch thực thi: User tự chạy bộ kịch bản này trên môi trường của họ (máy local hoặc CI riêng), độc lập với tiến độ của team. Kịch bản kiểm chứng POST form multipart S3 vẫn được ghi tại Debt 20 để không rơi khỏi danh sách.
 - **Acceptance Criteria**:
-  - Bộ kịch bản E2E hoàn chỉnh được chuẩn bị sẵn, sẵn sàng chạy ngay khi app được deploy lên máy chủ thực tế.
-  - Không tick hoàn thành khi chưa có bằng chứng chạy thật trên môi trường sống.
-- **Gate**: Tạm hoãn đến đợt triển khai live đầu tiên (Exit code: N/A).
+  - Bộ kịch bản E2E hoàn chỉnh được chuẩn bị sẵn, sẵn sàng chạy ngay khi user bắt tay vào chạy.
+  - **Không tick hoàn thành**: task chỉ rời khỏi phạm vi nghiệm thu của team, kết quả chạy thật do user xác nhận riêng.
+- **Gate**: Không áp dụng cho team (Exit code: N/A) — bàn giao cho user chạy riêng.
 
 ---
 
@@ -1817,7 +1819,7 @@
   - PR #166 (`eff7010`) merged into `dev` as `9795e95` (tree `e4c5bef`).
   - Gates: `bunx tsc --noEmit` (Exit 0), `bun run verify` (Exit 0, 128 passed + 15 skipped (143 files) / 1164 passed + 84 skipped (1248 tests)), `bun run ui:gate` (Exit 0, 85 passed + 2 skipped (87 files) / 717 passed + 6 skipped (723 tests)).
 
-### [ ] TASK-11.3: Final Project Verification Gate Sign-Off
+### [x] TASK-11.3: Final Project Verification Gate Sign-Off [COMPLETED 2026-11-06]
 
 - **Owner**: PM & QC
 - **Size**: S
@@ -1828,6 +1830,17 @@
 - **Acceptance Criteria**:
   - Full output of `bun run verify` pasted into delivery report.
 - **Gate**: `bun run verify` (Exit code: 0).
+- **Verification Evidence (2026-11-06)**:
+  - Baseline đo: `dev` = **`8994ad0`** (tree `7db737b`), `master` = `a465283`. Chạy trong worktree riêng, cây sạch (không file dirty).
+  - Bốn lệnh chạy **tuần tự, không song song** — vì `verify` từng cho kết quả khác khi nhiều Bot cùng chạy vitest trên một máy.
+  - Kết quả thật (QC chạy trên `dev` `8994ad0`; PM chạy lại `tsc` + `verify` trên chính nhánh docs này và khớp cùng con số 146 file / 1290 test):
+    - `bunx tsc --noEmit` → **exit 0**
+    - `bun run verify` → **exit 0** · `131 passed + 15 skipped (146 file)` / `1205 passed + 85 skipped (1290 test)`
+    - `bun run ui:gate` → **exit 0** · `85 passed + 2 skipped (87 file)` / `729 passed + 6 skipped (735 test)`
+    - `bun run test:db` → **exit 0** · `16 passed (16 file) / 91 test`, DB trắng migrate đủ 18 bản / 127 index
+  - `verify` bao gồm `prettier --check`, `eslint`, `vite build`, `scan:secrets` ("4 secret value(s) absent from 266 file(s)") và `vitest`.
+  - Cây hợp sau khi merge #174 vẫn giữ #177/#179: `livePreviewsRef` 5 chỗ, `removeImage` 2 chỗ — tức bản #174 này không ăn mất hai PR trước.
+  - Ghi chú vận hành: `test:db` cần container `qc-pg-test` sống (đã `Exited` từ trước, phải `docker start` rồi chờ `pg_isready`). Không phải vấn đề của code, nhưng ai chạy gate trên máy khác phải dựng DB trước.
 
 ---
 
