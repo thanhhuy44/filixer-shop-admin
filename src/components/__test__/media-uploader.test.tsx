@@ -195,6 +195,37 @@ describe("MediaUploader upload feedback", () => {
     vi.unstubAllGlobals();
   });
 
+  it("releases the preview of an upload still in flight when it unmounts", async () => {
+    const revokeObjectURL = vi.fn();
+    vi.stubGlobal("URL", {
+      ...URL,
+      createObjectURL: () => "blob:preview",
+      revokeObjectURL,
+    });
+
+    const { unmount } = render(
+      <MediaUploader
+        items={[]}
+        t={t}
+        onFiles={vi.fn()}
+        onRemove={vi.fn()}
+        onUpload={() => new Promise<string>(() => {})}
+        onUploaded={vi.fn()}
+      />,
+    );
+
+    drop(imageFile());
+    await screen.findByTestId("media-pending");
+
+    // Navigating away mid-upload is the case no handler of ours covers: the
+    // file may still arrive, but the component that owns the tile is gone.
+    unmount();
+
+    expect(revokeObjectURL).toHaveBeenCalledWith("blob:preview");
+
+    vi.unstubAllGlobals();
+  });
+
   it("shows no error when the upload succeeds", async () => {
     const onUpload = vi.fn(async () => "https://cdn/hero.webp");
 

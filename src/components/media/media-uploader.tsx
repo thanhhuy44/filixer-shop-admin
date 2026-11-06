@@ -97,7 +97,14 @@ export const MediaUploader = ({
     }
   };
 
-  useEffect(() => () => {}, []);
+  // Unmount is the one exit no handler of ours runs, so whatever is still in
+  // flight has to be released here — otherwise the blob outlives the component.
+  useEffect(
+    () => () => {
+      for (const url of [...livePreviewsRef.current]) releasePreview(url);
+    },
+    [],
+  );
 
   const dropPending = (id: string, url: string | null): void => {
     releasePreview(url);
