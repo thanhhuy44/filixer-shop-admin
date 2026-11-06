@@ -370,7 +370,11 @@ export const products = pgTable(
       .$onUpdate(() => new Date())
       .notNull(),
   },
-  (table) => [index("products_status_idx").on(table.status)],
+  (table) => [
+    index("products_status_idx").on(table.status),
+    index("products_created_at_idx").on(table.createdAt.desc()),
+    index("products_updated_at_idx").on(table.updatedAt.desc()),
+  ],
 );
 
 export const productOptions = pgTable(
@@ -771,6 +775,10 @@ export const inventoryLevels = pgTable(
     ),
     index("inventory_levels_variant_id_idx").on(table.variantId),
     index("inventory_levels_location_id_idx").on(table.locationId),
+    index("inventory_levels_location_updated_at_idx").on(
+      table.locationId,
+      table.updatedAt.desc(),
+    ),
   ],
 );
 
@@ -805,6 +813,11 @@ export const inventoryAdjustments = pgTable(
     index("inventory_adjustments_location_id_idx").on(table.locationId),
     index("inventory_adjustments_reference_id_idx").on(table.referenceId),
     index("inventory_adjustments_created_at_idx").on(table.createdAt),
+    index("inventory_adjustments_variant_id_created_at_idx").on(
+      table.variantId,
+      table.createdAt.desc(),
+    ),
+    index("inventory_adjustments_staff_id_idx").on(table.staffId),
   ],
 );
 
@@ -942,6 +955,7 @@ export const customerNotes = pgTable(
   },
   (table) => [
     index("customer_notes_customer_id_idx").on(table.customerId),
+    index("customer_notes_staff_id_idx").on(table.staffId),
     index("customer_notes_created_at_idx").on(table.createdAt),
   ],
 );
@@ -1063,8 +1077,17 @@ export const discountUsageRecords = pgTable(
   },
   (table) => [
     index("discount_usage_discount_id_idx").on(table.discountId),
+    index("discount_usage_discount_id_created_at_idx").on(
+      table.discountId,
+      table.createdAt.desc(),
+    ),
+    index("discount_usage_discount_customer_idx").on(
+      table.discountId,
+      table.customerId,
+    ),
     index("discount_usage_customer_id_idx").on(table.customerId),
     index("discount_usage_customer_email_idx").on(table.customerEmail),
+    index("discount_usage_order_id_idx").on(table.orderId),
   ],
 );
 
@@ -1173,8 +1196,19 @@ export const orders = pgTable(
       "orders_shipping_address_not_empty",
       sql`length(btrim(${table.shippingAddress})) > 0`,
     ),
-    index("orders_customer_id_idx").on(table.customerId),
-    index("orders_status_idx").on(table.status),
+    index("orders_customer_id_created_at_idx").on(
+      table.customerId,
+      table.createdAt.desc(),
+    ),
+    index("orders_status_created_at_idx").on(
+      table.status,
+      table.createdAt.desc(),
+    ),
+    index("orders_status_fulfillment_created_at_idx").on(
+      table.status,
+      table.fulfillmentStatus,
+      table.createdAt.desc(),
+    ),
     index("orders_financial_status_idx").on(table.financialStatus),
     index("orders_fulfillment_status_idx").on(table.fulfillmentStatus),
     index("orders_campaign_id_idx").on(table.campaignId),
@@ -1221,8 +1255,11 @@ export const orderItems = pgTable(
       sql`${table.fulfilledQuantity} >= 0 and ${table.fulfilledQuantity} <= ${table.quantity}`,
     ),
     check("order_items_unit_price_non_negative", sql`${table.unitPrice} >= 0`),
-    index("order_items_order_id_idx").on(table.orderId),
     index("order_items_variant_id_idx").on(table.variantId),
+    index("order_items_order_id_quantity_idx").on(
+      table.orderId,
+      table.quantity,
+    ),
   ],
 );
 

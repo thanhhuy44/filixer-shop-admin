@@ -170,7 +170,7 @@ export const listLevels = requireModule("inventory")
       )
       .innerJoin(products, eq(productVariants.productId, products.id))
       .where(whereClause)
-      .orderBy(desc(inventoryLevels.updatedAt))
+      .orderBy(sql`${inventoryLevels.updatedAt} desc nulls last`)
       .limit(limit)
       .offset(offset);
 
@@ -524,7 +524,7 @@ export const listAdjustments = requireModule("inventory")
 
     const records = await db.query.inventoryAdjustments.findMany({
       where: whereClause,
-      orderBy: [desc(inventoryAdjustments.createdAt)],
+      orderBy: [sql`${inventoryAdjustments.createdAt} desc nulls last`],
       limit,
       offset,
     });

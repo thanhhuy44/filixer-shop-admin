@@ -1,6 +1,7 @@
 import { and, eq } from "drizzle-orm";
+import type { NodePgDatabase } from "drizzle-orm/node-postgres";
 
-import type { db } from "@/db/index.ts";
+import type * as schema from "@/db/schema.ts";
 import {
   collectionProducts,
   collections,
@@ -267,7 +268,7 @@ export interface SeedCatalogResult {
  * junction table records, media URLs, inventory stock, and manual collection.
  */
 export const seedAoDaiCatalog = async (
-  database: typeof db,
+  database: NodePgDatabase<typeof schema>,
   params: {
     locationId: string;
     staffId?: string;

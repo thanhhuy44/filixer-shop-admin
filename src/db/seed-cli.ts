@@ -1,7 +1,10 @@
 import "./seed-env.ts";
 import { seed } from "./seed.ts";
 
-seed()
+const withDemoParity =
+  process.argv.includes("--parity") || process.env.SEED_DEMO_PARITY === "true";
+
+seed({ withDemoParity })
   .then(() => {
     console.log("[seed] Database seeding completed successfully");
     process.exit(0);

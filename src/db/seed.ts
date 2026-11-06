@@ -1,8 +1,11 @@
 import { and, eq } from "drizzle-orm";
+import type { NodePgDatabase } from "drizzle-orm/node-postgres";
 
 import { db } from "@/db/index.ts";
-import { locations, staffMembers, stores } from "@/db/schema.ts";
+import type * as schema from "@/db/schema.ts";
+import { locations, staffMembers, stores, user } from "@/db/schema.ts";
 import { seedAoDaiCatalog } from "@/db/seed-catalog.ts";
+import { seedParityCatalog } from "@/db/seed-parity.ts";
 import { auth } from "@/lib/auth.ts";
 
 import "./seed-env.ts";
@@ -12,6 +15,8 @@ export interface SeedOptions {
   ownerPassword?: string;
   ownerName?: string;
   storeName?: string;
+  withDemoParity?: boolean;
+  database?: NodePgDatabase<typeof schema>;
 }
 
 export interface SeedResult {
@@ -22,6 +27,8 @@ export interface SeedResult {
   createdNewUser: boolean;
   seededProducts: number;
   seededVariants: number;
+  totalProducts?: number;
+  totalOrders?: number;
 }
 
 /**
@@ -38,6 +45,7 @@ export interface SeedResult {
  * Mandatory environment variables: OWNER_EMAIL and OWNER_PASSWORD (no hardcoded defaults).
  */
 export const seed = async (opts?: SeedOptions): Promise<SeedResult> => {
+  const database = opts?.database ?? db;
   const ownerEmail =
     opts?.ownerEmail?.trim() || process.env.OWNER_EMAIL?.trim();
   const ownerPassword = opts?.ownerPassword || process.env.OWNER_PASSWORD;
@@ -54,9 +62,9 @@ export const seed = async (opts?: SeedOptions): Promise<SeedResult> => {
     opts?.storeName?.trim() || process.env.STORE_NAME?.trim() || "Shop của tôi";
 
   // 1. Ensure default store
-  let store = await db.query.stores.findFirst();
+  let store = await database.query.stores.findFirst();
   if (!store) {
-    const [newStore] = await db
+    const [newStore] = await database
       .insert(stores)
       .values({
         name: storeName,
@@ -74,11 +82,11 @@ export const seed = async (opts?: SeedOptions): Promise<SeedResult> => {
   }
 
   // 2. Ensure default fulfillment location
-  let location = await db.query.locations.findFirst({
+  let location = await database.query.locations.findFirst({
     where: (table) => eq(table.isActive, true),
   });
   if (!location) {
-    const [newLocation] = await db
+    const [newLocation] = await database
       .insert(locations)
       .values({
         name: "Kho mặc định",
@@ -98,24 +106,38 @@ export const seed = async (opts?: SeedOptions): Promise<SeedResult> => {
     );
   }
 
-  // 3. Ensure owner user via better-auth
-  let userRecord = await db.query.user.findFirst({
+  // 3. Ensure owner user via better-auth or direct insert on custom database
+  let userRecord = await database.query.user.findFirst({
     where: (table) => eq(table.email, ownerEmail),
   });
   let createdNewUser = false;
 
   if (!userRecord) {
-    await auth.api.signUpEmail({
-      body: {
-        email: ownerEmail,
-        password: ownerPassword,
-        name: ownerName,
-      },
-    });
+    if (opts?.database) {
+      const [newUser] = await database
+        .insert(user)
+        .values({
+          email: ownerEmail,
+          name: ownerName,
+          emailVerified: true,
+          createdAt: new Date(),
+          updatedAt: new Date(),
+        })
+        .returning();
+      userRecord = newUser;
+    } else {
+      await auth.api.signUpEmail({
+        body: {
+          email: ownerEmail,
+          password: ownerPassword,
+          name: ownerName,
+        },
+      });
 
-    userRecord = await db.query.user.findFirst({
-      where: (table) => eq(table.email, ownerEmail),
-    });
+      userRecord = await database.query.user.findFirst({
+        where: (table) => eq(table.email, ownerEmail),
+      });
+    }
 
     if (!userRecord) {
       throw new Error(
@@ -134,13 +156,13 @@ export const seed = async (opts?: SeedOptions): Promise<SeedResult> => {
   }
 
   // 4. Ensure owner role in staff_members
-  let staff = await db.query.staffMembers.findFirst({
+  let staff = await database.query.staffMembers.findFirst({
     where: (table) =>
       and(eq(table.userId, userRecord.id), eq(table.storeId, store.id)),
   });
 
   if (!staff) {
-    const [newStaff] = await db
+    const [newStaff] = await database
       .insert(staffMembers)
       .values({
         userId: userRecord.id,
@@ -154,7 +176,7 @@ export const seed = async (opts?: SeedOptions): Promise<SeedResult> => {
       `[seed] Assigned owner staff role to "${ownerEmail}" (${staff.id})`,
     );
   } else if (staff.role !== "owner" || staff.status !== "active") {
-    const [updatedStaff] = await db
+    const [updatedStaff] = await database
       .update(staffMembers)
       .set({
         role: "owner",
@@ -172,10 +194,19 @@ export const seed = async (opts?: SeedOptions): Promise<SeedResult> => {
   }
 
   // 5. Ensure Áo Dài catalog exists for storefront staging testing (TASK-12.7 / S-7)
-  const catalogResult = await seedAoDaiCatalog(db, {
+  const catalogResult = await seedAoDaiCatalog(database, {
     locationId: location.id,
     staffId: staff.id,
   });
+
+  // 6. Ensure full demo parity catalog when requested (TASK-11.1: 50 products, 10 collections, 100 orders, 3 warehouses)
+  let parityResult = { productsCount: 0, variantsCount: 0, ordersCount: 0 };
+  if (opts?.withDemoParity) {
+    parityResult = await seedParityCatalog(database, {
+      storeId: store.id,
+      staffId: staff.id,
+    });
+  }
 
   return {
     storeId: store.id,
@@ -185,5 +216,7 @@ export const seed = async (opts?: SeedOptions): Promise<SeedResult> => {
     createdNewUser,
     seededProducts: catalogResult.seededProducts,
     seededVariants: catalogResult.seededVariants,
+    totalProducts: catalogResult.seededProducts + parityResult.productsCount,
+    totalOrders: parityResult.ordersCount,
   };
 };
