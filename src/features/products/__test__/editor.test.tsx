@@ -474,6 +474,45 @@ describe("ProductEditor", () => {
     ]);
   });
 
+  it("revokes the local preview URLs when the editor unmounts", async () => {
+    const revoke = vi.fn();
+    vi.stubGlobal("URL", {
+      ...URL,
+      createObjectURL: () => "blob:preview",
+      revokeObjectURL: revoke,
+    });
+
+    const rootRoute = createRootRoute({
+      component: () => (
+        <LocaleProvider>
+          <ProductEditor categories={[]} />
+        </LocaleProvider>
+      ),
+    });
+    const router = createRouter({
+      routeTree: rootRoute,
+      context: {},
+      history: createMemoryHistory({ initialEntries: ["/admin/products/new"] }),
+    });
+
+    await router.load();
+
+    const { unmount } = render(<RouterProvider router={router} />);
+
+    fireEvent.change(screen.getByLabelText(label("media.input")), {
+      target: {
+        files: [
+          new File([new Uint8Array([1])], "a.png", { type: "image/png" }),
+        ],
+      },
+    });
+
+    unmount();
+
+    expect(revoke).toHaveBeenCalledWith("blob:preview");
+    vi.unstubAllGlobals();
+  });
+
   it("renders the two-column editor with the sticky action bar", async () => {
     await renderEditor();
 
