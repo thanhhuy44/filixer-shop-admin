@@ -7,6 +7,7 @@ import type {
 } from "@/orpc/schema/product";
 
 import type { EditorDraft } from "./editor";
+import { formatOptionValues } from "./editor-model";
 import type { VariantDraft } from "./editor-model";
 import type { Product } from "./model";
 import { normalizeTags } from "./model";
@@ -139,14 +140,19 @@ export const toEditorDraft = (
   options: product.options
     .slice()
     .sort((a, b) => a.position - b.position)
-    .map((option) => ({
-      id: option.id,
-      name: option.name,
-      values: option.values
+    .map((option) => {
+      const values = option.values
         .slice()
         .sort((a, b) => a.position - b.position)
-        .map((value) => value.value),
-    })),
+        .map((value) => value.value);
+
+      return {
+        id: option.id,
+        name: option.name,
+        valuesRaw: formatOptionValues(values),
+        values,
+      };
+    }),
   variants: product.variants.map((variant) => ({
     key: variant.title,
     // Kept so `toUpdateProductInput` can reconcile in place instead of

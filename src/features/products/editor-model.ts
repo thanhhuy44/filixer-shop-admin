@@ -10,8 +10,45 @@ export const MAX_VARIANTS = 100;
 export interface OptionDraft {
   readonly id: string;
   readonly name: string;
+  /**
+   * Exactly what the operator has typed in the values field.
+   *
+   * The input is bound to this string, **not** to `values`. Parsing on every
+   * keystroke ate the separator as it was typed — "S," became `["S"]` and
+   * rendered back as "S" — so a field whose placeholder advertises "S, M, L"
+   * could not accept a comma at all (BUG-3).
+   */
+  readonly valuesRaw: string;
+  /** Parsed form, derived from `valuesRaw`; only this feeds the variant matrix. */
   readonly values: readonly string[];
 }
+
+/**
+ * `"S, M, L"` → `["S", "M", "L"]`.
+ *
+ * Trimmed, blanks dropped, duplicates removed (first occurrence wins) — dedupe
+ * happens here rather than only on blur so `"S, S"` cannot generate two
+ * identical variant rows while the operator is still typing.
+ */
+export const parseOptionValues = (raw: string): string[] => {
+  const seen = new Set<string>();
+  const values: string[] = [];
+
+  for (const part of raw.split(",")) {
+    const value = part.trim();
+
+    if (value === "" || seen.has(value)) continue;
+
+    seen.add(value);
+    values.push(value);
+  }
+
+  return values;
+};
+
+/** The normalised text written back into the field on blur. */
+export const formatOptionValues = (values: readonly string[]): string =>
+  values.join(", ");
 
 export interface VariantDraft {
   /** Stable key for React + for preserving values across matrix rebuilds. */
