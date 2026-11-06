@@ -151,6 +151,50 @@ describe("MediaUploader upload feedback", () => {
     vi.unstubAllGlobals();
   });
 
+  it("releases the local preview once the stored URL arrives", async () => {
+    const revokeObjectURL = vi.fn();
+    vi.stubGlobal("URL", {
+      ...URL,
+      createObjectURL: () => "blob:preview",
+      revokeObjectURL,
+    });
+
+    renderUploader({ onUpload: async () => "https://cdn.example/a.webp" });
+
+    drop(imageFile());
+
+    await waitFor(() => {
+      expect(revokeObjectURL).toHaveBeenCalledWith("blob:preview");
+    });
+
+    vi.unstubAllGlobals();
+  });
+
+  it("releases the local preview when the upload fails", async () => {
+    const revokeObjectURL = vi.fn();
+    vi.stubGlobal("URL", {
+      ...URL,
+      createObjectURL: () => "blob:preview",
+      revokeObjectURL,
+    });
+
+    renderUploader({
+      onUpload: async () => {
+        throw new Error("boom");
+      },
+    });
+
+    drop(imageFile());
+    await screen.findByTestId("media-upload-error");
+
+    // The tile is thrown away on failure, so its blob goes with it: an orphaned
+    // blob URL is what the unmount cleanup would otherwise paper over for the
+    // whole life of the page.
+    expect(revokeObjectURL).toHaveBeenCalledWith("blob:preview");
+
+    vi.unstubAllGlobals();
+  });
+
   it("shows no error when the upload succeeds", async () => {
     const onUpload = vi.fn(async () => "https://cdn/hero.webp");
 
