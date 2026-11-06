@@ -18,6 +18,7 @@ import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 
 import { MediaUploader } from "@/components/media/media-uploader";
+import type { MediaItem } from "@/components/media/media-uploader";
 import { LocaleProvider } from "@/i18n/context";
 import { translate } from "@/i18n/dictionaries";
 import { DEFAULT_LOCALE } from "@/i18n/locale";
@@ -35,6 +36,7 @@ import {
   formatOptionValues,
   MAX_VARIANTS,
   parseOptionValues,
+  removeImage,
   skuFor,
   slugify,
   validateVariants,
@@ -474,6 +476,46 @@ describe("ProductEditor", () => {
     ]);
   });
 
+  it("hands the primary badge to the next image when the primary tile is removed (Debt 32)", async () => {
+    const rootRoute = createRootRoute({
+      component: () => (
+        <LocaleProvider>
+          <ProductEditor
+            initial={{
+              title: "Áo thun",
+              images: [
+                { id: "a", url: "https://cdn.example/a.webp", primary: true },
+                { id: "b", url: "https://cdn.example/b.webp", primary: false },
+              ],
+            }}
+          />
+        </LocaleProvider>
+      ),
+    });
+    const router = createRouter({
+      routeTree: rootRoute,
+      context: {},
+      history: createMemoryHistory({ initialEntries: ["/admin/products/new"] }),
+    });
+
+    await router.load();
+    render(<RouterProvider router={router} />);
+
+    await userEvent.click(
+      within(screen.getByTestId("media-item-a")).getByRole("button", {
+        name: label("media.remove"),
+      }),
+    );
+
+    // No tile left behind, and the thumbnail the list would use moved with it.
+    expect(screen.queryByTestId("media-item-a")).toBeNull();
+    expect(
+      within(screen.getByTestId("media-item-b")).getByText(
+        label("media.primary"),
+      ),
+    ).toBeInTheDocument();
+  });
+
   it("revokes the local preview URLs when the editor unmounts", async () => {
     const revoke = vi.fn();
     vi.stubGlobal("URL", {
@@ -896,5 +938,41 @@ describe("variant matrix — initial stock on the create screen", () => {
       7,
     );
     expect(screen.queryByTestId("variant-inventory")).not.toBeInTheDocument();
+  });
+});
+
+/**
+ * Debt 32: `primary` is the thumbnail the products list picks, so a product
+ * that keeps images but loses its primary is contradictory data. Deleting the
+ * primary therefore hands it to the first image left, in display order.
+ */
+describe("removeImage (Debt 32)", () => {
+  const IMAGES: readonly MediaItem[] = [
+    { id: "a", url: "https://cdn/a.webp", primary: true },
+    { id: "b", url: "https://cdn/b.webp", primary: false },
+    { id: "c", url: "https://cdn/c.webp", primary: false },
+  ];
+
+  const flags = (images: readonly MediaItem[]): [string, boolean][] =>
+    images.map((item) => [item.id, item.primary]);
+
+  it("promotes the first remaining image when the primary goes", () => {
+    expect(flags(removeImage(IMAGES, "a"))).toEqual([
+      ["b", true],
+      ["c", false],
+    ]);
+  });
+
+  it("leaves the primary untouched when a secondary image goes", () => {
+    expect(flags(removeImage(IMAGES, "b"))).toEqual([
+      ["a", true],
+      ["c", false],
+    ]);
+  });
+
+  it("empties the gallery with no primary when the last image goes", () => {
+    const single: readonly MediaItem[] = [IMAGES[0]];
+
+    expect(removeImage(single, "a")).toEqual([]);
   });
 });
