@@ -651,7 +651,7 @@ describe("MediaUploader", () => {
     expect(onUpload).toHaveBeenCalledWith(file);
   });
 
-  it("says upload is not wired when no upload handler is provided", () => {
+  it("disables the control and states why when no upload handler is provided", () => {
     render(
       <MediaUploader
         items={[]}
@@ -662,8 +662,13 @@ describe("MediaUploader", () => {
       />,
     );
 
-    expect(screen.getByRole("status")).toHaveTextContent(
-      "media.upload_pending",
+    // BUG-1's failure mode: an enabled control that only fails at submit. With
+    // no upload seam the button and the file input are both off, and the reason
+    // is on screen.
+    expect(screen.getByTestId("media-add")).toBeDisabled();
+    expect(screen.getByLabelText("media.input")).toBeDisabled();
+    expect(screen.getByTestId("media-upload-unavailable")).toHaveTextContent(
+      "media.upload_unavailable",
     );
   });
 });

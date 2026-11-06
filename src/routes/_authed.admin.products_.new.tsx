@@ -9,8 +9,8 @@ import type {
   EditorDraft,
   StockLocationOption,
 } from "@/features/products/editor";
-import { uploadMedia } from "@/lib/media-upload";
-import { client, orpc } from "@/orpc/client";
+import { useMediaUpload } from "@/hooks/use-media-upload";
+import { orpc } from "@/orpc/client";
 
 /**
  * `/admin/products/new` — creation view wired to `createProduct` and the
@@ -44,17 +44,10 @@ const Page = (): ReactNode => {
     }),
   );
 
-  const upload = (file: File): Promise<string> =>
-    uploadMedia({
-      file,
-      presign: async (input) =>
-        client.media.generateMediaPresignedUrl({
-          filename: input.fileName,
-          contentType: input.contentType as
-            "image/jpeg" | "image/png" | "image/webp",
-          sizeBytes: input.sizeBytes,
-        }),
-    });
+  // Undefined while the storage status loads and when the server is missing an
+  // S3_* variable: the uploader then disables the control and says why, instead
+  // of letting the operator fill in the whole form for a 500 on submit (BUG-1).
+  const { upload } = useMediaUpload();
 
   const save = (draft: EditorDraft): void => {
     // Same fallback the picker shows, so the warehouse on screen is the one the

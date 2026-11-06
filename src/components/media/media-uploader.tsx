@@ -174,7 +174,10 @@ export const MediaUploader = ({
           size="sm"
           variant="secondary"
           data-testid="media-add"
-          disabled={uploading}
+          // Without a working upload seam this control only leads the user into
+          // a form they cannot save: the presign throws 500 when storage is
+          // unconfigured (BUG-1). Disabled, with the reason stated below it.
+          disabled={uploading || !onUpload}
           onClick={() => inputRef.current?.click()}
         >
           <ImagePlusIcon aria-hidden="true" />
@@ -183,18 +186,24 @@ export const MediaUploader = ({
       </div>
 
       <label
-        onDragOver={(event) => event.preventDefault()}
+        onDragOver={(event) => {
+          if (!onUpload) return;
+          event.preventDefault();
+        }}
         onDrop={(event) => {
+          if (!onUpload) return;
           event.preventDefault();
           void handleFiles(event.dataTransfer.files);
         }}
-        className="flex flex-col items-center justify-center gap-1 rounded-lg border border-dashed border-border p-6 text-center"
+        data-disabled={onUpload ? undefined : true}
+        className="flex flex-col items-center justify-center gap-1 rounded-lg border border-dashed border-border p-6 text-center data-disabled:opacity-60"
       >
         <input
           ref={inputRef}
           type="file"
           accept="image/jpeg,image/png,image/webp"
           multiple
+          disabled={!onUpload}
           className="sr-only"
           aria-label={t("media.input")}
           onChange={(event) => void handleFiles(event.target.files)}
@@ -202,8 +211,12 @@ export const MediaUploader = ({
         <span className="text-sm">{t("media.dropzone")}</span>
         <span className="text-xs text-fg-secondary">{t("media.hint")}</span>
         {onUpload ? null : (
-          <span className="text-xs text-warning" role="status">
-            {t("media.upload_pending")}
+          <span
+            className="text-xs text-warning"
+            role="status"
+            data-testid="media-upload-unavailable"
+          >
+            {t("media.upload_unavailable")}
           </span>
         )}
       </label>

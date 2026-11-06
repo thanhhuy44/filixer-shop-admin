@@ -10,9 +10,9 @@ import {
 import { ProductEditor } from "@/features/products/editor";
 import type { EditorDraft } from "@/features/products/editor";
 import { BackendErrorCard } from "@/features/shell/components/backend-error-card";
+import { useMediaUpload } from "@/hooks/use-media-upload";
 import { useLocale } from "@/i18n/context";
-import { uploadMedia } from "@/lib/media-upload";
-import { client, orpc } from "@/orpc/client";
+import { orpc } from "@/orpc/client";
 
 /**
  * `/admin/products/$productId` — the editor route that Edit and Duplicate were
@@ -48,17 +48,10 @@ const Page = (): ReactNode => {
     }),
   );
 
-  const upload = (file: File): Promise<string> =>
-    uploadMedia({
-      file,
-      presign: async (input) =>
-        client.media.generateMediaPresignedUrl({
-          filename: input.fileName,
-          contentType: input.contentType as
-            "image/jpeg" | "image/png" | "image/webp",
-          sizeBytes: input.sizeBytes,
-        }),
-    });
+  // Same rule as /new: no upload seam while storage is unknown or unconfigured,
+  // so the uploader disables itself with an explanation instead of failing at
+  // submit with a 500 (BUG-1).
+  const { upload } = useMediaUpload();
 
   if (detail.isError) {
     return (
