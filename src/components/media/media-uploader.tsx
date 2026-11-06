@@ -1,4 +1,4 @@
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { ReactNode } from "react";
 
 import { ImagePlusIcon, StarIcon, Trash2Icon } from "lucide-react";
@@ -20,6 +20,13 @@ import { compressImageFile } from "./compress";
  * local previews and shows the "upload not wired" hint instead of pretending.
  */
 
+/** A tile that exists only while its file is in flight. */
+interface PendingUpload {
+  readonly id: string;
+  readonly url: string;
+  readonly name: string;
+}
+
 export interface MediaItem {
   readonly id: string;
   readonly url: string;
@@ -34,6 +41,15 @@ export interface MediaUploaderProps {
   readonly onMakePrimary?: (id: string) => void;
   readonly onMove?: (fromId: string, toId: string) => void;
   readonly onUpload?: (file: File) => Promise<string>;
+  /**
+   * Called once per file with the URL `onUpload` resolved to.
+   *
+   * Without it the stored URL had no way back into the form: the uploader
+   * awaited the promise and dropped the value, `onFiles` (the local preview)
+   * only runs when there is **no** uploader, so `draft.images` stayed empty —
+   * the image was in the bucket and the product was saved without it (BUG-4).
+   */
+  readonly onUploaded?: (file: File, url: string) => void;
 }
 
 export const MediaUploader = ({
@@ -44,11 +60,50 @@ export const MediaUploader = ({
   onMakePrimary,
   onMove,
   onUpload,
+  onUploaded,
 }: MediaUploaderProps): ReactNode => {
   const inputRef = useRef<HTMLInputElement>(null);
   const [uploading, setUploading] = useState(false);
+  const [pending, setPending] = useState<readonly PendingUpload[]>([]);
   const [uploadErrorKey, setUploadErrorKey] = useState<string | null>(null);
   const [draggedId, setDraggedId] = useState<string | null>(null);
+
+  // `URL.createObjectURL` is not implemented by every test environment, and the
+  // preview is a nicety: without it the upload still works, it just shows no
+  // optimistic tile.
+  const objectUrl = (file: File): string | null =>
+    typeof URL.createObjectURL === "function"
+      ? URL.createObjectURL(file)
+      : null;
+
+  const releasePreview = (url: string | null): void => {
+    if (url !== null && typeof URL.revokeObjectURL === "function") {
+      URL.revokeObjectURL(url);
+    }
+  };
+
+  // Blob URLs are leaks until revoked; keep the live set in a ref so the
+  // unmount cleanup below does not need the state as a dependency.
+  const pendingRef = useRef<readonly PendingUpload[]>([]);
+  useEffect(() => {
+    pendingRef.current = pending;
+  }, [pending]);
+
+  useEffect(
+    () => () => {
+      for (const item of pendingRef.current) releasePreview(item.url);
+    },
+    [],
+  );
+
+  const dropPending = (id: string): void => {
+    setPending((current) => {
+      const target = current.find((item) => item.id === id);
+      releasePreview(target?.url ?? null);
+
+      return current.filter((item) => item.id !== id);
+    });
+  };
 
   const handleFiles = async (fileList: FileList | null): Promise<void> => {
     if (!fileList) return;
@@ -68,12 +123,27 @@ export const MediaUploader = ({
     setUploadErrorKey(null);
     try {
       for (const file of accepted) {
+        const previewUrl = objectUrl(file);
+        const previewId = `pending-${file.name}-${file.lastModified}`;
+
+        if (previewUrl !== null) {
+          setPending((current) => [
+            ...current,
+            { id: previewId, url: previewUrl, name: file.name },
+          ]);
+        }
+
         const compressed =
           typeof createImageBitmap === "function"
             ? await compressImageFile(file)
             : file;
 
-        await onUpload(compressed);
+        // The resolved URL is the whole point of the call: hand it back to the
+        // form that owns the media list (BUG-4).
+        const url = await onUpload(compressed);
+
+        dropPending(previewId);
+        onUploaded?.(file, url);
       }
     } catch {
       // Debt 24: this used to be a bare `finally`, so a rejected upload left an
@@ -81,6 +151,11 @@ export const MediaUploader = ({
       // a spinner stop and no image, with no way to tell why. The failure is
       // now stated, and the caller's own error surface (dialog `submitError`)
       // is not needed for it: the dropzone is where the action happened.
+      setPending((current) => {
+        for (const item of current) releasePreview(item.url);
+
+        return [];
+      });
       setUploadErrorKey("media.upload_failed");
     } finally {
       setUploading(false);
@@ -138,6 +213,30 @@ export const MediaUploader = ({
           onDismiss={() => setUploadErrorKey(null)}
         />
       )}
+
+      {pending.length > 0 ? (
+        <ul data-testid="media-pending" className="flex flex-wrap gap-2">
+          {pending.map((item) => (
+            <li
+              key={item.id}
+              data-testid="media-pending-item"
+              className="relative"
+            >
+              <img
+                src={item.url}
+                alt=""
+                className="size-20 rounded-md object-cover opacity-50"
+              />
+              <span
+                role="status"
+                className="absolute inset-0 flex items-center justify-center rounded-md bg-background/40 text-2xs font-medium text-foreground"
+              >
+                {t("media.uploading")}
+              </span>
+            </li>
+          ))}
+        </ul>
+      ) : null}
 
       {items.length > 0 ? (
         <ul className="flex flex-wrap gap-2">

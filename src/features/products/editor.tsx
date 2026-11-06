@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { ReactNode } from "react";
 
 import type { MediaItem } from "@/components/media/media-uploader";
@@ -105,6 +105,17 @@ export const ProductEditor = ({
   stockLocations,
 }: ProductEditorProps): ReactNode => {
   const { t } = useLocale();
+
+  // Object URLs created for the local preview when there is no uploader. They
+  // are only reachable while the draft lives, so the unmount cleanup below is
+  // the only place that can hand them back.
+  const blobUrls = useRef<string[]>([]);
+  useEffect(
+    () => () => {
+      for (const url of blobUrls.current) URL.revokeObjectURL(url);
+    },
+    [],
+  );
 
   const [draft, setDraft] = useState<EditorDraft>({
     ...EMPTY_DRAFT,
@@ -230,13 +241,35 @@ export const ProductEditor = ({
             items={draft.images}
             t={t}
             onUpload={onUpload}
+            // BUG-4: the uploader now hands back the stored URL. Appending it
+            // here is what makes the product *have* an image — without it the
+            // gallery stayed empty and `toCreateProductInput` sent `media: []`,
+            // so the row was saved with the file already in the bucket.
+            onUploaded={(_file, url) => {
+              setDraft((current) => ({
+                ...current,
+                images: [
+                  ...current.images,
+                  {
+                    id: url,
+                    url,
+                    primary: current.images.length === 0,
+                  },
+                ],
+              }));
+            }}
             onMove={moveImage}
             onFiles={(files) => {
-              const added: MediaItem[] = files.map((file, index) => ({
-                id: `${file.name}-${index}`,
-                url: URL.createObjectURL(file),
-                primary: draft.images.length === 0 && index === 0,
-              }));
+              const added: MediaItem[] = files.map((file, index) => {
+                const url = URL.createObjectURL(file);
+                blobUrls.current.push(url);
+
+                return {
+                  id: `${file.name}-${index}`,
+                  url,
+                  primary: draft.images.length === 0 && index === 0,
+                };
+              });
               patch({ images: [...draft.images, ...added] });
             }}
             onRemove={(id) =>
