@@ -1,3 +1,4 @@
+import { execFileSync } from "node:child_process";
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -40,10 +41,37 @@ const parseEnvFile = (filePath) => {
   return map;
 };
 
-const findEnvLocalFile = () => {
+/**
+ * `.env.local` lives at the root of the *main* checkout, but `verify` runs in
+ * whatever worktree the branch was opened in (`.wt/<task>`, `.worktrees/<name>`,
+ * `.qc-wt-*`). Walking up a fixed number of parents misses all of those, and a
+ * silent miss is worse than no guard: the scan then says PASSED because there was
+ * nothing to look for. Ask git where the shared object store is instead — its
+ * parent is the main checkout, whatever the worktree layout.
+ */
+export const mainCheckoutRoot = () => {
+  try {
+    const commonDir = execFileSync(
+      "git",
+      ["rev-parse", "--path-format=absolute", "--git-common-dir"],
+      { encoding: "utf-8", stdio: ["ignore", "pipe", "ignore"] },
+    ).trim();
+
+    if (commonDir === "") return null;
+
+    // `/repo/.git` → `/repo`; the worktree's own git dir never has .env.local.
+    return dirname(commonDir);
+  } catch {
+    return null;
+  }
+};
+
+export const findEnvLocalFile = () => {
+  const root = mainCheckoutRoot();
   const candidates = [
     resolve(process.cwd(), ".env.local"),
     resolve(process.cwd(), "..", ".env.local"),
+    ...(root === null ? [] : [resolve(root, ".env.local")]),
     resolve(dirname(fileURLToPath(import.meta.url)), "..", ".env.local"),
     resolve(dirname(fileURLToPath(import.meta.url)), "..", "..", ".env.local"),
   ];
@@ -164,6 +192,12 @@ export const runSecretScan = (target = OUTPUT_DIR, customSecrets = null) => {
     totalFiles: files.length,
     hits,
     activeSecretsScanned: secretsToScan.length,
+    /**
+     * False when there was no secret value to look for. An empty `hits` means
+     * nothing only if this is true — that distinction is the whole point of the
+     * field, so callers must read it instead of trusting `hits.length === 0`.
+     */
+    verified: secretsToScan.length > 0,
   };
 };
 
@@ -176,6 +210,22 @@ const isCliExecution = () => {
     (processArg.endsWith("scan-secrets.mjs") ||
       processArg.includes("scan-secrets"))
   );
+};
+
+/**
+ * What the gate is allowed to conclude, split out so it can be tested without
+ * spawning a process: `leak` fails, `unverified` fails (a scan that looked for
+ * nothing must never read as green), `passed` is the only success.
+ */
+export const decideScanOutcome = ({
+  hits,
+  activeSecretsScanned,
+  allowUnverified = false,
+}) => {
+  if (hits.length > 0) return "leak";
+  if (activeSecretsScanned === 0)
+    return allowUnverified ? "skipped" : "unverified";
+  return "passed";
 };
 
 if (isCliExecution()) {
@@ -194,7 +244,13 @@ if (isCliExecution()) {
     );
   }
 
-  if (hits.length > 0) {
+  const outcome = decideScanOutcome({
+    hits,
+    activeSecretsScanned,
+    allowUnverified: process.env.ALLOW_UNSCANNED_SECRETS === "1",
+  });
+
+  if (outcome === "leak") {
     console.error(
       `[scan-secrets] ❌ CRITICAL: Found ${hits.length} secret leakage hit(s):`,
     );
@@ -204,8 +260,28 @@ if (isCliExecution()) {
     process.exit(1);
   }
 
+  if (outcome === "unverified") {
+    console.error(
+      `[scan-secrets] ❌ SKIPPED: no secret values available to scan for — this scan verified NOTHING.`,
+    );
+    console.error(
+      `[scan-secrets]    No ${FORBIDDEN_SECRET_NAMES.join(", ")} in the environment, and no .env.local found.`,
+    );
+    console.error(
+      `[scan-secrets]    Set them, or set ALLOW_UNSCANNED_SECRETS=1 to accept an unverified scan.`,
+    );
+    process.exit(1);
+  }
+
+  if (outcome === "skipped") {
+    console.warn(
+      `[scan-secrets] ⚠ SKIPPED: no secret values available (ALLOW_UNSCANNED_SECRETS=1). Nothing was verified.`,
+    );
+    process.exit(0);
+  }
+
   console.log(
-    `[scan-secrets] ✓ PASSED: 0 secret leakage hits found in ${OUTPUT_DIR}.`,
+    `[scan-secrets] ✓ PASSED: ${activeSecretsScanned} secret value(s) absent from ${totalFiles} file(s) in ${OUTPUT_DIR}.`,
   );
   process.exit(0);
 }
