@@ -670,6 +670,28 @@
 
 (No active critical monetary bugs at present).
 
+### Active Bugs Registry:
+
+### BUG-1: Product image upload fails with 500 — object storage env missing at runtime
+
+- Reported: 2026-11-06 by the user, during product creation (/admin/products/new).
+- Symptom: brand-new product with an image → POST /rpc returns 500
+  {"code":"INTERNAL_SERVER_ERROR","status":500,
+  "message":"Object storage is not configured. Missing: S3_BUCKET, S3_ACCESS_KEY_ID, S3_SECRET_ACCESS_KEY"}
+- Source: `src/env/server.ts:67` in `assertStorageEnv()`, reached from the presign path in
+  `src/orpc/router/media.ts`. The S3_* keys are declared optional in the env contract, so the
+  failure surfaces per-request as 500 instead of at boot.
+- Suspected causes (must be distinguished, not guessed):
+  1. `.env.local` has the three keys missing or empty — `emptyStringAsUndefined: true` turns "" into undefined.
+  2. `serverEnv` uses `runtimeEnv: process.env`, but Vite only loads `.env.local` into
+     `import.meta.env` — so the SSR/server process never sees them. Verify by printing key NAMES only at boot.
+- Fix: load `.env.local` into the server runtime (or read via Vite's loader for the server entry) and make
+  startup fail fast with the key names when storage is required; disable the upload control instead of
+  failing at submit. Never log or ship values.
+- Acceptance: with real S3 credentials the presign + browser upload of a product image works end-to-end;
+  with keys absent the app reports the missing key names at boot (or the upload control is disabled with an
+  inline message), never a 500 mid-form; a test covers `assertStorageEnv`; no secret appears in logs or bundle.
+
 ### Fixed Bugs & Completed Debts Registry:
 
 1. **Order Creation Client Subtotal Tampering Prevention (`orders.create`) & Concurrency Lock (Debt 26) (PR #165 @ `fdb0e78`)**: Thủ tục `orders.create` gỡ bỏ chặn cứng `discountCode`, tự động recompute `cartSubtotal` từ `order_items` và giá DB trước khi áp dụng voucher. Đặt khoá `SELECT ... FOR UPDATE` trên đúng một dòng discount trước các câu đếm usage, chốt thứ tự khoá chuẩn (`discounts` -> `orders` -> `inventory_levels`), lưu `rawShipping` vào `amount_discounted` của `free_shipping`, và vượt qua bài test đua 10 request song song 3 vòng trên coupon `usage_limit_total = 1` (đúng 1 đơn thành công, 9 đơn nhận 422 `voucher_exhausted`).
