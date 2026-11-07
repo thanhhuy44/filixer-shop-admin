@@ -2,9 +2,9 @@ import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 
-import { RuleBuilder } from "../components/rule-builder";
 import type { CollectionDraft } from "../editor-model";
 import { makeRule } from "../editor-model";
+import { RuleBuilder } from "../rule-builder";
 
 const t = (key: string): string => key;
 

@@ -1,3 +1,17 @@
+import { auditLogsRouter, auditRouter, listAuditLogs } from "./audit.ts";
+import {
+  campaignsRouter,
+  createBanner,
+  createCampaign,
+  deleteBanner,
+  deleteCampaign,
+  getCampaign,
+  listBanners,
+  listCampaigns,
+  reorderBanners,
+  updateBanner,
+  updateCampaign,
+} from "./campaigns.ts";
 import {
   addCollectionProducts,
   collectionsRouter,
@@ -10,7 +24,52 @@ import {
   reorderCollectionProducts,
   updateCollection,
 } from "./collections.ts";
-import { generateMediaPresignedUrl, mediaRouter } from "./media.ts";
+import {
+  addCustomerAddress,
+  addCustomerNote,
+  createCustomer,
+  customersRouter,
+  getCustomerDetail,
+  listCustomers,
+  updateCustomer,
+} from "./customers.ts";
+import { dashboardRouter, opsSummary, summary } from "./dashboard.ts";
+import {
+  createDiscount,
+  deleteDiscount,
+  discountsRouter,
+  evaluateCartPromotions,
+  getDiscount,
+  listDiscounts,
+  updateDiscount,
+  validateCouponCode,
+} from "./discounts.ts";
+import {
+  adjustLevel,
+  createLocation,
+  inventoryRouter,
+  listAdjustments,
+  listLevels,
+  listLocations,
+  transferStock,
+} from "./inventory.ts";
+import {
+  generateMediaPresignedUrl,
+  getStorageStatus,
+  mediaRouter,
+} from "./media.ts";
+import {
+  archiveOrder,
+  cancelOrder,
+  createOrder,
+  fulfillOrder,
+  getOrder,
+  listOrders,
+  markOrderPaid,
+  ordersRouter,
+  refundOrder,
+} from "./orders.ts";
+import { paymentsRouter } from "./payments.ts";
 import {
   archiveProduct,
   createProduct,
@@ -21,7 +80,10 @@ import {
   productsRouter,
   updateProduct,
 } from "./products.ts";
+import { shippingRouter } from "./shipping.ts";
 import { staffRouter } from "./staff.ts";
+import { storefrontRouter } from "./storefront.ts";
+import { taxRouter } from "./tax.ts";
 import { addTodo, listTodos } from "./todos.ts";
 
 export default {
@@ -31,6 +93,29 @@ export default {
   products: productsRouter,
   media: mediaRouter,
   collections: collectionsRouter,
+  inventory: inventoryRouter,
+  customers: customersRouter,
+  discounts: discountsRouter,
+  campaigns: campaignsRouter,
+  orders: ordersRouter,
+  shipping: shippingRouter,
+  tax: taxRouter,
+  payments: paymentsRouter,
+  storefront: storefrontRouter,
+  dashboard: dashboardRouter,
+  audit: auditRouter,
+  auditLogs: auditLogsRouter,
+  summary,
+  opsSummary,
+  listAuditLogs,
+  listOrders,
+  getOrder,
+  createOrder,
+  markOrderPaid,
+  fulfillOrder,
+  cancelOrder,
+  refundOrder,
+  archiveOrder,
   listProducts,
   getProduct,
   createProduct,
@@ -39,6 +124,7 @@ export default {
   deleteProduct,
   generateVariantCombinations,
   generateMediaPresignedUrl,
+  getStorageStatus,
   listCollections,
   getCollection,
   createCollection,
@@ -48,4 +134,33 @@ export default {
   removeCollectionProducts,
   reorderCollectionProducts,
   previewCollectionRule,
+  listLevels,
+  adjustLevel,
+  transferStock,
+  listAdjustments,
+  listLocations,
+  createLocation,
+  listCustomers,
+  getCustomerDetail,
+  createCustomer,
+  updateCustomer,
+  addCustomerAddress,
+  addCustomerNote,
+  listDiscounts,
+  getDiscount,
+  createDiscount,
+  updateDiscount,
+  deleteDiscount,
+  validateCouponCode,
+  evaluateCartPromotions,
+  listCampaigns,
+  getCampaign,
+  createCampaign,
+  updateCampaign,
+  deleteCampaign,
+  listBanners,
+  createBanner,
+  updateBanner,
+  deleteBanner,
+  reorderBanners,
 };

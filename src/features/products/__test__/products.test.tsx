@@ -6,11 +6,11 @@ import { LocaleProvider } from "@/i18n/context";
 import { translate } from "@/i18n/dictionaries";
 import { DEFAULT_LOCALE } from "@/i18n/locale";
 
-import { BatchActions } from "../components/batch-actions";
-import { FilterBar } from "../components/filter-bar";
-import { ProductList } from "../components/list";
+import { BatchActions } from "../batch-actions";
 import { ProductsProvider } from "../context";
+import { FilterBar } from "../filter";
 import { ProductsPage } from "../index";
+import { ProductList } from "../list";
 import type { Product } from "../model";
 import {
   countByStatus,
@@ -95,6 +95,9 @@ describe("ProductList", () => {
         t={t}
         onToggle={() => {}}
         onToggleAll={() => {}}
+        onEdit={() => {}}
+        onArchive={() => {}}
+        onDelete={() => {}}
       />,
     );
 
@@ -121,6 +124,9 @@ describe("ProductList", () => {
         t={t}
         onToggle={() => {}}
         onToggleAll={() => {}}
+        onEdit={() => {}}
+        onArchive={() => {}}
+        onDelete={() => {}}
       />,
     );
 
@@ -141,6 +147,9 @@ describe("ProductList", () => {
         t={t}
         onToggle={() => {}}
         onToggleAll={() => {}}
+        onEdit={() => {}}
+        onArchive={() => {}}
+        onDelete={() => {}}
       />,
     );
 
@@ -158,6 +167,9 @@ describe("ProductList", () => {
         t={t}
         onToggle={() => {}}
         onToggleAll={() => {}}
+        onEdit={() => {}}
+        onArchive={() => {}}
+        onDelete={() => {}}
         onCreate={() => {}}
       />,
     );
@@ -197,6 +209,29 @@ describe("FilterBar", () => {
 
     vi.advanceTimersByTime(250);
     expect(onQueryChange).toHaveBeenCalledWith("ao");
+  });
+
+  it('says "all categories" instead of naming the first one', () => {
+    render(
+      <FilterBar
+        query=""
+        status="all"
+        counts={{ all: 0, active: 0, draft: 0, archived: 0 }}
+        categories={["Apparel", "Homeware"]}
+        t={t}
+        onQueryChange={() => {}}
+        onStatusChange={() => {}}
+      />,
+    );
+
+    // `defaultValue={categories[0]}` made the trigger read "Apparel" on first
+    // paint while every product was listed - a filter label for a filter that
+    // was never applied. It also made the select uncontrolled with a
+    // data-dependent default, which Base UI warns about when the categories
+    // load after mount.
+    const trigger = screen.getByLabelText("products.category");
+    expect(trigger).toHaveTextContent("products.category_all");
+    expect(trigger).not.toHaveTextContent("Apparel");
   });
 
   it("binds the status tabs to the filter", async () => {
@@ -266,6 +301,9 @@ describe("ProductsPage", () => {
             status="all"
             onQueryChange={() => {}}
             onStatusChange={() => {}}
+            onEdit={() => {}}
+            onArchive={() => {}}
+            onDelete={() => {}}
           />
         </ProductsProvider>
       </LocaleProvider>,
@@ -310,5 +348,50 @@ describe("ProductsPage", () => {
 
     expect(screen.queryByText("Áo thun cotton")).not.toBeInTheDocument();
     expect(screen.getByText("Túi tote")).toBeInTheDocument();
+  });
+});
+
+describe("ProductList row menu", () => {
+  it("runs the row action on a real click", async () => {
+    const onEdit = vi.fn();
+    const onArchive = vi.fn();
+
+    render(
+      <ProductList
+        products={PRODUCTS}
+        selection={[]}
+        t={t}
+        onToggle={() => {}}
+        onToggleAll={() => {}}
+        onEdit={onEdit}
+        onArchive={onArchive}
+        onDelete={() => {}}
+      />,
+    );
+
+    const row = screen.getByText("AT-001").closest("tr");
+    await userEvent.click(
+      within(row as HTMLElement).getByLabelText("products.actions_for"),
+    );
+    // Base UI 1.9.0 `Menu.Item` only fires `onClick`; `onSelect` is not a prop
+    // of it (node_modules/@base-ui/react/menu/item/MenuItem.d.ts), which is how
+    // these menus were dead before this fix.
+    const menu = await screen.findByRole("menu");
+    await userEvent.click(within(menu).getByText("products.action_archive"));
+
+    expect(onArchive).toHaveBeenCalledWith(
+      expect.objectContaining({ sku: "AT-001" }),
+    );
+
+    // Edit is back in the menu now that `/admin/products/$productId` exists.
+    await userEvent.click(
+      within(row as HTMLElement).getByLabelText("products.actions_for"),
+    );
+    const editMenu = await screen.findByRole("menu");
+    await userEvent.click(within(editMenu).getByText("products.action_edit"));
+
+    expect(onEdit).toHaveBeenCalledWith(
+      expect.objectContaining({ sku: "AT-001" }),
+    );
   });
 });

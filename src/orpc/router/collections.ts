@@ -11,6 +11,7 @@ import {
   products,
   productVariants,
 } from "@/db/schema.ts";
+import { handleCollectionDbError as handleCollectionDbErrorHelper } from "@/orpc/db-error.ts";
 import { requireCatalogWrite, requireModule } from "@/orpc/procedure.ts";
 import type {
   CollectionProductItem,
@@ -44,31 +45,8 @@ export const slugify = (text: string): string =>
     .replace(/[\s_-]+/g, "-")
     .replace(/^-+|-+$/g, "");
 
-export const handleCollectionDbError = (error: unknown): never => {
-  if (typeof error === "object" && error !== null && "code" in error) {
-    const pgError = error as {
-      code: string;
-      constraint?: string;
-      detail?: string;
-    };
-    if (pgError.code === "23505") {
-      const constraint = pgError.constraint ?? "";
-      if (
-        constraint === "collections_slug_unique" ||
-        constraint.includes("slug")
-      ) {
-        throw new ORPCError("CONFLICT", {
-          message: "Collection handle/slug already exists",
-          data: { field: "slug" },
-        });
-      }
-      throw new ORPCError("CONFLICT", {
-        message: "Unique constraint violation",
-      });
-    }
-  }
-  throw error;
-};
+export const handleCollectionDbError = (error: unknown): never =>
+  handleCollectionDbErrorHelper(error);
 
 export const escapeLikePattern = (str: string): string =>
   str.replace(/([%_\\])/g, "\\$1");

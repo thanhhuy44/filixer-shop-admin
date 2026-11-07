@@ -1,7 +1,7 @@
 import { render, screen, within } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 
-import { CollectionsList } from "../components/list";
+import { CollectionsList } from "../list";
 import type { Collection } from "../model";
 
 const t = (key: string): string => key;

@@ -6,8 +6,12 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 
+import {
+  formatOptionValues,
+  MAX_VARIANTS,
+  parseOptionValues,
+} from "../../editor-model";
 import type { OptionDraft } from "../../editor-model";
-import { MAX_VARIANTS } from "../../editor-model";
 
 /**
  * Option builder + variant counter — TASK-2.4. Each option is a name plus its
@@ -33,7 +37,12 @@ export const OptionsSection = ({
   const addOption = (): void => {
     onChange([
       ...options,
-      { id: `option-${options.length + 1}`, name: "", values: [] },
+      {
+        id: `option-${options.length + 1}`,
+        name: "",
+        valuesRaw: "",
+        values: [],
+      },
     ]);
   };
 
@@ -81,13 +90,20 @@ export const OptionsSection = ({
             className="md:w-40"
           />
           <Input
-            value={option.values.join(", ")}
+            // Bound to the raw text: the comma the operator just typed has to
+            // survive the render, and only the parsed copy feeds the matrix.
+            value={option.valuesRaw}
             onChange={(event) =>
               updateOption(option.id, {
-                values: event.target.value
-                  .split(",")
-                  .map((value) => value.trim())
-                  .filter(Boolean),
+                valuesRaw: event.target.value,
+                values: parseOptionValues(event.target.value),
+              })
+            }
+            // Normalised back to "S, M, L" once the operator leaves the field:
+            // while typing, "S, M," is a legitimate intermediate state.
+            onBlur={() =>
+              updateOption(option.id, {
+                valuesRaw: formatOptionValues(option.values),
               })
             }
             aria-label={t("products.option_values")}

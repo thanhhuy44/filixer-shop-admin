@@ -90,6 +90,12 @@ export const canAccessModule = (role: StaffRole, module: ModuleId): boolean =>
 export const canMutateCatalog = (role: StaffRole): boolean =>
   role === "owner" || role === "manager";
 
+export const canManageOrders = (role: StaffRole): boolean =>
+  role === "owner" || role === "manager";
+
+export const canMutateInventory = (role: StaffRole): boolean =>
+  role === "owner" || role === "manager" || role === "fulfillment";
+
 export const canAccessCustomerDirectory = (role: StaffRole): boolean =>
   role === "owner" || role === "manager" || role === "marketing";
 
@@ -97,6 +103,9 @@ export const canMutateDiscounts = (role: StaffRole): boolean =>
   role === "owner" || role === "manager" || role === "marketing";
 
 export const canAccessSettings = (role: StaffRole): boolean =>
+  role === "owner" || role === "manager";
+
+export const canViewFinancials = (role: StaffRole): boolean =>
   role === "owner" || role === "manager";
 
 export const canManageStoreFinancials = (role: StaffRole): boolean =>

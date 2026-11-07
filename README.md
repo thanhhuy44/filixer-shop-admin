@@ -9,6 +9,31 @@ bun install
 bun dev
 ```
 
+## First-Time Setup & Database Bootstrap
+
+To initialize a new database and bootstrap the initial owner account without manual SQL commands:
+
+```bash
+# 1. Apply database migrations
+bun run db:migrate
+
+# 2. Seed initial store, warehouse location, and owner account (bootstrap, idempotent)
+OWNER_EMAIL="ban@example.com" OWNER_PASSWORD="MatKhau-2026!" bun run db:seed
+
+# Optional: Seed full demo catalog (50 products, 10 collections, 100 orders, 3 warehouses)
+# Run with --parity flag or set SEED_DEMO_PARITY=true (idempotent, safe on existing data)
+bun run db:seed --parity
+# or:
+SEED_DEMO_PARITY=true bun run db:seed
+```
+
+Then start the server (default `PORT=4333`) and sign in at `/sign-in` with the seeded credentials.
+
+## Testing & Database Verification
+
+- Unit & UI tests: `bun run test` / `bun run ui:gate` (full gate: `bun run verify`).
+- Database tests: `QC_TEST_DATABASE_URL=... bun run test:db`. `test:db` runs sequentially (`--no-file-parallelism`) because database test files share the database schema and fixtures.
+
 # Building For Production
 
 To build this application for production:

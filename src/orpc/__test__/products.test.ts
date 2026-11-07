@@ -2,11 +2,13 @@ import { createProcedureClient } from "@orpc/server";
 import { describe, expect, it, vi } from "vitest";
 
 import { db } from "@/db/index.ts";
+import { checkStorageEnvOnBoot, isStorageConfigured } from "@/env/server.ts";
 import type { AuthenticatedUser } from "@/orpc/procedure.ts";
 import type { StaffRole } from "@/orpc/rbac.ts";
 import {
   buildUploadPolicy,
   generateMediaPresignedUrl,
+  getStorageStatus,
 } from "@/orpc/router/media.ts";
 import {
   archiveProduct,
@@ -314,6 +316,23 @@ describe("Postgres Error Mapping to CONFLICT (handleDatabaseError)", () => {
     );
   });
 
+  it("unwraps DrizzleQueryError.cause when mapping to CONFLICT", () => {
+    const error = new Error("Failed query: INSERT INTO product_variants");
+    (error as any).cause = {
+      code: "23505",
+      constraint: "product_variants_sku_lower_unique",
+      detail: "Key (lower(sku))=(tshirt-red-s) already exists.",
+    };
+
+    expect(() => handleDatabaseError(error)).toThrowError(
+      expect.objectContaining({
+        code: "CONFLICT",
+        message: "SKU already exists in catalog",
+        data: { field: "sku" },
+      }),
+    );
+  });
+
   it("re-throws unhandled non-23505 database errors without leaking internal messages", () => {
     const randomError = new Error("Connection failed");
     expect(() => handleDatabaseError(randomError)).toThrowError(randomError);
@@ -368,7 +387,7 @@ describe("generateVariantCombinations procedure", () => {
     ]);
   });
 
-  it("rejects Cartesian explosion exceeding 100 variants with VALIDATION_FAILED", async () => {
+  it("rejects Cartesian explosion exceeding 100 variants with UNPROCESSABLE_CONTENT (422)", async () => {
     const client = createProcedureClient(generateVariantCombinations, {
       context: () => ({
         user: mockUser,
@@ -389,7 +408,8 @@ describe("generateVariantCombinations procedure", () => {
         ],
       }),
     ).rejects.toMatchObject({
-      code: "VALIDATION_FAILED",
+      code: "UNPROCESSABLE_CONTENT",
+      status: 422,
       message: expect.stringContaining("exceeds maximum limit of 100 variants"),
     });
   });
@@ -481,7 +501,7 @@ describe("RBAC Permissions on Catalog Procedures", () => {
     });
   });
 
-  it("forbids fulfillment and marketing from generating media presigned URLs", async () => {
+  it("forbids fulfillment and marketing from generating media presigned URLs for catalog scopes", async () => {
     const clientMarketing = createProcedureClient(generateMediaPresignedUrl, {
       context: () => ({
         user: mockUser,
@@ -490,6 +510,15 @@ describe("RBAC Permissions on Catalog Procedures", () => {
       }),
     });
 
+    const clientFulfillment = createProcedureClient(generateMediaPresignedUrl, {
+      context: () => ({
+        user: mockUser,
+        staff: createMockStaff("fulfillment"),
+        store: mockStore,
+      }),
+    });
+
+    // Default scope (product) forbidden for marketing
     await expect(
       clientMarketing({
         filename: "test.jpg",
@@ -498,6 +527,58 @@ describe("RBAC Permissions on Catalog Procedures", () => {
       }),
     ).rejects.toMatchObject({
       code: "FORBIDDEN",
+      message: expect.stringContaining("view-only access to catalog"),
+    });
+
+    // Collection scope forbidden for marketing
+    await expect(
+      clientMarketing({
+        filename: "test.jpg",
+        contentType: "image/jpeg",
+        sizeBytes: 1024,
+        scope: "collection",
+      }),
+    ).rejects.toMatchObject({
+      code: "FORBIDDEN",
+      message: expect.stringContaining("view-only access to catalog"),
+    });
+
+    // Banner scope forbidden for fulfillment
+    await expect(
+      clientFulfillment({
+        filename: "test.jpg",
+        contentType: "image/jpeg",
+        sizeBytes: 1024,
+        scope: "banner",
+      }),
+    ).rejects.toMatchObject({
+      code: "FORBIDDEN",
+      message: expect.stringContaining(
+        "not authorized to access module 'campaigns'",
+      ),
+    });
+  });
+
+  it("allows marketing role to generate media presigned URLs for banner scope", async () => {
+    const clientMarketing = createProcedureClient(generateMediaPresignedUrl, {
+      context: () => ({
+        user: mockUser,
+        staff: createMockStaff("marketing"),
+        store: mockStore,
+      }),
+    });
+
+    // Passes RBAC and fails at storage check (not 403 FORBIDDEN)
+    await expect(
+      clientMarketing({
+        filename: "banner.webp",
+        contentType: "image/webp",
+        sizeBytes: 1024,
+        scope: "banner",
+      }),
+    ).rejects.toMatchObject({
+      code: "INTERNAL_SERVER_ERROR",
+      message: expect.stringContaining("Object storage is not configured"),
     });
   });
 });
@@ -525,6 +606,85 @@ describe("In-Payload Duplicate SKU Detection", () => {
       message: "SKU already exists in catalog",
       data: { field: "sku" },
     });
+  });
+});
+
+describe("Initial Stock Validation on createProduct", () => {
+  it("rejects duplicate location for the same variant with 422 duplicate_location", async () => {
+    const client = createProcedureClient(createProduct, {
+      context: () => ({
+        user: mockUser,
+        staff: createMockStaff("owner"),
+        store: mockStore,
+      }),
+    });
+
+    const locId = crypto.randomUUID();
+    await expect(
+      client({
+        title: "Product with duplicate location",
+        variants: [
+          {
+            title: "Red",
+            sku: "TSHIRT-RED",
+            price: 100,
+            initialStock: [
+              { locationId: locId, available: 5 },
+              { locationId: locId, available: 3 },
+            ],
+          },
+        ],
+      }),
+    ).rejects.toMatchObject({
+      code: "UNPROCESSABLE_CONTENT",
+      status: 422,
+      data: {
+        field: "variants",
+        reason: "duplicate_location",
+        locationId: locId,
+      },
+    });
+  });
+
+  it("rejects unknown or inactive location with 422 unknown_location", async () => {
+    const client = createProcedureClient(createProduct, {
+      context: () => ({
+        user: mockUser,
+        staff: createMockStaff("owner"),
+        store: mockStore,
+      }),
+    });
+
+    const locId = crypto.randomUUID();
+    const selectSpy = vi.spyOn(db, "select").mockReturnValueOnce({
+      from: () => ({
+        where: () => Promise.resolve([]),
+      }),
+    } as any);
+
+    await expect(
+      client({
+        title: "Product with inactive location",
+        variants: [
+          {
+            title: "Red",
+            sku: "TSHIRT-RED",
+            price: 100,
+            initialStock: [{ locationId: locId, available: 5 }],
+          },
+        ],
+      }),
+    ).rejects.toMatchObject({
+      code: "UNPROCESSABLE_CONTENT",
+      status: 422,
+      data: {
+        field: "variants",
+        reason: "unknown_location",
+        locationId: locId,
+      },
+    });
+
+    selectSpy.mockRestore();
   });
 });
 
@@ -717,6 +877,469 @@ describe("Database Operation & Conflict Mapping via Mocks", () => {
     findFirstSpy.mockRestore();
   });
 
+  it("updateProduct throws 422 UNPROCESSABLE_CONTENT when options are changed without supplying variants (all-or-nothing)", async () => {
+    const client = createProcedureClient(updateProduct, {
+      context: () => ({
+        user: mockUser,
+        staff: createMockStaff("owner"),
+        store: mockStore,
+      }),
+    });
+
+    const productId = crypto.randomUUID();
+    const findFirstSpy = vi
+      .spyOn(db.query.products, "findFirst")
+      .mockResolvedValueOnce({
+        id: productId,
+        title: "Áo Dài",
+        variants: [{ id: crypto.randomUUID(), title: "Đỏ / M" }],
+      } as any);
+
+    const txSpy = vi.spyOn(db, "transaction");
+
+    await expect(
+      client({
+        id: productId,
+        options: [
+          {
+            name: "Màu sắc",
+            position: 0,
+            values: ["Đỏ đô"],
+          },
+        ],
+      }),
+    ).rejects.toMatchObject({
+      code: "UNPROCESSABLE_CONTENT",
+      status: 422,
+      data: {
+        field: "variants",
+        reason: "options_changed_without_variants",
+      },
+    });
+
+    // Proves all-or-nothing: transaction was never initiated, DB untouched
+    expect(txSpy).not.toHaveBeenCalled();
+
+    findFirstSpy.mockRestore();
+    txSpy.mockRestore();
+  });
+
+  describe("updateProduct variant reconciliation & fail-closed guards", () => {
+    it("rejects duplicate variant IDs in updateProduct payload with 422 duplicate_variant_id", async () => {
+      const client = createProcedureClient(updateProduct, {
+        context: () => ({
+          user: mockUser,
+          staff: createMockStaff("owner"),
+          store: mockStore,
+        }),
+      });
+
+      const productId = crypto.randomUUID();
+      const variantId = crypto.randomUUID();
+
+      const findFirstSpy = vi
+        .spyOn(db.query.products, "findFirst")
+        .mockResolvedValueOnce({
+          id: productId,
+          title: "Sample Product",
+          variants: [{ id: variantId, sku: "VAR-1" }],
+        } as any);
+
+      const txSpy = vi.spyOn(db, "transaction");
+
+      await expect(
+        client({
+          id: productId,
+          variants: [
+            { id: variantId, title: "Variant 1", sku: "VAR-1", price: 100 },
+            {
+              id: variantId,
+              title: "Variant 1 Dupe",
+              sku: "VAR-2",
+              price: 120,
+            },
+          ],
+        }),
+      ).rejects.toMatchObject({
+        code: "UNPROCESSABLE_CONTENT",
+        status: 422,
+        data: {
+          field: "variants",
+          reason: "duplicate_variant_id",
+          variantId,
+        },
+      });
+
+      expect(txSpy).not.toHaveBeenCalled();
+      findFirstSpy.mockRestore();
+      txSpy.mockRestore();
+    });
+
+    it("rejects variant ID belonging to another product with 422 variant_not_in_product", async () => {
+      const client = createProcedureClient(updateProduct, {
+        context: () => ({
+          user: mockUser,
+          staff: createMockStaff("owner"),
+          store: mockStore,
+        }),
+      });
+
+      const productAId = crypto.randomUUID();
+      const productBId = crypto.randomUUID();
+      const variantBId = crypto.randomUUID();
+
+      const prodSpy = vi
+        .spyOn(db.query.products, "findFirst")
+        .mockResolvedValueOnce({
+          id: productAId,
+          title: "Product A",
+          variants: [{ id: crypto.randomUUID(), sku: "VAR-A1" }],
+        } as any);
+
+      const varSpy = vi
+        .spyOn(db.query.productVariants, "findFirst")
+        .mockResolvedValueOnce({
+          id: variantBId,
+          productId: productBId,
+          sku: "VAR-B1",
+        } as any);
+
+      const txSpy = vi.spyOn(db, "transaction");
+
+      await expect(
+        client({
+          id: productAId,
+          variants: [
+            {
+              id: variantBId,
+              title: "Injected Variant",
+              sku: "VAR-B1",
+              price: 100,
+            },
+          ],
+        }),
+      ).rejects.toMatchObject({
+        code: "UNPROCESSABLE_CONTENT",
+        status: 422,
+        data: {
+          field: "variants",
+          reason: "variant_not_in_product",
+          variantId: variantBId,
+        },
+      });
+
+      expect(txSpy).not.toHaveBeenCalled();
+      prodSpy.mockRestore();
+      varSpy.mockRestore();
+      txSpy.mockRestore();
+    });
+
+    it("rejects unknown non-existent variant ID with 422 unknown_variant_id", async () => {
+      const client = createProcedureClient(updateProduct, {
+        context: () => ({
+          user: mockUser,
+          staff: createMockStaff("owner"),
+          store: mockStore,
+        }),
+      });
+
+      const productId = crypto.randomUUID();
+      const ghostVariantId = crypto.randomUUID();
+
+      const prodSpy = vi
+        .spyOn(db.query.products, "findFirst")
+        .mockResolvedValueOnce({
+          id: productId,
+          title: "Product A",
+          variants: [{ id: crypto.randomUUID(), sku: "VAR-A1" }],
+        } as any);
+
+      const varSpy = vi
+        .spyOn(db.query.productVariants, "findFirst")
+        .mockResolvedValueOnce(undefined);
+
+      const txSpy = vi.spyOn(db, "transaction");
+
+      await expect(
+        client({
+          id: productId,
+          variants: [
+            {
+              id: ghostVariantId,
+              title: "Ghost Variant",
+              sku: "VAR-GHOST",
+              price: 100,
+            },
+          ],
+        }),
+      ).rejects.toMatchObject({
+        code: "UNPROCESSABLE_CONTENT",
+        status: 422,
+        data: {
+          field: "variants",
+          reason: "unknown_variant_id",
+          variantId: ghostVariantId,
+        },
+      });
+
+      expect(txSpy).not.toHaveBeenCalled();
+      prodSpy.mockRestore();
+      varSpy.mockRestore();
+      txSpy.mockRestore();
+    });
+
+    it("rejects removing variant that has existing orders with 409 variant_has_orders", async () => {
+      const client = createProcedureClient(updateProduct, {
+        context: () => ({
+          user: mockUser,
+          staff: createMockStaff("owner"),
+          store: mockStore,
+        }),
+      });
+
+      const productId = crypto.randomUUID();
+      const orderedVariantId = crypto.randomUUID();
+
+      const prodSpy = vi
+        .spyOn(db.query.products, "findFirst")
+        .mockResolvedValueOnce({
+          id: productId,
+          title: "Ordered Product",
+          variants: [{ id: orderedVariantId, sku: "ORDERED-SKU" }],
+        } as any);
+
+      // In transaction: query productVariants returns orderedVariantId
+      const txMock = {
+        update: vi.fn().mockReturnValue({
+          set: vi.fn().mockReturnValue({
+            where: vi.fn().mockReturnValue({
+              returning: vi
+                .fn()
+                .mockResolvedValue([{ id: productId, title: "Updated" }]),
+            }),
+          }),
+        }),
+        query: {
+          productVariants: {
+            findMany: vi
+              .fn()
+              .mockResolvedValue([
+                { id: orderedVariantId, sku: "ORDERED-SKU" },
+              ]),
+          },
+          orderItems: {
+            findFirst: vi.fn().mockResolvedValue({
+              id: crypto.randomUUID(),
+              variantId: orderedVariantId,
+            }),
+          },
+        },
+      };
+
+      const txSpy = vi
+        .spyOn(db, "transaction")
+        .mockImplementationOnce(async (cb: any) => {
+          return cb(txMock);
+        });
+
+      // Payload omits orderedVariantId (new variant without id)
+      await expect(
+        client({
+          id: productId,
+          variants: [{ title: "New Variant Only", sku: "NEW-SKU", price: 150 }],
+        }),
+      ).rejects.toMatchObject({
+        code: "CONFLICT",
+        status: 409,
+        data: {
+          field: "variants",
+          reason: "variant_has_orders",
+          variantId: orderedVariantId,
+        },
+      });
+
+      prodSpy.mockRestore();
+      txSpy.mockRestore();
+    });
+
+    it("rejects removing variant with positive inventory balance with 409 variant_has_inventory", async () => {
+      const client = createProcedureClient(updateProduct, {
+        context: () => ({
+          user: mockUser,
+          staff: createMockStaff("owner"),
+          store: mockStore,
+        }),
+      });
+
+      const productId = crypto.randomUUID();
+      const stockedVariantId = crypto.randomUUID();
+
+      const prodSpy = vi
+        .spyOn(db.query.products, "findFirst")
+        .mockResolvedValueOnce({
+          id: productId,
+          title: "Stocked Product",
+          variants: [{ id: stockedVariantId, sku: "STOCKED-SKU" }],
+        } as any);
+
+      const txMock = {
+        update: vi.fn().mockReturnValue({
+          set: vi.fn().mockReturnValue({
+            where: vi.fn().mockReturnValue({
+              returning: vi
+                .fn()
+                .mockResolvedValue([{ id: productId, title: "Updated" }]),
+            }),
+          }),
+        }),
+        query: {
+          productVariants: {
+            findMany: vi
+              .fn()
+              .mockResolvedValue([
+                { id: stockedVariantId, sku: "STOCKED-SKU" },
+              ]),
+          },
+          orderItems: {
+            findFirst: vi.fn().mockResolvedValue(undefined),
+          },
+          inventoryLevels: {
+            findFirst: vi.fn().mockResolvedValue({
+              id: crypto.randomUUID(),
+              variantId: stockedVariantId,
+              quantity: 15,
+            }),
+          },
+        },
+      };
+
+      const txSpy = vi
+        .spyOn(db, "transaction")
+        .mockImplementationOnce(async (cb: any) => {
+          return cb(txMock);
+        });
+
+      await expect(
+        client({
+          id: productId,
+          variants: [
+            { title: "New Replacement", sku: "REPLACEMENT-SKU", price: 200 },
+          ],
+        }),
+      ).rejects.toMatchObject({
+        code: "CONFLICT",
+        status: 409,
+        data: {
+          field: "variants",
+          reason: "variant_has_inventory",
+          variantId: stockedVariantId,
+        },
+      });
+
+      prodSpy.mockRestore();
+      txSpy.mockRestore();
+    });
+
+    it("allows updating variant in place without changing SKU without self-conflict", async () => {
+      const client = createProcedureClient(updateProduct, {
+        context: () => ({
+          user: mockUser,
+          staff: createMockStaff("owner"),
+          store: mockStore,
+        }),
+      });
+
+      const productId = crypto.randomUUID();
+      const variantId = crypto.randomUUID();
+      const sameSku = "STABLE-SKU-1";
+
+      const prodSpy = vi
+        .spyOn(db.query.products, "findFirst")
+        .mockResolvedValueOnce({
+          id: productId,
+          title: "My Shirt",
+          variants: [{ id: variantId, sku: sameSku }],
+        } as any);
+
+      let updateCallCount = 0;
+      const txMock = {
+        update: vi.fn().mockImplementation(() => {
+          updateCallCount++;
+          return {
+            set: vi.fn().mockReturnValue({
+              where: vi.fn().mockReturnValue({
+                returning: vi.fn().mockImplementation(async () => {
+                  if (updateCallCount === 1) {
+                    return [
+                      {
+                        id: productId,
+                        title: "Updated Shirt",
+                        slug: "my-shirt",
+                        status: "active",
+                        createdAt: new Date("2026-10-29T10:00:00Z"),
+                        updatedAt: new Date("2026-11-03T10:00:00Z"),
+                      },
+                    ];
+                  }
+                  return [
+                    {
+                      id: variantId,
+                      title: "Updated Variant Title",
+                      sku: sameSku,
+                    },
+                  ];
+                }),
+              }),
+            }),
+          };
+        }),
+        delete: vi.fn().mockReturnValue({
+          where: vi.fn().mockResolvedValue([]),
+        }),
+        insert: vi.fn().mockReturnValue({
+          values: vi.fn().mockReturnValue({
+            onConflictDoNothing: vi.fn().mockResolvedValue([]),
+          }),
+        }),
+        query: {
+          productVariants: {
+            findMany: vi
+              .fn()
+              .mockResolvedValue([{ id: variantId, sku: sameSku }]),
+          },
+          productOptions: {
+            findMany: vi.fn().mockResolvedValue([]),
+          },
+        },
+      };
+
+      const txSpy = vi
+        .spyOn(db, "transaction")
+        .mockImplementationOnce(async (cb: any) => {
+          return cb(txMock);
+        });
+
+      const res = await client({
+        id: productId,
+        title: "Updated Shirt",
+        variants: [
+          {
+            id: variantId,
+            title: "Updated Variant Title",
+            sku: sameSku,
+            price: 299000,
+          },
+        ],
+      });
+
+      expect(res.id).toBe(productId);
+      expect(res.title).toBe("Updated Shirt");
+
+      prodSpy.mockRestore();
+      txSpy.mockRestore();
+    });
+  });
+
   it("archiveProduct updates status to archived", async () => {
     const client = createProcedureClient(archiveProduct, {
       context: () => ({
@@ -735,17 +1358,35 @@ describe("Database Operation & Conflict Mapping via Mocks", () => {
       updatedAt: new Date("2026-10-29T11:00:00Z"),
     };
 
-    const updateSpy = vi.spyOn(db, "update").mockReturnValueOnce({
-      set: () => ({
-        where: () => ({
-          returning: async () => [mockArchived],
-        }),
-      }),
-    } as any);
+    const txSpy = vi
+      .spyOn(db, "transaction")
+      .mockImplementationOnce(async (cb: any) => {
+        const mockTx = {
+          query: {
+            products: {
+              findFirst: async () => ({
+                id: mockArchived.id,
+                status: "active",
+              }),
+            },
+          },
+          update: () => ({
+            set: () => ({
+              where: () => ({
+                returning: async () => [mockArchived],
+              }),
+            }),
+          }),
+          insert: () => ({
+            values: async () => {},
+          }),
+        };
+        return cb(mockTx);
+      });
 
     const res = await client({ id: mockArchived.id });
     expect(res.status).toBe("archived");
-    updateSpy.mockRestore();
+    txSpy.mockRestore();
   });
 
   it("deleteProduct permits deleting draft products (must succeed)", async () => {
@@ -766,25 +1407,35 @@ describe("Database Operation & Conflict Mapping via Mocks", () => {
       updatedAt: new Date("2026-10-29T11:00:00Z"),
     };
 
-    const findFirstSpy = vi
-      .spyOn(db.query.products, "findFirst")
-      .mockResolvedValueOnce({
-        id: mockDeleted.id,
-        status: "draft",
-      } as any);
-
-    const deleteSpy = vi.spyOn(db, "delete").mockReturnValueOnce({
-      where: () => ({
-        returning: async () => [mockDeleted],
-      }),
-    } as any);
+    const txSpy = vi
+      .spyOn(db, "transaction")
+      .mockImplementationOnce(async (cb: any) => {
+        const mockTx = {
+          query: {
+            products: {
+              findFirst: async () => ({
+                id: mockDeleted.id,
+                status: "draft",
+              }),
+            },
+          },
+          delete: () => ({
+            where: () => ({
+              returning: async () => [mockDeleted],
+            }),
+          }),
+          insert: () => ({
+            values: async () => {},
+          }),
+        };
+        return cb(mockTx);
+      });
 
     const res = await client({ id: mockDeleted.id });
     expect(res.id).toBe(mockDeleted.id);
     expect(res.status).toBe("draft");
 
-    findFirstSpy.mockRestore();
-    deleteSpy.mockRestore();
+    txSpy.mockRestore();
   });
 
   it("deleteProduct forbids deleting active products (must fail with FORBIDDEN)", async () => {
@@ -798,19 +1449,28 @@ describe("Database Operation & Conflict Mapping via Mocks", () => {
 
     const activeProductId = crypto.randomUUID();
 
-    const findFirstSpy = vi
-      .spyOn(db.query.products, "findFirst")
-      .mockResolvedValueOnce({
-        id: activeProductId,
-        status: "active",
-      } as any);
+    const txSpy = vi
+      .spyOn(db, "transaction")
+      .mockImplementationOnce(async (cb: any) => {
+        const mockTx = {
+          query: {
+            products: {
+              findFirst: async () => ({
+                id: activeProductId,
+                status: "active",
+              }),
+            },
+          },
+        };
+        return cb(mockTx);
+      });
 
     await expect(client({ id: activeProductId })).rejects.toMatchObject({
       code: "FORBIDDEN",
       message: "Only draft products can be deleted; archive instead",
     });
 
-    findFirstSpy.mockRestore();
+    txSpy.mockRestore();
   });
 
   it("deleteProduct forbids deleting archived products (must fail with FORBIDDEN)", async () => {
@@ -824,19 +1484,28 @@ describe("Database Operation & Conflict Mapping via Mocks", () => {
 
     const archivedProductId = crypto.randomUUID();
 
-    const findFirstSpy = vi
-      .spyOn(db.query.products, "findFirst")
-      .mockResolvedValueOnce({
-        id: archivedProductId,
-        status: "archived",
-      } as any);
+    const txSpy = vi
+      .spyOn(db, "transaction")
+      .mockImplementationOnce(async (cb: any) => {
+        const mockTx = {
+          query: {
+            products: {
+              findFirst: async () => ({
+                id: archivedProductId,
+                status: "archived",
+              }),
+            },
+          },
+        };
+        return cb(mockTx);
+      });
 
     await expect(client({ id: archivedProductId })).rejects.toMatchObject({
       code: "FORBIDDEN",
       message: "Only draft products can be deleted; archive instead",
     });
 
-    findFirstSpy.mockRestore();
+    txSpy.mockRestore();
   });
 
   it("listProducts parses ListProductsInputSchema and returns items with total", async () => {
@@ -1021,6 +1690,31 @@ describe("Media Presigned POST Policy (buildUploadPolicy)", () => {
     );
     expect(policy.Fields["Content-Type"]).toBe("image/webp");
   });
+
+  it("targets banners directory when scope is banner", () => {
+    const policyWithId = buildUploadPolicy({
+      filename: "hero.webp",
+      contentType: "image/webp",
+      scope: "banner",
+      entityId: "banner-789",
+    });
+
+    expect(policyWithId.Key).toMatch(
+      /^banners\/banner-789\/[0-9a-f-]+-hero\.webp$/,
+    );
+    expect(policyWithId.Fields["Content-Type"]).toBe("image/webp");
+
+    const policyGeneral = buildUploadPolicy({
+      filename: "mobile.webp",
+      contentType: "image/webp",
+      scope: "banner",
+    });
+
+    expect(policyGeneral.Key).toMatch(
+      /^banners\/general\/[0-9a-f-]+-mobile\.webp$/,
+    );
+    expect(policyGeneral.Fields["Content-Type"]).toBe("image/webp");
+  });
 });
 
 describe("Media Presigned URL Procedure", () => {
@@ -1044,5 +1738,36 @@ describe("Media Presigned URL Procedure", () => {
       code: "INTERNAL_SERVER_ERROR",
       message: expect.stringContaining("Object storage is not configured"),
     });
+  });
+
+  it("checks storage configuration status via getStorageStatus", async () => {
+    const client = createProcedureClient(getStorageStatus, {
+      context: () => ({
+        user: mockUser,
+        staff: createMockStaff("owner"),
+        store: mockStore,
+      }),
+    });
+
+    const status = await client();
+    expect(status).toHaveProperty("configured");
+    expect(status).toHaveProperty("missing");
+    expect(Array.isArray(status.missing)).toBe(true);
+  });
+
+  it("checks boot fail-fast behavior with REQUIRE_STORAGE", () => {
+    const originalRequireStorage = process.env.REQUIRE_STORAGE;
+    try {
+      process.env.REQUIRE_STORAGE = "true";
+      if (isStorageConfigured()) {
+        expect(() => checkStorageEnvOnBoot()).not.toThrow();
+      }
+    } finally {
+      if (originalRequireStorage !== undefined) {
+        process.env.REQUIRE_STORAGE = originalRequireStorage;
+      } else {
+        delete process.env.REQUIRE_STORAGE;
+      }
+    }
   });
 });

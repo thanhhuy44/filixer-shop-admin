@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button";
 import {
   DropdownMenu,
   DropdownMenuContent,
+  DropdownMenuGroup,
   DropdownMenuItem,
   DropdownMenuLabel,
   DropdownMenuSeparator,
@@ -178,19 +179,24 @@ export const StaffTable = ({
                     <MoreHorizontalIcon aria-hidden="true" />
                   </DropdownMenuTrigger>
                   <DropdownMenuContent align="end" className="w-56">
-                    <DropdownMenuLabel>
-                      {t("settings.change_role")}
-                    </DropdownMenuLabel>
-                    {ASSIGNABLE_ROLES.map((role) => (
-                      <DropdownMenuItem
-                        key={role}
-                        onSelect={() => onChangeRole?.(member, role)}
-                      >
-                        {t(ROLE_LABEL_KEY[role])}
-                      </DropdownMenuItem>
-                    ))}
+                    {/* The label only renders inside a group: Base UI 1.9.0
+                        `Menu.GroupLabel` throws "MenuGroupContext is missing"
+                        otherwise, which closed the menu before it opened. */}
+                    <DropdownMenuGroup>
+                      <DropdownMenuLabel>
+                        {t("settings.change_role")}
+                      </DropdownMenuLabel>
+                      {ASSIGNABLE_ROLES.map((role) => (
+                        <DropdownMenuItem
+                          key={role}
+                          onClick={() => onChangeRole?.(member, role)}
+                        >
+                          {t(ROLE_LABEL_KEY[role])}
+                        </DropdownMenuItem>
+                      ))}
+                    </DropdownMenuGroup>
                     <DropdownMenuSeparator />
-                    <DropdownMenuItem onSelect={() => onRemove?.(member)}>
+                    <DropdownMenuItem onClick={() => onRemove?.(member)}>
                       {t("settings.remove_member")}
                     </DropdownMenuItem>
                   </DropdownMenuContent>

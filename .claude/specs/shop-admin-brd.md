@@ -92,27 +92,50 @@ This Business Requirements Document (BRD) formalizes the end-to-end specificatio
 
 ### 6. Orders & Fulfillment Lifecycle
 
-- `orders`: `id` (UUID), `order_number` (text, unique, e.g., `#1001`), `customer_id` (FK -> customers.id, RESTRICT), `financial_status` (`pending`, `authorized`, `paid`, `refunded`, `partially_refunded`), `fulfillment_status` (`unfulfilled`, `partially_fulfilled`, `fulfilled`, `cancelled`), `currency` (varchar(3)), `subtotal_price` (numeric(12,2)), `total_discounts` (numeric(12,2)), `total_tax` (numeric(12,2)), `total_shipping` (numeric(12,2)), `total_price` (numeric(12,2)), `payment_method` (`cod`, `bank_transfer`, `vnpay`), `notes` (text), `created_at`, `updated_at`.
-- `order_items`: `id` (UUID), `order_id` (FK -> orders.id, CASCADE), `variant_id` (FK -> product_variants.id, RESTRICT), `title` (text), `variant_title` (text), `sku` (text), `quantity` (int, min 1), `fulfilled_quantity` (int, default 0), `unit_price` (numeric(12,2)), `total_discount` (numeric(12,2)).
-- `fulfillments`: `id` (UUID), `order_id` (FK -> orders.id, CASCADE), `location_id` (FK -> locations.id, RESTRICT), `tracking_company` (text), `tracking_number` (text), `status` (`success`, `cancelled`), `created_at`. In MVP, carrier name and tracking number are entered manually by fulfillment staff; direct carrier API webhooks (GHN, GHTK, ViettelPost) are deferred to subsequent releases.
-- `fulfillment_items`: `fulfillment_id` (FK -> fulfillments.id, CASCADE), `order_item_id` (FK -> order_items.id, RESTRICT), `quantity` (int, min 1).
-- `refunds`: `id` (UUID), `order_id` (FK -> orders.id, CASCADE), `staff_id` (FK -> staff_members.id), `amount` (numeric(12,2)), `reason` (text), `restock_inventory` (boolean), `created_at`.
-- **Integrity Rule**: `fulfilled_quantity` on an order item cannot exceed `quantity`. When `fulfilled_quantity == quantity` across all line items, `orders.fulfillment_status` transitions automatically to `fulfilled`.
+- `orders`: `id` (UUID), `order_number` (text, unique, e.g., `#1001`), `customer_id` (FK -> customers.id, RESTRICT), `status` (`open`, `archived`, `cancelled`, default `'open'`), `financial_status` (`pending`, `paid`, `partially_refunded`, `refunded`, default `'pending'`), `fulfillment_status` (`unfulfilled`, `partially_fulfilled`, `fulfilled`, default `'unfulfilled'`), `currency` (varchar(3), default `'VND'`), `subtotal_price` (numeric(12,2)), `total_discounts` (numeric(12,2), default 0), `total_tax` (numeric(12,2), default 0), `total_shipping` (numeric(12,2), default 0), `total_price` (numeric(12,2)), `payment_method` (`cod`, `bank_transfer`, `vnpay`), `notes` (text), `created_at` (timestamptz, default now()), `updated_at` (timestamptz, default now()).
+- `order_items`: `id` (UUID), `order_id` (FK -> orders.id, CASCADE), `variant_id` (FK -> product_variants.id, RESTRICT), `title` (text, not null), `variant_title` (text), `sku` (text, not null), `quantity` (int, min 1), `fulfilled_quantity` (int, default 0), `unit_price` (numeric(12,2), not null), `total_discount` (numeric(12,2), default 0), `created_at` (timestamptz, default now()).
+- `order_fulfillments`: `id` (UUID), `order_id` (FK -> orders.id, CASCADE), `location_id` (FK -> locations.id, RESTRICT), `tracking_company` (text, not null), `tracking_number` (text, not null), `status` (`success`, `cancelled`, default `'success'`), `created_at` (timestamptz, default now()). In MVP, carrier name and tracking number are entered manually by fulfillment staff; direct carrier API webhooks (GHN, GHTK, ViettelPost) are deferred to subsequent releases.
+- `order_fulfillment_items`: `id` (UUID), `fulfillment_id` (FK -> order_fulfillments.id, CASCADE), `order_item_id` (FK -> order_items.id, RESTRICT), `quantity` (int, min 1), `created_at` (timestamptz, default now()).
+- `order_refunds`: `id` (UUID), `order_id` (FK -> orders.id, CASCADE), `staff_id` (FK -> user.id, SET NULL), `amount` (numeric(12,2), not null), `reason` (text), `restocked` (boolean, default false), `created_at` (timestamptz, default now()).
+- **Integrity Rule 1 (Fulfillment)**: `fulfilled_quantity` on an order item cannot exceed `quantity`. When `fulfilled_quantity == quantity` across all line items, `orders.fulfillment_status` transitions automatically to `fulfilled`. If at least one item is fulfilled and remaining unfulfilled items exist, `fulfillment_status` is `partially_fulfilled`.
+- **Integrity Rule 2 (Refund Cap)**: The cumulative sum of `order_refunds.amount` for an order cannot exceed `orders.total_price`. When cumulative refund equals `total_price`, `orders.financial_status` transitions automatically to `refunded`. If greater than 0 but less than `total_price`, status transitions to `partially_refunded`.
+- **Integrity Rule 3 (Cancellation Guard & Mandatory Refund)**: An order can only be cancelled when `fulfillment_status == 'unfulfilled'`. If `financial_status` is `paid` or `partially_refunded`, cancellation requires full refund of the remaining balance in the same database transaction (`refundRemaining: true`), transitioning `financial_status -> 'refunded'` and `status -> 'cancelled'`. Attempting to cancel a paid/partially paid order without `refundRemaining: true` is strictly rejected with `INVALID_STATE_TRANSITION`.
 
-### 7. Shipping, Taxes, Stores & Staff RBAC
+### 7. Stores & Staff RBAC
 
 - `stores`: `id` (UUID), `name` (text, not null), `contact_email` (text), `currency` (varchar(3), default 'VND'), `locale` (varchar(5), default 'vi-VN'), `timezone` (text, default 'Asia/Ho_Chi_Minh'), `weight_unit` (`kg`, `g`, `lb`, default 'kg'), `dimension_unit` (`cm`, `m`, `in`, default 'cm'), `created_at` (timestamptz, default now()), `updated_at` (timestamptz, default now()).
 - `staff_members`: `id` (UUID), `user_id` (text, not null, FK -> better-auth `user.id`, CASCADE), `store_id` (UUID, not null, FK -> stores.id, CASCADE), `role` (`owner`, `manager`, `fulfillment`, `marketing`), `status` (`active`, `invited`, `suspended`, default 'active'), `created_at` (timestamptz, default now()), `updated_at` (timestamptz, default now()). Unique constraint `(user_id, store_id)`.
-- `shipping_zones`: `id` (UUID), `name` (text), `countries` (text[]).
-- `shipping_rates`: `id` (UUID), `zone_id` (FK -> shipping_zones.id, CASCADE), `name` (text), `type` (`price_based`, `weight_based`), `min_value` (numeric(10,2)), `max_value` (numeric(10,2), nullable), `price` (numeric(10,2)).
-- `tax_rates`: `id` (UUID), `name` (text), `rate` (numeric(5,4), e.g. 0.0800 for 8%), `country` (text), `province` (text, nullable), `is_compound` (boolean).
 
-### 8. Marketing Campaigns & Banners
+### 8. Shipping Zones & Rates Engine
+
+- `shipping_zones`: `id` (UUID PK), `name` (text, not null), `countries` (text[], default `['VN']`), `created_at` (timestamptz, default now()), `updated_at` (timestamptz, default now()).
+- `shipping_rates`: `id` (UUID PK), `zone_id` (FK -> shipping_zones.id, CASCADE), `name` (text, not null), `type` (`flat`, `price_based`, `weight_based`), `price` (numeric(12,2), not null), `min_value` (numeric(12,2), nullable), `max_value` (numeric(12,2), nullable), `created_at` (timestamptz, default now()), `updated_at` (timestamptz, default now()).
+- **Integrity Rule 1 (Shipping Rate Constraints)**:
+  - `price >= 0`.
+  - When `type == 'flat'`: `min_value` and `max_value` must be `NULL`.
+  - When `type == 'price_based'`: `min_value` (in VND) >= 0; if `max_value != NULL`, `max_value >= min_value`. Evaluated against order subtotal (`subtotal_price - total_discounts`).
+  - When `type == 'weight_based'`: `min_value` (in kg) >= 0; if `max_value != NULL`, `max_value >= min_value`. Evaluated against total order weight.
+
+### 9. Regional Taxes & Brackets
+
+- `tax_rates`: `id` (UUID PK), `name` (text, not null, e.g. "VAT 8%", "VAT 10%"), `rate` (numeric(5,4), not null, e.g. `0.0800` for 8%; `0 <= rate <= 1.0000`), `country` (varchar(2), not null, default 'VN'), `province` (text, nullable; null = nationwide), `is_compound` (boolean, default false), `is_inclusive` (boolean, default false), `is_active` (boolean, default true), `created_at` (timestamptz, default now()), `updated_at` (timestamptz, default now()).
+- **Integrity Rule 1 (Tax Computation)**: When `is_inclusive == true`, list prices already contain the tax amount (`tax = price - price / (1 + rate)`). When `is_inclusive == false`, tax is added on top of taxable subtotal (`tax = price * rate`).
+
+### 10. Payment Providers & Gateway Webhooks (VNPay)
+
+- `payment_methods`: `id` (UUID PK), `provider` (`cod`, `bank_transfer`, `vnpay`, unique), `title` (text, not null), `description` (text, nullable), `is_enabled` (boolean, not null, default false), `settings_json` (jsonb, not null, default `'{}'`), `created_at` (timestamptz, default now()), `updated_at` (timestamptz, default now()).
+- **Integrity Rule 1 (Strict Secret Isolation)**: `payment_methods.settings_json` contains public configuration only (e.g. Bank Account details, VietQR template parameters, VNPay TMN Code, instructions for buyers). Sensitive gateway secrets (specifically `VNPAY_HASH_SECRET`) MUST NEVER be stored in the database or serialized to client queries; they reside strictly in `serverEnv` (`process.env`).
+- **Integrity Rule 2 (VNPay IPN Verification & Constant-Time Comparison)**:
+  - Incoming IPN signatures MUST be verified by sorting parameters alphabetically, excluding `vnp_SecureHash` and `vnp_SecureHashType`, calculating HMAC-SHA512 with `VNPAY_HASH_SECRET`, and comparing with `crypto.timingSafeEqual` to eliminate timing attack vectors.
+  - Verification requires matching payment amount: `Number(vnp_Amount) === Math.round(Number(order.total_price) * 100)`. Mismatches reject with `RspCode: "04"`.
+  - IPN processing MUST be idempotent: duplicate calls for an order already marked `paid` return `RspCode: "02"` without duplicate state mutations.
+
+### 11. Marketing Campaigns & Banners
 
 - `campaigns`: `id` (UUID), `title` (text), `status` (`scheduled`, `active`, `ended`), `starts_at` (timestamptz), `ends_at` (timestamptz), `utm_source` (text), `utm_campaign` (text), `budget` (numeric(12,2)).
 - `banners`: `id` (UUID), `campaign_id` (FK -> campaigns.id, SET NULL), `title` (text), `image_url` (text), `link_url` (text), `placement` (`home_hero`, `category_top`, `cart_drawer`), `is_active` (boolean), `starts_at` (timestamptz), `ends_at` (timestamptz).
 
-### 9. Governance & Audit Logging
+### 12. Governance & Audit Logging
 
 - `audit_logs`: `id` (UUID), `actor_id` (FK -> users.id), `actor_email` (text), `action` (text, e.g. `product.update_price`, `inventory.adjust`, `order.refund`), `entity_type` (text), `entity_id` (text), `old_values` (jsonb), `new_values` (jsonb), `ip_address` (text), `created_at` (timestamptz, default now()).
 
@@ -120,24 +143,28 @@ This Business Requirements Document (BRD) formalizes the end-to-end specificatio
 
 ## Functional Requirements (MoSCoW)
 
-| ID             | Requirement                               | Priority | Owner              | Acceptance Criterion                                                                                                                                       | Traceability |
-| -------------- | ----------------------------------------- | -------- | ------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------ |
-| **REQ-CAT-01** | Multi-variant matrix generation           | Must     | Backend / Frontend | When options (e.g. Size: S, M; Color: Red, Blue) are defined, 4 variant rows are auto-generated with unique SKU proposals.                                 | OBJ-1        |
-| **REQ-CAT-02** | SKU uniqueness & barcode check            | Must     | Backend            | Given duplicate SKU during insert/update, system returns `CONFLICT` error code.                                                                            | OBJ-2        |
-| **REQ-CAT-03** | Product media gallery & reordering        | Should   | Frontend / Backend | User can upload multiple images, reorder via drag-and-drop, and assign specific image to a variant.                                                        | OBJ-1        |
-| **REQ-COL-01** | Smart collection automatic tagging        | Should   | Backend            | Given product tag matching smart collection rule (e.g., `tag equals summer`), product automatically appears in collection query without manual assignment. | OBJ-1        |
-| **REQ-INV-01** | Multi-location stock allocation           | Must     | Backend            | Stock is tracked per `(variant_id, location_id)`. Updating stock records an immutable record in `inventory_adjustments`.                                   | OBJ-2        |
-| **REQ-INV-02** | Low stock threshold alert                 | Should   | Frontend / Backend | When `available <= low_stock_threshold`, item is tagged with warning badge and surfaced in dashboard alerts.                                               | OBJ-2        |
-| **REQ-ORD-01** | Order creation & validation state machine | Must     | Backend            | Order moves through valid transitions only (`Pending` -> `Paid` -> `Fulfilled` / `Cancelled`). Invalid transition throws `INVALID_STATE_TRANSITION`.       | OBJ-4        |
-| **REQ-ORD-02** | Split & partial fulfillment               | Must     | Backend / Frontend | Order items can be fulfilled across different warehouses with individual tracking numbers.                                                                 | OBJ-4        |
-| **REQ-ORD-03** | Refund & restocking flow                  | Must     | Backend / Frontend | Issuing refund allows restocking items back to origin location or writing off as damaged.                                                                  | OBJ-2, OBJ-4 |
-| **REQ-DIS-01** | Voucher validation & redemption cap       | Must     | Backend            | Voucher code with `usage_limit_total = 100` rejects 101st redemption attempt with `VOUCHER_EXHAUSTED`.                                                     | OBJ-3        |
-| **REQ-DIS-02** | Minimum spend & cart qualification        | Must     | Backend            | Cart with subtotal < `min_requirement_value` rejects voucher with `MIN_SPEND_NOT_MET`.                                                                     | OBJ-3        |
-| **REQ-CUS-01** | Customer profile & order history          | Must     | Frontend / Backend | Detail card shows customer's lifetime value (LTV), order frequency, and default shipping address.                                                          | OBJ-1        |
-| **REQ-STG-01** | Staff RBAC & permission guards            | Must     | Backend            | User with `Fulfillment` role attempting to edit product prices or invite staff receives `FORBIDDEN` error.                                                 | OBJ-5        |
-| **REQ-AUD-01** | Immutable audit trail                     | Must     | Backend            | All price changes, inventory adjustments, and refunds automatically append an entry to `audit_logs`.                                                       | OBJ-5        |
-| **REQ-MKT-01** | Banner scheduling                         | Could    | Frontend / Backend | Banner becomes active only when `now() >= starts_at && now() <= ends_at`.                                                                                  | OBJ-3        |
-| **REQ-ANL-01** | Real-time metric aggregation              | Should   | Backend / Frontend | Dashboard calculates gross sales, total orders, and average order value (AOV) over selectable date ranges (Today, 7D, 30D, Custom).                        | OBJ-1        |
+| ID             | Requirement                               | Priority | Owner              | Acceptance Criterion                                                                                                                                                                                                                                                                                            | Traceability |
+| -------------- | ----------------------------------------- | -------- | ------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------ |
+| **REQ-CAT-01** | Multi-variant matrix generation           | Must     | Backend / Frontend | When options (e.g. Size: S, M; Color: Red, Blue) are defined, 4 variant rows are auto-generated with unique SKU proposals.                                                                                                                                                                                      | OBJ-1        |
+| **REQ-CAT-02** | SKU uniqueness & barcode check            | Must     | Backend            | Given duplicate SKU during insert/update, system returns `CONFLICT` error code.                                                                                                                                                                                                                                 | OBJ-2        |
+| **REQ-CAT-03** | Product media gallery & reordering        | Should   | Frontend / Backend | User can upload multiple images, reorder via drag-and-drop, and assign specific image to a variant.                                                                                                                                                                                                             | OBJ-1        |
+| **REQ-COL-01** | Smart collection automatic tagging        | Should   | Backend            | Given product tag matching smart collection rule (e.g., `tag equals summer`), product automatically appears in collection query without manual assignment.                                                                                                                                                      | OBJ-1        |
+| **REQ-INV-01** | Multi-location stock allocation           | Must     | Backend            | Stock is tracked per `(variant_id, location_id)`. Updating stock records an immutable record in `inventory_adjustments`.                                                                                                                                                                                        | OBJ-2        |
+| **REQ-INV-02** | Low stock threshold alert                 | Should   | Frontend / Backend | When `available <= low_stock_threshold`, item is tagged with warning badge and surfaced in dashboard alerts.                                                                                                                                                                                                    | OBJ-2        |
+| **REQ-ORD-01** | Order creation & validation state machine | Must     | Backend            | Order moves through decoupled 3-axis transitions (`open`/`archived`/`cancelled`, `pending`/`paid`/`partially_refunded`/`refunded`, `unfulfilled`/`partially_fulfilled`/`fulfilled`). Cancelling a paid order mandates `refundRemaining: true`. Invalid transition throws structured `INVALID_STATE_TRANSITION`. | OBJ-4        |
+| **REQ-ORD-02** | Split & partial fulfillment               | Must     | Backend / Frontend | Order items can be fulfilled across different warehouses with individual tracking numbers.                                                                                                                                                                                                                      | OBJ-4        |
+| **REQ-ORD-03** | Refund & restocking flow                  | Must     | Backend / Frontend | Issuing refund allows restocking items back to origin location or writing off as damaged.                                                                                                                                                                                                                       | OBJ-2, OBJ-4 |
+| **REQ-DIS-01** | Voucher validation & redemption cap       | Must     | Backend            | Voucher code with `usage_limit_total = 100` rejects 101st redemption attempt with `VOUCHER_EXHAUSTED`.                                                                                                                                                                                                          | OBJ-3        |
+| **REQ-DIS-02** | Minimum spend & cart qualification        | Must     | Backend            | Cart with subtotal < `min_requirement_value` rejects voucher with `MIN_SPEND_NOT_MET`.                                                                                                                                                                                                                          | OBJ-3        |
+| **REQ-CUS-01** | Customer profile & order history          | Must     | Frontend / Backend | Detail card shows customer's lifetime value (LTV), order frequency, and default shipping address.                                                                                                                                                                                                               | OBJ-1        |
+| **REQ-STG-01** | Staff RBAC & permission guards            | Must     | Backend            | User with `Fulfillment` role attempting to edit product prices or invite staff receives `FORBIDDEN` error.                                                                                                                                                                                                      | OBJ-5        |
+| **REQ-AUD-01** | Immutable audit trail                     | Must     | Backend            | All price changes, inventory adjustments, and refunds automatically append an entry to `audit_logs`.                                                                                                                                                                                                            | OBJ-5        |
+| **REQ-MKT-01** | Banner scheduling                         | Could    | Frontend / Backend | Banner becomes active only when `now() >= starts_at && now() <= ends_at`.                                                                                                                                                                                                                                       | OBJ-3        |
+| **REQ-ANL-01** | Real-time metric aggregation              | Should   | Backend / Frontend | Dashboard calculates gross sales, total orders, and average order value (AOV) over selectable date ranges (Today, 7D, 30D, Custom).                                                                                                                                                                             | OBJ-1        |
+| **REQ-SHP-01** | Shipping zones & multi-tiered rates       | Must     | Backend / Frontend | Store owner/manager configures shipping zones and tiered rates (Flat rate, Price-based, Weight-based). Negative prices/thresholds or inverted intervals (`min > max`) are rejected with `VALIDATION_FAILED`.                                                                                                    | OBJ-1        |
+| **REQ-TAX-01** | Regional tax rates & inclusive/exclusive  | Must     | Backend / Frontend | Tax rates configured per country/province with support for compound rates and tax-inclusive catalog pricing. Rate strictly bounded `0 <= rate <= 1.0000`.                                                                                                                                                       | OBJ-1        |
+| **REQ-PAY-01** | Payment methods toggle & secret isolation | Must     | Backend / Frontend | Store enables/disables payment methods (`cod`, `bank_transfer`, `vnpay`) and edits public configurations. Server secrets (`VNPAY_HASH_SECRET`) are never saved in DB or returned in API responses.                                                                                                              | OBJ-5        |
+| **REQ-PAY-02** | VNPay IPN verification & settlement       | Must     | Backend            | VNPay IPN webhook verifies HMAC-SHA512 using `crypto.timingSafeEqual`, validates amount matching `order.total_price * 100`, transitions order to `paid` idempotently, and returns standard response codes (`00`, `02`, `04`, `97`).                                                                             | OBJ-4, OBJ-5 |
 
 ---
 
@@ -248,6 +275,39 @@ This Business Requirements Document (BRD) formalizes the end-to-end specificatio
   - **When** subsequent fulfillment completes 2x "Item B" from "Warehouse South",
   - **Then** order `fulfillment_status` transitions automatically to `fulfilled`.
 
+#### Story US-ORD-02: Safe Order Cancellation with Mandatory Financial Settlement
+
+> **As a** Store Manager,  
+> **I want** order cancellation to automatically require full refund of paid customer funds,  
+> **So that** orders are never left cancelled while customer money remains unrefunded.
+
+- **Priority**: Must
+- **Owner**: Store Manager
+- **Traceability**: REQ-ORD-01, OBJ-4
+- **Acceptance Criteria**:
+  - **Given** an unfulfilled Order with `financial_status == 'paid'`,
+  - **When** calling `cancelOrder` with `refundRemaining == false`,
+  - **Then** oRPC throws `INVALID_STATE_TRANSITION` (`{ from: 'open', to: 'cancelled', reason: 'Unrefunded balance must be refunded upon cancellation' }`).
+  - **When** calling `cancelOrder` with `refundRemaining == true`,
+  - **Then** `order_refunds` records the remaining balance in the same database transaction,
+  - **And** `financial_status` transitions to `'refunded'`, and `status` transitions to `'cancelled'`.
+
+#### Story US-ORD-03: Partial Order Refund and Inventory Restocking
+
+> **As a** Store Manager,  
+> **I want** the flexibility to refund returned items and selectively restock them to an active warehouse,  
+> **So that** ledger accounting and physical inventory counts stay synchronized.
+
+- **Priority**: Must
+- **Owner**: Store Manager
+- **Traceability**: REQ-ORD-03, OBJ-2, OBJ-4
+- **Acceptance Criteria**:
+  - **Given** a paid Order with total 500,000 VND and 2 fulfilled shirts,
+  - **When** staff issues a refund of 250,000 VND with `restockItems` containing 1 shirt to Warehouse North,
+  - **Then** `order_refunds` logs the refund amount,
+  - **And** `orders.financial_status` transitions to `'partially_refunded'`,
+  - **And** Warehouse North `inventory_levels.quantity` increases by 1 with an `inventory_adjustments` entry (`reason = 'received'`, `reference_id = refund.id`).
+
 ---
 
 ### Domain 5: Security, RBAC & Store Settings
@@ -268,23 +328,78 @@ This Business Requirements Document (BRD) formalizes the end-to-end specificatio
 
 ---
 
+### Domain 6: Shipping, Taxes & Payment Gateways
+
+#### Story US-SHP-01: Multi-tiered Shipping Zone & Rate Configuration
+
+> **As a** Shop Owner or Store Manager,  
+> **I want to** configure shipping zones with flat, price-tiered, or weight-tiered rates,  
+> **So that** customer orders are assessed realistic shipping fees based on destination and package profile.
+
+- **Priority**: Must
+- **Owner**: Shop Owner
+- **Traceability**: REQ-SHP-01, OBJ-1
+- **Acceptance Criteria**:
+  - **Given** an authenticated user with `owner` or `manager` role,
+  - **When** creating a rate with `type = 'price_based'`, `min_value = 500,000`, `price = 0` (free shipping on orders over 500k),
+  - **Then** the shipping rate is saved and correctly applied when evaluating orders above 500,000 VND.
+  - **When** creating a rate with `min_value = 500,000` and `max_value = 200,000` (inverted),
+  - **Then** the procedure rejects with `VALIDATION_FAILED`.
+
+#### Story US-TAX-01: Regional Tax Rate Management
+
+> **As a** Shop Owner,  
+> **I want to** establish standard tax rates (e.g. VAT 8% or 10%) and choose whether product catalog prices are tax-inclusive,  
+> **So that** fiscal and tax reporting standards are strictly respected.
+
+- **Priority**: Must
+- **Owner**: Shop Owner
+- **Traceability**: REQ-TAX-01, OBJ-1
+- **Acceptance Criteria**:
+  - **Given** a tax rate of 8% with `is_inclusive = true`,
+  - **When** an order contains a 108,000 VND item,
+  - **Then** the calculated tax portion is exactly 8,000 VND (`108,000 - 108,000 / 1.08`).
+  - **Given** a tax rate of 8% with `is_inclusive = false`,
+  - **When** an order contains a 100,000 VND item,
+  - **Then** the calculated tax added to the total is 8,000 VND.
+
+#### Story US-PAY-01: Secure VNPay IPN Webhook Processing
+
+> **As a** Store Operator,  
+> **I want** online VNPay customer payments to be verified securely and settled automatically,  
+> **So that** fulfillment can proceed without manual bank reconciliation.
+
+- **Priority**: Must
+- **Owner**: Backend / Operator
+- **Traceability**: REQ-PAY-01, REQ-PAY-02, OBJ-4, OBJ-5
+- **Acceptance Criteria**:
+  - **Given** an incoming VNPay IPN request with invalid checksum `vnp_SecureHash`,
+  - **When** verified using constant-time comparison against HMAC-SHA512 of sorted query parameters,
+  - **Then** the procedure returns `{ RspCode: "97", Message: "Invalid Checksum" }` without mutating the order.
+  - **Given** an incoming IPN request where `vnp_Amount` does not equal `order.total_price * 100`,
+  - **Then** the procedure returns `{ RspCode: "04", Message: "Invalid amount" }`.
+  - **Given** a valid IPN request for an order that has already been marked `paid`,
+  - **Then** the procedure returns `{ RspCode: "02", Message: "Order already confirmed" }` (idempotent).
+
+---
+
 ## Technical Contracts: Procedures, Zod Schemas & Error Codes
 
 ### 1. Error Code Standards
 
 All oRPC procedures throw standardized `ORPCError` instances using the following taxonomy:
 
-| Error Code                 | HTTP Equivalent | Trigger Conditions                                                                               |
-| -------------------------- | --------------- | ------------------------------------------------------------------------------------------------ |
-| `UNAUTHORIZED`             | 401             | Missing or invalid authentication session cookie.                                                |
-| `FORBIDDEN`                | 403             | Authenticated user lacks permission/role for the target entity or procedure.                     |
-| `NOT_FOUND`                | 404             | Target entity (product, order, customer, voucher) does not exist.                                |
-| `CONFLICT`                 | 409             | Duplicate unique constraint violation (SKU, discount code, customer email).                      |
-| `VALIDATION_FAILED`        | 422             | Input payload fails Zod schema validation (e.g. negative price, invalid format).                 |
-| `INVALID_STATE_TRANSITION` | 400             | Order or fulfillment status transition is logically forbidden (e.g. fulfilling cancelled order). |
-| `INSUFFICIENT_STOCK`       | 400             | Inventory balance insufficient to fulfill or reserve items without overselling.                  |
-| `VOUCHER_EXHAUSTED`        | 400             | Discount code reached total maximum redemption limit.                                            |
-| `MIN_SPEND_NOT_MET`        | 400             | Order subtotal does not reach voucher minimum spend condition.                                   |
+| Error Code                 | HTTP Equivalent | Trigger Conditions                                                                                                                                |
+| -------------------------- | --------------- | ------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `UNAUTHORIZED`             | 401             | Missing or invalid authentication session cookie.                                                                                                 |
+| `FORBIDDEN`                | 403             | Authenticated user lacks permission/role for the target entity or procedure.                                                                      |
+| `NOT_FOUND`                | 404             | Target entity (product, order, customer, voucher) does not exist.                                                                                 |
+| `CONFLICT`                 | 409             | Duplicate unique constraint violation (SKU, discount code, customer email).                                                                       |
+| `VALIDATION_FAILED`        | 422             | Input payload fails Zod schema validation (e.g. negative price, invalid format).                                                                  |
+| `INVALID_STATE_TRANSITION` | 400             | Order or fulfillment status transition is logically forbidden (returns structured `data: { from, to, reason }`).                                  |
+| `INSUFFICIENT_STOCK`       | 400             | Inventory balance insufficient to fulfill or reserve items without overselling (returns structured `data: { locationId, available, requested }`). |
+| `VOUCHER_EXHAUSTED`        | 400             | Discount code reached total maximum redemption limit.                                                                                             |
+| `MIN_SPEND_NOT_MET`        | 400             | Order subtotal does not reach voucher minimum spend condition.                                                                                    |
 
 ### 2. Core oRPC Procedure Contracts (Zod Schemas)
 
@@ -392,14 +507,80 @@ export const ValidateDiscountOutputSchema = z.object({
 });
 ```
 
-#### Orders: `createFulfillment`
+#### Orders: Lifecycle & Fulfillment Procedures
 
 ```typescript
-export const CreateFulfillmentInputSchema = z.object({
+export const OrderStatusSchema = z.enum(["open", "archived", "cancelled"]);
+export type OrderStatus = z.infer<typeof OrderStatusSchema>;
+
+export const OrderFinancialStatusSchema = z.enum([
+  "pending",
+  "paid",
+  "partially_refunded",
+  "refunded",
+]);
+export type OrderFinancialStatus = z.infer<typeof OrderFinancialStatusSchema>;
+
+export const OrderFulfillmentStatusSchema = z.enum([
+  "unfulfilled",
+  "partially_fulfilled",
+  "fulfilled",
+]);
+export type OrderFulfillmentStatus = z.infer<
+  typeof OrderFulfillmentStatusSchema
+>;
+
+export const OrderPaymentMethodSchema = z.enum([
+  "cod",
+  "bank_transfer",
+  "vnpay",
+]);
+export type OrderPaymentMethod = z.infer<typeof OrderPaymentMethodSchema>;
+
+export const CreateOrderInputSchema = z.object({
+  customerId: z.string().uuid(),
+  currency: z.string().length(3).default("VND"),
+  paymentMethod: OrderPaymentMethodSchema,
+  notes: z.string().optional(),
+  discountCode: z.string().optional(),
+  items: z
+    .array(
+      z.object({
+        variantId: z.string().uuid(),
+        quantity: z.number().int().min(1),
+        unitPrice: z.number().min(0),
+      }),
+    )
+    .min(1, "Order must contain at least one item"),
+  shippingFee: z.number().min(0).default(0),
+  taxFee: z.number().min(0).default(0),
+});
+
+export const ListOrdersInputSchema = z.object({
+  page: z.number().int().min(1).default(1),
+  limit: z.number().int().min(1).max(100).default(20),
+  status: OrderStatusSchema.optional(),
+  financialStatus: OrderFinancialStatusSchema.optional(),
+  fulfillmentStatus: OrderFulfillmentStatusSchema.optional(),
+  q: z.string().optional(),
+  dateRange: z
+    .object({
+      from: z.string().optional(),
+      to: z.string().optional(),
+    })
+    .optional(),
+});
+
+export const MarkOrderPaidInputSchema = z.object({
+  orderId: z.string().uuid(),
+});
+
+export const FulfillOrderInputSchema = z.object({
   orderId: z.string().uuid(),
   locationId: z.string().uuid(),
-  trackingCompany: z.string().min(1),
-  trackingNumber: z.string().min(1),
+  trackingCompany: z.string().min(1, "Carrier name is required"),
+  trackingNumber: z.string().min(1, "Tracking number is required"),
+  notifyCustomer: z.boolean().default(true),
   items: z
     .array(
       z.object({
@@ -409,18 +590,71 @@ export const CreateFulfillmentInputSchema = z.object({
     )
     .min(1, "At least one item must be fulfilled"),
 });
+// Canonical alias for backward compatibility
+export const CreateFulfillmentInputSchema = FulfillOrderInputSchema;
 
 export const FulfillmentOutputSchema = z.object({
   fulfillmentId: z.string().uuid(),
   orderId: z.string().uuid(),
   status: z.enum(["success", "cancelled"]),
-  orderFulfillmentStatus: z.enum([
-    "unfulfilled",
-    "partially_fulfilled",
-    "fulfilled",
-  ]),
+  orderFulfillmentStatus: OrderFulfillmentStatusSchema,
+});
+
+export const CancelOrderInputSchema = z.object({
+  orderId: z.string().uuid(),
+  reason: z.string().optional(),
+  refundRemaining: z
+    .boolean()
+    .default(false)
+    .describe(
+      "Mandatory true when order has paid or partially_refunded financial status; releases unrefunded balance in the same transaction",
+    ),
+});
+
+export const CancelOrderOutputSchema = z.object({
+  orderId: z.string().uuid(),
+  status: z.literal("cancelled"),
+  financialStatus: z.enum(["pending", "refunded"]),
+  refundAmount: z.number().optional(),
+});
+
+export const RefundOrderInputSchema = z.object({
+  orderId: z.string().uuid(),
+  amount: z.number().positive("Refund amount must be greater than 0"),
+  reason: z.string().optional(),
+  restockItems: z
+    .array(
+      z.object({
+        orderItemId: z.string().uuid(),
+        locationId: z.string().uuid(),
+        quantity: z.number().int().min(1),
+      }),
+    )
+    .optional(),
+});
+
+export const RefundOrderOutputSchema = z.object({
+  refundId: z.string().uuid(),
+  orderId: z.string().uuid(),
+  amount: z.number(),
+  financialStatus: z.enum(["partially_refunded", "refunded"]),
+  restocked: z.boolean(),
 });
 ```
+
+### 3. Order State Machine & Transition Matrix
+
+The order lifecycle is governed by three decoupled, orthogonal status dimensions with strict transaction boundaries:
+
+| Action / Procedure        | Source State (`status`, `financial`, `fulfillment`)   | Target State (`status`, `financial`, `fulfillment`)         | Preconditions & Validation Guards                                                                                                                                                                           | Ledger & Inventory Side-Effects                                                                                                                                                                                        | Error Codes on Violation                                                                                       |
+| ------------------------- | ----------------------------------------------------- | ----------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------- |
+| `createOrder`             | _(none)_                                              | `open`, `pending`, `unfulfilled`                            | Valid customer, valid variant IDs, items count >= 1.                                                                                                                                                        | _(No stock reserved in MVP; committed remains 0)_                                                                                                                                                                      | `NOT_FOUND`, `VALIDATION_FAILED`                                                                               |
+| `markOrderPaid`           | `open`, `pending`, `*`                                | `open`, `paid`, _(unchanged)_                               | `status == 'open'` AND `financial_status == 'pending'`.                                                                                                                                                     | None (records audit log).                                                                                                                                                                                              | `INVALID_STATE_TRANSITION` (`{ from: 'pending', to: 'paid' }`)                                                 |
+| `fulfillOrderItems`       | `open`, `*`, `unfulfilled` OR `partially_fulfilled`   | `open`, _(unchanged)_, `partially_fulfilled` OR `fulfilled` | `status == 'open'` AND `fulfillment_status != 'fulfilled'`. Each item `quantity <= (quantity - fulfilled_quantity)`. Target location must have sufficient stock: `inventory_levels.quantity >= fulfillQty`. | Atomically decrements `inventory_levels.quantity` at `locationId`. Appends `inventory_adjustments` with `reason = 'fulfillment'`, `reference_id = fulfillment.id`.                                                     | `INVALID_STATE_TRANSITION`, `INSUFFICIENT_STOCK` (`{ locationId, available, requested }`), `VALIDATION_FAILED` |
+| `cancelOrder` _(Pending)_ | `open`, `pending`, `unfulfilled`                      | `cancelled`, `pending`, _(unchanged)_                       | `status == 'open'` AND `fulfillment_status == 'unfulfilled'`.                                                                                                                                               | None.                                                                                                                                                                                                                  | `INVALID_STATE_TRANSITION` (if fulfilled or partially fulfilled)                                               |
+| `cancelOrder` _(Paid)_    | `open`, `paid` OR `partially_refunded`, `unfulfilled` | `cancelled`, `refunded`, _(unchanged)_                      | `status == 'open'` AND `fulfillment_status == 'unfulfilled'`. `refundRemaining == true` is **mandatory**.                                                                                                   | Creates `order_refunds` for the entire remaining unrefunded balance (`total_price - refunded_amount`). Transitions financial status to `refunded` in the same transaction.                                             | `INVALID_STATE_TRANSITION` (if `refundRemaining != true` or already fulfilled)                                 |
+| `refundOrder`             | `open`, `paid` OR `partially_refunded`, `*`           | `open`, `partially_refunded` OR `refunded`, _(unchanged)_   | `amount > 0` AND `amount <= (total_price - refunded_amount)`. Cannot refund `pending` order.                                                                                                                | Creates `order_refunds`. If `restockItems` supplied: atomically increments `inventory_levels.quantity` at target `locationId`, appends `inventory_adjustments` with `reason = 'received'`, `reference_id = refund.id`. | `INVALID_STATE_TRANSITION`, `VALIDATION_FAILED` (`{ maxRefundable, requested }`)                               |
+| `archiveOrder`            | `open`, `paid` OR `refunded`, `fulfilled`             | `archived`, _(unchanged)_, _(unchanged)_                    | Order must be completely fulfilled AND financially settled (`paid` or `refunded`).                                                                                                                          | None.                                                                                                                                                                                                                  | `INVALID_STATE_TRANSITION`                                                                                     |
 
 #### Media & Storage: `generateMediaPresignedUrl` (S3 Upload)
 
@@ -442,25 +676,238 @@ export const GeneratePresignedUrlOutputSchema = z.object({
 });
 ```
 
-#### Payments: `verifyVnpayIpn` (VNPay Gateway Webhook / IPN)
+#### Payments: `verifyVnpayIpn` (VNPay Gateway Webhook / IPN) & Configuration
 
 ```typescript
+export const PaymentProviderSchema = z.enum(["cod", "bank_transfer", "vnpay"]);
+export type PaymentProvider = z.infer<typeof PaymentProviderSchema>;
+
+export const PaymentMethodOutputSchema = z.object({
+  id: z.string().uuid(),
+  provider: PaymentProviderSchema,
+  title: z.string(),
+  description: z.string().nullable(),
+  isEnabled: z.boolean(),
+  settingsJson: z.record(z.string(), z.unknown()), // Public tenant config only; NEVER exposes VNPAY_HASH_SECRET
+  updatedAt: z.string(),
+});
+
+export const UpdatePaymentMethodInputSchema = z.object({
+  provider: PaymentProviderSchema,
+  title: z.string().min(1).optional(),
+  description: z.string().nullable().optional(),
+  isEnabled: z.boolean().optional(),
+  settingsJson: z.record(z.string(), z.unknown()).optional(),
+});
+
+export const CreateVnpayPaymentUrlInputSchema = z.object({
+  orderId: z.string().uuid(),
+  ipAddress: z.string().default("127.0.0.1"),
+  bankCode: z.string().optional(),
+  locale: z.enum(["vn", "en"]).default("vn"),
+});
+
+export const CreateVnpayPaymentUrlOutputSchema = z.object({
+  paymentUrl: z.string().url(),
+  orderId: z.string().uuid(),
+  txnRef: z.string(),
+});
+
 export const VnpayIpnInputSchema = z.object({
-  vnp_TxnRef: z.string().min(1),
+  vnp_TmnCode: z.string().optional(),
   vnp_Amount: z.string().min(1),
-  vnp_ResponseCode: z.string().min(2).max(2),
-  vnp_TransactionNo: z.string().optional(),
   vnp_BankCode: z.string().optional(),
+  vnp_BankTranNo: z.string().optional(),
+  vnp_CardType: z.string().optional(),
   vnp_PayDate: z.string().optional(),
   vnp_OrderInfo: z.string().optional(),
+  vnp_TransactionNo: z.string().optional(),
+  vnp_ResponseCode: z.string().min(2).max(2),
+  vnp_TransactionStatus: z.string().optional(),
+  vnp_TxnRef: z.string().min(1),
+  vnp_SecureHashType: z.string().optional(),
   vnp_SecureHash: z.string().min(1),
 });
 
 export const VnpayIpnOutputSchema = z.object({
-  RspCode: z.enum(["00", "01", "02", "04", "97", "99"]), // '00': Success, '97': Checksum failed
+  RspCode: z.enum(["00", "01", "02", "04", "97", "99"]),
   Message: z.string(),
 });
 ```
+
+#### Shipping: Zones & Calculation Procedures
+
+```typescript
+export const ShippingRateTypeSchema = z.enum([
+  "flat",
+  "price_based",
+  "weight_based",
+]);
+export type ShippingRateType = z.infer<typeof ShippingRateTypeSchema>;
+
+export const CreateShippingZoneInputSchema = z.object({
+  name: z.string().min(1, "Zone name is required").max(100),
+  countries: z
+    .array(
+      z
+        .string()
+        .length(2, "Country code must be 2 characters (ISO-3166 alpha-2)"),
+    )
+    .min(1, "At least one country is required"),
+});
+
+export const UpdateShippingZoneInputSchema = z.object({
+  id: z.string().uuid(),
+  name: z.string().min(1).max(100).optional(),
+  countries: z.array(z.string().length(2)).min(1).optional(),
+});
+
+export const ShippingZoneOutputSchema = z.object({
+  id: z.string().uuid(),
+  name: z.string(),
+  countries: z.array(z.string()),
+  ratesCount: z.number().int().default(0),
+  createdAt: z.string(),
+  updatedAt: z.string(),
+});
+
+export const CreateShippingRateInputSchema = z
+  .object({
+    zoneId: z.string().uuid(),
+    name: z.string().min(1, "Rate name is required").max(100),
+    type: ShippingRateTypeSchema,
+    price: z.number().min(0, "Shipping fee must be non-negative"),
+    minValue: z.number().min(0).nullable().optional(),
+    maxValue: z.number().min(0).nullable().optional(),
+  })
+  .refine(
+    (data) => {
+      if (data.type === "flat") {
+        return data.minValue == null && data.maxValue == null;
+      }
+      if (data.minValue != null && data.maxValue != null) {
+        return data.maxValue >= data.minValue;
+      }
+      return true;
+    },
+    {
+      message:
+        "Flat rates cannot have thresholds; tiered rates require maxValue >= minValue",
+      path: ["maxValue"],
+    },
+  );
+
+export const UpdateShippingRateInputSchema = z.object({
+  id: z.string().uuid(),
+  name: z.string().min(1).max(100).optional(),
+  type: ShippingRateTypeSchema.optional(),
+  price: z.number().min(0).optional(),
+  minValue: z.number().min(0).nullable().optional(),
+  maxValue: z.number().min(0).nullable().optional(),
+});
+
+export const ShippingRateOutputSchema = z.object({
+  id: z.string().uuid(),
+  zoneId: z.string().uuid(),
+  name: z.string(),
+  type: ShippingRateTypeSchema,
+  price: z.number(),
+  minValue: z.number().nullable(),
+  maxValue: z.number().nullable(),
+  createdAt: z.string(),
+  updatedAt: z.string(),
+});
+
+export const CalculateShippingFeeInputSchema = z.object({
+  country: z.string().length(2).default("VN"),
+  subtotal: z.number().min(0),
+  weightKg: z.number().min(0).default(0),
+});
+
+export const CalculateShippingFeeOutputSchema = z.object({
+  rates: z.array(
+    z.object({
+      id: z.string().uuid(),
+      name: z.string(),
+      type: ShippingRateTypeSchema,
+      price: z.number(),
+    }),
+  ),
+});
+```
+
+#### Taxes: Regional Rates & Calculation Procedures
+
+```typescript
+export const TaxRateOutputSchema = z.object({
+  id: z.string().uuid(),
+  name: z.string(),
+  rate: z.number().min(0).max(1),
+  country: z.string().length(2),
+  province: z.string().nullable(),
+  isCompound: z.boolean(),
+  isInclusive: z.boolean(),
+  isActive: z.boolean(),
+  createdAt: z.string(),
+  updatedAt: z.string(),
+});
+
+export const CreateTaxRateInputSchema = z.object({
+  name: z.string().min(1, "Tax rate name is required").max(100),
+  rate: z
+    .number()
+    .min(0, "Rate must be non-negative")
+    .max(1, "Rate cannot exceed 100%"),
+  country: z.string().length(2).default("VN"),
+  province: z.string().nullable().optional(),
+  isCompound: z.boolean().default(false),
+  isInclusive: z.boolean().default(false),
+  isActive: z.boolean().default(true),
+});
+
+export const UpdateTaxRateInputSchema = z.object({
+  id: z.string().uuid(),
+  name: z.string().min(1).max(100).optional(),
+  rate: z.number().min(0).max(1).optional(),
+  country: z.string().length(2).optional(),
+  province: z.string().nullable().optional(),
+  isCompound: z.boolean().optional(),
+  isInclusive: z.boolean().optional(),
+  isActive: z.boolean().optional(),
+});
+
+export const CalculateTaxInputSchema = z.object({
+  country: z.string().length(2).default("VN"),
+  province: z.string().optional(),
+  taxableAmount: z.number().min(0),
+});
+
+export const CalculateTaxOutputSchema = z.object({
+  totalTax: z.number(),
+  appliedRates: z.array(
+    z.object({
+      id: z.string().uuid(),
+      name: z.string(),
+      rate: z.number(),
+      amount: z.number(),
+      isInclusive: z.boolean(),
+    }),
+  ),
+});
+```
+
+### 4. VNPay IPN Reconciliation & Idempotency Specification
+
+The VNPay IPN (Instant Payment Notification) endpoint operates under a zero-trust webhook model:
+
+| Check / Condition              | VNPay RspCode            | Order State Effect           | Audit Log Action                     | Notes & Security Requirements                                                                           |
+| ------------------------------ | ------------------------ | ---------------------------- | ------------------------------------ | ------------------------------------------------------------------------------------------------------- |
+| Checksum Mismatch              | `"97"`                   | None (Unchanged)             | `payment.vnpay_checksum_failed`      | Evaluated with `crypto.timingSafeEqual` over HMAC-SHA512. Rejects forged requests.                      |
+| Order Not Found                | `"01"`                   | None (Unchanged)             | `payment.vnpay_order_not_found`      | Order with `order_number == vnp_TxnRef` or `id == vnp_TxnRef` not present in database.                  |
+| Order Already Confirmed        | `"02"`                   | None (Idempotent)            | `payment.vnpay_idempotent_duplicate` | Order already marked `financial_status == 'paid'`. Prevents duplicate inventory or financial mutations. |
+| Amount Mismatch                | `"04"`                   | None (Unchanged)             | `payment.vnpay_amount_mismatch`      | `Number(vnp_Amount) !== Math.round(Number(total_price) * 100)`. Prevents underpayment attacks.          |
+| Gateway Processing Failure     | `"99"` _(or any non-00)_ | None (Pending)               | `payment.vnpay_gateway_failed`       | Customer cancelled or card payment failed at gateway. Order remains pending for retry.                  |
+| Valid Signature & Amount Match | `"00"`                   | `financial_status -> 'paid'` | `payment.vnpay_success`              | Full settlement confirmed. Updates order within transaction and records payment reference.              |
 
 #### Staff & Session: `staff.me` (Current Staff Profile, Store & Accessible Modules)
 

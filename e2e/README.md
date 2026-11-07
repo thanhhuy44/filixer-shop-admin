@@ -1,0 +1,53 @@
+# E2E harness
+
+Default runs need no database: `bun run e2e` (real guard) and `bun run e2e:stubbed`
+(dev staff stub) both pass with an unreachable `DATABASE_URL`, because the app is
+supposed to show an honest guard state instead of a blank page.
+
+Two runs are **opt-in** because they need something the default environment does
+not have. They are skipped unless their flag is set, so they can never make the
+default suite depend on a database.
+
+## `real-data.spec.ts` — the full stack, real database
+
+Proves browser → oRPC → session → Postgres → rendered rows, which no other spec
+can prove. Needs a reachable database with the fixture data.
+
+```bash
+# 1. throwaway Postgres (nothing persists after `docker rm -f`)
+docker run -d --name qc-pg-test -e POSTGRES_PASSWORD=qcpass \
+  -e POSTGRES_DB=shop_admin -p 127.0.0.1:55432:5432 postgres:18-alpine
+
+# 2. schema + fixture data
+DATABASE_URL=postgres://postgres:qcpass@127.0.0.1:55432/shop_admin bun run db:migrate
+# bootstrap initial owner account via seeder:
+DATABASE_URL=postgres://postgres:qcpass@127.0.0.1:55432/shop_admin \
+  OWNER_EMAIL="qc-review@filixer.test" OWNER_PASSWORD="QcReview-2026!" bun run db:seed
+psql "postgres://postgres:qcpass@127.0.0.1:55432/shop_admin" -f e2e/fixtures/seed-real-data.sql
+
+# 3. run
+E2E_REAL_DATA=1 DATABASE_URL=postgres://postgres:qcpass@127.0.0.1:55432/shop_admin \
+  bunx playwright test e2e/real-data.spec.ts
+```
+
+The spec asserts the RPC trace (`200 staff/me`, `200 collections/listCollections`,
+`200 collections/previewCollectionRule`) and that no `401` appears — a page can
+look right from cache, an RPC trace cannot.
+
+## `backend-error.spec.ts` — outage card and retry
+
+A dead database is **not** enough to reach this state: `auth.api.getSession` fails
+closed to "no session", so the app shows `auth-required` (measured 2026-10-31 with
+a session cookie and an unreachable `DATABASE_URL`). The outage has to happen
+after auth, so this spec injects a 500 oRPC envelope on `staff/me` and then clicks
+the real retry button, asserting a second request is actually issued.
+
+```bash
+E2E_BACKEND_ERROR=1 bunx playwright test e2e/backend-error.spec.ts
+```
+
+No database required.
+
+## Database Integration Tests (`test:db`)
+
+`bun run test:db` executes real PostgreSQL tests across procedures using `QC_TEST_DATABASE_URL`. The suite runs with `--no-file-parallelism` (tuần tự) because database test files share the database connection and fixtures.

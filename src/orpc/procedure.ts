@@ -1,12 +1,17 @@
 import { ORPCError, os } from "@orpc/server";
+import { createHash, timingSafeEqual } from "node:crypto";
 
 import { db } from "@/db/index.ts";
 import type { staffMembers, stores } from "@/db/schema.ts";
+import { serverEnv } from "@/env/server.ts";
 import { auth } from "@/lib/auth";
 import {
   canAccessCustomerDirectory,
   canAccessModule,
+  canManageOrders,
   canMutateCatalog,
+  canMutateInventory,
+  canViewFinancials,
   getAccessibleModules,
   getRolePermissions,
 } from "@/orpc/rbac.ts";
@@ -27,6 +32,48 @@ export interface ORPCContext {
 }
 
 export const publicProcedure = os.$context<ORPCContext>();
+
+/**
+ * Server-to-server authentication middleware for Storefront Public API (S-3 / TASK-12.3).
+ * Verifies the `x-storefront-key` header using constant-time SHA-256 digest comparison.
+ */
+export const storefrontMiddleware = os
+  .$context<ORPCContext>()
+  .middleware(async ({ context, next }) => {
+    const configuredKey = (
+      serverEnv.STOREFRONT_API_KEY ?? process.env.STOREFRONT_API_KEY
+    )?.trim();
+
+    if (!configuredKey) {
+      throw new ORPCError("UNAUTHORIZED", {
+        message: "Storefront API key is not configured on server",
+      });
+    }
+
+    const headers = context.headers;
+    const providedKey = headers?.get("x-storefront-key");
+
+    if (!providedKey) {
+      throw new ORPCError("UNAUTHORIZED", {
+        message: "Missing x-storefront-key header",
+      });
+    }
+
+    // Hash both to fixed 32-byte sha256 digests before timingSafeEqual
+    // Prevents length mismatch throwing and eliminates side-channel timing leaks.
+    const a = createHash("sha256").update(providedKey).digest();
+    const b = createHash("sha256").update(configuredKey).digest();
+
+    if (!timingSafeEqual(a, b)) {
+      throw new ORPCError("UNAUTHORIZED", {
+        message: "Invalid x-storefront-key",
+      });
+    }
+
+    return next();
+  });
+
+export const storefrontProcedure = publicProcedure.use(storefrontMiddleware);
 
 export const protectedProcedure = publicProcedure.use(
   async ({ context, next }) => {
@@ -134,6 +181,42 @@ export const requireCustomerDirectory = staffProcedure.use(
     if (!canAccessCustomerDirectory(context.staff.role)) {
       throw new ORPCError("FORBIDDEN", {
         message: `Role '${context.staff.role}' customer access is limited to order context only`,
+      });
+    }
+
+    return next({ context });
+  },
+);
+
+export const requireInventoryWrite = staffProcedure.use(
+  async ({ context, next }) => {
+    if (!canMutateInventory(context.staff.role)) {
+      throw new ORPCError("FORBIDDEN", {
+        message: `Role '${context.staff.role}' has view-only access to inventory`,
+      });
+    }
+
+    return next({ context });
+  },
+);
+
+export const requireOrderManage = staffProcedure.use(
+  async ({ context, next }) => {
+    if (!canManageOrders(context.staff.role)) {
+      throw new ORPCError("FORBIDDEN", {
+        message: `Role '${context.staff.role}' is not authorized to create or manage orders`,
+      });
+    }
+
+    return next({ context });
+  },
+);
+
+export const requireFinancialView = staffProcedure.use(
+  async ({ context, next }) => {
+    if (!canViewFinancials(context.staff.role)) {
+      throw new ORPCError("FORBIDDEN", {
+        message: `Role '${context.staff.role}' is not authorized to view store financials`,
       });
     }
 

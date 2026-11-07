@@ -27,7 +27,14 @@ import { Route as ApiAuthSplatRouteImport } from './routes/api/auth/$'
 import { Route as ApiRpcSplatRouteImport } from './routes/api.rpc.$'
 import { Route as AuthedAdminCollectionsCollectionIdRouteImport } from './routes/_authed.admin.collections_.$collectionId'
 import { Route as AuthedAdminCollectionsNewRouteImport } from './routes/_authed.admin.collections_.new'
+import { Route as AuthedAdminCustomersCustomerIdRouteImport } from './routes/_authed.admin.customers_.$customerId'
+import { Route as AuthedAdminCustomersNewRouteImport } from './routes/_authed.admin.customers_.new'
+import { Route as AuthedAdminDiscountsDiscountIdRouteImport } from './routes/_authed.admin.discounts_.$discountId'
+import { Route as AuthedAdminDiscountsNewRouteImport } from './routes/_authed.admin.discounts_.new'
+import { Route as AuthedAdminOrdersOrderIdRouteImport } from './routes/_authed.admin.orders_.$orderId'
+import { Route as AuthedAdminProductsProductIdRouteImport } from './routes/_authed.admin.products_.$productId'
 import { Route as AuthedAdminProductsNewRouteImport } from './routes/_authed.admin.products_.new'
+import { Route as ApiPaymentsVnpayIpnRouteImport } from './routes/api.payments.vnpay.ipn'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -120,10 +127,49 @@ const AuthedAdminCollectionsNewRoute =
     path: '/admin/collections/new',
     getParentRoute: () => AuthedRoute,
   } as any)
+const AuthedAdminCustomersCustomerIdRoute =
+  AuthedAdminCustomersCustomerIdRouteImport.update({
+    id: '/admin/customers_/$customerId',
+    path: '/admin/customers/$customerId',
+    getParentRoute: () => AuthedRoute,
+  } as any)
+const AuthedAdminCustomersNewRoute = AuthedAdminCustomersNewRouteImport.update({
+  id: '/admin/customers_/new',
+  path: '/admin/customers/new',
+  getParentRoute: () => AuthedRoute,
+} as any)
+const AuthedAdminDiscountsDiscountIdRoute =
+  AuthedAdminDiscountsDiscountIdRouteImport.update({
+    id: '/admin/discounts_/$discountId',
+    path: '/admin/discounts/$discountId',
+    getParentRoute: () => AuthedRoute,
+  } as any)
+const AuthedAdminDiscountsNewRoute = AuthedAdminDiscountsNewRouteImport.update({
+  id: '/admin/discounts_/new',
+  path: '/admin/discounts/new',
+  getParentRoute: () => AuthedRoute,
+} as any)
+const AuthedAdminOrdersOrderIdRoute =
+  AuthedAdminOrdersOrderIdRouteImport.update({
+    id: '/admin/orders_/$orderId',
+    path: '/admin/orders/$orderId',
+    getParentRoute: () => AuthedRoute,
+  } as any)
+const AuthedAdminProductsProductIdRoute =
+  AuthedAdminProductsProductIdRouteImport.update({
+    id: '/admin/products_/$productId',
+    path: '/admin/products/$productId',
+    getParentRoute: () => AuthedRoute,
+  } as any)
 const AuthedAdminProductsNewRoute = AuthedAdminProductsNewRouteImport.update({
   id: '/admin/products_/new',
   path: '/admin/products/new',
   getParentRoute: () => AuthedRoute,
+} as any)
+const ApiPaymentsVnpayIpnRoute = ApiPaymentsVnpayIpnRouteImport.update({
+  id: '/api/payments/vnpay/ipn',
+  path: '/api/payments/vnpay/ipn',
+  getParentRoute: () => rootRouteImport,
 } as any)
 
 export interface FileRoutesByFullPath {
@@ -144,7 +190,14 @@ export interface FileRoutesByFullPath {
   '/admin/': typeof AuthedAdminIndexRoute
   '/admin/collections/$collectionId': typeof AuthedAdminCollectionsCollectionIdRoute
   '/admin/collections/new': typeof AuthedAdminCollectionsNewRoute
+  '/admin/customers/$customerId': typeof AuthedAdminCustomersCustomerIdRoute
+  '/admin/customers/new': typeof AuthedAdminCustomersNewRoute
+  '/admin/discounts/$discountId': typeof AuthedAdminDiscountsDiscountIdRoute
+  '/admin/discounts/new': typeof AuthedAdminDiscountsNewRoute
+  '/admin/orders/$orderId': typeof AuthedAdminOrdersOrderIdRoute
+  '/admin/products/$productId': typeof AuthedAdminProductsProductIdRoute
   '/admin/products/new': typeof AuthedAdminProductsNewRoute
+  '/api/payments/vnpay/ipn': typeof ApiPaymentsVnpayIpnRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
@@ -164,7 +217,14 @@ export interface FileRoutesByTo {
   '/admin': typeof AuthedAdminIndexRoute
   '/admin/collections/$collectionId': typeof AuthedAdminCollectionsCollectionIdRoute
   '/admin/collections/new': typeof AuthedAdminCollectionsNewRoute
+  '/admin/customers/$customerId': typeof AuthedAdminCustomersCustomerIdRoute
+  '/admin/customers/new': typeof AuthedAdminCustomersNewRoute
+  '/admin/discounts/$discountId': typeof AuthedAdminDiscountsDiscountIdRoute
+  '/admin/discounts/new': typeof AuthedAdminDiscountsNewRoute
+  '/admin/orders/$orderId': typeof AuthedAdminOrdersOrderIdRoute
+  '/admin/products/$productId': typeof AuthedAdminProductsProductIdRoute
   '/admin/products/new': typeof AuthedAdminProductsNewRoute
+  '/api/payments/vnpay/ipn': typeof ApiPaymentsVnpayIpnRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -186,7 +246,14 @@ export interface FileRoutesById {
   '/_authed/admin/': typeof AuthedAdminIndexRoute
   '/_authed/admin/collections_/$collectionId': typeof AuthedAdminCollectionsCollectionIdRoute
   '/_authed/admin/collections_/new': typeof AuthedAdminCollectionsNewRoute
+  '/_authed/admin/customers_/$customerId': typeof AuthedAdminCustomersCustomerIdRoute
+  '/_authed/admin/customers_/new': typeof AuthedAdminCustomersNewRoute
+  '/_authed/admin/discounts_/$discountId': typeof AuthedAdminDiscountsDiscountIdRoute
+  '/_authed/admin/discounts_/new': typeof AuthedAdminDiscountsNewRoute
+  '/_authed/admin/orders_/$orderId': typeof AuthedAdminOrdersOrderIdRoute
+  '/_authed/admin/products_/$productId': typeof AuthedAdminProductsProductIdRoute
   '/_authed/admin/products_/new': typeof AuthedAdminProductsNewRoute
+  '/api/payments/vnpay/ipn': typeof ApiPaymentsVnpayIpnRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -208,7 +275,14 @@ export interface FileRouteTypes {
     | '/admin/'
     | '/admin/collections/$collectionId'
     | '/admin/collections/new'
+    | '/admin/customers/$customerId'
+    | '/admin/customers/new'
+    | '/admin/discounts/$discountId'
+    | '/admin/discounts/new'
+    | '/admin/orders/$orderId'
+    | '/admin/products/$productId'
     | '/admin/products/new'
+    | '/api/payments/vnpay/ipn'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
@@ -228,7 +302,14 @@ export interface FileRouteTypes {
     | '/admin'
     | '/admin/collections/$collectionId'
     | '/admin/collections/new'
+    | '/admin/customers/$customerId'
+    | '/admin/customers/new'
+    | '/admin/discounts/$discountId'
+    | '/admin/discounts/new'
+    | '/admin/orders/$orderId'
+    | '/admin/products/$productId'
     | '/admin/products/new'
+    | '/api/payments/vnpay/ipn'
   id:
     | '__root__'
     | '/'
@@ -249,7 +330,14 @@ export interface FileRouteTypes {
     | '/_authed/admin/'
     | '/_authed/admin/collections_/$collectionId'
     | '/_authed/admin/collections_/new'
+    | '/_authed/admin/customers_/$customerId'
+    | '/_authed/admin/customers_/new'
+    | '/_authed/admin/discounts_/$discountId'
+    | '/_authed/admin/discounts_/new'
+    | '/_authed/admin/orders_/$orderId'
+    | '/_authed/admin/products_/$productId'
     | '/_authed/admin/products_/new'
+    | '/api/payments/vnpay/ipn'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -259,6 +347,7 @@ export interface RootRouteChildren {
   ApiSplatRoute: typeof ApiSplatRoute
   ApiAuthSplatRoute: typeof ApiAuthSplatRoute
   ApiRpcSplatRoute: typeof ApiRpcSplatRoute
+  ApiPaymentsVnpayIpnRoute: typeof ApiPaymentsVnpayIpnRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -389,12 +478,61 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthedAdminCollectionsNewRouteImport
       parentRoute: typeof AuthedRoute
     }
+    '/_authed/admin/customers_/$customerId': {
+      id: '/_authed/admin/customers_/$customerId'
+      path: '/admin/customers/$customerId'
+      fullPath: '/admin/customers/$customerId'
+      preLoaderRoute: typeof AuthedAdminCustomersCustomerIdRouteImport
+      parentRoute: typeof AuthedRoute
+    }
+    '/_authed/admin/customers_/new': {
+      id: '/_authed/admin/customers_/new'
+      path: '/admin/customers/new'
+      fullPath: '/admin/customers/new'
+      preLoaderRoute: typeof AuthedAdminCustomersNewRouteImport
+      parentRoute: typeof AuthedRoute
+    }
+    '/_authed/admin/discounts_/$discountId': {
+      id: '/_authed/admin/discounts_/$discountId'
+      path: '/admin/discounts/$discountId'
+      fullPath: '/admin/discounts/$discountId'
+      preLoaderRoute: typeof AuthedAdminDiscountsDiscountIdRouteImport
+      parentRoute: typeof AuthedRoute
+    }
+    '/_authed/admin/discounts_/new': {
+      id: '/_authed/admin/discounts_/new'
+      path: '/admin/discounts/new'
+      fullPath: '/admin/discounts/new'
+      preLoaderRoute: typeof AuthedAdminDiscountsNewRouteImport
+      parentRoute: typeof AuthedRoute
+    }
+    '/_authed/admin/orders_/$orderId': {
+      id: '/_authed/admin/orders_/$orderId'
+      path: '/admin/orders/$orderId'
+      fullPath: '/admin/orders/$orderId'
+      preLoaderRoute: typeof AuthedAdminOrdersOrderIdRouteImport
+      parentRoute: typeof AuthedRoute
+    }
+    '/_authed/admin/products_/$productId': {
+      id: '/_authed/admin/products_/$productId'
+      path: '/admin/products/$productId'
+      fullPath: '/admin/products/$productId'
+      preLoaderRoute: typeof AuthedAdminProductsProductIdRouteImport
+      parentRoute: typeof AuthedRoute
+    }
     '/_authed/admin/products_/new': {
       id: '/_authed/admin/products_/new'
       path: '/admin/products/new'
       fullPath: '/admin/products/new'
       preLoaderRoute: typeof AuthedAdminProductsNewRouteImport
       parentRoute: typeof AuthedRoute
+    }
+    '/api/payments/vnpay/ipn': {
+      id: '/api/payments/vnpay/ipn'
+      path: '/api/payments/vnpay/ipn'
+      fullPath: '/api/payments/vnpay/ipn'
+      preLoaderRoute: typeof ApiPaymentsVnpayIpnRouteImport
+      parentRoute: typeof rootRouteImport
     }
   }
 }
@@ -412,6 +550,12 @@ interface AuthedRouteChildren {
   AuthedAdminIndexRoute: typeof AuthedAdminIndexRoute
   AuthedAdminCollectionsCollectionIdRoute: typeof AuthedAdminCollectionsCollectionIdRoute
   AuthedAdminCollectionsNewRoute: typeof AuthedAdminCollectionsNewRoute
+  AuthedAdminCustomersCustomerIdRoute: typeof AuthedAdminCustomersCustomerIdRoute
+  AuthedAdminCustomersNewRoute: typeof AuthedAdminCustomersNewRoute
+  AuthedAdminDiscountsDiscountIdRoute: typeof AuthedAdminDiscountsDiscountIdRoute
+  AuthedAdminDiscountsNewRoute: typeof AuthedAdminDiscountsNewRoute
+  AuthedAdminOrdersOrderIdRoute: typeof AuthedAdminOrdersOrderIdRoute
+  AuthedAdminProductsProductIdRoute: typeof AuthedAdminProductsProductIdRoute
   AuthedAdminProductsNewRoute: typeof AuthedAdminProductsNewRoute
 }
 
@@ -429,6 +573,12 @@ const AuthedRouteChildren: AuthedRouteChildren = {
   AuthedAdminCollectionsCollectionIdRoute:
     AuthedAdminCollectionsCollectionIdRoute,
   AuthedAdminCollectionsNewRoute: AuthedAdminCollectionsNewRoute,
+  AuthedAdminCustomersCustomerIdRoute: AuthedAdminCustomersCustomerIdRoute,
+  AuthedAdminCustomersNewRoute: AuthedAdminCustomersNewRoute,
+  AuthedAdminDiscountsDiscountIdRoute: AuthedAdminDiscountsDiscountIdRoute,
+  AuthedAdminDiscountsNewRoute: AuthedAdminDiscountsNewRoute,
+  AuthedAdminOrdersOrderIdRoute: AuthedAdminOrdersOrderIdRoute,
+  AuthedAdminProductsProductIdRoute: AuthedAdminProductsProductIdRoute,
   AuthedAdminProductsNewRoute: AuthedAdminProductsNewRoute,
 }
 
@@ -442,6 +592,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiSplatRoute: ApiSplatRoute,
   ApiAuthSplatRoute: ApiAuthSplatRoute,
   ApiRpcSplatRoute: ApiRpcSplatRoute,
+  ApiPaymentsVnpayIpnRoute: ApiPaymentsVnpayIpnRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

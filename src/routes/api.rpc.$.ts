@@ -6,24 +6,30 @@ import "@/polyfill";
 
 const handler = new RPCHandler(router);
 
-async function handle({ request }: { request: Request }) {
+export const handleRpcRequest = async ({
+  request,
+}: {
+  request: Request;
+}): Promise<Response> => {
   const { response } = await handler.handle(request, {
     prefix: "/api/rpc",
-    context: {},
+    context: {
+      headers: request.headers,
+    },
   });
 
   return response ?? new Response("Not Found", { status: 404 });
-}
+};
 
 export const Route = createFileRoute("/api/rpc/$")({
   server: {
     handlers: {
-      HEAD: handle,
-      GET: handle,
-      POST: handle,
-      PUT: handle,
-      PATCH: handle,
-      DELETE: handle,
+      HEAD: handleRpcRequest,
+      GET: handleRpcRequest,
+      POST: handleRpcRequest,
+      PUT: handleRpcRequest,
+      PATCH: handleRpcRequest,
+      DELETE: handleRpcRequest,
     },
   },
 });

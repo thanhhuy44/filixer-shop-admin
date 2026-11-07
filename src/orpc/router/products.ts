@@ -1,15 +1,26 @@
 import { ORPCError } from "@orpc/server";
-import { and, asc, count, desc, eq, ilike, or, sql } from "drizzle-orm";
+import { and, asc, count, eq, ilike, inArray, or, sql } from "drizzle-orm";
 
 import { db } from "@/db/index.ts";
 import {
+  inventoryAdjustments,
+  inventoryLevels,
+  locations,
   MAX_VARIANTS_PER_PRODUCT,
+  orderItems,
   productMedia,
   productOptions,
   productOptionValues,
   products,
+  productVariantOptionValues,
   productVariants,
 } from "@/db/schema.ts";
+import {
+  computeDiff,
+  recordAuditLog,
+  runMutationTx,
+} from "@/orpc/audit-helper.ts";
+import { handleProductDbError } from "@/orpc/db-error.ts";
 import { requireCatalogWrite, staffProcedure } from "@/orpc/procedure.ts";
 import type { GeneratedVariant } from "@/orpc/schema/product.ts";
 import {
@@ -38,41 +49,8 @@ export const slugify = (text: string): string =>
     .replace(/[\s_-]+/g, "-")
     .replace(/^-+|-+$/g, "");
 
-export const handleDatabaseError = (error: unknown): never => {
-  if (typeof error === "object" && error !== null && "code" in error) {
-    const pgError = error as {
-      code: string;
-      constraint?: string;
-      detail?: string;
-    };
-    if (pgError.code === "23505") {
-      const constraint = pgError.constraint ?? "";
-      if (
-        constraint === "product_variants_sku_lower_unique" ||
-        constraint === "product_variants_product_id_sku_unique" ||
-        constraint.includes("sku")
-      ) {
-        throw new ORPCError("CONFLICT", {
-          message: "SKU already exists in catalog",
-          data: { field: "sku" },
-        });
-      }
-      if (
-        constraint === "products_slug_unique" ||
-        constraint.includes("slug")
-      ) {
-        throw new ORPCError("CONFLICT", {
-          message: "Product slug already exists",
-          data: { field: "slug" },
-        });
-      }
-      throw new ORPCError("CONFLICT", {
-        message: "Unique constraint violation",
-      });
-    }
-  }
-  throw error;
-};
+export const handleDatabaseError = (error: unknown): never =>
+  handleProductDbError(error);
 
 export const listProducts = staffProcedure
   .input(ListProductsInputSchema)
@@ -116,7 +94,7 @@ export const listProducts = staffProcedure
       where: whereClause,
       limit,
       offset,
-      orderBy: [desc(products.updatedAt)],
+      orderBy: [sql`${products.updatedAt} desc nulls last`],
       with: {
         variants: true,
         media: {
@@ -242,13 +220,75 @@ export const getProduct = staffProcedure
     };
   });
 
+export const buildVariantOptionValueLinks = (
+  options: Array<{
+    name: string;
+    values: Array<{ id: string; value: string }>;
+  }>,
+  variants: Array<{
+    id: string;
+    title: string;
+    optionValues?: Record<string, string>;
+  }>,
+): Array<{ variantId: string; optionValueId: string }> => {
+  const links: Array<{ variantId: string; optionValueId: string }> = [];
+  const optionMap = new Map<string, Map<string, string>>();
+
+  for (const opt of options) {
+    const valMap = new Map<string, string>();
+    for (const v of opt.values) {
+      valMap.set(v.value.trim().toLowerCase(), v.id);
+    }
+    optionMap.set(opt.name.trim().toLowerCase(), valMap);
+  }
+
+  for (const v of variants) {
+    if (v.optionValues && Object.keys(v.optionValues).length > 0) {
+      for (const [optName, valStr] of Object.entries(v.optionValues)) {
+        const valMap = optionMap.get(optName.trim().toLowerCase());
+        const valId = valMap?.get(valStr.trim().toLowerCase());
+        if (valId) {
+          links.push({ variantId: v.id, optionValueId: valId });
+        }
+      }
+    } else if (options.length > 0 && v.title !== "Default Title") {
+      const parts = v.title.split(" / ").map((p) => p.trim());
+      if (parts.length === options.length) {
+        options.forEach((opt, idx) => {
+          const part = parts[idx];
+          if (part) {
+            const valId = optionMap
+              .get(opt.name.trim().toLowerCase())
+              ?.get(part.toLowerCase());
+            if (valId) {
+              links.push({ variantId: v.id, optionValueId: valId });
+            }
+          }
+        });
+      } else {
+        for (const opt of options) {
+          const valEntry = opt.values.find((val) =>
+            parts.some((p) => p.toLowerCase() === val.value.toLowerCase()),
+          );
+          if (valEntry) {
+            links.push({ variantId: v.id, optionValueId: valEntry.id });
+          }
+        }
+      }
+    }
+  }
+
+  return links;
+};
+
 export const createProduct = requireCatalogWrite
   .input(CreateProductInputSchema)
   .output(ProductMutationOutputSchema)
-  .handler(async ({ input }) => {
+  .handler(async ({ input, context }) => {
     // 1. Server-side validation of hard ceiling (100 variants)
     if (input.variants.length > MAX_VARIANTS_PER_PRODUCT) {
-      throw new ORPCError("VALIDATION_FAILED", {
+      throw new ORPCError("UNPROCESSABLE_CONTENT", {
+        status: 422,
         message: `Maximum ${MAX_VARIANTS_PER_PRODUCT} variants allowed per product`,
         data: {
           field: "variants",
@@ -269,7 +309,56 @@ export const createProduct = requireCatalogWrite
       });
     }
 
-    // 3. Generate slug if not provided
+    // 3. Pre-transaction validation of initialStock
+    const allLocationIds = new Set<string>();
+    for (const v of input.variants) {
+      if (v.initialStock && v.initialStock.length > 0) {
+        const variantLocs = new Set<string>();
+        for (const s of v.initialStock) {
+          if (variantLocs.has(s.locationId)) {
+            throw new ORPCError("UNPROCESSABLE_CONTENT", {
+              status: 422,
+              message: "Duplicate location specified for variant",
+              data: {
+                field: "variants",
+                reason: "duplicate_location",
+                locationId: s.locationId,
+              },
+            });
+          }
+          variantLocs.add(s.locationId);
+          allLocationIds.add(s.locationId);
+        }
+      }
+    }
+
+    if (allLocationIds.size > 0) {
+      const activeLocations = await db
+        .select({ id: locations.id })
+        .from(locations)
+        .where(
+          and(
+            inArray(locations.id, Array.from(allLocationIds)),
+            eq(locations.isActive, true),
+          ),
+        );
+      const activeLocationIds = new Set(activeLocations.map((l) => l.id));
+      for (const locId of allLocationIds) {
+        if (!activeLocationIds.has(locId)) {
+          throw new ORPCError("UNPROCESSABLE_CONTENT", {
+            status: 422,
+            message: "Location does not exist or is inactive",
+            data: {
+              field: "variants",
+              reason: "unknown_location",
+              locationId: locId,
+            },
+          });
+        }
+      }
+    }
+
+    // 4. Generate slug if not provided
     const baseSlug = input.slug?.trim() || slugify(input.title);
     const finalSlug = baseSlug || `product-${Date.now().toString(36)}`;
 
@@ -296,6 +385,11 @@ export const createProduct = requireCatalogWrite
         const insertedProduct = insertedList[0];
 
         // Insert options and values
+        const createdOptions: Array<{
+          name: string;
+          values: Array<{ id: string; value: string }>;
+        }> = [];
+
         for (const opt of input.options) {
           const insertedOptionList = await tx
             .insert(productOptions)
@@ -308,38 +402,124 @@ export const createProduct = requireCatalogWrite
 
           if (insertedOptionList.length > 0 && opt.values.length > 0) {
             const insertedOption = insertedOptionList[0];
-            await tx.insert(productOptionValues).values(
-              opt.values.map((val, valIdx) => ({
-                optionId: insertedOption.id,
-                value: val.trim(),
-                position: valIdx,
+            const insertedValueList = await tx
+              .insert(productOptionValues)
+              .values(
+                opt.values.map((val, valIdx) => ({
+                  optionId: insertedOption.id,
+                  value: val.trim(),
+                  position: valIdx,
+                })),
+              )
+              .returning();
+
+            createdOptions.push({
+              name: insertedOption.name,
+              values: insertedValueList.map((v) => ({
+                id: v.id,
+                value: v.value,
               })),
-            );
+            });
           }
         }
 
         // Insert variants
-        await tx.insert(productVariants).values(
-          input.variants.map((v) => ({
-            productId: insertedProduct.id,
-            title: v.title.trim(),
-            sku: v.sku.trim(),
-            barcode: v.barcode?.trim() ?? null,
-            price: v.price.toFixed(2),
-            compareAtPrice:
-              v.compareAtPrice !== undefined && v.compareAtPrice !== null
-                ? v.compareAtPrice.toFixed(2)
-                : null,
-            costPrice:
-              v.costPrice !== undefined && v.costPrice !== null
-                ? v.costPrice.toFixed(2)
-                : null,
-            weight:
-              v.weight !== undefined && v.weight !== null
-                ? v.weight.toFixed(2)
-                : null,
-          })),
-        );
+        const insertedVariants = await tx
+          .insert(productVariants)
+          .values(
+            input.variants.map((v) => ({
+              productId: insertedProduct.id,
+              title: v.title.trim(),
+              sku: v.sku.trim(),
+              barcode: v.barcode?.trim() ?? null,
+              price: v.price.toFixed(2),
+              compareAtPrice:
+                v.compareAtPrice !== undefined && v.compareAtPrice !== null
+                  ? v.compareAtPrice.toFixed(2)
+                  : null,
+              costPrice:
+                v.costPrice !== undefined && v.costPrice !== null
+                  ? v.costPrice.toFixed(2)
+                  : null,
+              weight:
+                v.weight !== undefined && v.weight !== null
+                  ? v.weight.toFixed(2)
+                  : null,
+            })),
+          )
+          .returning();
+
+        // Connect variants to option values in product_variant_option_values
+        if (createdOptions.length > 0 && insertedVariants.length > 0) {
+          const variantsWithData = insertedVariants.map((iv, idx) => ({
+            id: iv.id,
+            title: iv.title,
+            optionValues: input.variants[idx]?.optionValues,
+          }));
+
+          const links = buildVariantOptionValueLinks(
+            createdOptions,
+            variantsWithData,
+          );
+          if (links.length > 0) {
+            await tx
+              .insert(productVariantOptionValues)
+              .values(links)
+              .onConflictDoNothing();
+          }
+        }
+
+        // Insert initial stock into inventory_levels and inventory_adjustments
+        const levelsToInsert: Array<{
+          variantId: string;
+          locationId: string;
+          quantity: number;
+        }> = [];
+
+        const adjustmentsToInsert: Array<{
+          variantId: string;
+          locationId: string;
+          staffId: string;
+          delta: number;
+          reason: "received";
+          note: string;
+          previousQuantity: number;
+          newQuantity: number;
+        }> = [];
+
+        insertedVariants.forEach((iv, idx) => {
+          const initialStock = input.variants[idx]?.initialStock;
+          if (initialStock && initialStock.length > 0) {
+            for (const item of initialStock) {
+              levelsToInsert.push({
+                variantId: iv.id,
+                locationId: item.locationId,
+                quantity: item.available,
+              });
+
+              if (item.available > 0) {
+                adjustmentsToInsert.push({
+                  variantId: iv.id,
+                  locationId: item.locationId,
+                  staffId: context.staff.id,
+                  delta: item.available,
+                  reason: "received",
+                  note: "Initial stock on product creation",
+                  previousQuantity: 0,
+                  newQuantity: item.available,
+                });
+              }
+            }
+          }
+        });
+
+        if (levelsToInsert.length > 0) {
+          await tx.insert(inventoryLevels).values(levelsToInsert);
+        }
+
+        if (adjustmentsToInsert.length > 0) {
+          await tx.insert(inventoryAdjustments).values(adjustmentsToInsert);
+        }
 
         // Insert media if provided
         if (input.media.length > 0) {
@@ -354,6 +534,21 @@ export const createProduct = requireCatalogWrite
             })),
           );
         }
+
+        await recordAuditLog({
+          tx,
+          context,
+          action: "product.create",
+          entityType: "product",
+          entityId: insertedProduct.id,
+          newValues: {
+            title: insertedProduct.title,
+            slug: insertedProduct.slug,
+            status: insertedProduct.status,
+            vendor: insertedProduct.vendor,
+            productType: insertedProduct.productType,
+          },
+        });
 
         return {
           id: insertedProduct.id,
@@ -374,7 +569,7 @@ export const createProduct = requireCatalogWrite
 export const updateProduct = requireCatalogWrite
   .input(UpdateProductInputSchema)
   .output(ProductMutationOutputSchema)
-  .handler(async ({ input }) => {
+  .handler(async ({ input, context }) => {
     const existing = await db.query.products.findFirst({
       where: eq(products.id, input.id),
       with: { variants: true },
@@ -386,9 +581,22 @@ export const updateProduct = requireCatalogWrite
       });
     }
 
+    // Changing options requires variants to be provided to prevent orphaned or inconsistent variant links
+    if (input.options !== undefined && input.variants === undefined) {
+      throw new ORPCError("UNPROCESSABLE_CONTENT", {
+        status: 422,
+        message: "Variants must be supplied when updating product options",
+        data: {
+          field: "variants",
+          reason: "options_changed_without_variants",
+        },
+      });
+    }
+
     if (input.variants) {
       if (input.variants.length > MAX_VARIANTS_PER_PRODUCT) {
-        throw new ORPCError("VALIDATION_FAILED", {
+        throw new ORPCError("UNPROCESSABLE_CONTENT", {
+          status: 422,
           message: `Maximum ${MAX_VARIANTS_PER_PRODUCT} variants allowed per product`,
           data: {
             field: "variants",
@@ -396,6 +604,58 @@ export const updateProduct = requireCatalogWrite
             received: input.variants.length,
           },
         });
+      }
+
+      // 1. Check for duplicate variant IDs in the payload
+      const seenVariantIds = new Set<string>();
+      for (const v of input.variants) {
+        if (v.id) {
+          if (seenVariantIds.has(v.id)) {
+            throw new ORPCError("UNPROCESSABLE_CONTENT", {
+              status: 422,
+              message: `Duplicate variant id '${v.id}' in update payload`,
+              data: {
+                field: "variants",
+                reason: "duplicate_variant_id",
+                variantId: v.id,
+              },
+            });
+          }
+          seenVariantIds.add(v.id);
+        }
+      }
+
+      // 2. Validate variant IDs belong to the product being updated, or reject unknown/cross-product IDs
+      const existingVariantMap = new Map(
+        existing.variants.map((ev) => [ev.id, ev]),
+      );
+      for (const v of input.variants) {
+        if (v.id && !existingVariantMap.has(v.id)) {
+          const otherVariant = await db.query.productVariants.findFirst({
+            where: eq(productVariants.id, v.id),
+          });
+          if (otherVariant) {
+            throw new ORPCError("UNPROCESSABLE_CONTENT", {
+              status: 422,
+              message: `Variant '${v.id}' belongs to another product (${otherVariant.productId})`,
+              data: {
+                field: "variants",
+                reason: "variant_not_in_product",
+                variantId: v.id,
+              },
+            });
+          } else {
+            throw new ORPCError("UNPROCESSABLE_CONTENT", {
+              status: 422,
+              message: `Unknown variant id '${v.id}'`,
+              data: {
+                field: "variants",
+                reason: "unknown_variant_id",
+                variantId: v.id,
+              },
+            });
+          }
+        }
       }
 
       const normalizedSkus = input.variants.map((v) =>
@@ -438,11 +698,17 @@ export const updateProduct = requireCatalogWrite
         }
         const updatedProduct = updatedList[0];
 
+        let optionsForLinks: Array<{
+          name: string;
+          values: Array<{ id: string; value: string }>;
+        }> | null = null;
+
         if (input.options !== undefined) {
           await tx
             .delete(productOptions)
             .where(eq(productOptions.productId, input.id));
 
+          optionsForLinks = [];
           for (const opt of input.options) {
             const insertedOptionList = await tx
               .insert(productOptions)
@@ -455,43 +721,221 @@ export const updateProduct = requireCatalogWrite
 
             if (insertedOptionList.length > 0 && opt.values.length > 0) {
               const insertedOption = insertedOptionList[0];
-              await tx.insert(productOptionValues).values(
-                opt.values.map((val, valIdx) => ({
-                  optionId: insertedOption.id,
-                  value: val.trim(),
-                  position: valIdx,
+              const insertedValues = await tx
+                .insert(productOptionValues)
+                .values(
+                  opt.values.map((val, valIdx) => ({
+                    optionId: insertedOption.id,
+                    value: val.trim(),
+                    position: valIdx,
+                  })),
+                )
+                .returning();
+
+              optionsForLinks.push({
+                name: insertedOption.name,
+                values: insertedValues.map((iv) => ({
+                  id: iv.id,
+                  value: iv.value,
                 })),
-              );
+              });
             }
           }
         }
 
-        if (input.variants !== undefined) {
-          await tx
-            .delete(productVariants)
-            .where(eq(productVariants.productId, input.id));
+        let variantsForLinks: Array<{
+          id: string;
+          title: string;
+          optionValues?: Record<string, string>;
+        }> | null = null;
 
-          await tx.insert(productVariants).values(
-            input.variants.map((v) => ({
-              productId: input.id,
-              title: v.title.trim(),
-              sku: v.sku.trim(),
-              barcode: v.barcode?.trim() ?? null,
-              price: v.price.toFixed(2),
-              compareAtPrice:
-                v.compareAtPrice !== undefined && v.compareAtPrice !== null
-                  ? v.compareAtPrice.toFixed(2)
-                  : null,
-              costPrice:
-                v.costPrice !== undefined && v.costPrice !== null
-                  ? v.costPrice.toFixed(2)
-                  : null,
-              weight:
-                v.weight !== undefined && v.weight !== null
-                  ? v.weight.toFixed(2)
-                  : null,
-            })),
+        if (input.variants !== undefined) {
+          const currentVariants = await tx.query.productVariants.findMany({
+            where: eq(productVariants.productId, input.id),
+          });
+
+          const inputVariantIdSet = new Set(
+            input.variants
+              .filter((v): v is typeof v & { id: string } => Boolean(v.id))
+              .map((v) => v.id),
           );
+
+          const omittedVariants = currentVariants.filter(
+            (cv) => !inputVariantIdSet.has(cv.id),
+          );
+
+          if (omittedVariants.length > 0) {
+            const omittedIds = omittedVariants.map((ov) => ov.id);
+
+            // 1. Guard against removing variants that have order items (FK RESTRICT)
+            const orderItemRef = await tx.query.orderItems.findFirst({
+              where: inArray(orderItems.variantId, omittedIds),
+            });
+            if (orderItemRef) {
+              throw new ORPCError("CONFLICT", {
+                status: 409,
+                message: "Cannot remove variant that has existing orders",
+                data: {
+                  field: "variants",
+                  reason: "variant_has_orders",
+                  variantId: orderItemRef.variantId,
+                },
+              });
+            }
+
+            // 2. Guard against removing variants with positive stock
+            const positiveStockRef = await tx.query.inventoryLevels.findFirst({
+              where: and(
+                inArray(inventoryLevels.variantId, omittedIds),
+                sql`${inventoryLevels.quantity} > 0`,
+              ),
+            });
+            if (positiveStockRef) {
+              throw new ORPCError("CONFLICT", {
+                status: 409,
+                message:
+                  "Cannot remove variant with positive inventory balance",
+                data: {
+                  field: "variants",
+                  reason: "variant_has_inventory",
+                  variantId: positiveStockRef.variantId,
+                },
+              });
+            }
+
+            // 3. Guard against removing variants with inventory history in ledger
+            const ledgerRef = await tx.query.inventoryAdjustments.findFirst({
+              where: inArray(inventoryAdjustments.variantId, omittedIds),
+            });
+            if (ledgerRef) {
+              throw new ORPCError("CONFLICT", {
+                status: 409,
+                message:
+                  "Cannot remove variant with existing inventory history",
+                data: {
+                  field: "variants",
+                  reason: "variant_has_inventory",
+                  variantId: ledgerRef.variantId,
+                },
+              });
+            }
+
+            // Safe to delete omitted variants (no orders, no stock, no ledger)
+            await tx
+              .delete(productVariants)
+              .where(inArray(productVariants.id, omittedIds));
+          }
+
+          // Reconcile variants: update existing variants in place, insert new ones
+          variantsForLinks = [];
+
+          for (const v of input.variants) {
+            if (v.id) {
+              // Update in place: preserve UUID, ignore initialStock
+              const [updated] = await tx
+                .update(productVariants)
+                .set({
+                  title: v.title.trim(),
+                  sku: v.sku.trim(),
+                  barcode: v.barcode?.trim() ?? null,
+                  price: v.price.toFixed(2),
+                  compareAtPrice:
+                    v.compareAtPrice !== undefined && v.compareAtPrice !== null
+                      ? v.compareAtPrice.toFixed(2)
+                      : null,
+                  costPrice:
+                    v.costPrice !== undefined && v.costPrice !== null
+                      ? v.costPrice.toFixed(2)
+                      : null,
+                  weight:
+                    v.weight !== undefined && v.weight !== null
+                      ? v.weight.toFixed(2)
+                      : null,
+                  updatedAt: new Date(),
+                })
+                .where(eq(productVariants.id, v.id))
+                .returning();
+
+              variantsForLinks.push({
+                id: updated.id,
+                title: updated.title,
+                optionValues: v.optionValues,
+              });
+            } else {
+              // Insert new variant
+              const [inserted] = await tx
+                .insert(productVariants)
+                .values({
+                  productId: input.id,
+                  title: v.title.trim(),
+                  sku: v.sku.trim(),
+                  barcode: v.barcode?.trim() ?? null,
+                  price: v.price.toFixed(2),
+                  compareAtPrice:
+                    v.compareAtPrice !== undefined && v.compareAtPrice !== null
+                      ? v.compareAtPrice.toFixed(2)
+                      : null,
+                  costPrice:
+                    v.costPrice !== undefined && v.costPrice !== null
+                      ? v.costPrice.toFixed(2)
+                      : null,
+                  weight:
+                    v.weight !== undefined && v.weight !== null
+                      ? v.weight.toFixed(2)
+                      : null,
+                })
+                .returning();
+
+              variantsForLinks.push({
+                id: inserted.id,
+                title: inserted.title,
+                optionValues: v.optionValues,
+              });
+            }
+          }
+        }
+
+        if (optionsForLinks !== null || variantsForLinks !== null) {
+          if (optionsForLinks === null) {
+            const existingOptions = await tx.query.productOptions.findMany({
+              where: eq(productOptions.productId, input.id),
+              with: { values: true },
+            });
+            optionsForLinks = existingOptions.map((o) => ({
+              name: o.name,
+              values: o.values.map((v) => ({ id: v.id, value: v.value })),
+            }));
+          }
+
+          if (variantsForLinks === null) {
+            const existingVariants = await tx.query.productVariants.findMany({
+              where: eq(productVariants.productId, input.id),
+            });
+            variantsForLinks = existingVariants.map((v) => ({
+              id: v.id,
+              title: v.title,
+            }));
+          }
+
+          const targetVariantIds = variantsForLinks.map((v) => v.id);
+          if (targetVariantIds.length > 0) {
+            await tx
+              .delete(productVariantOptionValues)
+              .where(
+                inArray(productVariantOptionValues.variantId, targetVariantIds),
+              );
+
+            const links = buildVariantOptionValueLinks(
+              optionsForLinks,
+              variantsForLinks,
+            );
+            if (links.length > 0) {
+              await tx
+                .insert(productVariantOptionValues)
+                .values(links)
+                .onConflictDoNothing();
+            }
+          }
         }
 
         if (input.media !== undefined) {
@@ -513,6 +957,33 @@ export const updateProduct = requireCatalogWrite
           }
         }
 
+        const { oldValues, newValues } = computeDiff(
+          {
+            title: existing.title,
+            slug: existing.slug,
+            status: existing.status,
+            vendor: existing.vendor,
+            productType: existing.productType,
+          },
+          {
+            title: updatedProduct.title,
+            slug: updatedProduct.slug,
+            status: updatedProduct.status,
+            vendor: updatedProduct.vendor,
+            productType: updatedProduct.productType,
+          },
+        );
+
+        await recordAuditLog({
+          tx,
+          context,
+          action: "product.update",
+          entityType: "product",
+          entityId: updatedProduct.id,
+          oldValues,
+          newValues,
+        });
+
         return {
           id: updatedProduct.id,
           title: updatedProduct.title,
@@ -532,73 +1003,106 @@ export const updateProduct = requireCatalogWrite
 export const archiveProduct = requireCatalogWrite
   .input(ArchiveProductInputSchema)
   .output(ProductMutationOutputSchema)
-  .handler(async ({ input }) => {
-    const archivedList = await db
-      .update(products)
-      .set({
-        status: "archived",
-        updatedAt: new Date(),
-      })
-      .where(eq(products.id, input.id))
-      .returning();
-
-    if (archivedList.length === 0) {
-      throw new ORPCError("NOT_FOUND", {
-        message: "Product not found",
+  .handler(async ({ input, context }) => {
+    return await runMutationTx(async (tx) => {
+      const existing = await tx.query.products.findFirst({
+        where: eq(products.id, input.id),
       });
-    }
-    const archived = archivedList[0];
 
-    return {
-      id: archived.id,
-      title: archived.title,
-      slug: archived.slug,
-      status: archived.status,
-      createdAt: archived.createdAt,
-      updatedAt: archived.updatedAt,
-    };
+      if (!existing) {
+        throw new ORPCError("NOT_FOUND", {
+          message: "Product not found",
+        });
+      }
+
+      const archivedList = await tx
+        .update(products)
+        .set({
+          status: "archived",
+          updatedAt: new Date(),
+        })
+        .where(eq(products.id, input.id))
+        .returning();
+
+      const archived = archivedList[0];
+
+      await recordAuditLog({
+        tx,
+        context,
+        action: "product.archive",
+        entityType: "product",
+        entityId: archived.id,
+        oldValues: { status: existing.status },
+        newValues: { status: "archived" },
+      });
+
+      return {
+        id: archived.id,
+        title: archived.title,
+        slug: archived.slug,
+        status: archived.status,
+        createdAt: archived.createdAt,
+        updatedAt: archived.updatedAt,
+      };
+    });
   });
 
 export const deleteProduct = requireCatalogWrite
   .input(DeleteProductInputSchema)
   .output(ProductMutationOutputSchema)
-  .handler(async ({ input }) => {
-    const existing = await db.query.products.findFirst({
-      where: eq(products.id, input.id),
+  .handler(async ({ input, context }) => {
+    return await runMutationTx(async (tx) => {
+      const existing = await tx.query.products.findFirst({
+        where: eq(products.id, input.id),
+      });
+
+      if (!existing) {
+        throw new ORPCError("NOT_FOUND", {
+          message: "Product not found",
+        });
+      }
+
+      if (existing.status !== "draft") {
+        throw new ORPCError("FORBIDDEN", {
+          message: "Only draft products can be deleted; archive instead",
+        });
+      }
+
+      const deletedList = await tx
+        .delete(products)
+        .where(eq(products.id, input.id))
+        .returning();
+
+      if (deletedList.length === 0) {
+        throw new ORPCError("NOT_FOUND", {
+          message: "Product not found",
+        });
+      }
+      const deleted = deletedList[0];
+
+      await recordAuditLog({
+        tx,
+        context,
+        action: "product.delete",
+        entityType: "product",
+        entityId: deleted.id,
+        oldValues: {
+          title: deleted.title,
+          slug: deleted.slug,
+          status: deleted.status,
+        },
+        newValues: null,
+      });
+
+      return {
+        id: deleted.id,
+        title: deleted.title,
+        slug: deleted.slug,
+        status: deleted.status,
+        createdAt: deleted.createdAt,
+        updatedAt: deleted.updatedAt,
+      };
     });
-
-    if (!existing) {
-      throw new ORPCError("NOT_FOUND", {
-        message: "Product not found",
-      });
-    }
-
-    if (existing.status !== "draft") {
-      throw new ORPCError("FORBIDDEN", {
-        message: "Only draft products can be deleted; archive instead",
-      });
-    }
-
-    const deletedList = await db
-      .delete(products)
-      .where(eq(products.id, input.id))
-      .returning();
-
-    if (deletedList.length === 0) {
-      throw new ORPCError("NOT_FOUND", {
-        message: "Product not found",
-      });
-    }
-    const deleted = deletedList[0];
-
-    return {
-      id: deleted.id,
-      title: deleted.title,
-      slug: deleted.slug,
-      status: deleted.status,
-      createdAt: deleted.createdAt,
-      updatedAt: deleted.updatedAt,
-    };
   });
 
 export const generateVariantCombinations = staffProcedure
@@ -631,7 +1135,8 @@ export const generateVariantCombinations = staffProcedure
     const cartesianMaps = cartesian(options);
 
     if (cartesianMaps.length > MAX_VARIANTS_PER_PRODUCT) {
-      throw new ORPCError("VALIDATION_FAILED", {
+      throw new ORPCError("UNPROCESSABLE_CONTENT", {
+        status: 422,
         message: `Generated variant count (${cartesianMaps.length}) exceeds maximum limit of ${MAX_VARIANTS_PER_PRODUCT} variants`,
         data: {
           field: "variants",

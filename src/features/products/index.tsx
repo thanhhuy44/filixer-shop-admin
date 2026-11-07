@@ -4,11 +4,11 @@ import type { ReactNode } from "react";
 import { DestructiveConfirm } from "@/components/destructive-confirm";
 import { useLocale } from "@/i18n/context";
 
-import { BatchActions } from "./components/batch-actions";
-import { FilterBar } from "./components/filter-bar";
-import { ProductList } from "./components/list";
+import { BatchActions } from "./batch-actions";
 import { useProducts } from "./context";
-import type { StatusFilter } from "./model";
+import { FilterBar } from "./filter";
+import { ProductList } from "./list";
+import type { Product, StatusFilter } from "./model";
 import { countByStatus } from "./model";
 
 /**
@@ -24,6 +24,10 @@ export interface ProductsPageProps {
   readonly onQueryChange: (value: string) => void;
   readonly onStatusChange: (status: StatusFilter) => void;
   readonly onCreate?: () => void;
+  /** Row actions. Required: an optional prop is how the menu went dead. */
+  readonly onEdit: (product: Product) => void;
+  readonly onArchive: (product: Product) => void;
+  readonly onDelete: (product: Product) => void;
 }
 
 export const ProductsPage = ({
@@ -33,6 +37,9 @@ export const ProductsPage = ({
   onQueryChange,
   onStatusChange,
   onCreate,
+  onEdit,
+  onArchive,
+  onDelete,
 }: ProductsPageProps): ReactNode => {
   const { t } = useLocale();
   const {
@@ -47,6 +54,7 @@ export const ProductsPage = ({
   } = useProducts();
 
   const [confirmOpen, setConfirmOpen] = useState(false);
+  const [pendingDelete, setPendingDelete] = useState<Product | null>(null);
 
   const categories = [...new Set(products.map((product) => product.category))];
 
@@ -75,6 +83,9 @@ export const ProductsPage = ({
         t={t}
         onToggle={toggle}
         onToggleAll={toggleAllVisible}
+        onEdit={onEdit}
+        onArchive={onArchive}
+        onDelete={setPendingDelete}
         onCreate={onCreate}
       />
 
@@ -84,6 +95,19 @@ export const ProductsPage = ({
         onArchive={archiveSelected}
         onDelete={() => setConfirmOpen(true)}
         onClear={clearSelection}
+      />
+
+      <DestructiveConfirm
+        open={pendingDelete !== null}
+        onOpenChange={(open) => !open && setPendingDelete(null)}
+        title={t("products.delete_title")}
+        body={t("products.delete_body")}
+        confirmLabel={t("products.action_delete")}
+        t={t}
+        onConfirm={() => {
+          if (pendingDelete) onDelete(pendingDelete);
+          setPendingDelete(null);
+        }}
       />
 
       <DestructiveConfirm

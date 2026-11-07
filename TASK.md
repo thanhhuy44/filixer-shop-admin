@@ -3,31 +3,33 @@
 > **Repository & Branch Strategy**:
 >
 > - **Remote**: `origin` -> `https://github.com/thanhhuy44/filixer-shop-admin` (private)
-> - **Default Branch**: `master` (production / release branch; currently at `ab34aa5`)
-> - **Current Working Baseline**: `nightly/2026-10-30` @ `ce07c93` (PR #1 through PR #49 merged into nightly; `bun run verify` passing 35 files / 327 tests; `bun run ui:gate` passing 28 files / 226 tests; `bun run e2e` 13 passed, `bun run e2e:stubbed` 13 passed, phase-3 fixture tests 5 passed; `master` currently at `ab34aa5`)
-> - **Branch Flow**: Feature / Chore branch (`feature/<phase>-<task-id>` or `chore/<name>`) -> PR targeting `nightly/YYYY-MM-DD` evening session branch. Only Chief merges PRs. Master receives merges the following day after user self-testing.
+> - **Default Branch**: `master` (production / release branch; currently at `a465283`)
+> - **Integration Branch**: `dev` (active integration branch; currently at `1710889`)
+> - **Current Working Baseline**: `dev` @ `1710889` (tree `c40d466`; PR #52 through PR #167 merged into dev; `bun run verify` passing 128 files / 1164 tests [+15 files / +85 tests skipped]; `bun run ui:gate` passing 85 files / 717 tests [+2 files / +6 tests skipped]; `bun run test:db` 91 passed across 16 test files on live Postgres; baseline đo tại `1710889`; `master` currently at `a465283`)
+> - **Branch Flow**: Feature / Chore branch (`feature/<phase>-<task-id>` or `chore/<name>` or `fix/<name>`) -> PR targeting `dev` integration branch. Only Chief merges PRs into `dev`. Master receives release PRs (`dev` -> `master`) opened by Chief for user self-testing and approval.
 > - **Pre-push Gate**: `bun run verify` is enforced by git hook before pushing.
 >
 > **Execution Directive**: Every task follows the Task Contract: **One task = One deliverable + One gate**. Never mark a task as completed without running the gate and reporting the verifiable output. All code changes must be developed on a branch and merged into `master` via PR.
-> **Traceability & Contracts**: Requirements, Acceptance Criteria, Zod input/output schemas, and Error Codes (`UNAUTHORIZED`, `FORBIDDEN`, `NOT_FOUND`, `CONFLICT`, `VALIDATION_FAILED`, `INVALID_STATE_TRANSITION`, `INSUFFICIENT_STOCK`, `VOUCHER_EXHAUSTED`, `MIN_SPEND_NOT_MET`) are cross-referenced directly from the Business Requirements Document at `.claude/specs/shop-admin-brd.md`.
+> **Traceability & Contracts**: Requirements, Acceptance Criteria, Zod input/output schemas, and Error Codes (`UNAUTHORIZED`, `FORBIDDEN`, `NOT_FOUND`, `CONFLICT`, `VALIDATION_FAILED`, `UNPROCESSABLE_CONTENT`, `INVALID_STATE_TRANSITION`, `INSUFFICIENT_STOCK`, `VOUCHER_EXHAUSTED`, `MIN_SPEND_NOT_MET`) are cross-referenced directly from the Business Requirements Document at `.claude/specs/shop-admin-brd.md`.
 
 ## Summary Overview
 
-| Phase         | Description                                               | Tasks Count | Owners Involved                 | Status                       |
-| ------------- | --------------------------------------------------------- | ----------- | ------------------------------- | ---------------------------- |
-| **Phase 0.5** | UI/UX Design System & Vector Wireframe Blueprint          | 2           | Designer                        | `[x] completed (2026-10-29)` |
-| **Phase 0**   | Engineering Foundation, Git Strategy & Baseline Gate      | 7           | Backend, DevOps, QC             | `[x] completed (2026-10-29)` |
-| **Phase 1**   | Store Setup, Staff RBAC & Layout Shell                    | 6           | Backend, Frontend, Designer     | `[x] completed (2026-10-29)` |
-| **Phase 2**   | Catalog Management (Products, Options, Variants, Media)   | 5           | Backend, Frontend, Designer, QC | `[x] completed (2026-10-29)` |
-| **Phase 3**   | Collections & Smart Categorization                        | 3           | Backend, Frontend, QC, Designer | `[x] completed (2026-10-30)` |
-| **Phase 4**   | Multi-Location Inventory & Stock Adjustments              | 4           | Backend, Frontend, QC           | `[ ] pending`                |
-| **Phase 5**   | Customers & Address Book Management                       | 3           | Backend, Frontend               | `[ ] pending`                |
-| **Phase 6**   | Discounts & Vouchers Engine                               | 4           | Backend, Frontend, QC           | `[ ] pending`                |
-| **Phase 7**   | Orders & Fulfillment State Machine                        | 5           | Backend, Frontend, QC           | `[ ] pending`                |
-| **Phase 8**   | Shipping Zones, Regional Tax & Payment Gateways           | 3           | Backend, Frontend               | `[ ] pending`                |
-| **Phase 9**   | Marketing Campaigns & Promotional Banners                 | 3           | Backend, Frontend, Designer     | `[ ] pending`                |
-| **Phase 10**  | Store Dashboard Analytics & Administrative Audit Trail    | 3           | Backend, Frontend               | `[ ] pending`                |
-| **Phase 11**  | Production Hardening, Performance Gate & Launch Readiness | 3           | QC, Frontend, Backend           | `[ ] pending`                |
+| Phase         | Description                                               | Tasks Count | Owners Involved                 | Status                                                       |
+| ------------- | --------------------------------------------------------- | ----------- | ------------------------------- | ------------------------------------------------------------ |
+| **Phase 0.5** | UI/UX Design System & Vector Wireframe Blueprint          | 2           | Designer                        | `[x] completed (2026-10-29)`                                 |
+| **Phase 0**   | Engineering Foundation, Git Strategy & Baseline Gate      | 7           | Backend, DevOps, QC             | `[x] completed (2026-10-29)`                                 |
+| **Phase 1**   | Store Setup, Staff RBAC & Layout Shell                    | 6           | Backend, Frontend, Designer     | `[x] completed (2026-10-29)`                                 |
+| **Phase 2**   | Catalog Management (Products, Options, Variants, Media)   | 6           | Backend, Frontend, Designer, QC | `[x] completed (2026-11-03) (6/6 completed)`                 |
+| **Phase 3**   | Collections & Smart Categorization                        | 3           | Backend, Frontend, QC, Designer | `[x] completed (2026-10-30)`                                 |
+| **Phase 4**   | Multi-Location Inventory & Stock Adjustments              | 4           | Backend, Frontend, QC           | `[x] completed (2026-10-31)`                                 |
+| **Phase 5**   | Customers & Address Book Management                       | 3           | Backend, Frontend, QC           | `[x] completed (2026-11-01)`                                 |
+| **Phase 6**   | Discounts & Vouchers Engine                               | 5           | Backend, Frontend, QC, Designer | `[x] completed (2026-11-05) (5/5 completed)`                 |
+| **Phase 7**   | Orders & Fulfillment State Machine                        | 5           | Backend, Frontend, QC, BA       | `[x] completed (2026-11-02)`                                 |
+| **Phase 8**   | Shipping Zones, Regional Tax & Payment Gateways           | 3           | Backend, Frontend, QC           | `[x] completed (2026-11-02)`                                 |
+| **Phase 9**   | Marketing Campaigns & Promotional Banners                 | 9           | Backend, Frontend, Designer, QC | `[x] completed (8/8 delivered; TASK-9.5 handed to the user)` |
+| **Phase 10**  | Store Dashboard Analytics & Administrative Audit Trail    | 5           | Backend, Frontend, QC           | `[x] completed (2026-11-05) (5/5 completed)`                 |
+| **Phase 11**  | Production Hardening, Performance Gate & Launch Readiness | 3           | QC, Frontend, Backend           | `[x] completed (2026-11-06) (3/3 completed)`                 |
+| **Phase 12**  | Storefront Public API (Contract-First oRPC 1.15.0)        | 7           | Backend, QC, DevOps             | `[x] completed (2026-11-03)`                                 |
 
 ---
 
@@ -490,6 +492,39 @@
   - PR #40 merged as `ab34aa5`: Master release commit incorporating all Phase 1 and Phase 2 PRs (#1 through #39).
   - Gate: `bunx tsc --noEmit` (Exit 0), `bun run verify` (Exit 0, 23 files / 187 tests passed), `bun run ui:gate` (Exit 0, 18 files / 126 tests passed), `bun run e2e` (Exit 0, 13 passed), `bun run e2e:stubbed` (Exit 0, 13 passed).
 
+### [x] TASK-2.6: Product Creation Initial Stock Ledger Persistence (Fix/Chore) [COMPLETED 2026-11-03]
+
+- **Owner**: Backend & Frontend
+- **Size**: S
+- **Dependencies**: PR #129 hotfix merged into `dev`
+- **Files**:
+  - Modify: `src/orpc/router/products.ts`, `src/features/products/editor.tsx`, `src/features/products/components/form/variant-matrix.tsx`, `src/routes/_authed.admin.products_.new.tsx`, `src/features/products/adapters.ts`
+  - Create: `src/orpc/__test__/product-initial-stock.db.test.ts`
+- **Description**: Implement initial stock persistence through inventory ledger in `createProduct` according to agreed Option 2:
+  - Contract strictly retains schema: `initialStock: z.array(z.object({ locationId: z.string().uuid(), available: z.number().int().min(0) })).optional()`. No relaxing `locationId` to optional. Backend does NOT autonomously pick location.
+  - Fail-closed validation before transaction:
+    - If `locationId` does not exist in `locations` or `is_active = false` -> 422 `UNPROCESSABLE_CONTENT` (`{ field: "variants", reason: "unknown_location" }`).
+    - If duplicate `(variant, locationId)` appears in payload (tức cùng một variant gửi >= 2 entries trỏ tới cùng một `locationId`) -> 422 `UNPROCESSABLE_CONTENT` (`{ field: "variants", reason: "duplicate_location" }`). Chú ý: việc nhiều variants khác nhau cùng nhập về một `locationId` là hoàn toàn hợp lệ (sinh 1 dòng level tại kho đó cho mỗi variant).
+    - Pre-transaction check guarantees zero DB mutation (`md5(products)` and `md5(product_variants)` unmodified).
+  - Transaction execution:
+    - For variants with `available > 0`: insert `inventory_levels` and record `inventory_adjustments` (`reason = 'received'`, `previous_quantity = 0`, `new_quantity = available`, `staff_id = context.staff.id`, `note = "Initial stock on product creation"`).
+    - For variants with `available = 0`: create `inventory_levels` with `quantity = 0`, zero rows in `inventory_adjustments`.
+  - Frontend UI (Phương án B):
+    - Add single "Kho nhập tồn ban đầu" selector above variant matrix on product creation form (`editor.tsx` and `components/form/variant-matrix.tsx`), defaulted to first active location from `inventory.listLocations`.
+    - Applies selected warehouse across all variant rows: UI gửi một entry cho mỗi dòng variant khi đã chọn kho, kể cả dòng `available: 0` (nhờ vậy mọi variant đều có `inventory_levels` và hiện ra trên `/admin/inventory`, vì `inventory.list` inner join với `inventory_levels`).
+    - Chỉ khi cửa hàng hoàn toàn không có location active nào thì mới không gửi `initialStock` (sản phẩm tạo thành công với 0 tồn kho và 0 dòng level).
+    - Edit product form keeps stock display read-only.
+- **Acceptance Criteria**:
+  - `createProduct` with valid `initialStock` writes `inventory_levels` and `inventory_adjustments` with `staff_id = context.staff.id` and `reason = 'received'`.
+  - Pre-transaction 422 guards for unknown location or duplicate location per variant in payload (`(variant, locationId)` duplicate).
+  - Multiple distinct variants sharing the same `locationId` succeed with 1 level row each.
+  - Zero stock variants create level 0 without adjustment log and surface in `/admin/inventory` query.
+- **Gate**: `bun run test:db && bun run verify` (Exit code: 0).
+- **Verification Evidence (2026-11-03)**:
+  - PR #132 (`c26d4b7`) merged into `dev` as `f875788`.
+  - QC verified 15/15 behavioral probes on live PostgreSQL clone, plus transaction atomicity verification (trigger forced exception on ledger table proves zero residual product/variant rows), and 5 mutation proofs.
+  - Gate: `bunx tsc --noEmit` (Exit 0), `bun run verify` (Exit 0, 85 passed + 10 skipped (95 files) / 791 passed + 53 skipped), `bun run ui:gate` (Exit 0, 56 passed + 2 skipped (58 files) / 467 passed + 6 skipped), `bun run test:db` (Exit 0, 10 test files / 53 passed, 7/7 `product-initial-stock.db.test.ts`).
+
 ---
 
 ## Phase 3: Collections & Smart Categorization [COMPLETED 2026-10-30]
@@ -590,402 +625,1201 @@
     - `e2e/screenshots/phase-3/collections-real-error-state.png` (57,864 B)
   - Gate: `bunx tsc --noEmit` (Exit 0), `bun run verify` (Exit 0, 35 files / 327 tests passed), `bun run ui:gate` (Exit 0, 28 files / 226 tests passed), `bun run e2e` (Exit 0, 13 passed), `bun run e2e:stubbed` (Exit 0, 13 passed), phase-3 fixture tests (5 passed across owner and marketing).
 
-### Phase 3 Technical Debts & Deferred Backlog:
+### Technical Debts & Deferred Backlog Registry:
 
-1. Ảnh đại diện collection mới là ô URL (presign `scope: "collection"` đã có ở server nhưng chưa nối dropzone component).
-2. Chưa có kéo-thả reorder sản phẩm trong danh sách manual collection.
-3. Chưa có UI phân trang cho danh sách sản phẩm khớp của smart collection trong màn editor.
-4. Wiring editor mới được phủ bằng fixture screenshot + `tsc` typecheck chứ chưa có kịch bản E2E kiểm thử mutation mặc định.
-5. GIN index trên `products.tags` và tối ưu hoá câu truy vấn tag rule được hoãn lại đến Phase 11 (Hardening & Performance).
+1. **Inventory Stock Status Filter Logic**: Tab `stockStatus` hiện đang lọc trên tổng `quantity` của kho (chưa có tồn cam kết thực tế; sẽ tính toán theo `available = on_hand - committed` khi Phase 7 Orders & Fulfillment hoàn thành).
+2. **Category Filter Query Binding**: `ListProductsInputSchema` chưa có trường `category` và câu truy vấn SQL chưa có điều kiện lọc theo category (cần Backend bổ sung vào Zod input schema + procedure trước khi Frontend bind URL param `?category=`). Hiện tại Select category ở `src/features/products/filter.tsx` đã được chuyển sang controlled component với giá trị rỗng mặc định để triệt tiêu cảnh báo Base UI và tránh nhãn hiển thị sai lệch.
+3. **ListLocations Procedure Return Shape**: `inventory.listLocations` hiện trả về bare array thay vì object bọc `{ items: Location[] }` (cần chuẩn hoá envelope khi mở rộng pagination/filter cho locations ở Phase 8 Settings).
+4. **Inventory Header Action Triggers (Slice 3)**: Hai nút "+ Điều chỉnh tồn kho" và "Chuyển kho" trên header hiện chưa được render (chờ xây dựng `VariantPickerDialog` để chọn sản phẩm/biến thể trước khi mở dialog). Các thao tác từ menu dòng (row action) đã hoạt động hoàn chỉnh end-to-end.
+5. **Collection Featured Image Dropzone Seam**: Ảnh đại diện collection ở `src/features/collections/editor-form.tsx` hiện là ô nhập URL thuần (procedure presigned POST S3 với `scope: "collection"` đã sẵn sàng ở server nhưng chưa nối dropzone component ở client).
+6. **Manual Collection Reordering**: Chưa có thao tác kéo-thả sắp xếp vị trí (`position`) sản phẩm trực tiếp trong danh sách manual collection.
+7. **Smart Collection Matching Products Pagination**: Chưa có UI phân trang cho danh sách sản phẩm khớp điều kiện của smart collection trong màn editor (hiện tại hiển thị đếm số lượng qua `previewCollectionRule`).
+8. **Database GIN Index trên `products.tags`**: Chưa đánh GIN index trên cột `tags` của bảng `products` để tối ưu câu truy vấn tag rule của smart collections (hoãn lại đến Phase 11 Hardening & Performance).
+9. **Loader SSR Prefetch Strategy**: Chưa cấu hình `loader` prefetch qua `queryClient.ensureQueryData` trong các route mỏng (hiện tại các route fetch lúc mount client-side qua `useQuery`, prefetch lúc SSR cần kịch bản E2E kiểm chứng hydration riêng để tránh thay đổi hành vi ngoài ý muốn).
+10. **Staff Status Procedure & UI Synchronization**: Thao tác toggle trạng thái nhân viên trong `SettingsProvider` hiện chỉ cập nhật local state; cần hoàn thiện backend procedure cập nhật trạng thái staff thực sự trong DB.
+11. **Order Notifications System**: Cờ `notifyCustomer` và hệ thống gửi email/SMS thông báo khi tạo đơn, giao hàng, hoàn tiền đã được bỏ khỏi MVP; sẽ kết nối với dịch vụ email/SMS ở Phase 9 hoặc phase sau.
+12. **Shipment Cancellation / Return Flow**: Chưa hỗ trợ huỷ hoặc hoàn trả từng kiện hàng (shipment/fulfillment) đã tạo; đơn đã fulfilled một phần hoặc toàn phần chỉ xử lý qua luồng refund/restock.
+13. **Inventory Reservation & Committed Quantities**: MVP chưa có tồn cam kết (`committed = 0`, `available = on_hand`); tồn kho được trừ trực tiếp khi fulfill và hoàn kho khi refund. Tồn cam kết giữ chỗ khi đặt hàng sẽ được phát triển ở phase sau.
+14. **Line-Item Restock Ceiling Tracking (`order_refund_items`)**: Procedure `orders.refund` hiện đang áp dụng quy tắc an toàn 'mỗi đơn chỉ được restock tối đa 1 lần' (hoàn tiền lần sau có restock bị từ chối 422). Để hỗ trợ hoàn kho nhiều đợt chính xác theo từng sản phẩm cần bổ sung bảng `order_refund_items` (`refund_id`, `order_item_id`, `quantity`), do ledger `inventory_adjustments` hiện chỉ lưu `reference_id` trỏ về `order_refunds.id` chứ không gắn với `order_item_id`.
+15. **VNPay IPN Invalid Merchant Message Response**: Khi request IPN gửi sai hoặc thiếu `vnp_TmnCode`, server trả về đúng mã `RspCode = "04"`, nhưng trường `Message` hiện vẫn là `"Invalid amount"` thay vì `"Invalid merchant"` (cần cập nhật message string cho chính xác khi vận hành và kiểm toán log).
+16. **Store-Level `all_prices_include_tax` Setting**: Bảng `stores` hiện không có cột `all_prices_include_tax` (đã bỏ khỏi giao diện Settings để đơn giản hoá MVP; hiện tại chế độ thuế gồm trong giá hay cộng thêm được xác định theo cờ `is_inclusive` của từng dòng `tax_rates`).
+17. **Compound Tax Rates UI Configuration (`is_compound`)**: Cột `is_compound` đã được định nghĩa trong schema database `tax_rates`, nhưng hiện chưa render điều khiển cấu hình trên UI tab thuế (do MVP áp dụng mô hình thuế VAT đơn giản không tính thuế lũy kế; giá trị `is_compound` được bảo lưu nguyên vẹn khi lưu từ UI).
+18. **Weight-Based Shipping Rate Nullable Variant Weight Handling**: Cách tính cước vận chuyển theo cân nặng (`weight_based`) phụ thuộc vào cột `product_variants.weight` vốn đang nullable. Khi variant có `weight = NULL` hoặc giỏ hàng trộn sản phẩm có cân và không cân, server xử lý an toàn bằng cách ném lỗi 422 `missing_weight` (thay vì tự động cộng bừa 1 kg). Cần bổ sung quy chuẩn bắt buộc nhập weight khi tạo sản phẩm nếu merchant áp dụng bảng cước theo cân nặng.
+19. **S3 Bucket Policy Prefix Scoping**: Policy hiện tại trên Neon storage bucket `assets` đang cấp quyền đọc ẩn danh toàn bucket (`arn:aws:s3:::assets/*` cho action `s3:GetObject`), do API `PutBucketPolicy` từ SDK trả về `NotImplemented`. Cần merchant/owner cập nhật qua Neon storage console để siết chặt `Resource` về đúng hai prefix `arn:aws:s3:::assets/products/*` và `arn:aws:s3:::assets/collections/*` nhằm ngăn chặn việc đọc ẩn danh các thư mục khác ngoài catalog.
+20. **Presigned POST Multipart Browser E2E Verification**: Do proxy sandbox của môi trường agent chặn egress direct HTTP POST multipart (`ERR_PROXY_TUNNEL 403`), phép kiểm tra upload S3 của QC mới xác nhận cấu trúc policy/fields và thực hiện upload qua SDK tại đúng key, chưa kiểm chứng cú POST form multipart trực tiếp từ browser. Cần kiểm chứng end-to-end flow upload của admin trên môi trường staging/production đầu tiên (Coolify không bị hạn chế proxy sandbox).
+21. **Initial Stock Input Parsing & Boundary Hardening (`products/variant-matrix.tsx:160`)**: Ô tồn kho ban đầu nhận `type=number` nhưng giá trị đi qua `Number.parseInt` (`adapters.ts:71`), nên `1e5`→1, `3.7`→3 (browser báo hợp lệ, ghi sai tồn kho), `-5`→0 im lặng; `available` không có `max` nên giá trị > int4 trả 500. Sửa: một helper `parseWholeNumber()` fail-closed (trả `null` khi không phải số nguyên ≥ 0, không tự cắt), `validateVariants` thêm lỗi dòng `inventory` với key `products.error_inventory_invalid` (en+vi) khoá Save như `price` âm; BE thêm `.max(2147483647)` để ra 400. Test chứng minh khi sửa: `adapters.test.ts` — `inventory: "1e5"` phải không gửi `available: 1`; `editor.test.tsx` — dòng `1e5` và `-5` phải có `errors[key].inventory` và Save bị khoá.
+22. **Shared Feedback Primitive (Toast & Inline Alert)**: `[Closed in #166 @ 9795e95]` Bổ sung component `InlineAlert` dùng chung với Base UI Nova preset và i18n support.
+23. **Banner Active Toggle Inline Error Feedback**: `[Closed in #166 @ 9795e95]` Cung cấp phản hồi trực quan khi toggle switch thất bại qua `InlineAlert` và rollback vị trí công tắc an toàn.
+24. **Media Uploader Silent Upload Failure**: `[Closed in #166 @ 9795e95]` Khối `try/catch` trong `MediaUploader` bắt trọn vẹn các lỗi upload ảnh và hiển thị trực quan qua `uploadErrorKey` ngay tại vùng dropzone (kèm lý do định dạng, dung lượng, hoặc lỗi mạng/presign) thay vì fail im lặng.
+25. **Discount Time Window Process JS Clock Inconsistency**: Hai vị trí hiện tại trong `src/orpc/router/discounts.ts` (dòng 32 và 380) sử dụng JS `new Date()` của process để kiểm tra cửa sổ hiệu lực voucher thay vì mốc thời gian `now()` chuẩn hoá từ database server PostgreSQL. Cần chuẩn hoá câu điều kiện thời gian sử dụng SQL `now()` kèm bộ test kiểm chứng độ lệch múi giờ và biên thời gian.
+26. **Order Creation Client Subtotal Tampering Prevention (`orders.create`)**: `[Closed in #165 @ fdb0e78]` Thủ tục `orders.create` gỡ bỏ chặn cứng `discountCode`, tự động recompute `cartSubtotal` từ `order_items` và giá DB trước khi áp dụng voucher. Đặt khoá `SELECT ... FOR UPDATE` trên đúng một dòng discount trước các câu đếm usage, chốt thứ tự khoá chuẩn (`discounts` -> `orders` -> `inventory_levels`), lưu `rawShipping` vào `amount_discounted` của `free_shipping`, và vượt qua bài test đua 10 request song song 3 vòng trên coupon `usage_limit_total = 1`.
+27. **Seed Parity Test CREATEDB Privilege Handling (`src/db/__test__/seed.db.test.ts`)**: Trong `seed.db.test.ts`, câu lệnh `CREATE DATABASE` trên môi trường database role không có quyền `CREATEDB` sẽ ném mã lỗi PostgreSQL `42501` (`insufficient_privilege`). Cần bổ sung khối bắt mã lỗi `42501` để graceful `ctx.skip()` kèm lý do rõ ràng, đồng thời kéo `parityClient.connect()` vào bên trong khối `try/finally` để đảm bảo kết nối luôn được dọn dẹp sạch sẽ khi gặp lỗi.
+28. **Schema Index Redundancy Cleanup (`src/db/schema.ts`)**: Ba index đơn (`inventory_levels_location_id_idx`, `inventory_adjustments_variant_id_idx`, `discount_usage_discount_id_idx`) đã có các composite index mới bao phủ tiền tố (`inventory_levels_location_id_updated_at_idx`, `inventory_adjustments_variant_id_created_at_idx`, `discount_usage_discount_id_created_at_idx`). Cần cập nhật các file test schema assert để không bắt buộc 3 index đơn này, sau đó tạo migration drop 3 index dư thừa nhằm tối ưu chi phí ghi.
+29. **Color Contrast Token Guard Extension (`src/test/contrast.test.ts`)**: Bổ sung cặp màu `fg-secondary / surface-raised` (hiện tại đạt tỉ lệ 6.87:1 ở light theme và 9.96:1 ở dark theme, vượt ngưỡng WCAG AA 4.5:1) vào mảng `PAIRS` trong `src/test/contrast.test.ts` ở đợt cập nhật CSS tiếp theo để có guard kiểm tra độ tương phản tự động.
+30. **Media Uploader Pure State Updater Hardening (`src/components/media/media-uploader.tsx`)**: Trong `MediaUploader`, hàm `setPending` đang gọi side effect `releasePreview(...)` (`URL.revokeObjectURL`) ngay bên trong functional state updater (`setPending((current) => { ... releasePreview(...); return ... })`). Hiện tại vô hại do repo chưa bật React `StrictMode` và `revokeObjectURL` có tính idempotent. Tuy nhiên, state updater phải là pure function; nếu sau này bật `StrictMode` updater sẽ chạy 2 lần. Cần refactor để kéo `releasePreview` ra ngoài updater trước khi gọi `setPending`.
+31. **Media Uploader Pending Preview Key Collision Guard (`src/components/media/media-uploader.tsx`)**: Key định danh preview tạm thời hiện đang được sinh theo công thức `pending-${file.name}-${file.lastModified}`. Nếu người dùng chọn 2 tệp giống hệt nhau (cùng tên, cùng mtime) trong các lượt drop chồng nhau thì key có thể bị trùng. Cần chuyển sang sử dụng `crypto.randomUUID()` để đảm bảo key luôn duy nhất tuyệt đối trong mọi tình huống.
+32. **Media Uploader Primary Image Auto-Promotion on Deletion (`src/features/products/editor.tsx`)**: Đã quyết (Chief): Tự động nâng ảnh đầu tiên còn lại theo thứ tự hiển thị thành primary (`primary = true`) khi ảnh đang là primary bị xoá, đảm bảo tính nhất quán dữ liệu thumbnail danh sách sản phẩm. Trường hợp xoá hết ảnh thì không còn primary (trạng thái hợp lệ). Yêu cầu 3 test: xoá ảnh đang primary → ảnh kế tiếp thành primary; xoá ảnh không primary → primary không đổi; xoá ảnh cuối → không còn primary và không lỗi. Sẽ đóng khi PR của Frontend merge vào `dev`.
+
+### Design System & Performance Guard Notes:
+
+1. **Light Theme Surface Token Usage Boundary (`muted-foreground` on `surface-raised`)**:
+   - Cặp `muted-foreground` trên nền `surface-raised` ở light theme có tỉ lệ tương phản là **4.39:1** (đạt ngưỡng 3.0:1 cho thành phần đồ họa / icon, nhưng dưới ngưỡng 4.5:1 của văn bản thông thường theo WCAG AA).
+   - Quy chuẩn: Token này **chỉ được phép sử dụng cho icon và thành phần đồ họa**, tuyệt đối không dùng để render văn bản (text).
+2. **Product Status Filtering Plan Benchmark under Data Skew**:
+   - Đối với truy vấn danh sách sản phẩm khi có bộ lọc `status`, trường hợp dữ liệu bị lệch nặng (toàn bộ sản phẩm thoả mãn trạng thái nằm ở cuối mốc `updated_at`), PostgreSQL planner sử dụng `Index Scan using products_updated_at_idx` kết hợp bộ lọc có thể phải quét 17,935 dòng và 39,999 buffers (thời gian thực thi 16.56ms so với 0.087ms ở trường hợp thông thường, chênh lệch 190× tại 20,000 dòng).
+   - Lưu ý kiến trúc: Composite index `(status, updated_at DESC)` không giải quyết được hiện tượng này do planner không nhận biết được sự tương quan phân bổ giữa status và updated_at.
+
+### Active Critical Monetary Bugs Registry:
+
+(No active critical monetary bugs at present).
+
+### Active Bugs Registry:
+
+(No active bugs at present).
+
+### Fixed Bugs & Completed Debts Registry:
+
+1. **Product image upload fails with 500 — object storage env missing at runtime (BUG-1) (Closed 2026-11-06)**: Quá trình presign upload ảnh sản phẩm ném 500 `assertStorageEnv` do tiến trình `bun dev` chưa được restart sau khi cập nhật `.env.local` (`vite.config.ts` nạp env một lần lúc khởi động). Sau khi restart `bun dev`, presign và upload lên Neon storage hoạt động bình thường end-to-end.
+2. **Product image upload storage instance & bucket mismatch (BUG-2) (Closed 2026-11-06)**: Ban đầu nghi vấn policy bucket private, nhưng sau khi đối chiếu endpoint và bucket cho thấy nguyên nhân cốt lõi là lệch giữa 2 storage instances (`br-sweet-sound-az38n9g8` c-3, bucket `assets` vs `br-jolly-voice-b3hjxebt` c-4, bucket `uploads`). Sau khi người dùng đồng bộ cả `S3_ENDPOINT` và `S3_BUCKET` trong `.env.local` theo đúng instance mới và restart `bun dev`, presign và POST upload S3 thành công với HTTP 200 OK (object upload đúng key và bucket `uploads`). Triệu chứng ảnh không hiển thị sau upload thực chất là lỗi frontend xử lý kết quả trả về, được tách và quản lý riêng tại BUG-4.
+3. **Option values input swallows comma separator on keystroke (BUG-3) (PR #171 @ `212e378`)**: Tại ô nhập giá trị thuộc tính (`src/features/products/components/form/options-section.tsx`), `onChange` trước đó thực thi `split(",").map(v => v.trim()).filter(Boolean)` khiến dấu phẩy vừa gõ bị nuốt ngay lập tức. Fix: lưu `valuesRaw` trong `VariantOptionDraft`, bind controlled input vào `valuesRaw`, parse mảng `values` động cho ma trận biến thể, và chuẩn hoá / deduplicate khi `onBlur`. QC audit đã kiểm tra toàn bộ các chỗ nghi ngờ (`products/model.ts:46 normalizeTags`, `shipping-zones.tsx:101 .split(",")`) → đều đã theo đúng khuôn chuẩn giữ chuỗi thô, parse khi submit/derived, không còn chỗ nào bị lỗi tương tự.
+4. **Uploaded image not added to product form state (BUG-4) (PR #175 @ `af2ff5f`)**: Khi upload ảnh sản phẩm trong `/admin/products/new`, S3 direct upload thành công nhưng `MediaUploader` trước đó vứt bỏ URL trả về và `editor.tsx` không map vào `draft.images`, dẫn đến lưu sản phẩm gửi `media: []` (`src/features/products/adapters.ts:110` tại `dev` `fae73d8`) và sinh file mồ côi trên S3. PR #175 đã bổ sung callback `onUploaded` trong `MediaUploader`, hook vào `draft.images` trong `editor.tsx`, preview tạm thời qua `createObjectURL` kèm revoke khi unmount tránh memory leak, và kiểm chứng với 2 test (DOM `<img src>` và `toCreateProductInput(draft).media`) cùng mutation test đỏ khi vứt URL.
+5. **Order Creation Client Subtotal Tampering Prevention (`orders.create`) & Concurrency Lock (Debt 26) (PR #165 @ `fdb0e78`)**: Thủ tục `orders.create` gỡ bỏ chặn cứng `discountCode`, tự động recompute `cartSubtotal` từ `order_items` và giá DB trước khi áp dụng voucher. Đặt khoá `SELECT ... FOR UPDATE` trên đúng một dòng discount trước các câu đếm usage, chốt thứ tự khoá chuẩn (`discounts` -> `orders` -> `inventory_levels`), lưu `rawShipping` vào `amount_discounted` của `free_shipping`, và vượt qua bài test đua 10 request song song 3 vòng trên coupon `usage_limit_total = 1` (đúng 1 đơn thành công, 9 đơn nhận 422 `voucher_exhausted`).
+6. **Shared Feedback Primitive (Toast & Inline Alert) (Debt 22) (PR #166 @ `9795e95`)**: Bổ sung component `InlineAlert` alert dùng chung với Base UI Nova preset và i18n support.
+7. **Banner Active Toggle Inline Error Feedback (Debt 23) (PR #166 @ `9795e95`)**: Cung cấp phản hồi trực quan khi toggle switch thất bại qua `InlineAlert` và rollback vị trí công tắc an toàn.
+8. **Media Uploader Silent Upload Failure (Debt 24) (PR #166 @ `9795e95`)**: Khối `try/catch` trong `MediaUploader` bắt trọn vẹn các lỗi upload ảnh và hiển thị trực quan qua `uploadErrorKey` ngay tại vùng dropzone (kèm lý do định dạng, dung lượng, hoặc lỗi mạng/presign) thay vì fail im lặng.
+9. **Voucher Evaluation Target Scoping Omission (`validateCouponCode`) (PR #155 @ `8940087`)**: Đã bổ sung logic scoping `applies_to = specific_products | specific_collections` vào `validateCouponCode` (`src/orpc/router/discounts.ts`), batch query indexed kiểm tra collection match không N+1, lấy tổng các dòng hàng khớp làm nền tính giảm (`eligibleSubtotal`), và ưu tiên tổng tiền dòng hàng thực tế thay vì tin `cartSubtotal` client tự khai. Kiểm chứng qua unit test cart 2 dòng và DB test trên PostgreSQL thật (`src/orpc/__test__/discounts.test.ts`, `src/orpc/__test__/automatic-discounts.db.test.ts`). (Phát hiện 2026-11-05, đóng bởi PR fix #155).
+10. **Conflict mapping unwrap for Postgres 23505 (PR #88 @ `33c61e0`)**: `products/create` (SKU), `collections/create` (slug), `customers/create` (email), và `discounts/create` (code) trước đó trả về 500 `INTERNAL_SERVER_ERROR` thay vì typed `409 CONFLICT` do Drizzle 0.45.2 bọc lỗi pg trong `DrizzleQueryError.cause`. Đã tạo helper dùng chung `src/orpc/db-error.ts` (`extractPgError`, `handleDatabaseError`, `handleDiscountDbError`) với whitelist constraint cụ thể và test kiểm chứng trên PostgreSQL thật (`conflict-mapping.db.test.ts`). (Phát hiện 2026-11-01, sửa ở PR fix riêng #88).
+11. **Interactive Row Menus & Account Sign-Out (PR #91 @ `14b1c4e`)**: Các menu thao tác dòng (archive/delete cho products, staff role/remove) và dropdown menu tài khoản góc trên trước đó không nhận click do thiếu event wiring; đã sửa với router navigation và hàm logout xóa session sạch sẽ.
+12. **Customer Address Dialog Remount & Deduplication (PR #85 @ `8872cce`)**: Dialog địa chỉ sau khi submit thành công không tự đóng và không reset form, dẫn đến nguy cơ người dùng bấm lưu lần 2 tạo địa chỉ trùng; đã sửa bằng key-based remounting và `setAddressOpen(false)` sau khi mutation resolve kèm test kiểm chứng trên DB thật (`address-once.test.ts`).
+13. **Timestamp Without Time Zone Migration (PR #97 @ `6cac73b`)**: Toàn bộ 46 cột `timestamp` trên 23 bảng đã được chuyển đổi sang `timestamp with time zone` (`timestamptz`) qua migration `drizzle/0009_wild_frog_thor.sql`. 100% lệnh migration sử dụng cú pháp an toàn `USING "<col>" AT TIME ZONE 'UTC'`, đảm bảo drift = 0ms giữa session UTC và Asia/Ho_Chi_Minh, session auth của better-auth giữ nguyên hạn 7 ngày không nhảy.
+14. **Discounts Target Picker Dialog (PR #94 @ `c0bb4e1`)**: Đã xây dựng `TargetPickerDialog` multi-select cho `specific_collections` và `specific_products` trong discount editor, bật lại 2 option phạm vi kèm validation chặn rỗng ở draft.
+15. **Product Editor Route (PR #99 @ `df3e0d8`)**: Đã tạo route `/admin/products/$productId` hiển thị giao diện chỉnh sửa sản phẩm đã có, kết nối nút Edit từ menu dòng của danh sách sản phẩm.
+16. **HTTP 422 Standard Error Code (PR #105 @ `5fe6463`)**: Thay thế toàn bộ mã `VALIDATION_FAILED` thành `UNPROCESSABLE_CONTENT` (HTTP 422) trên products và orders procedures theo chuẩn REST/oRPC.
+17. **Initial Owner Account Idempotent Bootstrap (PR #114 @ `a8d3649`)**: Seed initial owner account vào PostgreSQL bằng câu lệnh idempotent `ON CONFLICT DO NOTHING`, khắc phục tình trạng thiếu tài khoản owner ban đầu trong cơ sở dữ liệu clone sạch.
+18. **VNPay IPN C12 URI Decode & Single-Pass Fallback Removal (PR #118 @ `150710c`)**: Đóng 2 lỗ hổng bảo mật trong xử lý IPN: (1) `vnp_TxnRef` được decode đúng 1 lần (`decodeURIComponent`) trong `try/catch` để ánh xạ chính xác định dạng `#1001` trong database, không double-decode làm lọt chuỗi lạ; (2) loại bỏ hoàn toàn nhánh fallback decode chữ ký (chỉ chấp nhận HMAC-SHA512 trên raw query string), bảo vệ cơ chế chữ ký nguyên bản tuyệt đối chống giả mạo query.
+19. **Database Tests Concurrency Interleaved Failure (`test:db`) (PR #122 @ `2877b54`)**: Trước PR #122, lệnh `bun run test:db` chạy vitest song song các file test DB (`orders-item-count.db.test`, `storefront.db.test`, `shipping-tax.db.test`, `seed.db.test`...) trên cùng một cơ sở dữ liệu `QC_TEST_DATABASE_URL`, dẫn đến tranh chấp fixtures và xoá dữ liệu của nhau gây lỗi chập chờn (2 failed / 38 passed). Đã bổ sung cờ `--no-file-parallelism` vào script `test:db` trong `package.json` và cập nhật tài liệu `README.md` / `e2e/README.md`, đưa toàn bộ 8 file / 40 test DB thật về trạng thái pass 100% ổn định.
+20. **Atomicity & Fail-Closed Guard in `updateProduct` Options Update (PR #125 @ `7b05896`)**: Trước PR #125, khi gọi API `updateProduct` với `options` mới nhưng bỏ qua `variants`, procedure tiếp tục xử lý và chỉ dựng lại liên kết cho các variant title cũ còn trùng tên option, dẫn đến variant bị mất một phần option values trong bảng nối `product_variant_option_values` một cách âm thầm. Đã bổ sung guard fail-closed ném typed 422 `UNPROCESSABLE_CONTENT` (`field: "variants", reason: "options_changed_without_variants"`) nằm ngay trước khối `db.transaction`, đảm bảo tính nguyên tử all-or-nothing (toàn bộ options, variants, links và `updated_at` của sản phẩm được giữ nguyên vẹn).
+21. **Variant Reconciliation In-Place & Guard Against Deleting Variants with Orders or Stock (PR #129 @ `d8e9353`)**: Trước PR #129, form sửa sản phẩm (`/admin/products/$productId`) gửi mảng `variants` không kèm `id`, khiến procedure `updateProduct` xoá toàn bộ variants cũ và insert lại mới. Điều này gây lỗi 500 ném ra từ PostgreSQL FK RESTRICT khi sản phẩm đã có đơn hàng trong `order_items`, đồng thời làm mất toàn bộ lịch sử tồn kho và reset số lượng về 0. PR #129 đã xử lý triệt để 2 đầu: (1) Frontend mang `variant.id` qua `VariantDraft`, gán `id` theo key option values, đổi ô stock thành link `/admin/inventory?q=<sku>`, map lỗi server theo từng dòng và khoá nút Save khi có lỗi; (2) Backend reconcile in-place trong `db.transaction` (variant có `id` update tại chỗ giữ nguyên UUID và tồn kho; variant không có `id` insert mới; variant bị bỏ khỏi payload bị từ chối 409 `variant_has_orders` hoặc `variant_has_inventory`, chỉ xoá khi variant hoàn toàn sạch; fail-closed 422 trước transaction cho `variant_not_in_product`, `duplicate_variant_id`, `unknown_variant_id` và trùng SKU; bỏ qua `initialStock` trên variant update). Đã kiểm chứng qua 15 probe cases độc lập và 9 files / 46 tests DB (`variant-reconcile.db.test.ts`).
 
 ---
 
-## Phase 4: Multi-Location Inventory & Stock Adjustments
+## Session 2026-10-31: Codebase Consolidation & Feature Architecture Refactor [COMPLETED 2026-10-31]
 
-### [ ] TASK-4.1: Inventory Schema & Transactional Adjustments
+> Refactor sprint executed on `nightly/2026-10-31` to consolidate architecture across all modules before Phase 4. Zero logic/behavioral regressions: 15 PRs (#52 through #66), all rename operations verified bit-identical via `rename-audit`, and real-data browser screenshots verified byte-identical.
+
+### [x] TASK-REFACTOR-1: Settings & Shell Architecture Alignment [COMPLETED 2026-10-31]
+
+- **Deliverables**:
+  - PR #52 (`15b00fc`): Authored canonical feature structure specification (`docs/feature-structure.md`).
+  - PR #53 (`38efc59`): Extracted `inviteStaffSchema` and `InviteStaffInput` into `src/features/settings/schema.ts`.
+  - PR #54 (`8768834`): Reorganized staff context into `src/features/shell/context/index.tsx`.
+- **Gate**: `bun run verify` (Exit 0, 36 files / 332 tests passed), `bun run ui:gate` (Exit 0, 28 files / 228 tests passed).
+
+### [x] TASK-REFACTOR-2: RPC Context Headers & Auth Native Submit Fixes [COMPLETED 2026-10-31]
+
+- **Deliverables**:
+  - PR #55 (`4b1fa6e`): Forwarded incoming request headers and cookies into oRPC context handler in `src/routes/api.rpc.$.ts`, resolving 401 Unauthorized errors on authenticated procedure calls.
+  - PR #56 (`a9b08e9`): Fixed native HTML form GET submission during pre-hydration phase on `SignInForm`.
+- **Gate**: `bun run verify` (Exit 0, 36 files / 332 tests passed), `bun run ui:gate` (Exit 0, 28 files / 228 tests passed).
+
+### [x] TASK-REFACTOR-3: Collections Feature Consolidation [COMPLETED 2026-10-31]
+
+- **Deliverables**:
+  - PR #57 (`659a095`): Relocated page views to feature root (`filter.tsx`, `list.tsx`, `rule-builder.tsx`, `product-picker.tsx`, `editor-form.tsx`). Verified via `rename-audit` (6/6 renames bit-identical, 0 lines outside imports modified).
+  - PR #59 (`a15fcbd`): Extracted `collectionsSearchFrom` into `schema.ts`, `collectionsListQueryOptions` into `query.ts`, and converted `src/routes/_authed.admin.collections.tsx` to thin route.
+- **Gate**: `bun run verify` (Exit 0, 36 files / 332 tests passed), `bun run ui:gate` (Exit 0, 28 files / 228 tests passed). 4 real-data screenshots byte-identical.
+
+### [x] TASK-REFACTOR-4: Products Feature Consolidation & Select Fix [COMPLETED 2026-10-31]
+
+- **Deliverables**:
+  - PR #60 (`c63c61f`): Relocated product page views to feature root (`list.tsx`, `filter.tsx`, `batch-actions.tsx`, `editor.tsx`), elevated `use-unsaved-changes.ts` to `src/hooks/`. Verified via `rename-audit` (5/5 renames bit-identical).
+  - PR #62 (`45ce6fc`): Extracted `productsSearchFrom` into `schema.ts`, `productsListQueryOptions` into `query.ts`, and eliminated raw `orpc` imports from product route.
+  - PR #64 (`534210d`): Converted category select in `src/features/products/filter.tsx` to controlled component with empty default value, eliminating Base UI console warning and preventing misleading filter labels. Added unit test.
+- **Gate**: `bun run verify` (Exit 0, 36 files / 333 tests passed), `bun run ui:gate` (Exit 0, 28 files / 229 tests passed).
+
+### [x] TASK-REFACTOR-5: Auth Module Consolidation [COMPLETED 2026-10-31]
+
+- **Deliverables**:
+  - PR #63 (`43dcaef`): Extracted `signInSchema` and `SignInValues` into `src/features/auth/schema.ts`.
+  - PR #65 (`fb2145c`): Replaced `components/sign-in-page.tsx` and export-only barrel `index.ts` with canonical feature root `src/features/auth/index.tsx`.
+- **Gate**: `bun run verify` (Exit 0, 36 files / 332 tests passed), `bun run ui:gate` (Exit 0, 28 files / 228 tests passed).
+
+### [x] TASK-REFACTOR-6: Test Harness Hardening & Sample Cleanup [COMPLETED 2026-10-31]
+
+- **Deliverables**:
+  - PR #58 (`eb62282`): Added opt-in Playwright E2E suites for real database testing (`e2e/real-data.spec.ts`) and backend error state assertions (`e2e/backend-error.spec.ts`) without requiring live DB for default test runs.
+  - PR #61 (`38f8483`): Hardened E2E test fixture seeder with `WHERE NOT EXISTS` on `collection_rules` to ensure strict execution idempotency.
+  - PR #66 (`fb2858c`): Completely removed dead template feature `src/features/sample/` (4 components + 3 test files), cleanly reducing baseline test suite count by 6 tests.
+- **Gate**: `bun run verify` (Exit 0, 33 files / 327 tests passed), `bun run ui:gate` (Exit 0, 25 files / 223 tests passed), `bun run e2e` (Exit 0, 13 passed + 7 skipped).
+
+---
+
+## Phase 4: Multi-Location Inventory & Stock Adjustments [COMPLETED 2026-10-31]
+
+### [x] TASK-4.1: Inventory Schema, Constraints, Migration 0006 & Transactional Procedures [COMPLETED 2026-10-31]
 
 - **Owner**: Backend
-- **Size**: M
+- **Size**: L
 - **Dependencies**: Phase 2
 - **Files**:
-  - Modify: `src/db/schema.ts`
-  - Create: `src/orpc/router/inventory.ts`
-- **Description**: Define tables: `locations`, `inventory_levels`, `inventory_logs`. Implement procedures: `listInventoryLevels`, `adjustInventoryQuantity`, `transferInventory`. Contract matches BRD `AdjustInventoryInputSchema`.
+  - Modify: `src/db/schema.ts`, `src/orpc/router/index.ts`
+  - Create: `drizzle/0006_silent_puff_adder.sql`, `src/orpc/schema/inventory.ts`, `src/orpc/router/inventory.ts`, `src/orpc/__test__/inventory.test.ts`, `src/test/inventory-schema.test.ts`
+- **Description**: Define tables: `locations`, `inventory_levels`, `inventory_adjustments`. Implement oRPC procedures for stock levels, atomic adjustments, and transfers:
+  - **Database Schema & Constraints**:
+    - `locations`: `id` (UUID PK defaultRandom()), `name` (text not null), `address_line1` (text), `city` (text), `country` (text), `is_active` (boolean default true), `is_fulfillment_origin` (boolean default false), timestamps `defaultNow()`.
+    - `inventory_levels`: `id` (UUID PK defaultRandom()), `variant_id` (FK -> `product_variants.id` onDelete cascade), `location_id` (FK -> `locations.id` onDelete restrict), `quantity` (int not null default 0), timestamps `defaultNow()`. Unique constraint `(variant_id, location_id)` and database check constraint `check (quantity >= 0)` (Postgres error `23514`).
+    - `inventory_adjustments`: `id` (UUID PK defaultRandom()), `variant_id` (FK -> `product_variants.id` onDelete cascade), `location_id` (FK -> `locations.id` onDelete restrict), `delta` (int not null), `reason` (`received`, `damaged`, `inventory_count`, `fulfillment`, `correction`, `transfer` enum), `note` (text), `reference_id` (text), `created_at` `defaultNow()`.
+  - **Migration `0006_silent_puff_adder.sql`**: Generated forward-only migration via `bun run db:generate`, keeping `0000` through `0005` byte-identical.
+  - **Enum Parity Contract**: Export `INVENTORY_REASONS = ["received", "damaged", "inventory_count", "fulfillment", "correction", "transfer"] as const` matching Zod schema, database enum, and i18n keys bi-directionally.
+  - **Transactional Procedures**:
+    - `inventory.listLevels({ productId?, locationId?, page, limit })`: returns `{ items: [{ variantId, locationId, sku, title, quantity, updatedAt }], total }`.
+    - `inventory.adjustLevel({ variantId, locationId, delta, reason, note? })`: executes atomic adjustment using `SELECT ... FOR UPDATE` or atomic update within a transaction, logs adjustment record, returns `{ quantity, adjustmentId }`.
+    - `inventory.transferStock({ variantId, fromLocationId, toLocationId, quantity, note? })`: transfers stock within a single transaction (source delta negative, destination delta positive), writes 2 adjustment ledger entries sharing the same `reference_id`, returns `{ from, to, referenceId }`.
+    - `inventory.listAdjustments({ variantId?, locationId?, page, limit })`: queries ledger entries ordered newest first.
 - **Acceptance Criteria**:
-  - Inventory adjustment uses database transaction and logs `reason` (`received`, `damaged`, `inventory_count`, `fulfillment`).
-  - Cannot adjust below 0 if `allow_backorder` is false; rejects with error code `INSUFFICIENT_STOCK`.
-- **Gate**: `bun run verify` (Exit code: 0).
+  - Quantity balance can never be negative; attempting to adjust below 0 rejects with `INSUFFICIENT_STOCK` (or Postgres check violation `23514`).
+  - Cross-location transfers execute atomically within a single SQL transaction.
+  - Enum parity unit test asserts `INVENTORY_REASONS` matches `en` and `vi` i18n keys exactly.
+- **Gate**: `bun run test src/orpc/__test__/inventory.test.ts && bun run verify` (Exit code: 0).
+- **Verification Evidence (2026-10-31)**:
+  - PR #74 merged into `nightly/2026-10-31` as `702b4e7`.
+  - Migration generated as `drizzle/0006_silent_puff_adder.sql` creating `locations`, `inventory_levels`, `inventory_adjustments` with check constraint `check (quantity >= 0)`.
+  - Implemented `inventory.listLevels`, `inventory.adjustLevel`, `inventory.transferStock`, `inventory.listAdjustments` in `src/orpc/router/inventory.ts`.
+  - Concurrency safety with `SELECT ... FOR UPDATE`, atomic transfers logging 2 adjustment records with identical `reference_id`.
+  - Enum parity test asserting `INVENTORY_REASONS` matches `inventory_reasons` across `en` and `vi`.
+  - Gate: `bunx tsc --noEmit` (Exit 0), `bun run verify` (Exit 0, 36 files / 352 tests passed), `bun run ui:gate` (Exit 0, 26 files / 228 tests passed).
 
-### [ ] TASK-4.2: Bulk Inventory Management UI
+### [x] TASK-4.2: Bulk Inventory Management UI (Canonical Feature Architecture) [COMPLETED 2026-10-31]
+
+- **Owner**: Frontend
+- **Size**: L
+- **Dependencies**: TASK-4.1
+- **Files**:
+  - Create: `src/features/inventory/schema.ts`, `src/features/inventory/query.ts`, `src/features/inventory/index.tsx`, `src/features/inventory/list.tsx`, `src/features/inventory/filter.tsx`, `src/features/inventory/model.ts`
+  - Modify: `src/routes/_authed.admin.inventory.tsx`, `src/i18n/locales/en.json`, `src/i18n/locales/vi.json`
+  - Test: `src/features/inventory/__test__/list.test.tsx`, `src/features/inventory/__test__/filter.test.tsx`
+- **Description**: Inventory management interface adhering strictly to canonical feature architecture (§4.11/4.12 spec):
+  - **Flat Route Convention**: Thin route `src/routes/_authed.admin.inventory.tsx` with `validateSearch` bound to `src/features/inventory/schema.ts` and `useQuery` consuming `src/features/inventory/query.ts`.
+  - **List View (`/admin/inventory`)**: High-density 40px single-line table rows (`h-10 py-0`), Geist Mono numbers for SKUs and stock counts, multi-location selector dropdown, low-stock warning indicators (amber badge), quick inline adjustment button opening `AdjustmentDialog`.
+  - **Base UI 1.9.0 Items Prop**: Location filter dropdown configured with `items` prop (`Record<value, label>`) to eliminate `__all__` label glitch when closed.
+- **Acceptance Criteria**:
+  - Table respects 40px row height and design system tokens.
+  - Multi-location dropdown and search query synchronize with URL parameters without full page reload.
+  - Complete `en`/`vi` i18n key parity verified across all 6 inventory reasons.
+- **Gate**: `bun run ui:gate && bun run verify` (Exit code: 0).
+- **Verification Evidence (2026-10-31)**:
+  - PR #76 merged into `nightly/2026-10-31` as `9da21c4`: Canonical feature layout (`src/features/inventory/schema.ts`, `query.ts`, `index.tsx`, `list.tsx`, `filter.tsx`, `model.ts`), thin route `src/routes/_authed.admin.inventory.tsx`.
+  - High-density 40px row table, low-stock amber warnings, stockStatus tabs, debounced search, location filter dropdown using Base UI 1.9.0 `items` prop.
+  - Added boundary protection in `eslint.config.js` via PR #77 (`51b52ee`).
+  - Gate: `bunx tsc --noEmit` (Exit 0), `bun run verify` (Exit 0, 38 files / 362 tests passed), `bun run ui:gate` (Exit 0, 28 files / 238 tests passed).
+
+### [x] TASK-4.3: Stock Transfer Between Locations Dialog & Mutation [COMPLETED 2026-10-31]
 
 - **Owner**: Frontend
 - **Size**: M
-- **Dependencies**: TASK-4.1
-- **Files**:
-  - Create: `src/features/inventory/index.tsx`, `src/features/inventory/context/index.tsx`, `src/features/inventory/components/table.tsx`, `src/features/inventory/components/adjustment-modal.tsx`
-  - Create: `src/routes/_authed/inventory/index.tsx`
-- **Description**: Grid table showing available, committed, on-hand stock per variant and location. Inline or modal quick-adjust stock action.
-- **Acceptance Criteria**:
-  - Visual badge for low-stock items (< threshold).
-  - Multi-location dropdown filter.
-- **Gate**: `bun run ui:gate && bun run verify` (Exit code: 0).
-
-### [ ] TASK-4.3: Stock Transfer Between Locations Procedure & UI
-
-- **Owner**: Backend & Frontend
-- **Size**: M
 - **Dependencies**: TASK-4.2
 - **Files**:
-  - Modify: `src/orpc/router/inventory.ts`
-  - Create: `src/features/inventory/components/transfer-modal.tsx`
-- **Description**: Implement stock transfer workflow: select source location, destination location, items, and quantities.
+  - Create: `src/features/inventory/components/adjustment-dialog.tsx`, `src/features/inventory/components/transfer-dialog.tsx`
+  - Modify: `src/features/inventory/list.tsx`, `src/features/inventory/model.ts`, `src/routes/_authed.admin.inventory.tsx`
+  - Test: `src/features/inventory/__test__/adjustment-dialog.test.tsx`, `src/features/inventory/__test__/transfer-dialog.test.tsx`, `src/features/inventory/__test__/model.test.ts`
+- **Description**: Cross-location stock transfer and adjustment workflow modals:
+  - **Adjustment Dialog**: Modal to adjust stock with real-time formula preview (`15 - 3 = 12`), validation blocking negative balances and zero delta, 4 manual adjustment reasons (`received`, `damaged`, `inventory_count`, `correction`).
+  - **Transfer Dialog**: Modal selecting source location, destination location (differing from source), variant selector, transfer quantity input, and note textarea.
+  - **Mutation & Error Handling**: Robust error handling mapping `INSUFFICIENT_STOCK` from `error.data.code` to Vietnamese explanation, keeping dialog open on rejection for user retry, and refreshing table in-place without page reload (`framenavigated +0`).
 - **Acceptance Criteria**:
-  - Origin quantity decreases and destination quantity increases atomically within a single SQL transaction.
-- **Gate**: `bun run verify` (Exit code: 0).
+  - Form validation prevents selecting identical source and destination locations.
+  - Submitting transfer updates both origin and destination balances atomically.
+  - Rejected mutation displays user-friendly error message and leaves dialog open.
+- **Gate**: `bun run ui:gate && bun run verify` (Exit code: 0).
+- **Verification Evidence (2026-10-31)**:
+  - PR #78 merged into `nightly/2026-10-31` as `ff0fdef`: Added `components/adjustment-dialog.tsx` and `components/transfer-dialog.tsx`.
+  - Adjustment dialog with real-time formula preview (`15 - 3 = 12`), validation blocking negative balances and zero delta, 4 manual adjustment reasons.
+  - Mutation error handling: maps `INSUFFICIENT_STOCK` from `error.data.code` to Vietnamese explanation, prevents raw Postgres leaks, keeps dialog open on rejection for retry.
+  - Cache invalidation via `inventoryListQueryKey` with in-place table refresh (`framenavigated +0`).
+  - Gate: `bunx tsc --noEmit` (Exit 0), `bun run verify` (Exit 0, 40 files / 375 tests passed [+1 file / 4 tests skipped]), `bun run ui:gate` (Exit 0, 30 files / 251 tests passed [+1 file / 4 tests skipped]).
 
-### [ ] TASK-4.4: Inventory Unit Tests & Concurrency Verification
+### [x] TASK-4.4: Inventory Unit Tests, Concurrency Verification & E2E Suite [COMPLETED 2026-10-31]
 
 - **Owner**: QC
-- **Size**: S
+- **Size**: M
 - **Dependencies**: TASK-4.3
 - **Files**:
-  - Create: `src/features/inventory/__test__/inventory.test.tsx`
-- **Description**: Test suite validating negative stock prevention, adjustment modal triggers, and transfer calculations.
+  - Create: `src/features/inventory/__test__/inventory-concurrency.test.ts`
+- **Description**: Comprehensive quality assurance suite for Phase 4:
+  - Parallel concurrency harness testing concurrent `inventory.adjustLevel` calls against live Postgres (without mocks) to prove zero lost updates under race conditions.
+  - Counter-proof: verified removing `SELECT ... FOR UPDATE` causes lost updates (4/20).
+  - Negative inventory boundary testing (`−999999` rejected without ledger write).
 - **Acceptance Criteria**:
-  - Tests verify zero regression in stock calculations.
-- **Gate**: `bun run test src/features/inventory/` (Exit code: 0).
+  - Concurrency harness passes 100% of parallel transaction batches without data corruption.
+  - Full test suite passes under 30ms per test file.
+- **Gate**: `bun run test src/features/inventory/ && bun run ui:gate && bun run verify` (Exit code: 0).
+- **Verification Evidence (2026-10-31)**:
+  - PR #79 merged into `nightly/2026-10-31` as `330e9b9`: Created `src/features/inventory/__test__/inventory-concurrency.test.ts`.
+  - Real Postgres testing: 20 concurrent `adjustLevel(+1)` calls successfully resolved to quantity 20 with 20 ledger rows and zero lost updates. Counter-proof: removing `.for("update")` caught lost updates (quantity 4 out of 20).
+  - Transfers atomically verified with matched `reference_id` (−4/+4).
+  - Negative balance attempt (`-999999`) rejected with `INSUFFICIENT_STOCK` without ledger write.
+  - Gate: `bun run verify` (Exit 0, 38 files passed + 1 skipped / 362 passed + 4 skipped).
 
 ---
 
 ## Phase 5: Customers & Address Book Management
 
-### [ ] TASK-5.1: Customer Directory Database Schema & oRPC Procedures
+### [x] TASK-5.1: Customer Directory Database Schema, Partial Uniques & Directory Procedures [COMPLETED 2026-10-31]
 
 - **Owner**: Backend
-- **Size**: M
+- **Size**: L
 - **Dependencies**: Phase 1
 - **Files**:
-  - Modify: `src/db/schema.ts`
-  - Create: `src/orpc/router/customers.ts`
-- **Description**: Define tables: `customers`, `customer_addresses`. Implement procedures: `listCustomers`, `getCustomerDetail`, `createCustomer`, `updateCustomer`, `addCustomerAddress`.
+  - Modify: `src/db/schema.ts`, `src/orpc/router/index.ts`
+  - Create: `drizzle/0007_youthful_tana_nile.sql`, `src/orpc/schema/customer.ts`, `src/orpc/router/customers.ts`, `src/orpc/__test__/customers.test.ts`, `src/test/customer-schema.test.ts`
+- **Description**: Define tables: `customers`, `customer_addresses`, `customer_notes`. Implement directory procedures with partial unique indexes and RBAC guards:
+  - **Database Schema & Constraints**:
+    - `customers`: `id` (UUID PK defaultRandom()), `first_name` (text), `last_name` (text), `email` (text nullable), `phone` (text), `tags` (text[] default '{}'), timestamps `defaultNow()`. Partial unique index `customers_email_lower_unique` on `lower(email) WHERE email IS NOT NULL`.
+    - `customer_addresses`: `id` (UUID PK defaultRandom()), `customer_id` (FK -> `customers.id` onDelete cascade), `address_line1` (text), `address_line2` (text), `city` (text), `postal_code` (text), `country` (text), `phone` (text), `is_default` (boolean default false), timestamps `defaultNow()`. Partial unique index `customer_addresses_customer_id_default_unique` on `customer_id WHERE is_default = true`.
+    - `customer_notes`: `id` (UUID PK defaultRandom()), `customer_id` (FK -> `customers.id` onDelete cascade), `staff_id` (FK -> `user.id` onDelete set null), `note` (text not null), timestamps `defaultNow()`.
+  - **Migration `0007_youthful_tana_nile.sql`**: Generated forward-only migration via `bun run db:generate`, keeping `0000` through `0006` byte-identical.
+  - **Shared Tag Schema**: Reused `ProductTagsSchema` (trim, max 20 tags, length ≤ 64, case-insensitive dedupe).
+  - **Procedures**:
+    - `customers.list`: pagination (`page`, `limit`), search `q` on name, email, phone, tag filter. Returns `{ items: CustomerListItem[], total, page, limit }` with placeholder `totalOrders: 0` and `totalSpent: "0.00"` (pending Phase 7 Orders).
+    - `customers.get`: returns customer detail, address book array, and notes timeline.
+    - `customers.create`: creates customer and initial note in a single SQL transaction.
+    - `customers.update`: updates profile and tags.
+    - `customers.addAddress`: adds address (sets `is_default` with partial unique constraint).
+    - `customers.addNote`: appends note to customer timeline with caller `staff_id`.
+  - **RBAC & Error Mapping**:
+    - Guarded via `requireCustomerDirectory` (Owner, Manager, Marketing permitted; Fulfillment strictly rejected with `FORBIDDEN` across all 6 procedures).
+    - Maps PostgreSQL 23505 duplicate key error to typed `ORPCError("CONFLICT")` with `data: { field: "email" }`.
 - **Acceptance Criteria**:
-  - Email uniqueness constraint on customers table.
-  - Aggregates `total_orders` and `total_spent` computed in detail query.
-- **Gate**: `bun run verify` (Exit code: 0).
+  - Email uniqueness enforced only on non-null values; customers without email permitted.
+  - Address book permits exactly one default address per customer enforced by database partial index.
+  - Fulfillment role rejected with `FORBIDDEN` across all 6 procedures.
+  - Duplicate email throws typed `CONFLICT` identifying `email`.
+- **Gate**: `bun run test src/orpc/__test__/customers.test.ts && bun run verify` (Exit code: 0).
+- **Verification Evidence (2026-10-31)**:
+  - PR #80 merged into `nightly/2026-10-31` as `66c2ffa`.
+  - Migration generated as `drizzle/0007_youthful_tana_nile.sql` creating `customers`, `customer_addresses`, `customer_notes`.
+  - Partial unique indexes: `customers_email_lower_unique` on `lower(email) WHERE email IS NOT NULL`, and `customer_addresses_customer_id_default_unique` on `customer_id WHERE is_default = true`.
+  - Database hygiene: `email` is nullable, removed premature `total_orders`, `total_spent`, and inline `note` (timeline handled in `customer_notes` within same transaction).
+  - Zod tags reuse: imported shared `ProductTagsSchema` (trim, max 20 tags, length ≤ 64, case-insensitive dedupe).
+  - Procedures in `src/orpc/router/customers.ts`: `listCustomers`, `getCustomerDetail`, `createCustomer`, `updateCustomer`, `addCustomerAddress`, `addCustomerNote`.
+  - RBAC: Guarded by `requireCustomerDirectory` (Owner, Manager, Marketing permitted; Fulfillment strictly rejected with `FORBIDDEN` across all 6 procedures, verified by automated test suite).
+  - Conflict mapping: Postgres 23505 on email mapped to typed `ORPCError("CONFLICT")` with `data: { field: "email" }`.
+  - Gate: `bunx tsc --noEmit` (Exit 0), `bun run verify` (Exit 0, 42 files passed + 1 skipped / 389 passed + 4 skipped), `bun run ui:gate` (Exit 0, 30 files passed + 1 skipped / 251 passed + 4 skipped).
 
-### [ ] TASK-5.2: Customer Directory & Detail Timeline UI
+### [x] TASK-5.2: Customer Directory, Detail Timeline & Customer Create UI [COMPLETED 2026-11-01]
 
 - **Owner**: Frontend
-- **Size**: M
+- **Size**: L
 - **Dependencies**: TASK-5.1
 - **Files**:
-  - Create: `src/features/customers/index.tsx`, `src/features/customers/context/index.tsx`, `src/features/customers/components/list.tsx`, `src/features/customers/components/detail-drawer.tsx`, `src/features/customers/components/address-book.tsx`
-  - Create: `src/routes/_authed/customers/index.tsx`
-- **Description**: Customer table with order count, total spent, tags, and drawer showing contact info, addresses, and recent order history.
+  - Create: `src/features/customers/schema.ts`, `src/features/customers/query.ts`, `src/features/customers/index.tsx`, `src/features/customers/list.tsx`, `src/features/customers/filter.tsx`, `src/features/customers/detail.tsx`, `src/features/customers/new.tsx`, `src/features/customers/model.ts`, `src/features/customers/new-model.ts`, `src/features/customers/components/note-timeline.tsx`, `src/features/customers/components/address-dialog.tsx`, `src/features/customers/components/note-dialog.tsx`
+  - Create / Modify Routes: `src/routes/_authed.admin.customers.tsx`, `src/routes/_authed.admin.customers.$customerId.tsx`, `src/routes/_authed.admin.customers.new.tsx`
+  - Modify: `src/i18n/locales/en.json`, `src/i18n/locales/vi.json`
+- **Description**: Customer management interface adhering strictly to canonical feature architecture and specs (§4.13/4.14):
+  - **Flat Route Convention**: Thin routes `_authed.admin.customers.tsx`, `_authed.admin.customers.$customerId.tsx`, `_authed.admin.customers.new.tsx`.
+  - **Directory List View (`/admin/customers`)**: High-density 40px single-line table rows (`h-10 py-0`), avatar initials 28px (`rounded-full`), monospace email and phone font, default address city resolution from single list query, tag badges (2 + `+N`), right-aligned Total Orders (0) and Total Spent (0 ₫) for MVP. Search params synchronization (`?q=&tag=&page=&pageSize=`) with `stripSearchParams` and default `pageSize = 50`.
+  - **Detail & Timeline View (`/admin/customers/$customerId`)**: 2/3 main column (profile card, address book with default accent badge, vertical note timeline with staff names and timestamps) + 1/3 sidebar (order summary, customer join date). Single query optimization via `customers.get` returning addresses and notes together without N+1 requests.
+  - **Customer Create (`/admin/customers/new`)**: Single-submit combined write form creating customer + optional initial address + initial note atomically within one SQL transaction.
+  - **Row Action Menus**: Interactive row menu with quick note modal, address book management, and profile navigation.
 - **Acceptance Criteria**:
-  - Drawer opens when clicking customer row, updating URL query param `?customer=<id>`.
+  - Table strictly adheres to 40px row height and semantic design tokens without raw palette classes.
+  - Detail screen executes exactly 1 network query for profile, addresses, and notes.
+  - Address modal closes immediately upon successful mutation and resets form cleanly without duplicate submissions.
+  - Role `fulfillment` hides directory creation and update buttons.
 - **Gate**: `bun run ui:gate && bun run verify` (Exit code: 0).
+- **Verification Evidence (2026-11-01)**:
+  - PR #83 (`0de0a5c`): Customer directory list screen (§4.13).
+  - PR #85 (`8872cce`): Customer detail screen with address book and note timeline (§4.14).
+  - PR #90 (`9d540e3`): Customer create screen (`/admin/customers/new`) and quick note row actions.
+  - PR #91 (`14b1c4e`): Menu click handler and sign-out fixes.
+  - Gate: `bunx tsc --noEmit` (Exit 0), `bun run verify` (Exit 0), `bun run ui:gate` (Exit 0).
 
-### [ ] TASK-5.3: Customer Module Unit Testing
+### [x] TASK-5.3: Customer Module Unit Testing & E2E Suite [COMPLETED 2026-11-01]
 
 - **Owner**: QC
-- **Size**: S
+- **Size**: M
 - **Dependencies**: TASK-5.2
 - **Files**:
-  - Create: `src/features/customers/__test__/customers.test.tsx`
-- **Description**: Tests covering customer search filtering, address validation form, and drawer interaction states.
+  - Create: `e2e/customers.spec.ts`, `src/features/customers/__test__/list.test.tsx`, `src/features/customers/__test__/detail.test.tsx`, `src/features/customers/__test__/new.test.tsx`, `src/features/customers/__test__/note-timeline.test.tsx`, `src/features/customers/__test__/note-dialog.test.tsx`, `src/features/customers/__test__/schema.test.ts`, `src/features/customers/__test__/model.test.ts`, `src/features/customers/__test__/new-model.test.ts`, `src/features/customers/__test__/address-once.test.ts`
+- **Description**: Comprehensive quality assurance and Playwright end-to-end suite for Phase 5:
+  - **Unit Testing**: 8 unit test suites in `src/features/customers/__test__/` covering customer table rendering, debounce search, tag badges, single-query detail assembly, dirty form sticky footers, note submission, and URL schema coercion.
+  - **PostgreSQL Database Verification**: `src/features/customers/__test__/address-once.test.ts` verifying atomic address default handling and duplicate prevention on live PostgreSQL.
+  - **Playwright E2E Suite (`e2e/customers.spec.ts`)**: 11 scenarios verified against live database clone (directory list rows matching API, search and tag filtering, detail timeline note addition with `framenavigated +0`, single-submit customer+address+note creation, and row menu quick note addition).
 - **Acceptance Criteria**:
-  - Test coverage for empty customer list and address edit interactions.
-- **Gate**: `bun run test src/features/customers/` (Exit code: 0).
+  - 100% of customer feature tests pass without console warnings or race conditions.
+  - E2E tests run against live database clone without mocks and verify database persistence.
+- **Gate**: `bun run test src/features/customers/ && bun run ui:gate && bun run verify` (Exit code: 0).
+- **Verification Evidence (2026-11-01)**:
+  - PR #89 (`8315173`): Added `e2e/customers.spec.ts` (11 passed on real database clone).
+  - Gate: `bunx tsc --noEmit` (Exit 0), `bun run verify` (Exit 0, 51 passed + 3 skipped / 457 passed + 10 skipped), `bun run ui:gate` (Exit 0, 38 passed + 2 skipped / 301 passed + 6 skipped).
 
 ---
 
-## Phase 6: Discounts & Vouchers Engine
+## Phase 6: Discounts & Vouchers Engine [IN PROGRESS]
 
-### [ ] TASK-6.1: Discount Database Schema & Validation Rules
+### [x] TASK-6.1: Discount Database Schema, Migration 0008, Procedures & Validation Rules [COMPLETED 2026-11-01]
 
 - **Owner**: Backend
-- **Size**: M
+- **Size**: L
 - **Dependencies**: Phase 2, Phase 5
 - **Files**:
-  - Modify: `src/db/schema.ts`
-  - Create: `src/orpc/router/discounts.ts`
-- **Description**: Define tables: `discounts` (id, code, type: `percentage|fixed_amount|free_shipping`, value, min_order_amount, usage_limit, once_per_customer, start_date, end_date, times_used, status). Implement procedures `listDiscounts`, `createDiscount`, `validateCouponCode`. Contract matches BRD `ValidateDiscountInputSchema`.
+  - Modify: `src/db/schema.ts`, `src/orpc/router/index.ts`
+  - Create: `drizzle/0008_wandering_black_bolt.sql`, `src/orpc/schema/discount.ts`, `src/orpc/router/discounts.ts`, `src/orpc/__test__/discounts.test.ts`, `src/test/discount-schema.test.ts`
+- **Description**: Define tables: `discounts` and `discount_usage_records`. Implement oRPC procedures for coupon management and validation:
+  - **Database Schema & Constraints**:
+    - `discounts`: `id` (UUID PK defaultRandom()), `title` (text not null), `code` (text not null; từ migration 0015: `code` nullable, hỗ trợ `is_automatic`), `type` (`percentage`, `fixed_amount`, `free_shipping` enum), `value` (numeric not null), `applies_to` (`all_products`, `specific_collections`, `specific_products` enum), `target_ids` (text[] default '{}'), `min_requirement_type` (`none`, `minimum_amount`, `minimum_quantity` enum), `min_requirement_value` (numeric), `usage_limit_total` (int), `usage_limit_per_customer` (int), `is_active` (boolean default true), `start_date` (timestamp), `end_date` (timestamp), timestamps `defaultNow()`. Case-insensitive unique index `discounts_code_lower_unique` on `lower(code)`.
+    - `discount_usage_records`: `id` (UUID PK defaultRandom()), `discount_id` (FK -> `discounts.id` onDelete cascade), `order_id` (UUID), `customer_id` (UUID), `email` (text), `created_at` `defaultNow()`. Index on `discount_id`.
+  - **Forward-Only Migration**: Generated `drizzle/0008_wandering_black_bolt.sql` keeping prior migrations 0000–0007 intact.
+  - **Procedures**:
+    - `discounts.list`: returns `{ items, total, page, limit, totalPages }` with `timesUsed` dynamically calculated via correlated subquery `WHERE discount_usage_records.discount_id = discounts.id`.
+    - `discounts.get`: returns detailed voucher record with correlated `timesUsed`.
+    - `discounts.create`: creates discount; duplicate code throws typed `409 CONFLICT` with `data: { field: "code" }` using `handleDiscountDbError`.
+    - `discounts.update`: updates discount settings and active dates.
+    - `discounts.delete`: deletes discount with cascading usage records.
+    - `discounts.validateCouponCode`: evaluates coupon code validity against cart subtotal, current timestamp, total usage count, and customer usage count.
+  - **Strict Validation & Timezone Contract**:
+    - Store timezone normalization `Asia/Ho_Chi_Minh` (+07:00): date-only `startDate: YYYY-MM-DD` normalized to `00:00:00.000` (+07) / `endDate` normalized to `23:59:59.999` (+07). Refuses malformed date strings.
+    - Exact error taxonomy: `VOUCHER_EXHAUSTED`, `MIN_SPEND_NOT_MET`, `CUSTOMER_USAGE_EXCEEDED`, `COUPON_DISABLED`, `COUPON_NOT_STARTED`, `COUPON_EXPIRED`, `COUPON_NOT_FOUND`.
+    - Null usage limit (`usageLimitTotal = null`) correctly treated as infinite.
 - **Acceptance Criteria**:
-  - `validateCouponCode` checks active date range, max usage threshold, and minimum order spend.
-  - If `used_count >= usage_limit_total`, rejects with exact error code `VOUCHER_EXHAUSTED`.
-  - If order subtotal < `min_requirement_value`, rejects with exact error code `MIN_SPEND_NOT_MET`.
-- **Gate**: `bun run verify` (Exit code: 0).
+  - `timesUsed` counted directly via correlated subquery from `discount_usage_records`.
+  - Duplicate code throws typed `CONFLICT` identifying `field: "code"`.
+  - Date normalization strictly respects `Asia/Ho_Chi_Minh` boundaries.
+  - Role `fulfillment` rejected with `FORBIDDEN` on discount directory.
+- **Gate**: `bun run test src/orpc/__test__/discounts.test.ts && bun run verify` (Exit code: 0).
+- **Verification Evidence (2026-11-01)**:
+  - PR #87 merged into `dev` as `64752b6`: Schema, migration 0008 (`0008_wandering_black_bolt.sql`), router, validation engine. Verified by QC across 6/6 acceptance points on live PostgreSQL clone.
+  - Gate: `bunx tsc --noEmit` (Exit 0), `bun run verify` (Exit 0, 53 passed + 3 skipped / 484 passed + 12 skipped), `bun run test:db` (12 passed on real DB).
 
-### [ ] TASK-6.2: Discount Management & Voucher Generator UI
+### [x] TASK-6.2: Discount Management & Voucher Editor UI [COMPLETED 2026-11-01]
 
 - **Owner**: Frontend
-- **Size**: M
+- **Size**: L
 - **Dependencies**: TASK-6.1
 - **Files**:
-  - Create: `src/features/discounts/index.tsx`, `src/features/discounts/context/index.tsx`, `src/features/discounts/components/list.tsx`, `src/features/discounts/components/form.tsx`
-  - Create: `src/routes/_authed/discounts/index.tsx`, `src/routes/_authed/discounts/new.tsx`
-- **Description**: Voucher listing table and configuration form with random code generator button, discount type picker, and scheduling calendar.
+  - Create: `src/features/discounts/schema.ts`, `src/features/discounts/query.ts`, `src/features/discounts/index.tsx`, `src/features/discounts/list.tsx`, `src/features/discounts/filter.tsx`, `src/features/discounts/editor.tsx`, `src/features/discounts/editor-form.tsx`, `src/features/discounts/model.ts`, `src/features/discounts/editor-model.ts`
+  - Create Routes: `src/routes/_authed.admin.discounts.tsx`, `src/routes/_authed.admin.discounts.new.tsx`, `src/routes/_authed.admin.discounts.$discountId.tsx`
+  - Modify: `src/i18n/locales/en.json`, `src/i18n/locales/vi.json`
+- **Description**: Discount catalog list and voucher editor interface (§4.15 / §4.6):
+  - **Flat Route Convention**: Thin routes `_authed.admin.discounts.tsx`, `_authed.admin.discounts.new.tsx`, `_authed.admin.discounts.$discountId.tsx`.
+  - **Catalog List View (`/admin/discounts`)**: 40px single-line table rows (`h-10 py-0`), monospace uppercase voucher code badge, derived status badge (`Active`, `Scheduled`, `Expired`, `Disabled`) computed via shared `discountStatusOf`, used count display `{timesUsed} / {usageLimit}` (`N / ∞` when unlimited), URL search params synchronization (`?q=&type=&status=&page=&pageSize=`).
+  - **Voucher Editor (`/admin/discounts/new`, `/$discountId`)**: 2/3 main column + 1/3 sidebar layout, random uppercase alphanumeric code generator button, segmented discount type selector (`percentage`, `fixed_amount`, `free_shipping`), minimum requirements selector, usage limits inputs, real-time natural language prose summary preview card, sticky dirty state footer with navigation blocking.
+  - **Draft Validation & Scope Controls**: Scope options (`specific_collections`, `specific_products`) disabled with tooltip explanation (pending Slice 3 target picker in PR #94) and rejected at draft level if `targetIds` is empty.
+  - **Unit Testing**: 37 unit tests across list, editor-form, model, and editor-model.
 - **Acceptance Criteria**:
-  - Random code generator creates standard alphanumeric coupon code (e.g. `SUMMER-2026`).
-  - Date picker enforces end date must be after start date.
+  - Status badge computed dynamically from active dates via `discountStatusOf`, without storing static status column.
+  - Form validation blocks draft when `appliesTo !== all_products` and `targetIds` is empty.
+  - Two-step confirmation for voucher deletion.
 - **Gate**: `bun run ui:gate && bun run verify` (Exit code: 0).
+- **Verification Evidence (2026-11-01)**:
+  - PR #92 merged into `dev` as `00efbe9`: List §4.15 and Editor §4.6, 20 files, 37 new unit tests. Verified by QC on live PostgreSQL clone.
+  - Gate: `bunx tsc --noEmit` (Exit 0), `bun run verify` (Exit 0, 59 passed + 3 skipped / 524 passed + 12 skipped), `bun run ui:gate` (Exit 0, 43 passed + 2 skipped / 339 passed + 6 skipped).
 
-### [ ] TASK-6.3: Automatic Discount Engine
+### [ ] TASK-6.3: Automatic Discount Engine (Deferred to TASK-6.5)
 
 - **Owner**: Backend
 - **Size**: M
 - **Dependencies**: TASK-6.1
 - **Files**:
   - Modify: `src/orpc/router/discounts.ts`
-- **Description**: Implement automatic discount evaluation procedure that checks eligible active automatic discounts for a cart payload without needing a code.
+- **Description**: Automatic cart-level discount evaluation procedure evaluating active promotions without voucher codes. Deferred to be developed as dedicated debt close task `TASK-6.5`.
 - **Acceptance Criteria**:
-  - Applies best discount automatically when multiple apply, without stacking violations.
+  - Applies best discount automatically without stacking conflicts.
 - **Gate**: `bun run verify` (Exit code: 0).
 
-### [ ] TASK-6.4: Discount Engine Unit Tests & Edge Case Coverage
+### [x] TASK-6.4: Discount Engine Unit Tests & E2E Suite [COMPLETED 2026-11-01]
 
 - **Owner**: QC
 - **Size**: S
-- **Dependencies**: TASK-6.2, TASK-6.3
+- **Dependencies**: TASK-6.2
 - **Files**:
-  - Create: `src/features/discounts/__test__/discounts.test.tsx`
-- **Description**: Unit tests covering percentage discount calculation, cap limits, expired coupons, and usage limit assertions.
+  - Create: `e2e/discounts.spec.ts`
+  - Modify: `src/features/discounts/__test__/`
+- **Description**: End-to-end and integration tests verifying voucher listing, status filter accuracy, date instant precision, and duplicate code collision rejection.
 - **Acceptance Criteria**:
-  - All discount calculations verified with precision test assertions.
-- **Gate**: `bun run test src/features/discounts/` (Exit code: 0).
+  - E2E tests verify derived status matching server state and instant accuracy across store timezone boundaries.
+- **Gate**: `bun run test src/features/discounts/ && bun run ui:gate && bun run verify` (Exit code: 0).
+- **Verification Evidence (2026-11-01)**:
+  - PR #92 (`00efbe9`): Complete unit test coverage (37 tests across 5 files).
+  - PR #93 merged into `dev` as `a10178b`: Playwright E2E suite `e2e/discounts.spec.ts` (5 passed on live PostgreSQL clone after timestamptz migration 0009).
+  - Gate: `bun run verify` (Exit 0), `bun run ui:gate` (Exit 0).
+
+### [x] TASK-6.5: Automatic Cart Discount Engine & Promotion Evaluation Procedure (Debt Close) [COMPLETED 2026-11-05]
+
+- **Owner**: Backend
+- **Size**: M
+- **Dependencies**: TASK-6.1, Phase 2, Phase 7
+- **Files**:
+  - Modify: `src/db/schema.ts`, `drizzle/0015_chubby_solo.sql`, `src/orpc/router/discounts.ts`, `src/orpc/router/index.ts`
+  - Create: `src/orpc/router/automatic-discounts.ts`, `src/orpc/schema/automatic-discount.ts`
+  - Tests: `src/orpc/__test__/automatic-discounts.test.ts`, `src/orpc/__test__/automatic-discounts.db.test.ts`
+- **Description**: Implement automatic cart-level discount evaluation procedure (completing deferred TASK-6.3 requirement):
+  - Database schema & migration `0015`:
+    - Thêm cột `discounts.is_automatic boolean not null default false` (thống nhất tên cột `is_automatic`, đổi tên so với bản nháp `automatic`).
+    - Chuyển `discounts.code` sang nullable.
+    - Check constraint `discounts_code_xor_automatic`: `check ((is_automatic and code is null) or (not is_automatic and code is not null))`, đảm bảo voucher có mã và promotion tự động là hai loại loại trừ lẫn nhau (chặn triệt để ở DB bản ghi vừa tự động vừa có code).
+  - Schema & Update Invariants:
+    - `CreateDiscountInputSchema` / `UpdateDiscountInputSchema`: thêm `isAutomatic: z.boolean().default(false)`.
+    - `discounts.create`: `is_automatic: true` thì `code` phải vắng/null (ném 422 `code_not_allowed`); `is_automatic: false` thì `code` bắt buộc (ném 422 `code_required`).
+    - `discounts.update`: bọc trong transaction `SELECT ... FOR UPDATE` tính effective state sau khi merge (row hiện tại + patch); nếu vi phạm ném 422 `code_not_allowed` / `code_required` và rollback, không để nổ 500 từ check constraint.
+  - `discounts.list` filtering:
+    - Thêm điều kiện `eq(discounts.isAutomatic, false)` vào mảng `conditions` dùng chung cho cả câu đếm `total` và query `items`, đảm bảo danh sách voucher mặc định chỉ trả voucher có mã và không bị lệch phân trang.
+  - Procedure `discounts.evaluateCartPromotions`:
+    - Evaluates cart items against currently active automatic promotions (`is_automatic = true`, `is_active = true`).
+    - Cửa sổ thời gian kiểm tra trực tiếp trong câu SQL `WHERE` so với `now()` của database (`starts_at <= now() and (ends_at is null or ends_at >= now())`), không so sánh bằng JS `new Date()` của process.
+    - Tách biệt rạch ròi giữa điều kiện đủ và nền tính tiền giảm:
+      - Điều kiện đủ (`minimum_amount`, `minimum_quantity`): kiểm tra trên toàn giỏ (`cartSubtotal`, `cartQuantity`).
+      - Nền tính tiền giảm (`eligibleSubtotal`): strictly chỉ tính trên tổng các dòng hàng thoả mãn target (`applies_to = specific_products | specific_collections`).
+    - Target matching: với `specific_collections`, thực hiện 1 batch query indexed `SELECT product_id, collection_id FROM collection_products WHERE product_id IN (...)` cho toàn bộ cart; so sánh mapping phía app (`target_ids` là `text[]`).
+    - Quy tắc `shippingFee` (`z.number().min(0).optional()` không default):
+      - Có `shippingFee = 0`: `free_shipping` đáng 0đ.
+      - Có `shippingFee > 0`: `free_shipping` tham gia so sánh số với giá trị đúng bằng `shippingFee`.
+      - Không có `shippingFee`: `free_shipping` không tham gia so sánh số; chỉ được chọn khi là deal hợp lệ duy nhất, trả về `kind: "free_shipping"`, `amount: 0`.
+    - Best-deal single selection (no stacking): Chọn đúng một deal tốt nhất mang lại số tiền giảm cao nhất; nếu nhiều deal bằng nhau thì chọn theo deterministic tie-breaker `asc(created_at), asc(id)`. Không cộng dồn (stacking) nhiều discount.
+    - Procedure chỉ tính toán và trả về kết quả (`discount`, `amount`, `kind`, `lineAllocations`), không tự ý cập nhật hay tạo đơn hàng (việc lưu đơn thuộc về `orders.create`).
+- **Acceptance Criteria**:
+  - Tự động tính toán số tiền giảm chính xác trên cart payload mà client không cần gửi mã voucher.
+  - Ràng buộc DB `discounts_code_xor_automatic` chặn triệt để bản ghi vừa có `is_automatic = true` vừa có `code != null` (ném lỗi constraint từ PostgreSQL).
+  - API `discounts.create` và `discounts.update` trả typed 422 (`code_not_allowed` / `code_required`) thay vì 500.
+  - `discounts.list` chỉ trả voucher có mã, không chứa promotion tự động và `total` đếm đồng bộ.
+  - Áp dụng best deal (không stacking): khi nhiều promotion cùng đủ điều kiện, chọn đúng deal có giá trị giảm lớn nhất; nếu bằng nhau thì chọn theo `created_at, id` xác định.
+  - Nền tính giảm tính đúng theo tổng tiền các dòng hàng khớp target (`eligibleSubtotal`).
+  - Xử lý chuẩn xác `free_shipping` theo cờ `shippingFee` (không tự bịa phí ship).
+  - Không nới lỏng bất kỳ guard bảo mật nào của cart hiện có (`requireModule` giữ nguyên).
+- **Gate**: `bun run test src/orpc/__test__/automatic-discounts.test.ts && bun run verify` (Exit code: 0).
+- **Verification Evidence (2026-11-05)**:
+  - PR #153 (`bb795dc`) merged into `dev` as `f0f30f0` (tree `361c278`).
+  - Migration 0015 (`0015_chubby_solo.sql`): `is_automatic boolean not null default false`, `code text null`, and XOR check constraint `discounts_code_xor_automatic`.
+  - Procedures: `discounts.evaluateCartPromotions` with best-single-deal engine, time window evaluated directly in SQL via `sql`now()``, target batch matching without N+1, strict `shippingFee` rule, and 422 mapping (`code_not_allowed`, `code_required`) under `SELECT ... FOR UPDATE` lock.
+  - Tests: `src/orpc/__test__/automatic-discounts.test.ts` (14/14 passed) and `src/orpc/__test__/automatic-discounts.db.test.ts` (concurrency serialized lock verification, poison-pill XOR check, deterministic tie-breaking).
+  - Gate: `bunx tsc --noEmit` (Exit 0), `bun run verify` (Exit 0, 96 passed + 12 skipped (108 files) / 947 passed + 72 skipped (1019 tests)), `bun run test:db` (Exit 0, 13 files / 78 passed).
 
 ---
 
-## Phase 7: Orders & Fulfillment State Machine
+## Phase 7: Orders & Fulfillment State Machine [COMPLETED 2026-11-02]
 
-### [ ] TASK-7.1: Order Management Database Schema & State Transitions
+### [x] TASK-7.1: Order Management Database Schema, 3-Axis State Machine & Migration 0010 [COMPLETED 2026-11-01]
 
 - **Owner**: Backend
 - **Size**: L
 - **Dependencies**: Phase 2, Phase 4, Phase 5, Phase 6
 - **Files**:
   - Modify: `src/db/schema.ts`
-  - Create: `drizzle/0004_*.sql` (orders schema)
-- **Description**: Define tables: `orders`, `order_items`, `order_fulfillments`, `order_fulfillment_items`. Enum states: `financial_status` (`pending`, `paid`, `refunded`), `fulfillment_status` (`unfulfilled`, `partially_fulfilled`, `fulfilled`), `status` (`open`, `archived`, `cancelled`).
+  - Create: `drizzle/0010_heavy_lilandra.sql`, `src/test/orders-schema.test.ts`
+- **Description**: Define tables: `orders`, `order_items`, `order_fulfillments`, `order_fulfillment_items`, `order_refunds`. Implement independent 3-axis state machine and database constraints:
+  - **Independent State Axes**:
+    1. `status` (Order Lifecycle): `'open'` | `'archived'` | `'cancelled'` (default `'open'`).
+    2. `financial_status` (Payment): `'pending'` | `'paid'` | `'partially_refunded'` | `'refunded'` (default `'pending'`).
+    3. `fulfillment_status` (Shipping): `'unfulfilled'` | `'partially_fulfilled'` | `'fulfilled'` (default `'unfulfilled'`).
+  - **Database Tables & Invariants**:
+    - `orders`: `id` (UUID PK defaultRandom()), `order_number` (text unique generated via sequence starting at `#1001` via `'#' || nextval('order_number_seq')`), `customer_id` (FK -> `customers.id`), `status`, `financial_status`, `fulfillment_status`, `currency` (default 'VND'), `subtotal_price`, `total_discounts`, `total_shipping`, `total_tax`, `total_price` (numeric(12,2) stored, not computed at read), `shipping_address` (jsonb), `billing_address` (jsonb), `note`, timestamps `defaultNow()`.
+    - `order_items`: `id` (UUID PK), `order_id` (FK -> `orders.id` cascade), `variant_id` (FK -> `product_variants.id`), immutable snapshot columns: `product_title` (text not null), `variant_title` (text not null), `sku` (text not null), `unit_price` (numeric(12,2) not null); `quantity` (int not null with `check (quantity > 0)`), `fulfilled_quantity` (int not null default 0 with `check (fulfilled_quantity >= 0 and fulfilled_quantity <= quantity)`), `total_price` (numeric(12,2) not null).
+    - `order_fulfillments`: `id` (UUID PK), `order_id` (FK -> `orders.id` cascade), `location_id` (FK -> `locations.id`), `tracking_number` (text), `carrier` (text), `status` (default 'fulfilled'), `created_at` `defaultNow()`.
+    - `order_fulfillment_items`: `id` (UUID PK), `fulfillment_id` (FK -> `order_fulfillments.id` cascade), `order_item_id` (FK -> `order_items.id`), `quantity` (int not null with `check (quantity > 0)`).
+    - `order_refunds`: `id` (UUID PK), `order_id` (FK -> `orders.id` cascade), `staff_id` (FK -> `user.id`), `amount` (numeric(12,2) not null with `check (amount > 0)`), `reason` (text), `restocked` (boolean default false), `created_at` `defaultNow()`.
+  - **Forward-Only Migration**: Generated `drizzle/0010_heavy_lilandra.sql` maintaining full parity with migrations 0000–0009.
 - **Acceptance Criteria**:
-  - Foreign keys to customers, variants, and locations.
-  - State transitions strictly enforced via procedure validator.
-- **Gate**: `bun run db:generate && bun run verify` (Exit code: 0).
+  - Schema snapshots product title, variant title, SKU, and unit price permanently on line items.
+  - Check constraints ensure fulfilled quantities never exceed ordered quantities.
+  - Order numbers format automatically starting at `#1001`.
+- **Gate**: `bun run test src/test/orders-schema.test.ts && bun run verify` (Exit code: 0).
+- **Verification Evidence (2026-11-01)**:
+  - PR #98 merged into `dev` as `89e6a1c`: Database schema, migration 0010, sequences, snapshots, checks.
+  - Gate: `bunx tsc --noEmit` (Exit 0), `bun run verify` (Exit 0).
 
-### [ ] TASK-7.2: Order Creation & State Machine Procedures
+### [x] TASK-7.2: Order Creation & Lifecycle State Machine Procedures [COMPLETED 2026-11-01]
 
 - **Owner**: Backend
 - **Size**: L
 - **Dependencies**: TASK-7.1
 - **Files**:
-  - Create: `src/orpc/router/orders.ts`
+  - Create: `src/orpc/router/orders.ts`, `src/orpc/schema/order.ts`, `src/orpc/__test__/orders.test.ts`, `src/orpc/__test__/orders-item-count.db.test.ts`
   - Modify: `src/orpc/router/index.ts`
-- **Description**: Implement procedures: `listOrders`, `getOrder`, `createDraftOrder`, `markOrderPaid`, `cancelOrder`, `refundOrder`.
+- **Description**: Implement oRPC procedures covering full order lifecycle and state transitions:
+  - **Exported Procedures**: `orders.list`, `orders.get`, `orders.create`, `orders.markPaid`, `orders.fulfill`, `orders.cancel`, `orders.refund`, `orders.archive`.
+  - **State Transition Matrix**:
+    - `markPaid`: requires `status === 'open'` and `financial_status === 'pending'`.
+    - `fulfill`: requires `status === 'open'` and remaining unfulfilled quantity > 0. Transitions to `partially_fulfilled` or `fulfilled`. Deducts inventory from `inventory_levels` atomically with ledger log (`reason = 'fulfillment'`).
+    - `cancel`: requires `status === 'open'` and `fulfillment_status === 'unfulfilled'`. If order has been paid or partially refunded, `refundRemaining = true` is mandatory to compute and persist remaining refund atomically before cancellation.
+    - `refund`: requires `financial_status` in `['paid', 'partially_refunded']`. Enforces `sum(refunds) <= total_price` with row-level locks (`SELECT ... FOR UPDATE`). Restocks inventory when `restockInventory = true` (`reason = 'received'`).
+    - `archive`: requires `status === 'open'` and order must be completed (`financial_status` in `['paid', 'refunded']` and `fulfillment_status` in `['fulfilled']` or `status === 'cancelled'`).
+  - **Error Taxonomy**:
+    - `INVALID_STATE_TRANSITION` (400) with detailed `{ from, to, reason }`.
+    - `INSUFFICIENT_STOCK` (400) with `{ locationId, available, requested }`.
+    - `UNPROCESSABLE_CONTENT` (HTTP 422) for invalid inputs (e.g. unverified discount code).
+    - `FORBIDDEN` (403) rejecting role `fulfillment` from calling `cancel`, `refund`, or `archive`.
 - **Acceptance Criteria**:
-  - Invalid state transition (e.g. attempting to pay or fulfill a cancelled order) rejects with error code `INVALID_STATE_TRANSITION`.
-  - Cancelling an order automatically restores committed/reserved inventory levels in a transaction.
-- **Gate**: `bun run verify` (Exit code: 0).
+  - State machine transitions enforce 3-axis constraints strictly.
+  - Cancellation atomically executes remaining refund when order was paid.
+  - High concurrency race conditions cannot over-refund beyond total price.
+- **Gate**: `bun run test src/orpc/__test__/orders.test.ts && bun run test:db && bun run verify` (Exit code: 0).
+- **Verification Evidence (2026-11-01)**:
+  - PR #101 merged into `dev` as `4d30625`: Procedures `orders.list`, `orders.get`, `orders.create`, `orders.markPaid` (TASK-7.2 PR A).
+  - PR #104 merged into `dev` as `c1a4a31`: Procedures `orders.fulfill`, `orders.cancel`, `orders.refund`, `orders.archive` with concurrency row locks (TASK-7.2 PR B).
+  - PR #105 merged into `dev` as `5fe6463`: HTTP 422 `UNPROCESSABLE_CONTENT` standardization.
+  - PR #110 merged into `dev` as `16cb995`: Server-side restock ceiling validation (enforces restock quantity <= fulfilledQuantity per line item and once-only restock per order, throwing 422 UNPROCESSABLE_CONTENT without inventory side-effects).
+  - Concurrency harness on live PostgreSQL: 10 parallel refund transactions strictly capped at total price without over-refund.
+  - Gate: `bun run verify` (Exit 0), `bun run test:db` (29 passed).
 
-### [ ] TASK-7.3: Order Fulfillment & Shipment Tracking Procedures (Manual Carrier MVP)
+### [x] TASK-7.3: Order Fulfillment & Shipment Tracking Procedures (Manual Carrier MVP) [COMPLETED 2026-11-01]
 
 - **Owner**: Backend
 - **Size**: M
 - **Dependencies**: TASK-7.2
 - **Files**:
   - Modify: `src/orpc/router/orders.ts`
-- **Description**: Implement `fulfillLineItems`: select location, line items, quantities, manual tracking number, and carrier name (e.g., GHN, GHTK, ViettelPost, GrabExpress). Contract matches BRD `CreateFulfillmentInputSchema`.
+- **Description**: Implement `fulfillOrder`, `cancelOrder`, `refundOrder`, `archiveOrder` with inventory deduction, tracking number/carrier persistence, atomic cancellation refunds, and concurrency row locks. (Directory list & detail read-only UI delivered under PR #102 in TASK-7.4 UI stream).
 - **Acceptance Criteria**:
   - Deducts on-hand inventory from the fulfillment location atomically.
   - If target location lacks sufficient inventory, rejects with error code `INSUFFICIENT_STOCK`.
   - Manual carrier name and tracking code stored with fulfillment record.
   - Automatically transitions order to `partially_fulfilled` or `fulfilled` once all item quantities match.
-- **Gate**: `bun run verify` (Exit code: 0).
+- **Gate**: `bun run verify && bun run test:db` (Exit code: 0).
+- **Verification Evidence (2026-11-01)**:
+  - PR #104 merged into `dev` as `c1a4a31`: Procedures fulfill, cancel, refund, archive with concurrency locks.
+  - PR #110 merged into `dev` as `16cb995`: Server-side restock ceiling validation.
+  - Gate: `bun run verify` (Exit 0), `bun run test:db` (29 passed).
 
-### [ ] TASK-7.4: Order Management UI (List, Detail & Fulfillment Wizard)
+### [x] TASK-7.4: Order Management UI (List, Detail & Fulfillment Wizard) [COMPLETED 2026-11-02]
 
 - **Owner**: Frontend
 - **Size**: L
 - **Dependencies**: TASK-7.3
 - **Files**:
-  - Create: `src/features/orders/index.tsx`, `src/features/orders/context/index.tsx`, `src/features/orders/components/list.tsx`, `src/features/orders/components/detail-card.tsx`, `src/features/orders/components/fulfill-dialog.tsx`
-  - Create: `src/routes/_authed/orders/index.tsx`, `src/routes/_authed/orders/$id.tsx`
-- **Description**: Orders table with status pill filters, detailed order view showing item cards, customer card, payment summary, and fulfillment dialog.
+  - Create: `src/features/orders/schema.ts`, `src/features/orders/query.ts`, `src/features/orders/index.tsx`, `src/features/orders/list.tsx`, `src/features/orders/filter.tsx`, `src/features/orders/detail.tsx`, `src/features/orders/model.ts`, `src/features/orders/components/fulfill-dialog.tsx`, `src/features/orders/components/cancel-dialog.tsx`, `src/features/orders/components/refund-dialog.tsx`, `src/features/orders/components/archive-dialog.tsx`
+  - Create Routes: `src/routes/_authed.admin.orders.tsx`, `src/routes/_authed.admin.orders.$orderId.tsx`
+  - Modify: `src/i18n/locales/en.json`, `src/i18n/locales/vi.json`
+- **Description**: Orders directory list, detailed order view, shipments ledger, and lifecycle action dialogs:
+  - PR #102 (`6733e42`): Orders directory list §4.16 with 40px rows, 3 status badge pills, customer summary, right-aligned formatted total price, and read-only order detail §4.5 with 1 network query.
+  - PR #106 (`f338f46`): Shipments block and 2-step Fulfill Dialog (location select, carrier, tracking, quantity capped, impact confirmation).
+  - PR #108 (`8f7eb03`): 2-step Cancel, Refund, and Archive dialogs (server-derived remaining refundable amount, restock checkbox for fulfilled items, mandatory `refundRemaining` on paid cancellation, `canManageOrders` RBAC gate).
 - **Acceptance Criteria**:
-  - Visual timeline tracks order events (placed, paid, fulfillment created).
+  - Table respects 40px row height and semantic design tokens.
+  - Fulfill dialog prevents selecting inactive locations or exceeding remaining unfulfilled items.
+  - Shipments ledger displays carrier, tracking, and item details clearly.
+  - Cancel dialog mandates atomic refund when order has financial balance.
+  - Refund dialog caps refund amount to remaining refundable balance.
 - **Gate**: `bun run ui:gate && bun run verify` (Exit code: 0).
+- **Verification Evidence (2026-11-02)**:
+  - PR #102 (`6733e42`), PR #106 (`f338f46`), PR #108 (`8f7eb03`) merged into `dev`.
+  - Gate: `bunx tsc --noEmit` (Exit 0), `bun run verify` (Exit 0, 70 passed + 5 skipped / 643 passed + 29 skipped), `bun run ui:gate` (Exit 0, 52 passed + 2 skipped / 421 passed + 6 skipped).
 
-### [ ] TASK-7.5: Order Lifecycle Unit & Integration Tests
+### [x] TASK-7.5: Order Lifecycle Unit, Integration & Playwright E2E Suite [COMPLETED 2026-11-02]
 
 - **Owner**: QC
 - **Size**: M
 - **Dependencies**: TASK-7.4
 - **Files**:
-  - Create: `src/features/orders/__test__/orders.test.tsx`
-- **Description**: Unit tests mocking order context, testing fulfillment dialog submissions, status changes, and refund workflows.
+  - Create: `e2e/orders.spec.ts`, `src/orpc/__test__/orders-item-count.db.test.ts`
+  - Modify: `src/features/orders/__test__/`
+- **Description**: Comprehensive quality assurance and Playwright E2E testing for Phase 7:
+  - **Database Integration Suite (`test:db`)**: 29 integration tests running on live PostgreSQL testing atomic order creation, fulfillment ledger decrease, refund caps under 10 parallel requests, and cancel atomic refund requirement.
+  - **Playwright E2E Suite (`e2e/orders.spec.ts`)**: 8 end-to-end scenarios verified on live PostgreSQL clone:
+    1. Order directory table rendering and row count verification.
+    2. 3-axis filter synchronization across URL search params.
+    3. Order detail view rendering snapshots, addresses, and payment summary.
+    4. Two-step fulfill dialog execution updating inventory balances and shipments ledger without page refresh.
+    5. Order cancellation enforcing atomic remaining refund.
+    6. Partial fulfillment leaving remaining unfulfilled balance intact.
+    7. Order archiving transition verification.
+    8. Order cancellation of a paid order via Cancel Dialog verifying automatic remaining refund and dual status transition (`cancelled` + `refunded`).
 - **Acceptance Criteria**:
-  - Full state transition path tested (`unfulfilled` -> `partially_fulfilled` -> `fulfilled`).
-- **Gate**: `bun run test src/features/orders/` (Exit code: 0).
+  - 100% of integration and E2E scenarios pass against live database without mocks.
+  - Inventory reductions and ledger adjustments match mathematical physical movements.
+- **Gate**: `bun run test:db && bun run verify` (Exit code: 0).
+- **Verification Evidence (2026-11-02)**:
+  - PR #103 (`4d96867`), PR #109 (`34cfa13`), PR #110 (`16cb995`) merged into `dev`: 8/8 Playwright E2E scenarios passed on live PostgreSQL clone.
+  - Gate: `bunx tsc --noEmit` (Exit 0), `bun run verify` (Exit 0, 70 passed + 5 skipped / 643 passed + 29 skipped), `bun run ui:gate` (Exit 0, 52 passed + 2 skipped / 421 passed + 6 skipped), `bun run test:db` (29 passed).
 
 ---
 
-## Phase 8: Shipping Zones, Regional Tax & Payment Gateways Configuration
+## Phase 8: Shipping Zones, Regional Tax & Payment Gateways Configuration [COMPLETED 2026-11-02]
 
-### [ ] TASK-8.1: Shipping & Regional Tax Database Schema & Procedures
+### [x] TASK-8.1: Shipping & Regional Tax Database Schema & Calculation Engine [COMPLETED 2026-11-02]
 
 - **Owner**: Backend
+- **Size**: L
+- **Dependencies**: Phase 1, Phase 7
+- **Files**:
+  - Create: `drizzle/0011_brief_sinister_six.sql`, `src/orpc/router/shipping.ts`, `src/orpc/router/tax.ts`, `src/orpc/router/payments.ts`, `src/orpc/schema/shipping.ts`, `src/orpc/schema/tax.ts`, `src/orpc/schema/payment.ts`
+  - Modify: `src/db/schema.ts`, `src/orpc/router/index.ts`, `src/orpc/router/orders.ts`, `src/orpc/schema/order.ts`
+  - Tests: `src/orpc/__test__/shipping-tax-procedures.test.ts`, `src/orpc/__test__/shipping-calculation.test.ts`, `src/orpc/__test__/shipping-tax.db.test.ts`, `src/orpc/__test__/tax-calculation.test.ts`, `src/orpc/__test__/payment-procedures.test.ts`, `src/orpc/__test__/orders-shipping-tax.test.ts`
+- **Description**: Schema definitions, Drizzle migration `drizzle/0011_brief_sinister_six.sql`, oRPC procedures, and automatic fee calculation engine:
+  - PR #115 (`8252634`): Tables `shipping_zones`, `shipping_rates`, `tax_rates`, `payment_methods`. Check constraints enforcing `price >= 0`, `min_value >= 0`, `max_value >= min_value`, flat rate threshold ban, and tax rate range `[0.0000, 1.0000]`. oRPC CRUD procedures for zones, rates, tax, and payments. Secret stripping in `payments.getConfig/updateMethod` via serialized JSON inspection.
+  - PR #117 (`838dedc`): Connected automatic shipping and regional tax calculation directly into `orders.create`:
+    - Shipping engine (`shipping.calculateFee`): prioritizes narrow band over wide band, applies deterministic tie-break (`price ASC, min_value DESC`, timestamp ASC), typed 422 errors (`no_rate`, `missing_weight` when variant weight is NULL).
+    - Regional tax engine (`tax.calculateTax`): computes inclusive tax (`subtotal - subtotal / (1 + rate)`) and exclusive tax (`subtotal * rate`), with province fallback to national rate.
+    - Security & Data Integrity: `orders.create` strictly ignores client-supplied shipping/tax fees and computes verified totals server-side.
+- **Acceptance Criteria**:
+  - Drizzle migration 0011 executes cleanly with valid check constraints.
+  - Shipping rate selection matches specifications with zero ambiguity under overlapping tiers.
+  - Tax calculation handles both inclusive and exclusive rates with mathematical precision.
+  - `orders.create` ignores client-submitted price fields and rejects missing rates with typed 422.
+- **Gate**: `bun run verify` (Exit code: 0).
+- **Verification Evidence (2026-11-02)**:
+  - PR #115 (`8252634`) and PR #117 (`838dedc`) merged into `dev`.
+  - Gate: `bunx tsc --noEmit` (Exit 0), `bun run verify` (Exit 0, 75 passed + 7 skipped (82 files) / 679 passed + 34 skipped), `bun run test:db` (34 passed (7 test files)). QC PASS: 11/11 test cases passed on live PostgreSQL clone.
+
+### [x] TASK-8.2: Payment Gateway Configurations & Zero-Trust VNPay IPN Verification [COMPLETED 2026-11-02]
+
+- **Owner**: Backend & QC
 - **Size**: M
 - **Dependencies**: Phase 1, Phase 7
 - **Files**:
-  - Modify: `src/db/schema.ts`
-  - Create: `src/orpc/router/shipping-tax.ts`
-- **Description**: Define tables: `shipping_zones`, `shipping_rates` (flat rate, price-tiered, weight-tiered), `tax_rates` (country, region, percentage, inclusive). Implement oRPC CRUD procedures.
+  - Create: `src/routes/api.payments.vnpay.ipn.ts`, `src/lib/vnpay-ipn.ts`, `src/lib/__test__/vnpay-ipn.test.ts`
+  - Modify: `src/routeTree.gen.ts`
+- **Description**: Robust VNPay IPN webhook endpoint with zero-trust cryptographic verification, single-pass decode, and idempotent state machine transitions:
+  - PR #118 (`150710c`):
+    - Zero-Trust Cryptographic Verification: HMAC-SHA512 computed strictly over raw query string (stripped hash params, alphabetically sorted keys, unmodified raw values) using `crypto.timingSafeEqual`. Signature fallback decoding completely removed to prevent query tampering.
+    - Single-Pass URI Decode: `vnp_TxnRef` decoded exactly once via `decodeURIComponent` wrapped in `try/catch` to map `#1001` order format in database; double-decode vulnerability prevented.
+    - Concurrency & Idempotency: `SELECT ... FOR UPDATE` row lock on orders table. Repeated IPN calls return `02` (`Order already confirmed`) without modifying order timestamps or status. Parallel IPN requests serialize safely.
+    - Amount & Merchant Verification: strict comparison `round(total_price * 100) == vnp_Amount`; missing or mismatched `vnp_TmnCode` returns `04`; unconfigured server environment returns `99` (`Merchant configuration error`).
+    - Standard Response Contract: Always returns HTTP 200 with JSON payload `{ RspCode, Message }`. Transitions order to `paid` only on valid signature and `vnp_ResponseCode === "00"` (and `vnp_TransactionStatus === "00"`).
 - **Acceptance Criteria**:
-  - Validates rates cannot be negative.
-- **Gate**: `bun run verify` (Exit code: 0).
+  - HMAC-SHA512 signature verified on raw params; secret keys never leaked in logs or error responses.
+  - IPN endpoint returns HTTP 200 across all error conditions (`00`, `01`, `02`, `04`, `97`, `99`).
+  - Concurrent and duplicate IPNs execute idempotently under database row locks.
+- **Gate**: `bun run test src/lib/__test__/vnpay-ipn.test.ts && bun run verify` (Exit code: 0).
+- **Verification Evidence (2026-11-02)**:
+  - PR #118 (`150710c`) merged into `dev`.
+  - Gate: `bunx tsc --noEmit` (Exit 0), `bun run verify` (Exit 0, 80 passed + 7 skipped (87 files) / 727 passed + 34 skipped), `bun run ui:gate` (Exit 0, 56 passed + 2 skipped (58 files) / 452 passed + 6 skipped).
+  - QC PASS: 17/17 VNPay IPN test cases passed (including C1, C2, C9 concurrent, C11 fallback removal, C12 TxnRef decode, X1a/X1b merchant code verification).
 
-### [ ] TASK-8.2: Payment Gateway Configurations & VNPay IPN Verification
-
-- **Owner**: Backend
-- **Size**: M
-- **Dependencies**: Phase 1
-- **Files**:
-  - Modify: `src/db/schema.ts`
-  - Create: `src/orpc/router/payments.ts`
-- **Description**: Define table `payment_methods` (provider enum: `cod`, `bank_transfer`, `vnpay`, is_enabled, settings_json). Stripe is excluded. Implement procedures `getPaymentConfig`, `updatePaymentConfig`, and `verifyVnpayIpn`.
-- **Acceptance Criteria**:
-  - `verifyVnpayIpn` strictly verifies HMAC-SHA512 checksum using `VNPAY_HASH_SECRET` matching `vnp_SecureHash`.
-  - Secrets (`VNPAY_HASH_SECRET`) are never returned in plain text to frontend queries.
-  - Setting payment status transitions orders accurately via transaction.
-- **Gate**: `bun run verify` (Exit code: 0).
-
-### [ ] TASK-8.3: Shipping, Tax & Payment Settings UI
+### [x] TASK-8.3: Shipping, Tax & Payment Settings UI [COMPLETED 2026-11-02]
 
 - **Owner**: Frontend
-- **Size**: M
+- **Size**: L
 - **Dependencies**: TASK-8.1, TASK-8.2
 - **Files**:
-  - Create: `src/features/settings/components/shipping-zones.tsx`, `src/features/settings/components/tax-rules.tsx`, `src/features/settings/components/payment-providers.tsx`
-- **Description**: Tabbed interface under Settings allowing configuration of shipping rules, regional taxes, and toggling payment methods.
+  - Create: `src/features/settings/components/shipping-zones.tsx`, `src/features/settings/components/tax-rules.tsx`, `src/features/settings/components/payment-providers.tsx`, `src/features/settings/model.ts`, `src/features/settings/query.ts`, `src/features/settings/schema.ts`
+  - Modify: `src/features/settings/index.tsx`, `src/routes/_authed.admin.settings.tsx`, `src/i18n/locales/en.json`, `src/i18n/locales/vi.json`
+  - Tests: `src/features/settings/__test__/shipping-zones.test.tsx`, `src/features/settings/__test__/tax-rules.test.tsx`, `src/features/settings/__test__/payment-providers.test.tsx`, `src/features/settings/__test__/settings-model.test.ts`, `src/features/settings/__test__/settings.test.tsx`
+- **Description**: Comprehensive Settings management interface for logistics, regional tax brackets, and payment providers conforming to Design Spec §4.17:
+  - PR #116 (`3bae8a2`):
+    - URL-Driven Settings Navigation: Tabs synced with URL search param `?tab=shipping|tax|payments`, with automatic filter-out of placeholder tabs to prevent duplicate rendering.
+    - Shipping Zones & Rates: In-place editing of zones and rate tiers. Dynamic threshold inputs (hidden for `flat`, visible for `price_based` / `weight_based`). Inline validation prevents `max < min` before form submission.
+    - Regional Tax Rules: Inline tax rate table with 2-decimal percentage validation (`8.33%` stored as `0.0833`, rejecting 3rd decimal at input). `is_inclusive` row toggle; `is_compound` preserved on save.
+    - Payment Providers: Cards for COD, Bank Transfer/VietQR, and VNPay with enable switches. Read-only IPN path displayed as `/api/payments/vnpay/ipn`. Form inputs strictly mask secret keys; zero secrets returned or submitted from frontend.
+    - RBAC & Permissions: Fulfillment role restricted with 403 on tax/shipping mutations.
 - **Acceptance Criteria**:
-  - Inline editing of shipping rates and tax rates with validation.
+  - Threshold fields dynamically toggle based on selected rate type.
+  - Invalid rate tiers (`max < min`) and invalid tax precision (>2 decimals) disable Save button with localized error feedback.
+  - Payment configuration cards render without exposing cryptographic secrets.
 - **Gate**: `bun run ui:gate && bun run verify` (Exit code: 0).
+- **Verification Evidence (2026-11-02)**:
+  - PR #116 (`3bae8a2`) merged into `dev`.
+  - Gate: `bunx tsc --noEmit` (Exit 0), `bun run verify` (Exit 0, 79 passed + 7 skipped (86 files) / 710 passed + 34 skipped), `bun run ui:gate` (Exit 0, 56 passed + 2 skipped (58 files) / 452 passed + 6 skipped).
+  - QC PASS: 4/4 behavioral checks verified (flat threshold toggle, max < min validation, tax 2-decimal precision, zero secret exposure).
 
 ---
 
 ## Phase 9: Marketing Campaigns & Promotional Banners
 
-### [ ] TASK-9.1: Campaign & Banner Database Schema & Procedures
+> **Phase Prerequisite & Strict Dependency**: Depends strictly on PR #129 (`fix/product-variant-reconcile`) and `TASK-2.6` (`fix/product-create-initial-stock`) being merged into `dev`. No developer starts code on Phase 9 until both prerequisites are merged.
+
+### [x] TASK-9.1: Campaign & Banner Database Schema & Drizzle Migration [COMPLETED 2026-11-04]
 
 - **Owner**: Backend
-- **Size**: M
-- **Dependencies**: Phase 3, Phase 6
+- **Size**: S
+- **Dependencies**: PR #129 hotfix and TASK-2.6 merged into `dev`
 - **Files**:
-  - Modify: `src/db/schema.ts`
-  - Create: `src/orpc/router/campaigns.ts`
-- **Description**: Define tables: `campaigns`, `campaign_banners` (id, campaign_id, title, image_url, target_url, position, is_active). Implement procedures `listCampaigns`, `createCampaign`, `toggleBanner`.
+  - Modify: `src/db/schema.ts`, `src/orpc/schema/campaign.ts`, `src/orpc/schema.ts`
+  - Create: `drizzle/0013_milky_living_tribunal.sql`, `src/test/campaign-schema.test.ts`
+- **Description**: Define database schema and generate migration for campaigns and promotional banners:
+  - Table `campaigns` (11 columns, single-store merchant invariant, zero `store_id` references):
+    - `id`: uuid primaryKey defaultRandom
+    - `title`: text not null
+    - `description`: text nullable
+    - `status`: pgEnum `campaign_status` (`'draft'`, `'scheduled'`, `'active'`, `'ended'`) default `'draft'` not null
+    - `starts_at`: timestamptz not null
+    - `ends_at`: timestamptz nullable
+    - `budget`: numeric(12, 2) nullable with check constraint `budget is null or budget >= 0`
+    - `utm_source`: text not null default `'shop_admin'`
+    - `utm_campaign`: text nullable
+    - `created_at`, `updated_at`: timestamptz default now not null
+    - Check constraint: `ends_at is null or ends_at >= starts_at`
+  - Table `campaign_banners` (13 columns):
+    - `id`: uuid primaryKey defaultRandom
+    - `campaign_id`: uuid references `campaigns.id` on delete set null nullable
+    - `title`: text not null
+    - `desktop_image_url`: text not null
+    - `mobile_image_url`: text nullable
+    - `target_url`: text not null
+    - `placement`: pgEnum `banner_placement` (`'home_hero'`, `'category_top'`, `'cart_drawer'`) not null
+    - `position`: integer not null default 0
+    - `is_active`: boolean not null default true
+    - `starts_at`: timestamptz nullable
+    - `ends_at`: timestamptz nullable
+    - `created_at`, `updated_at`: timestamptz default now not null
+    - Check constraints: `ends_at is null or starts_at is null or ends_at >= starts_at`, `position >= 0`
+  - Contract Zod schemas (`src/orpc/schema/campaign.ts`):
+    - Output schemas (`CampaignListItemSchema`, etc.) omit `.default()` on `attributedOrders: z.number()` and `revenueGenerated: z.string()` to fail closed if omitted by procedures.
+    - Output date fields standardized to `z.string()` matching catalog/collection schemas; input dates use `z.coerce.date()`.
+  - Relations & indexes: indexes on `campaign_banners.campaign_id`, `campaign_banners.placement`, `campaigns.status`, `campaigns.starts_at`.
 - **Acceptance Criteria**:
-  - Automatically filters active campaigns based on current timestamp window.
-- **Gate**: `bun run verify` (Exit code: 0).
+  - `bun run db:generate` produces clean migration `drizzle/0013_milky_living_tribunal.sql` with zero drift.
+  - Schema check constraints enforce positive budget, non-negative position, and valid start/end bounds.
+  - Foreign key constraint `campaign_banners.campaign_id` enforces `confdeltype = 'n'` (`SET NULL`).
+- **Gate**: `bun run test src/test/campaign-schema.test.ts && bun run verify` (Exit code: 0).
+- **Verification Evidence (2026-11-04)**:
+  - PR #134 (`debf258`) merged into `dev` as `f0b803c`.
+  - Migration 0013 verified on both paths: fresh DB (35 tables) and upgrade from 0012 to 35 tables.
+  - Behavioral check: deleting a campaign with 2 banners leaves both banners intact with `campaign_id = null`, fully editable and deletable.
+  - Gate: `bunx tsc --noEmit` (Exit 0), `bun run verify` (Exit 0, 86 passed + 10 skipped (96 files) / 796 passed + 53 skipped), `bun run ui:gate` (Exit 0, 56 passed + 2 skipped (58 files) / 467 passed + 6 skipped), `test:db` (Exit 0, 10 files / 53 passed).
 
-### [ ] TASK-9.2: Campaigns & Banner Scheduler UI
+### [x] TASK-9.1b: Order Campaign Attribution Columns & Migration 0014 [COMPLETED 2026-11-04]
 
-- **Owner**: Frontend / Designer
-- **Size**: M
+- **Owner**: Backend
+- **Size**: S
 - **Dependencies**: TASK-9.1
 - **Files**:
-  - Create: `src/features/campaigns/index.tsx`, `src/features/campaigns/context/index.tsx`, `src/features/campaigns/components/list.tsx`, `src/features/campaigns/components/banner-form.tsx`
-  - Create: `src/routes/_authed/campaigns/index.tsx`
-- **Description**: Visual calendar/timeline for campaigns and promotional banner editor with live preview card.
+  - Modify: `src/db/schema.ts`
+  - Create: `drizzle/0014_sleepy_surge.sql`, `src/orpc/__test__/campaign-schema.db.test.ts`
+  - Delete: `src/test/campaign-schema.test.ts`
+- **Description**: Add campaign attribution columns to `orders` table and relocate constraint test to DB test suite:
+  - Add `orders.utm_campaign text null` + index (captures UTM campaign snapshot upon order placement).
+  - Add `orders.campaign_id uuid null references campaigns(id) on delete set null` + index (relational attribution anchor for revenue and order metrics).
+  - Both columns strictly nullable to ensure zero regressions or state changes on existing orders or order item flows.
+  - Relocate `src/test/campaign-schema.test.ts` to `src/orpc/__test__/campaign-schema.db.test.ts` so `confdeltype = 'n'` constraint checks run inside the sequential `test:db` harness.
 - **Acceptance Criteria**:
-  - Drag-and-drop or sequence input for banner order.
-- **Gate**: `bun run ui:gate && bun run verify` (Exit code: 0).
+  - `bun run db:generate` produces clean forward-only migration `0014_sleepy_surge.sql` without schema drift.
+  - Migration verified on both paths: fresh DB and upgrade from 0013 (orders table acquires 2 new nullable columns and indexes).
+  - Deleting campaign cascades `orders.campaign_id = null` via `on delete set null`.
+  - All existing orders tests (`orders-schema.db.test.ts`, unit tests, Playwright E2E — ghi chú: đây là trạng thái lịch sử tại thời điểm hoàn thành task; bộ kịch bản E2E toàn dự án đã được bàn giao cho user tự chạy riêng theo `TASK-9.5` nên không còn là phạm vi nghiệm thu của team) remain 100% green.
+- **Gate**: `bun run test:db && bun run verify` (Exit code: 0).
+- **Verification Evidence (2026-11-04)**:
+  - PR #137 (`417ab4c`) merged into `dev` as `8c72b38`.
+  - Migration 0014 verified on fresh DB (35 tables) and upgrade from 0013 (`orders` table expands from 24 to 26 columns, `orders_campaign_id_campaigns_id_fk` verified `confdeltype = 'n'`).
+  - Constraint tests in `src/orpc/__test__/campaign-schema.db.test.ts` pass 8/8 in `test:db`.
+  - Gate: `bunx tsc --noEmit` (Exit 0), `bun run verify` (Exit 0, 86 passed + 10 skipped (96 files) / 797 passed + 55 skipped), `bun run ui:gate` (Exit 0, 56 passed + 2 skipped (58 files) / 467 passed + 6 skipped), `bun run test:db` (Exit 0, 11 files / 61 passed).
 
-### [ ] TASK-9.3: Campaign Unit Tests
+### [x] TASK-9.2: Campaign & Banner oRPC Router & Attribution Procedures [COMPLETED 2026-11-04]
 
-- **Owner**: QC
-- **Size**: S
+- **Owner**: Backend & Frontend
+- **Size**: M
+- **Dependencies**: TASK-9.1b
+- **Files**:
+  - Create: `src/orpc/router/campaigns.ts`, `src/features/campaigns/query.ts`
+  - Modify: `src/orpc/router/index.ts`, `src/orpc/schema.ts`, `src/routes/_authed.admin.campaigns.tsx`, `src/features/campaigns/index.tsx`, `src/features/campaigns/banners.tsx`, `src/i18n/locales/en.json`, `src/i18n/locales/vi.json`
+  - Tests: `src/orpc/__test__/campaigns.test.ts`, `src/orpc/__test__/campaigns.db.test.ts`, `src/features/campaigns/__test__/query.test.ts`
+- **Description**: Implement oRPC CRUD procedures for campaigns, banners, and marketing attribution:
+  - Zod schemas in `src/orpc/schema/campaign.ts`: `CreateCampaignInputSchema`, `UpdateCampaignInputSchema`, `ListCampaignsInputSchema`, `CreateBannerInputSchema`, `UpdateBannerInputSchema`, `ReorderBannersInputSchema`.
+  - Procedures:
+    - `campaigns.list`: paginated list supporting search `q` (title/utm_campaign), status filter (`all`, `draft`, `scheduled`, `active`, `ended`), and sorting (`sortBy` receives `created_at`, `title`, `starts_at`, `budget`, `attributed_orders`, `revenue_generated`).
+    - Attribution calculation: single-pass SQL aggregate query with subquery pre-aggregated by `campaign_id` (`LEFT JOIN orders ON orders.campaign_id = campaigns.id AND orders.status <> 'cancelled' GROUP BY orders.campaign_id`), completely eliminating N+1 and fan-out:
+      - `attributedOrders = COUNT(orders.id)` and `revenueGenerated = round(COALESCE(SUM(orders.totalPrice), 0.00), 2)::text` using identical predicate.
+      - Đơn `archived` và `pending` vẫn được tính vào attributed order value (tính cả thuế và cước vận chuyển); chỉ loại bỏ `cancelled`.
+      - MVP cố ý không trừ refund; dữ liệu `order_refunds.amount` (cấp đơn) đã sẵn sàng để tính số ròng sau này nếu cần, không phải do thiếu schema.
+      - Doanh thu được sort theo biểu thức số `round(COALESCE(SUM(total_price), 0), 2)`; giá trị 0 là giá trị thật của campaign chưa có đơn nên lên đầu khi `asc`.
+      - Thêm tie-breaker `asc(campaigns.id)` bảo đảm thứ tự phân trang ổn định giữa các lần gọi.
+      - Phân trang `total` tính độc lập trên bảng `campaigns` (`COUNT(*) FROM campaigns WHERE <filters>`).
+    - `campaigns.get`: returns campaign detail with linked banners.
+    - `campaigns.create`: creates campaign with budget and date validations.
+    - `campaigns.update`: updates campaign fields with date bounds check. Guard: `utm_campaign` bị khoá (ném typed 409 `CONFLICT` `{ field: "utm_campaign", reason: "utm_campaign_locked" }`) chỉ khi campaign có ít nhất 1 đơn không cancelled; campaign có 0 đơn hoặc chỉ có đơn huỷ vẫn được sửa `utm_campaign`.
+    - `campaigns.delete`: deletes campaign, setting `campaign_id = null` on linked banners (orphaned banners remain visible and manageable in tab Banners under a dedicated "chưa gắn campaign" group).
+    - `campaigns.listBanners`: returns banners filtered by `placement` (`home_hero`, `category_top`, `cart_drawer`) and `isActive`.
+    - `campaigns.createBanner`: creates banner with placement, position, and optional campaign link.
+    - `campaigns.updateBanner`: updates banner properties, position, and active status.
+    - `campaigns.deleteBanner`: deletes banner record.
+    - `campaigns.reorderBanners`: atomic batch reordering updating `position` integers across array of banner IDs.
+    - Frontend wiring: `src/features/campaigns/query.ts` provides single source for `queryOptions` (`campaignsListQueryOptions`, `campaignBannersQueryOptions`); route consumes both cleanly.
+  - RBAC: Allowed for `owner`, `manager`, `marketing`. Blocked with 403 `FORBIDDEN` for `fulfillment`.
+- **Acceptance Criteria**:
+  - Date validation rejects `endsAt < startsAt` with typed 422 `UNPROCESSABLE_CONTENT`.
+  - Single-pass SQL aggregate computes attribution without N+1 queries (constant query count).
+  - Attempting to change `utm_campaign` on campaign with non-cancelled orders throws typed 409 `utm_campaign_locked`.
+  - Deleting campaign preserves linked banners with `campaign_id = null`.
+  - Reordering executes atomically in transaction.
+  - Role check rejects fulfillment staff with 403.
+- **Gate**: `bun run test src/orpc/__test__/campaigns.test.ts && bun run verify` (Exit code: 0).
+- **Verification Evidence (2026-11-04)**:
+  - PR #138 (`b62a567`) merged into `dev` as `4c97943`. PR #139 (`267ab33`) merged into `dev` as `8b3a77b`.
+  - QC verified 23/23 behavioral checks on real PostgreSQL clone (attribution counting, revenue summing, 0/"0.00" defaults, numeric sorting, fan-out invariance across 3 banners, 409 utm lock, 404/422/403 guards).
+  - N+1 query count verified constant (N=6 queries across 20 and 40 campaigns).
+  - 4-way mutation proofs pass (overflow prevention via round(), numeric sorting, tie-breaker, utm lock predicate).
+  - Gate: `bunx tsc --noEmit` (Exit 0), `bun run verify` (Exit 0, 91 passed + 11 skipped (102 files) / 850 passed + 64 skipped), `bun run ui:gate` (Exit 0, 60 passed + 2 skipped (62 files) / 494 passed + 6 skipped), `bun run test:db` (Exit 0, 12 files / 70 passed).
+
+### [x] TASK-9.3: Campaign Directory, Filtering & Promotional Banner Management UI [COMPLETED 2026-11-04]
+
+- **Owner**: Frontend
+- **Size**: M
 - **Dependencies**: TASK-9.2
 - **Files**:
-  - Create: `src/features/campaigns/__test__/campaigns.test.tsx`
-- **Description**: Tests covering banner form validation, date overlap warnings, and context state resets.
+  - Modify: `src/features/campaigns/banners.tsx`, `src/features/campaigns/filter.tsx`, `src/features/campaigns/index.tsx`, `src/features/campaigns/list.tsx`, `src/features/campaigns/model.ts`, `src/features/campaigns/query.ts`, `src/features/campaigns/schema.ts`, `src/routes/_authed.admin.campaigns.tsx`, `src/i18n/locales/en.json`, `src/i18n/locales/vi.json`
+  - Tests: `src/features/campaigns/__test__/banners.test.tsx`, `src/features/campaigns/__test__/filter.test.tsx`, `src/features/campaigns/__test__/list.test.tsx`, `src/features/campaigns/__test__/query.test.ts`
+- **Description**: Build tabbed marketing directory interface according to Design Spec Screen 7 (§4.7):
+  - URL-driven navigation via search param: `?tab=campaigns|banners`.
+  - Route query optimization: áp dụng cờ `enabled` theo tab hoạt động (`enabled: tab === 'banners'`) để ngăn chặn việc tải dữ liệu banner thừa khi người dùng đang ở tab Campaigns.
+  - Query layer architecture: tuân thủ `docs/feature-structure.md:18`, `src/features/campaigns/query.ts` là nguồn duy nhất cho cả `queryOptions` và `mutationOptions` factories (`deleteCampaignMutationOptions`, `deleteBannerMutationOptions`, `reorderBannersMutationOptions`, `invalidateCampaigns`, `invalidateBanners`), hoàn toàn không gọi trực tiếp `orpc.*` trong route hoặc view components.
+  - Campaigns View:
+    - 40px standard table rows (`h-10 py-0`).
+    - Columns: Title & UTM (`utm_campaign`), Status badge (`Draft`: muted, `Scheduled`: amber, `Active`: emerald, `Ended`: neutral raised), Date Window (`starts_at` - `ends_at`), Budget formatted VND, Attributed Orders, Revenue Generated.
+    - Search filter bar debounced 200ms với callback lưu trong ref, tránh việc timer bị restart khi parent re-render.
+    - Row actions dropdown `...`: Delete (with 2-step confirmation via shared `DestructiveConfirm`). Khi xoá campaign, invalidate đồng thời cả danh sách campaign và banner để banner mồ côi (`campaign_id = null`) lập tức xuất hiện ở tab Banners. Nút Edit tạm thời ẩn (không render nút chết), chờ `TASK-9.4` modal dialog.
+  - Banners View:
+    - Placement selector groups: `Homepage Hero Carousel` (`home_hero`), `Category Top Banner` (`category_top`), `Cart Drawer Announcement` (`cart_drawer`).
+    - Nhóm "Chưa gắn campaign" (`campaign_id is null`): hiển thị các banner mồ côi với thao tác xem, xoá (confirm 2 bước) và sắp xếp thứ tự (thao tác Sửa / Edit chuyển sang `TASK-9.4` cùng dialog).
+    - Single group placement invariant: mỗi banner chỉ hiển thị ở đúng một nhóm duy nhất (các nhóm placement chuẩn lọc `!isOrphan(banner)`). Nhóm mồ côi có không gian đánh số `position` riêng biệt, độc lập với banner thuộc campaign, triệt tiêu hoàn toàn rủi ro ghi đè chéo `position` giữa các nhóm.
+    - Banner card list: hiển thị desktop thumbnail, tiêu đề, điều khiển sắp xếp thứ tự (move up / down), và nút xoá confirm 2 bước. Các chi tiết card nâng cao gồm: mobile thumbnail, switch toggle `isActive` (gọi `updateBanner` phản hồi tại chỗ), và link URL kèm UTM preview (`buildUtmUrl`) được chuyển sang `TASK-9.4b` triển khai trên card.
+    - Batch reorder: gửi toàn bộ danh sách banner trong nhóm đánh số lại từ 0 (`[{ id, position }]`), áp dụng hoán đổi atomic qua một lần gọi `reorderBanners`.
+    - Nút "+ Thêm banner" và nút Edit tạm thời ẩn (không render nút chết), chờ `TASK-9.4` modal dialogs.
+  - RBAC: Accessible to `owner`, `manager`, `marketing`. Hidden / 403 card for `fulfillment`.
 - **Acceptance Criteria**:
-  - Test suite passes in < 30ms.
-- **Gate**: `bun run test src/features/campaigns/` (Exit code: 0).
+  - Tab state preserved in URL search params (`?tab=campaigns|banners`).
+  - Table rows strictly adhere to 40px height and semantic design tokens.
+  - Cờ `enabled` theo active tab ngăn chặn hoàn toàn query request của tab không hoạt động.
+  - Mỗi banner chỉ xuất hiện ở đúng một nhóm duy nhất; nhóm mồ côi có không gian đánh số riêng biệt.
+  - Bấm reorder gửi toàn bộ danh sách nhóm đánh số lại từ 0 trong một lần gọi mutation duy nhất.
+  - Xoá campaign hoặc banner kích hoạt hộp thoại xác nhận 2 bước `DestructiveConfirm`; xoá campaign invalidate cả hai danh sách.
+  - Nút Create và Edit tạm ẩn, không render nút chết trước khi có dialog (thao tác Edit và Create chuyển sang `TASK-9.4`; Switch toggle `isActive`, mobile thumbnail và UTM link preview chuyển sang `TASK-9.4b`).
+- **Gate**: `bun run ui:gate && bun run verify` (Exit code: 0).
+- **Verification Evidence (2026-11-04)**:
+  - PR #141 (`9eeface`) merged into `dev` as `9bef285` (tree `801b732`).
+  - Gates: `bunx tsc --noEmit` (Exit 0), `bun run verify` (Exit 0, 92 passed + 11 skipped (103 files) / 873 passed + 64 skipped), `bun run ui:gate` (Exit 0, 61 passed + 2 skipped (63 files) / 517 passed + 6 skipped), `bun run lint` (Exit 0, 0 error).
+  - QC verified 6 behavioral probes: (1) `enabled=false` ngăn chặn hoàn toàn `queryFn` của banner (0 calls); (2) default input params không tạo duplicated cache keys; (3) payload reorder gửi trọn bộ nhóm đánh số lại từ 0; (4) nhóm mồ côi reorder riêng biệt không chạm banner thường; (5) xoá campaign invalidate cả 2 danh sách; (6) dùng lại shared `DestructiveConfirm`.
+  - Mutation proofs pass (hero group lọc `!isOrphan(banner)` ngăn nhân đôi dòng; ref debounce ngăn timer restart).
+
+### [x] TASK-9.4: Campaign & Banner Editor Dialogs with Live Preview & UTM Builder [COMPLETED 2026-11-04]
+
+- **Owner**: Frontend / Designer
+- **Size**: L
+- **Dependencies**: TASK-9.3
+- **Files**:
+  - Create: `src/features/campaigns/components/campaign-dialog.tsx`, `src/features/campaigns/components/banner-dialog.tsx`, `src/features/campaigns/components/banner-preview.tsx`
+  - Modify: `src/features/campaigns/banners.tsx`, `src/features/campaigns/list.tsx`, `src/features/campaigns/model.ts`, `src/features/campaigns/query.ts`, `src/features/campaigns/schema.ts`, `src/orpc/schema/campaign.ts`, `src/orpc/router/campaigns.ts`
+  - Tests: `src/features/campaigns/__test__/campaign-dialog.test.tsx`, `src/features/campaigns/__test__/banner-dialog.test.tsx`, `src/features/campaigns/__test__/form-schema.test.ts`
+- **Description**: Author modal workflows for campaign and banner creation/editing:
+  - `CampaignDialog`:
+    - Fields: Title, Description, Date range picker (`startsAt`, `endsAt`), Budget input (formatted currency), UTM Campaign tag input.
+    - Sửa campaign: gọi `campaigns.get` thông qua `query.ts` (`campaignGetQueryOptions(id)`) khi mở dialog để lấy `description`; trạng thái đang tải hoặc lỗi hiển thị skeleton/thông báo lỗi + thử lại rõ ràng, không render form rỗng. Key theo `id`; sau mutation update phải invalidate cả list và entry `get` tương ứng.
+    - Lock rule 409: trường `utmCampaign` chuyển sang disabled khi `utmLocked` (`attributedOrders > 0`), đọc số server phản chiếu predicate `orders.status <> 'cancelled'`, kèm icon Lock và cảnh báo.
+    - Validation: Title required, Budget >= 0, `endsAt >= startsAt`. Helper `parseLocal` kiểm tra ngày bằng round-trip thành phần chặt chẽ ở cả client form schema và backend `src/orpc/schema/campaign.ts` (chặn các ngày cuộn âm thầm như `"2026-02-30T00:00"`, `"1"`, `"abc"`, trả 422).
+  - `BannerFormDialog` (2 cột: 60% Form : 40% Live Preview):
+    - Fields: Title, Placement selector (3 vị trí), Campaign selector (kèm option "Độc lập"), Target URL link input, Media dropzones (desktop 1920x600, mobile 750x600; tạm dùng ô URL, dropzone chuyển sang `TASK-9.4d`), Switch `isActive`, date range (`startsAt`, `endsAt`).
+    - Live Visual Preview: Container giả lập giao diện storefront tỉ lệ chuẩn, toggle xem trước Desktop / Mobile, hiển thị ảnh tải lên hoặc skeleton, overlay tiêu đề/badge, và box xem trước URL thực tế sau khi tự động gắn UTM của campaign (`buildUtmUrl` xử lý chuẩn xác `?`, `&` và giữ `#hash` ở cuối).
+  - Nối tương tác nút mở dialog:
+    - Nút "Tạo chiến dịch" và nút Sửa (Edit) trên dòng bảng mở `CampaignDialog`.
+    - Nút "+ Thêm banner" trên header card mở `BannerFormDialog` với placement tương ứng.
+- **Acceptance Criteria**:
+  - Live preview phản ánh hình ảnh, tiêu đề, và kích thước placement theo thời gian thực (hỗ trợ toggle Desktop/Mobile).
+  - `buildUtmUrl` ghép query chuẩn xác (`?` khi chưa có query, `&` khi đã có, `#hash` luôn ở cuối; rỗng trả URL gốc).
+  - Submitting invalid date ranges bị chặn tại ô nhập; helper `parseLocal` round-trip chặn triệt để ngày cuộn âm thầm (chặn `"2026-02-30"`, `"1"`, `"abc"` ở cả form và API 422).
+  - Sửa campaign gọi `campaigns.get` qua `query.ts` khi mở dialog (0 request khi chưa mở); hiển thị skeleton khi tải; invalidate cả list và entry `get` sau khi update.
+  - Nối hoàn chỉnh nút Tạo, Edit, và Thêm banner mở đúng dialog với dữ liệu sạch.
+- **Gate**: `bun run ui:gate && bun run verify` (Exit code: 0).
+- **Verification Evidence (2026-11-04)**:
+  - PR #143 (`8ecef27`) merged into `dev` as `3686170` (strict calendar date round-trip validation and 422 error mapping delivered via PR #144 @ `4915e27`).
+  - Workflows for `CampaignDialog` and `BannerFormDialog` verified with live preview (60% Form : 40% Live Preview).
+  - `campaigns.get` wired through `query.ts` (`campaignGetQueryOptions(id)`), 0 request while dialog is closed, skeleton on loading/error, invalidates get query on update.
+  - Gates: `bunx tsc --noEmit` (Exit 0), `bun run verify` (Exit 0, 95 passed + 11 skipped / 910 passed + 64 skipped), `bun run ui:gate` (Exit 0, 64 passed + 2 skipped / 554 passed + 6 skipped).
+
+### [x] TASK-9.4b: Banner Card Polish — Active Toggle, Mobile Thumbnail & Link Preview [COMPLETED 2026-11-04]
+
+- **Owner**: Frontend
+- **Size**: S
+- **Dependencies**: TASK-9.4
+- **Files**:
+  - Modify: `src/features/campaigns/banners.tsx`, `src/features/campaigns/model.ts`, `src/features/campaigns/query.ts`, `src/routes/_authed.admin.campaigns.tsx`, `src/orpc/schema/campaign.ts`, `src/orpc/router/campaigns.ts`
+  - Tests: `src/features/campaigns/__test__/banners.test.tsx`, `src/features/campaigns/__test__/model.test.ts`, `src/features/campaigns/__test__/query.test.ts`
+- **Description**: Complete interactive details on banner card items:
+  - Bổ sung `Switch` toggle `isActive` trên từng thẻ banner: gọi `updateBanner`, áp dụng optimistic UI phản hồi trạng thái tại chỗ; tự động rollback về trạng thái cũ nếu request lỗi (toast feedback chuyển sang Phase 11 theo Debt 22; disable switch khi pending chuyển sang `TASK-9.4d`).
+  - Hiển thị thumbnail mobile thu nhỏ bên cạnh thumbnail desktop (`data-testid="banner-thumb-mobile"`).
+  - Hiển thị dòng link URL kèm UTM preview trực quan bên dưới tiêu đề banner (`data-testid="banner-link"`, dùng `buildUtmUrl`, giữ `#hash` ở cuối).
+  - Nối xử lý lỗi lưu banner qua `saveErrorKey` / `SAVE_ERROR_KEYS` (map các mã `invalid_datetime`, `date_range_invalid` thành thông điệp tiếng Việt hiển thị trên form).
+- **Acceptance Criteria**:
+  - Bấm toggle `isActive` cập nhật giao diện tức thì và gọi `updateBanner` đúng 1 lần; nếu request lỗi, công tắc rollback về trạng thái ban đầu mà không gây sai lệch dữ liệu.
+  - Thẻ banner hiển thị thumbnail mobile (khi có) và URL đích đã gắn UTM tự động qua `buildUtmUrl`.
+  - Hiển thị lỗi lưu theo mã chuẩn (`saveErrorKey`) trên dialog banner.
+- **Gate**: `bun run ui:gate && bun run verify` (Exit code: 0).
+- **Verification Evidence (2026-11-04)**:
+  - PR #145 (`63a81a1`) merged into `dev` as `e4e5e17` (tree `651ef41`), with `campaignUtm` join on banners delivered via PR #146 @ `221f4bc`.
+  - Banner card displays mobile thumbnail, active switch toggle with optimistic UI and rollback on error, and tagged link preview.
+  - Visible save error mapping via `saveErrorKey` / `SAVE_ERROR_KEYS` (mapping error codes `invalid_datetime`, `date_range_invalid` to localized messages).
+  - Gates: `bunx tsc --noEmit` (Exit 0), `bun run verify` (Exit 0, 95 passed + 11 skipped (106 files) / 927 passed + 68 skipped), `bun run ui:gate` (Exit 0, 64 passed + 2 skipped (66 files) / 565 passed + 6 skipped).
+
+### [x] TASK-9.4c: Shared Media Uploader Component Refactoring [COMPLETED 2026-11-04]
+
+- **Owner**: Frontend
+- **Size**: S
+- **Dependencies**: TASK-9.4b
+- **Files**:
+  - Move/Create: `src/components/media/media-uploader.tsx`, `src/components/media/compress.ts`, `src/lib/media.ts`
+  - Modify: `src/features/products/editor.tsx`, `src/features/products/editor-model.ts`, `src/i18n/locales/en.json`, `src/i18n/locales/vi.json`
+  - Tests: `src/features/products/__test__/editor.test.tsx`
+- **Description**: Pure architectural refactoring of media uploader without behavioral regression:
+  - Di chuyển `media-uploader.tsx`, `compress.ts`, và `isAcceptedImage` từ `src/features/products/` sang `src/components/media/` và `src/lib/media.ts` (tuân thủ quy chuẩn `docs/feature-structure.md`, ngăn chặn việc import chéo giữa các feature và triệt tiêu nhân đôi logic S3/nén ảnh).
+  - Trung tính hoá 12 khoá i18n từ `products.media_*` sang `media.*` ở cả `en` và `vi` (`title, add, dropzone, hint, input, primary, make_primary, remove, uploading, upload_pending, move_left, move_right`) để các feature khác (như banners) không hiển thị nhãn của sản phẩm ("Ảnh sản phẩm").
+  - Sửa importer tại file sử dụng thực tế: `src/features/products/editor.tsx:19-20`.
+- **Acceptance Criteria**:
+  - Không có bất kỳ thay đổi hành vi (zero regression) trên màn hình Product Editor: 100% tests của products editor tiếp tục pass mà không cần thay đổi logic (`bunx vitest src/features/products` đạt 4 files / 69 tests).
+  - Diff của `src/features/products/__test__/editor.test.tsx` strictly giới hạn ở 2 dòng import path và 3 string literals (`media.*`), không nới lỏng bất kỳ assertion nào.
+  - Không tồn tại import chéo giữa `src/features/products` và `src/features/campaigns`.
+- **Gate**: `bun run ui:gate && bun run verify` (Exit code: 0).
+- **Verification Evidence (2026-11-04)**:
+  - PR #147 (`b47d61c`) merged into `dev` as `1f4af63` (tree `79ea558`).
+  - Products suite giữ nguyên 4 files / 69 tests passed (`editor.test.tsx` 27, `products.test.tsx` 17, `adapters.test.ts` 20, `upload.test.ts` 5).
+  - Test diff strictly 1 import path + 3 literals (`products.media_*` → `media.*`), zero assertions softened.
+  - Gates: `bunx tsc --noEmit` (Exit 0), `bun run verify` (Exit 0, 95 passed + 11 skipped (106 files) / 927 passed + 68 skipped), `bun run ui:gate` (Exit 0, 64 passed + 2 skipped (66 files) / 565 passed + 6 skipped).
+
+### [x] TASK-9.4d: Banner Media Upload & Presign Integration [COMPLETED 2026-11-04]
+
+- **Owner**: Backend, Frontend
+- **Size**: M
+- **Dependencies**: TASK-9.4c
+- **Files**:
+  - Modify Backend: `src/orpc/schema/product.ts`, `src/orpc/router/media.ts`
+  - Modify Frontend: `src/features/campaigns/components/banner-dialog.tsx`, `src/features/campaigns/banners.tsx`, `src/lib/media-upload.ts`
+  - Tests: `src/orpc/__test__/media.test.ts`, `src/features/campaigns/__test__/banner-dialog.test.tsx`, `src/features/campaigns/__test__/banners.test.tsx`
+- **Description**: Enable real banner media uploads and interactive polish:
+  - Backend: Bổ sung `scope: "banner"` vào `GeneratePresignedUrlInputSchema` trỏ về thư mục `banners/` (hoặc `banners/general/`). Cập nhật RBAC procedure cho phép quyền marketing/manager/owner của campaigns qua `canAccessModule("campaigns")` thay vì bó hẹp ở `requireCatalogWrite`.
+  - Cấu hình Storage & Bucket Policy: Chờ user cấu hình bổ sung quyền đọc công khai cho `arn:aws:s3:::assets/banners/*` trên Neon storage console (đồng bộ cùng Debt 19).
+  - Frontend: Tích hợp `MediaUploader` dùng chung cho ảnh desktop và mobile trong `BannerFormDialog`. Upload sinh URL hợp lệ ghi thẳng vào form field cho preview và persist.
+  - Banner Card Polish (Residue từ 9.4b): Thêm trạng thái `disabled` cho `Switch` toggle khi mutation đang bay (`toggleBanner.variables?.id === banner.id`), ngăn chặn bấm nhanh liên tiếp gây snapshot rollback chồng chéo.
+- **Acceptance Criteria**:
+  - API Presigned POST sinh policy và credentials hợp lệ cho `scope: "banner"`.
+  - Nhân viên marketing có thể sinh presigned upload URL cho banner mà không bị 403 catalog.
+  - Công tắc `Switch` trên thẻ banner bị disabled khi mutation toggle đang thực thi cho chính banner đó.
+  - Chờ user cập nhật Neon console bucket policy cho prefix `banners/*` trước khi ảnh hiển thị công khai cho khách.
+- **Gate**: `bun run ui:gate && bun run verify` (Exit code: 0).
+- **Verification Evidence (2026-11-04)**:
+  - PR #149 (`83622f8`) merged into `dev` as `2fb2b6e` (backend presigned scope `"banner"`, policy `banners/general/`, RBAC via `canAccessModule("campaigns")`).
+  - PR #150 (`ebc70c9`) merged into `dev` as `3f6c99f` (tree `e543175`). Component `MediaUploader` integrated into `BannerFormDialog` for desktop and mobile uploads. Switch toggle disabled when pending (`toggleBanner.variables?.id === banner.id`) to block overlapping mutations.
+  - Gates: `bunx tsc --noEmit` (Exit 0), `bun run verify` (Exit 0, 95 passed + 11 skipped (106 files) / 932 passed + 68 skipped (1000 tests)), `bun run ui:gate` (Exit 0, 64 passed + 2 skipped (66 files) / 568 passed + 6 skipped (574 tests)). Products suite 4 files / 69 tests unchanged.
+
+### [−] TASK-9.5: Campaign Lifecycle Integration & Playwright E2E Suite [HANDED OFF TO THE USER]
+
+- **Owner**: QC → handed off to the user (2026-11-06)
+- **Size**: M
+- **Dependencies**: TASK-9.2, TASK-9.4
+- **Files**:
+  - Create: `e2e/campaigns.spec.ts`, `src/orpc/__test__/campaigns.db.test.ts`
+- **Description**: Quality assurance test suite for Phase 9 covering database constraints, procedures, and browser E2E flows:
+  - Trạng thái hiện tại: **HANDED OFF TO THE USER**. Người dùng sẽ tự chạy bộ E2E này riêng trên môi trường của họ. Đây **không** phải nợ kỹ thuật của dự án và **không** phải "blocked by environment" nữa — lý do thật là user chủ động nhận chạy riêng.
+  - Task **không được tick hoàn thành**: chưa có bằng chứng chạy thật của bộ kịch bản dưới đây, và team không sở hữu bước nghiệm thu này nữa.
+  - **Quan trọng hơn cả chữ "handed off": bộ kịch bản này CHƯA TỪNG được chạy ở bất kỳ đâu** — không phải "đã xanh rồi chỉ chuyển chỗ chạy". Đây là bộ test **chưa chứng minh được gì** cho tới khi user chạy và xác nhận kết quả.
+  - Toàn bộ kịch bản E2E đã sẵn sàng (giữ nguyên để user dùng trực tiếp):
+    - **Phase 9 (Campaigns & Promotional Banners)**:
+      1. Create a scheduled marketing campaign with budget and date range.
+      2. Create a Homepage Hero banner linked to campaign with auto-generated UTM target URL.
+      3. Reorder banners within category top placement and verify persisted order.
+      4. Toggle banner active status and verify live preview state change.
+      5. Delete campaign and confirm linked banners remain with `campaign_id = null`.
+      6. RBAC verification: marketing role can access and create; fulfillment role receives 403 and sidebar link is hidden.
+    - **Phase 10 (Dashboard & Operations Route `/admin`)**:
+      1. Role `owner`: hiển thị đầy đủ 2 thẻ tiền (`kpi-gross`, `kpi-aov`) + 2 thẻ đếm (`kpi-orders`, `kpi-pending`), biểu đồ xu hướng doanh thu và bảng top sản phẩm bán chạy.
+      2. Role `manager`: hiển thị giao diện phân tích tài chính đầy đủ tương tự `owner`.
+      3. Role `fulfillment`: chỉ hiển thị 3 widget vận hành (`pendingFulfillment`, `lowStockItems`, `totalOrders`); giao diện tuyệt đối không có ký hiệu tiền tệ `₫` và toàn bộ testid tài chính đều vắng mặt.
+      4. Role `marketing`: hiển thị giao diện vận hành tương tự `fulfillment`, không truy cập dữ liệu tiền tệ.
+      5. URL Search Params invalid custom date: truy cập `?period=custom` nhưng thiếu một đầu (`from` hoặc `to`) tự động fallback về preset mặc định `7d`.
+      6. URL Search Params inverted date range: truy cập khoảng thời gian nghịch đảo `from > to` tự động fallback về preset `7d`.
+      7. Backend outage / 500 error: truy cập `/admin` khi procedure `summary` trả lỗi 500 thì role `owner`/`manager` thấy thẻ báo lỗi `BackendErrorCard`, nút Thử lại (`retry`) hoạt động và màn hình tuyệt đối không render số tiền `₫` giả.
+  - Kế hoạch thực thi: User tự chạy bộ kịch bản này trên môi trường của họ (máy local hoặc CI riêng), độc lập với tiến độ của team. Kịch bản kiểm chứng POST form multipart S3 vẫn được ghi tại Debt 20 để không rơi khỏi danh sách.
+- **Acceptance Criteria**:
+  - Bộ kịch bản E2E hoàn chỉnh được chuẩn bị sẵn, sẵn sàng chạy ngay khi user bắt tay vào chạy.
+  - **Không tick hoàn thành**: task chỉ rời khỏi phạm vi nghiệm thu của team, kết quả chạy thật do user xác nhận riêng.
+- **Gate**: Không áp dụng cho team (Exit code: N/A) — bàn giao cho user chạy riêng.
 
 ---
 
 ## Phase 10: Store Dashboard Analytics & Administrative Audit Trail
 
-### [ ] TASK-10.1: Analytics Aggregations & Audit Log Procedures
+### [x] TASK-10.1a: Audit Trail Database Schema, Append-Only Trigger & Migration 0016 [COMPLETED 2026-11-05]
+
+- **Owner**: Backend
+- **Size**: S
+- **Dependencies**: Phase 4, Phase 7
+- **Files**:
+  - Modify: `src/db/schema.ts`
+  - Create: `drizzle/0016_powerful_vance_astro.sql`, `src/orpc/__test__/audit-schema.test.ts`, `src/orpc/__test__/audit-schema.db.test.ts`
+- **Description**: Database schema and immutable append-only enforcement for administrative audit logs:
+  - Bảng `audit_logs` (12 cột, độc lập không tạo FK constraint với `staff_members` để audit log là snapshot bất biến khi staff bị xoá): `id` (UUID PK defaultRandom()), `occurred_at` (timestamptz defaultNow() not null), `staff_id` (uuid nullable), `actor_name` (text not null), `actor_email` (text nullable), `action` (text not null), `entity_type` (text not null), `entity_id` (uuid nullable), `old_values` (jsonb nullable), `new_values` (jsonb nullable), `ip` (text nullable), `user_agent` (text nullable).
+  - Bất biến an ninh cốt lõi (NFR-DATA-01, REQ-AUD-01): Hai trigger PostgreSQL viết tay trong migration: `audit_logs_prevent_mutation_trigger` (`BEFORE UPDATE OR DELETE ON audit_logs FOR EACH ROW`) và `audit_logs_prevent_truncate_trigger` (`BEFORE TRUNCATE ON audit_logs FOR EACH STATEMENT`) raise exception chặn đứng mọi hành vi can thiệp sửa/xoá/truncate log ở tầng DB.
+- **Acceptance Criteria**:
+  - Drizzle migration `0016_powerful_vance_astro.sql` tạo bảng `audit_logs` 12 cột không FK constraint, kèm 2 trigger thủ công `audit_logs_prevent_mutation_trigger` và `audit_logs_prevent_truncate_trigger`.
+  - Test DB chứng minh trigger chặn đứng lệnh `UPDATE audit_logs`, `DELETE FROM audit_logs` và `TRUNCATE audit_logs` chạy bằng SQL trực tiếp.
+  - Cột `staff_id` ghi nhận UUID nhân sự thực hiện (từ auth context), độc lập không ràng buộc khoá ngoại với bảng `staff_members`.
+- **Gate**: `bun run test:db && bun run verify` (Exit code: 0).
+- **Verification Evidence (2026-11-05)**:
+  - PR #156 (`d411e69`) merged into `dev`.
+  - Migration 0016 tạo bảng `audit_logs` và trigger append-only cưỡng chế ở DB.
+  - Test DB `src/orpc/__test__/audit-schema.db.test.ts` pass chứng minh UPDATE/DELETE bị raise exception.
+
+### [x] TASK-10.1b: Dashboard Analytics & Audit Log Retrieval Procedures [COMPLETED 2026-11-05]
 
 - **Owner**: Backend
 - **Size**: M
-- **Dependencies**: Phase 4, Phase 7
+- **Dependencies**: TASK-10.1a
 - **Files**:
-  - Create: `src/orpc/router/analytics.ts`, `src/orpc/router/audit.ts`
-  - Modify: `src/orpc/router/index.ts`
-- **Description**: Implement `getDashboardMetrics`: gross sales, net sales, total orders, average order value, top 5 selling products, and low stock count. Implement `listAuditLogs` with actor and entity filters.
+  - Modify: `src/orpc/rbac.ts`, `src/orpc/procedure.ts`, `src/orpc/router/index.ts`
+  - Create: `src/orpc/router/dashboard.ts`, `src/orpc/router/audit.ts`, `src/orpc/schema/dashboard.ts`, `src/orpc/schema/audit.ts`, `src/lib/date-window.ts`
+  - Tests: `src/orpc/__test__/dashboard.test.ts`, `src/orpc/__test__/audit.test.ts`, `src/orpc/__test__/date-window.test.ts`, `src/orpc/__test__/dashboard.db.test.ts`
+- **Description**: Backend procedures for dashboard metrics and audit trail queries:
+  - RBAC: Bổ sung helper `canViewFinancials(role)` trong `src/orpc/rbac.ts` (`role === "owner" || role === "manager"`) và factory guard `requireFinancialView = staffProcedure.use(...)` trong `src/orpc/procedure.ts`.
+  - Procedure `dashboard.summary`: single-pass SQL aggregate O(1) query bằng `DATE_TRUNC` tổng hợp số liệu tài chính (`grossSales`, `netSales`, `totalOrders`, `aov`, `recentOrders`, `topProducts`, `lowStockItems`). Guard bởi `requireFinancialView`; `fulfillment` và `marketing` gọi nhận `403 FORBIDDEN`.
+  - Procedure `dashboard.opsSummary`: dành cho `fulfillment` (và `marketing`), guard bởi `requireModule("dashboard")`, payload strictly CHỈ gồm widget vận hành `{ pendingFulfillment, lowStockItems, totalOrders }`, type hoàn toàn vắng bóng key tài chính.
+  - Procedure `audit.listAuditLogs`: truy vấn phân trang hỗ trợ bộ lọc (`q`, `action`, `entityType`, `actorId`, `from`, `to`), guard bởi `requireModule("audit_logs")` (`owner` và `manager` được cấp quyền 200 OK; `fulfillment` và `marketing` nhận `403 FORBIDDEN`).
+  - Helper `src/orpc/date-window.ts` (re-export qua `src/lib/date-window.ts`): chuẩn hoá khoảng thời gian theo `store.timezone` (`Asia/Ho_Chi_Minh`), cận dưới `>= from AT TIME ZONE tz` và cận trên `< (to + 1 day) AT TIME ZONE tz`.
 - **Acceptance Criteria**:
-  - Optimized SQL queries using aggregations (`SUM`, `COUNT`, `DATE_TRUNC`) with appropriate date range parameters.
-- **Gate**: `bun run verify` (Exit code: 0).
+  - Role `fulfillment` và `marketing` gọi `dashboard.summary` nhận `403 FORBIDDEN`.
+  - Role `fulfillment` và `marketing` gọi `dashboard.opsSummary` nhận `200 OK`, response body không chứa bất kỳ key tài chính nào.
+  - Role `fulfillment` và `marketing` gọi `audit.listAuditLogs` nhận `403 FORBIDDEN`; `owner` và `manager` nhận `200 OK`.
+  - `dashboard.summary` tổng hợp metrics trong O(1) SQL query cho period 30d.
+- **Gate**: `bun run test:db && bun run verify` (Exit code: 0).
+- **Verification Evidence (2026-11-05)**:
+  - PR #157 (`7b83c08`) merged into `dev`.
+  - Độc lập kiểm thử 4 role trên `dashboard.summary` (403 cho fulfillment/marketing, 200 cho owner/manager) và `dashboard.opsSummary` (200, key tiền vắng mặt).
 
-### [ ] TASK-10.2: Dashboard Overview & Chart Widgets UI
+### [x] TASK-10.1c: Atomic Audit Log Mutation Recording [COMPLETED 2026-11-05]
+
+- **Owner**: Backend
+- **Size**: M
+- **Dependencies**: TASK-10.1a
+- **Files**:
+  - Create: `src/orpc/audit-helper.ts`, `src/orpc/__test__/audit-helper.test.ts`, `src/orpc/__test__/audit-mutation.db.test.ts`
+  - Modify: `src/orpc/router/products.ts`, `src/orpc/router/inventory.ts`, `src/orpc/router/orders.ts`, `src/orpc/router/discounts.ts`
+- **Description**: Atomic audit log recording across administrative mutations:
+  - Ghi audit log nguyên tử trong `db.transaction` với `tx.insert(auditLogs)` trên 15 mutations:
+    - Nhóm đã có transaction: `product.create`, `product.update`, `inventory.adjust`, `inventory.transfer`, `order.create`, `order.fulfill`, `order.cancel`, `order.refund`, `discount.update`.
+    - Nhóm bọc transaction mới: `product.archive`, `product.delete`, `order.mark_paid`, `order.archive`, `discount.create`, `discount.delete`.
+  - Snapshot actor: `staff_id` từ `context.staff.id`, `actor_name` và `actor_email` từ `context.user` (không bao giờ null).
+  - Snapshot trạng thái cũ: `archiveProduct` đọc status thực tế trước khi update (hết nói dối status active khi archive draft).
+  - **Lưu ý bất biến nghiệp vụ**: `archiveOrder` và `markOrderPaid` ghi `oldValues` hardcode (`{ status: "open" }`, `{ financialStatus: "pending" }`) **đúng chỉ vì** guard ngay phía trên đã bắt buộc trạng thái đó; bất kỳ ai sửa guard trong tương lai bắt buộc phải cập nhật audit snapshot tương ứng.
+  - Gỡ bỏ hoàn toàn bypass `28P01`, type an toàn cho `tx` không dùng `any`.
+- **Acceptance Criteria**:
+  - Poison-pill test: vi phạm constraint sau khi audit insert kéo theo rollback cả nghiệp vụ lẫn audit row (0 orphan audit row).
+  - Đủ 15 mutation actions sinh audit row tương ứng với snapshot diff chính xác.
+- **Gate**: `bun run test:db && bun run verify` (Exit code: 0).
+- **Verification Evidence (2026-11-05)**:
+  - PR #161 (`d1dbf0a`) merged into `dev` as `aae0e9b` (tree `6d28573`).
+  - 16 test assertions trên PostgreSQL thật trong `audit-mutation.db.test.ts` pass 100%.
+  - Gate: `bunx tsc --noEmit` (Exit 0), `bun run verify` (Exit 0, 113 files / 1064 tests passed), `bun run test:db` (Exit 0, 16 files / 85 tests passed).
+
+### [x] TASK-10.2: Executive Operations Dashboard UI (§4.1) [COMPLETED 2026-11-05]
 
 - **Owner**: Frontend
 - **Size**: M
-- **Dependencies**: TASK-10.1
+- **Dependencies**: TASK-10.1b
 - **Files**:
-  - Create: `src/features/dashboard/index.tsx`, `src/features/dashboard/context/index.tsx`, `src/features/dashboard/components/kpi-card.tsx`, `src/features/dashboard/components/sales-chart.tsx`, `src/features/dashboard/components/recent-orders.tsx`
-  - Modify: `src/routes/_authed/index.tsx`
-- **Description**: Metric stat cards, interactive sales revenue chart, recent orders widget, and quick inventory alerts list.
+  - Create: `src/features/dashboard/index.tsx`, `src/features/dashboard/query.ts`, `src/features/dashboard/schema.ts`, `src/features/dashboard/model.ts`, `src/features/dashboard/components/kpi-card.tsx`, `src/features/dashboard/components/sales-chart.tsx`, `src/features/dashboard/components/low-stock-list.tsx`, `src/features/dashboard/components/recent-orders.tsx`, `src/features/dashboard/components/top-products-card.tsx`, `src/features/dashboard/components/overview.tsx`, `src/features/dashboard/components/ops.tsx`, `src/features/dashboard/components/filter.tsx`
+  - Modify: `src/routes/_authed.admin.index.tsx`
+  - Tests: 12 test files trong `src/features/dashboard/__test__/`
+- **Description**: Executive dashboard with metric stat cards, sales trend chart, low stock alerts, and recent orders:
+  - URL Search Params Contract (`schema.ts`): `dashboardSearchSchema` (`period = today | 7d | 30d | custom`, `from`, `to`).
+  - Validation: `period = custom` bắt buộc đủ `from` + `to`; `period != custom` transform loại bỏ `from`/`to` để không tách đôi TanStack Query cache key. Chặn `from > to` và khoảng cách > 366 ngày.
+  - Phân nhánh procedure: `DashboardPage` nhận nguyên object `flags` (`flags={flags}`), tự đọc `financial = flags.summary`. Type an toàn riêng biệt giữa `summaryState: DashboardQueryState<DashboardSummaryOutput>` và `opsState: DashboardQueryState<OpsSummaryOutput>` ngăn chặn hoán vị call site ở tầng compile (`TS2322`).
+  - 4 KPI Cards: 2 thẻ tiền (`kpi-gross`, `kpi-aov`) + 2 thẻ đếm (`kpi-orders`, `kpi-pending`) (thẻ cảnh báo pending kèm nút chuyển trang sang hàng đợi thực hiện đơn).
+  - Telemetry Split 2:1: `SalesTrendChart` (260px fixed, CLS < 0.05) và `LowStockAlertList` (tồn kho <= 5).
+  - UI Restricted State: Role fulfillment và marketing chỉ nhận 3 widget vận hành, không chứa `₫` và vắng mặt mọi testid tài chính.
 - **Acceptance Criteria**:
-  - Date preset switcher (Today, Last 7 Days, Last 30 Days) updates data via URL query params.
+  - Thay đổi preset `period` cập nhật URL search params và kích hoạt prefetch/query qua `query.ts`.
+  - Layout tuân thủ nghiêm ngặt 40px table rows và semantic tokens.
+  - Role fulfillment và marketing hiển thị giao diện vận hành mà DOM và network response không chứa số liệu thật.
 - **Gate**: `bun run ui:gate && bun run verify` (Exit code: 0).
+- **Verification Evidence (2026-11-05)**:
+  - PR #158 (`d99e3a9`) merged into `dev` as `f5bf6e4` (tree `289d73e`).
+  - PR #159 (`3f85159`) merged into `dev` as `faef7ae` (tree `4288033`): đóng các mutation hoán cờ `M4`/`M4c`/`M4d`/`M4f`.
+  - Gates: `bunx tsc --noEmit` (Exit 0), `bun run verify` (Exit 0, 112 passed + 14 skipped (126 files) / 1068 passed + 77 skipped (1145 tests)), `bun run ui:gate` (Exit 0, 76 passed + 2 skipped (78 files) / 649 passed + 6 skipped (655 tests)).
 
-### [ ] TASK-10.3: Administrative Audit Trail UI & Tests
+### [x] TASK-10.3: Administrative Audit Trail & Forensic Log Explorer UI (§4.18) [COMPLETED 2026-11-05]
 
 - **Owner**: Frontend & QC
-- **Size**: S
-- **Dependencies**: TASK-10.1
+- **Size**: M
+- **Dependencies**: TASK-10.1b, TASK-10.1c
 - **Files**:
-  - Create: `src/features/audit/index.tsx`, `src/features/dashboard/__test__/dashboard.test.tsx`
-  - Create: `src/routes/_authed/audit/index.tsx`
-- **Description**: Audit trail table displaying timestamp, staff actor, action type, and JSON diff modal.
+  - Create: `src/features/audit-logs/index.tsx`, `src/features/audit-logs/query.ts`, `src/features/audit-logs/schema.ts`, `src/features/audit-logs/components/audit-diff-dialog.tsx`, `src/features/audit-logs/components/audit-filter.tsx`
+  - Modify: `src/routes/_authed.admin.audit-logs.tsx`
+  - Tests: `src/features/audit-logs/__test__/audit.test.tsx` (7 test files trong `src/features/audit-logs/__test__/`)
+- **Description**: Forensic audit trail log explorer with diff inspection:
+  - Bảng 40px row: Timestamp monospace, Staff Actor (avatar + tên + role badge + email), Action Badge semantic, Target Entity, Changed Keys summary, Client IP & Platform.
+  - `AuditDiffDialog`: modal so sánh song song trực quan `old_values` (khung đỏ nhạt, `-`) và `new_values` (khung xanh nhạt, `+`).
+  - RBAC: Owner xem đầy đủ; Manager xem Read-only; Fulfillment và Marketing bị chặn bởi `ForbiddenCard` (403).
+  - Không render nút Export CSV ở MVP (dời sang Phase 11).
 - **Acceptance Criteria**:
-  - Unit tests verify dashboard KPI rendering and date range filter updates.
-- **Gate**: `bun run test src/features/dashboard/` (Exit code: 0).
+  - Màn hình audit log tuyệt đối không có bất kỳ nút hay hành động Sửa/Xoá nào (mỗi dòng đúng duy nhất 1 button `audit-inspect`).
+  - Diff modal hiển thị rành mạch các trường thay đổi dạng visual diff; `null`/empty hiển thị thành `—`, payload null hiển thị thông báo mô tả (`audit.diff_no_before`).
+  - Role fulfillment và marketing bị chặn 403 với `ForbiddenCard` thay thế hoàn toàn children.
+- **Gate**: `bun run ui:gate && bun run verify` (Exit code: 0).
+- **Verification Evidence (2026-11-05)**:
+  - PR #162 (`d76cd21`) merged into `dev` as `0ddffd3` (tree `8919baa`).
+  - Màn hình đọc log chỉ xem không sửa/xoá; diff modal so sánh trực quan old/new values.
+  - An toàn ngày tháng tuân thủ helper `date-window.ts`, client bỏ cặp ngày sai giữ nguyên filter khác.
+  - Render an toàn các action/entity động từ database kể cả khi không nằm trong enum định nghĩa trước.
+  - Gates: `bunx tsc --noEmit` (Exit 0), `bun run verify` (Exit 0, 120 passed + 15 skipped (135 files) / 1129 passed + 79 skipped (1208 tests)), `bun run ui:gate` (Exit 0, 83 passed + 2 skipped (85 files) / 707 passed + 6 skipped (713 tests)), audit-logs suite 7 files / 58 tests passed.
 
 ---
 
 ## Phase 11: Production Hardening, Performance Gate & Launch Readiness
 
-### [ ] TASK-11.1: Database Indexing, Query Plan Audit & Seed Parity
+### [x] TASK-11.1: Database Indexing, Query Plan Audit & Seed Parity [COMPLETED 2026-11-06]
 
 - **Owner**: Backend
 - **Size**: M
 - **Dependencies**: Phase 1 through 10
 - **Files**:
-  - Modify: `src/db/schema.ts`, `src/db/seed.ts`
-- **Description**: Audit all foreign keys, composite indexes on orders, products, and inventory. Populate seed script with realistic demo catalog (50 products, 10 collections, 100 orders, 3 warehouses).
+  - Modify: `src/db/schema.ts`, `src/db/seed.ts`, `src/db/seed-cli.ts`, `src/db/__test__/seed.db.test.ts`, `src/orpc/router/audit.ts`, `src/orpc/router/orders.ts`, `src/orpc/router/products.ts`, `src/orpc/router/inventory.ts`
+  - Create: `drizzle/0017_steady_ink.sql`, `src/db/seed-parity.ts`, `scripts/explain-11.1.sql`, `scripts/run-explain-benchmark.ts`
+- **Description**: Database indexing optimization, query plan verification, and comprehensive demo catalog parity seeding:
+  - Covering Indexes & Migration 0017 (`drizzle/0017_steady_ink.sql`):
+    - Thêm 13 index mới tối ưu các câu truy vấn lọc, sắp xếp và aggregate: `orders` (`(status, fulfillment_status, created_at DESC)`, `(status, created_at DESC)`, `(customer_id, created_at DESC)`), `products` (`(created_at DESC)`, `(updated_at DESC)`), `order_items` (`(order_id, quantity)`), `inventory_levels` (`(location_id, updated_at DESC)`), `inventory_adjustments` (`(variant_id, created_at DESC)`, `(staff_id)`), `discount_usage_records` (`(discount_id, created_at DESC)`, `(discount_id, customer_id)`, `(order_id)`), `customer_notes` (`(staff_id)`).
+    - DROP 3 index dư thừa bị che bởi composite index: `order_items_order_id_idx`, `orders_customer_id_idx`, `orders_status_idx`.
+    - Tổng số index trong schema: 127 index (117 ban đầu + 13 tạo mới - 3 xoá bỏ).
+  - Procedure Order Alignment:
+    - Cập nhật mệnh đề `ORDER BY` trong 4 router (`audit.ts`, `orders.ts`, `products.ts`, `inventory.ts`) ghim `nullsLast()` (khớp hoàn toàn định nghĩa `NULLS LAST` của index btree trong PostgreSQL), loại bỏ triệt để `Seq Scan` + `Sort`.
+  - Demo Seed Parity (`src/db/seed-parity.ts`):
+    - Cung cấp dataset demo thực tế: 3 kho hàng, 10 collections, 50 sản phẩm (kèm options/variants/tồn kho phân bổ tại 3 kho), 20 khách hàng, 100 đơn hàng (`ORD-1001` đến `ORD-1100` trải dài 90 ngày).
+    - Hoàn toàn idempotent bằng `ON CONFLICT DO NOTHING`, an toàn khi chạy lại trên cơ sở dữ liệu đã có dữ liệu mà không vi phạm trigger append-only.
+    - Cổng kích hoạt: mặc định `bun run db:seed` chỉ bootstrap store/warehouse/owner; chạy `bun run db:seed --parity` hoặc `SEED_DEMO_PARITY=true bun run db:seed` để nạp demo catalog.
+  - Query Plan Audit & Benchmarks (`scripts/explain-11.1.sql`):
+    - Thực hiện `EXPLAIN (ANALYZE, BUFFERS)` trên 50,000 orders và 20,000 products:
+      - Orders list (`status='open' AND fulfillment_status='unfulfilled' ORDER BY created_at DESC NULLS LAST LIMIT 20`): `Index Scan using orders_status_fulfillment_created_at_idx`, 6 shared hits, 0.050ms.
+      - Orders count: `Bitmap Index Scan using orders_status_fulfillment_created_at_idx`, 2.372ms.
+      - Orders theo customer: `Index Scan using orders_customer_id_created_at_idx`, 5 shared hits, 0.036ms.
+      - Products list (`status='active' ORDER BY updated_at DESC NULLS LAST LIMIT 20`): `Index Scan using products_updated_at_idx`, 42 buffers, 0.087ms.
+      - Audit logs (`ORDER BY occurred_at DESC NULLS LAST LIMIT 50`): `Index Scan using audit_logs_occurred_at_idx`, 1 buffer, 0.016ms.
 - **Acceptance Criteria**:
-  - `EXPLAIN ANALYZE` confirms index scans on primary filtering columns.
-- **Gate**: `bun run verify` (Exit code: 0).
+  - `EXPLAIN ANALYZE` xác nhận 100% các câu truy vấn lọc danh sách chính chuyển sang Index Scan / Bitmap Index Scan, không còn Seq Scan hay Sort đắt đỏ.
+  - Migration 0017 chạy trơn tru trên cả DB trắng lẫn DB đang ở 0016 có dữ liệu lớn (749ms trên 20k rows).
+  - Seed parity chạy 2 lần liên tiếp cho kết quả row count giữ nguyên (idempotent), không ném lỗi constraint.
+- **Gate**: `bun run test:db && bun run verify` (Exit code: 0).
+- **Verification Evidence (2026-11-06)**:
+  - PR #167 (`9d990ce`) merged into `dev` as `1710889` (tree `c40d466`).
+  - Gates: `bunx tsc --noEmit` (Exit 0), `bun run verify` (Exit 0, 128 passed + 15 skipped (143 files) / 1164 passed + 85 skipped (1249 tests)), `bun run ui:gate` (Exit 0, 87 files / 723 tests), `bun run test:db` (Exit 0, 16 files / 91 tests passed trên clean migrated PostgreSQL).
+  - EXPLAIN ANALYZE output kiểm chứng trên live PostgreSQL 50k rows: 100% index scan, thời gian thực thi < 2.5ms cho các đường truy vấn thông thường (riêng ca lệch trạng thái sản phẩm dồn về cuối đo được 16.56ms / 39,999 buffers ở 20k rows như đã ghi nhận trong mục Performance Guard).
 
-### [ ] TASK-11.2: End-to-End Build, Accessibility & Payload Audit
+### [x] TASK-11.2: End-to-End Build, Accessibility & Payload Audit [COMPLETED 2026-11-06]
 
 - **Owner**: QC & Frontend
 - **Size**: M
-- **Dependencies**: TASK-11.1
+- **Dependencies**: Phase 1 through 10
 - **Files**:
-  - Modify: `README.md`
-- **Description**: Verify production bundle size (`bun run build`), check a11y color contrast on Nova preset tokens, and verify zero hydration errors in SSR mode.
+  - Create: `src/components/inline-alert.tsx`, `src/components/__test__/inline-alert.test.tsx`, `src/components/__test__/media-uploader.test.tsx`, `src/features/campaigns/__test__/index.test.tsx`, `src/lib/datetime.ts`, `src/test/contrast.test.ts`, `src/test/timezone.test.ts`, `src/test/ssr-smoke.test.tsx`
+  - Modify: `src/components/media/media-uploader.tsx`, `src/features/audit-logs/model.ts`, `src/features/campaigns/index.tsx`, `src/features/campaigns/model.ts`, `src/features/collections/model.ts`, `src/features/dashboard/model.ts`, `src/features/discounts/model.ts`, `src/features/orders/model.ts`, `src/i18n/locales/en.json`, `src/i18n/locales/vi.json`, `src/routes/_authed.admin.campaigns.tsx`, `src/styles.css`
+- **Description**: Production bundle audit, accessibility color contrast enforcement, timezone-safe SSR formatting, and technical debt resolution (Debts 22, 23, 24):
+  - Bundle Size & Payload Audit:
+    - Client production bundle (`bun run build`): 417 KB gzip (tổng client code qua 112 chunks, chỉ tăng +1 KB so với baseline 416 KB, CSS 18.7 KB gzip). 0 module test/faker bị lọt vào client bundle.
+  - A11Y Color Contrast Enforcement (`src/test/contrast.test.ts`):
+    - Đảm bảo 100% token trong Nova preset đạt chuẩn WCAG AA:
+      - Light theme: `muted-foreground / surface-raised` đạt 4.393:1 (ngưỡng đồ hoạ 3.0:1), `text-fg-secondary / bg-surface-raised` đạt 6.87:1 (ngưỡng chữ 4.5:1).
+      - Dark theme: `accent-soft / accent` đạt 5.780:1.
+    - Test mutation tự động bắt lỗi: 4 kiểu lách (trả hex cũ #1e3a8a, đổi tên selector `.dark`, đổi tên token, xoá token) đều bị test phát hiện và báo đỏ ngay lập tức.
+  - Timezone-Safe Formatting & SSR Hydration Guard (`src/test/timezone.test.ts`):
+    - Chuẩn hoá toàn bộ format hiển thị ngày giờ trong ứng dụng theo đúng một múi giờ merchant duy nhất: `STORE_TIME_ZONE = "Asia/Ho_Chi_Minh"` (`src/lib/datetime.ts`).
+    - Ghim `timeZone: STORE_TIME_ZONE` trên 6 model formatter (`audit-logs`, `dashboard`, `orders`, `campaigns`, `discounts`, `collections`), triệt tiêu hoàn toàn nguy cơ chênh lệch 7 tiếng giữa server UTC và client GMT+7 gây hydration mismatch.
+    - Test chạy trên process con kiểm thử độc lập dưới 3 múi giờ (`TZ=UTC`, `TZ=Asia/Ho_Chi_Minh`, `TZ=America/New_York`) khẳng định output đồng nhất 100% và khớp đúng giá trị giờ Việt Nam (`10:45`).
+  - Technical Debts Resolution:
+    - Debt 22: Shared Feedback Primitive (Inline Alert) — bổ sung component `InlineAlert` dùng chung với Base UI Nova preset và i18n support.
+    - Debt 23: Banner Active Toggle Inline Error Feedback — xử lý bắt lỗi và rollback trạng thái trực quan qua `InlineAlert` khi switch toggle `isActive` gặp sự cố.
+    - Debt 24: Media Uploader Silent Upload Failure — bọc khối `try/catch` trong `MediaUploader.handleFiles`, bắt trọn vẹn lỗi và hiển thị mã lỗi trực quan qua `uploadErrorKey` ngay tại vùng dropzone (kèm lý do dung lượng, định dạng, hoặc lỗi kết nối).
 - **Acceptance Criteria**:
-  - Production build completes with zero warnings.
-  - Zero hydration mismatch errors in console.
-- **Gate**: `bun run verify` (Exit code: 0).
+  - `bun run build` hoàn thành sạch sẽ, không có warning, bundle size đạt ngân sách (< 450 KB client).
+  - Test tương phản màu `src/test/contrast.test.ts` pass, chặn đứng việc dùng raw palette classes hay token sai tỉ lệ.
+  - Test timezone `src/test/timezone.test.ts` pass dưới mọi biến môi trường TZ, đảm bảo zero hydration mismatch.
+- **Gate**: `bun run ui:gate && bun run verify` (Exit code: 0).
+- **Verification Evidence (2026-11-06)**:
+  - PR #166 (`eff7010`) merged into `dev` as `9795e95` (tree `e4c5bef`).
+  - Gates: `bunx tsc --noEmit` (Exit 0), `bun run verify` (Exit 0, 128 passed + 15 skipped (143 files) / 1164 passed + 84 skipped (1248 tests)), `bun run ui:gate` (Exit 0, 85 passed + 2 skipped (87 files) / 717 passed + 6 skipped (723 tests)).
 
-### [ ] TASK-11.3: Final Project Verification Gate Sign-Off
+### [x] TASK-11.3: Final Project Verification Gate Sign-Off [COMPLETED 2026-11-06]
 
 - **Owner**: PM & QC
 - **Size**: S
@@ -996,3 +1830,189 @@
 - **Acceptance Criteria**:
   - Full output of `bun run verify` pasted into delivery report.
 - **Gate**: `bun run verify` (Exit code: 0).
+- **Verification Evidence (2026-11-06)**:
+  - Baseline đo: `dev` = **`8994ad0`** (tree `7db737b`), `master` = `a465283`. Chạy trong worktree riêng, cây sạch (không file dirty).
+  - Bốn lệnh chạy **tuần tự, không song song** — vì `verify` từng cho kết quả khác khi nhiều Bot cùng chạy vitest trên một máy.
+  - Kết quả thật (QC chạy trên `dev` `8994ad0`; PM chạy lại `tsc` + `verify` trên chính nhánh docs này và khớp cùng con số 146 file / 1290 test):
+    - `bunx tsc --noEmit` → **exit 0**
+    - `bun run verify` → **exit 0** · `131 passed + 15 skipped (146 file)` / `1205 passed + 85 skipped (1290 test)`
+    - `bun run ui:gate` → **exit 0** · `85 passed + 2 skipped (87 file)` / `729 passed + 6 skipped (735 test)`
+    - `bun run test:db` → **exit 0** · `16 passed (16 file) / 91 test`, DB trắng migrate đủ 18 bản / 127 index
+  - `verify` bao gồm `prettier --check`, `eslint`, `vite build`, `scan:secrets` ("4 secret value(s) absent from 266 file(s)") và `vitest`.
+  - Cây hợp sau khi merge #174 vẫn giữ #177/#179: `livePreviewsRef` 5 chỗ, `removeImage` 2 chỗ — tức bản #174 này không ăn mất hai PR trước.
+  - Ghi chú vận hành: `test:db` cần container `qc-pg-test` sống (đã `Exited` từ trước, phải `docker start` rồi chờ `pg_isready`). Không phải vấn đề của code, nhưng ai chạy gate trên máy khác phải dựng DB trước.
+
+---
+
+## Phase 12: Storefront Public API (namespace `storefront.*`) — Contract-First oRPC [PRIORITIZED FAST-TRACK]
+
+> **Context & Fast-Track Directive**: Prioritized to run ahead of Phase 9–11 to unblock the external storefront web application (`aodai-shop` built on TanStack Start + oRPC 1.15.0).
+> **Execution Directives & Constraints**:
+>
+> - Branch policy: `feat/phase12-<task>` targeting `dev` integration branch via reviewed PR.
+> - oRPC Version: Strictly use oRPC v1 (1.15.0) documentation at `https://v1.orpc.dev`. Do NOT use v2 beta (`https://orpc.dev`).
+> - Option Naming Conventions (locked with BA & Chief):
+>   1. Contract does NOT hard-code option names or regex rules. Swatch color extraction rule lives strictly on the router: selects option whose `name` matches `/(màu|mau|color|colour)/i` after unaccent and trim; if multiple match, takes smallest `position`; if none, `colors = []`.
+>   2. `variants[].optionValues` is `Record<string, string>` where keys are the actual database option names (e.g. `{ "Màu sắc": "Đỏ nhung", "Kích cỡ": "M" }`).
+>   3. Seed uses Vietnamese option names `Màu sắc` and `Kích cỡ` with sample values.
+> - Availability: `available` is derived from real physical stock in `inventory_levels` (`quantity > 0`).
+
+### [x] TASK-12.1: Pure oRPC Contract Definition & Shared Constants Isolation (S-1) [COMPLETED 2026-11-03]
+
+- **Owner**: Backend
+- **Size**: S
+- **Dependencies**: Phase 2, Phase 3
+- **Files**:
+  - Create: `src/orpc/contract/storefront.ts`, `src/orpc/constants.ts`, `src/orpc/__test__/storefront-contract-purity.test.ts`
+  - Modify: `src/db/schema.ts`, `src/orpc/schema/product.ts`
+- **Description**: Define pure, isomorphic oRPC contract for storefront consumption and isolate shared constants:
+  - Create pure contract `src/orpc/contract/storefront.ts` importing strictly `@orpc/contract` (`oc`), `zod`, and local pure `./*` modules. Zero imports from `@/db/*`, `@/lib/*`, `@/env/*`, `process.env`, or `node:*`.
+  - Extract `MAX_VARIANTS_PER_PRODUCT` from `src/db/schema.ts` to `src/orpc/constants.ts`; both `src/db/schema.ts` and contract import from there.
+  - Export schemas: `StorefrontProductCard`, `StorefrontProductDetail`, `StorefrontCollection`, and contract definition `storefrontContract` with `catalog.list`, `catalog.bySlug`, `collections.list`, `collections.bySlug`.
+  - Create contract purity test `src/orpc/__test__/storefront-contract-purity.test.ts` reading source file AST to verify zero forbidden imports or node/env references.
+- **Acceptance Criteria**:
+  - `src/orpc/contract/storefront.ts` has zero server dependencies and can be safely copied to external frontend repository.
+  - Purity test passes with 0 violations.
+- **Gate**: `bun run test src/orpc/__test__/storefront-contract-purity.test.ts && bun run verify` (Exit code: 0).
+- **Verification Evidence (2026-11-03)**:
+  - PR #121 (`2f48c9a`) merged into `dev`.
+  - Contract AST purity verified across 7 unit tests with 5 mutation checks (fails on db, process.env, node:fs, export re-export, dynamic import).
+  - Gate: `bunx tsc --noEmit` (Exit 0), `bun run verify` (Exit 0, 83 passed + 8 skipped (91 files) / 752 passed + 40 skipped).
+
+### [x] TASK-12.2: Storefront Public Router Implementation & Data Sanitization (S-2) [COMPLETED 2026-11-03]
+
+- **Owner**: Backend
+- **Size**: M
+- **Dependencies**: TASK-12.1, TASK-12.3, TASK-12.4, TASK-12.6
+- **Files**:
+  - Create: `src/orpc/router/storefront.ts`, `src/orpc/__test__/storefront.test.ts`, `src/orpc/__test__/storefront.db.test.ts`
+  - Modify: `src/orpc/router/index.ts`
+- **Description**: Implement `storefrontContract` using `implement(storefrontContract)` mounted under `storefront` key at `/api/rpc/storefront/...`:
+  - `catalog.list`: public product cards, strictly filtering `products.status = 'active'`, price range `[priceMin, priceMax]`, tags, collection slug, search `q` (escaped ILIKE pattern), and sorting (`newest`, `price-asc`, `price-desc`). Router-side visual swatch color extraction rule: inspects options for `name` matching `/(màu|mau|color|colour)/i` after unaccent/trim; if multiple match, picks lowest `position`; returns `colors: []` if no match.
+  - `catalog.bySlug`: full product detail by `slug`. Throws typed 404 `NOT_FOUND` if product is missing or inactive. Options sorted by `position`. Variants include `optionValues` map (`Record<string, string>` using actual DB option names). Media sorted by `position`.
+  - `collections.list`: published collections (`collections.isPublished = true`).
+  - `collections.bySlug`: published collection with paginated product cards (manual collections ordered by `collection_products.position`; smart collections evaluated via `buildSmartCollectionWhereClause`).
+  - Data Sanitization: strictly excludes internal fields (`costPrice`, `barcode`, `sku`, `vendor`, `weight`, staff/store internals). Asserted via Vitest `Object.keys()`.
+- **Acceptance Criteria**:
+  - Draft and archived products, and unpublished collections, are completely inaccessible.
+  - No internal or financial fields are exposed in response bodies.
+  - Router swatch rule correctly handles size-only products (`colors: []`), unaccented names, and position tie-breaks.
+- **Gate**: `bun run test src/orpc/__test__/storefront.test.ts && bun run verify` (Exit code: 0).
+- **Verification Evidence (2026-11-03)**:
+  - PR #121 (`2f48c9a`) merged into `dev`.
+  - 28/28 behavioral checks verified on real RPCHandler and live PostgreSQL clone: active-only filter, price sorting across multi-variants, manual collection order, pagination, and zero internal data leaks.
+  - Gate: `bunx tsc --noEmit` (Exit 0), `bun run verify` (Exit 0, 83 passed + 8 skipped (91 files) / 752 passed + 40 skipped).
+
+### [x] TASK-12.3: Server-to-Server Authentication Middleware & RPCHandler Verification (S-3) [COMPLETED 2026-11-03]
+
+- **Owner**: Backend & QC
+- **Size**: S
+- **Dependencies**: Phase 1
+- **Files**:
+  - Modify: `src/env/server.ts`, `.env.example`, `src/orpc/procedure.ts`
+  - Create: `src/orpc/__test__/storefront-auth.test.ts`
+- **Description**: Server-to-server API key authentication middleware:
+  - Add `STOREFRONT_API_KEY` (string, min 32 characters) to `src/env/server.ts` and document in `.env.example`.
+  - Create `storefrontProcedure` middleware reading `x-storefront-key` from `context.headers` and verifying in constant time via `crypto.timingSafeEqual`. Missing or invalid key throws typed 401 `UNAUTHORIZED`.
+  - Integration test via `RPCHandler` asserting real HTTP request behavior: 401 without header, 401 with wrong key, 200 with valid key.
+- **Acceptance Criteria**:
+  - Constant-time comparison eliminates timing side-channel attacks.
+  - Unauthorized requests are rejected immediately at the procedure boundary.
+- **Gate**: `bun run test src/orpc/__test__/storefront-auth.test.ts && bun run verify` (Exit code: 0).
+- **Verification Evidence (2026-11-03)**:
+  - PR #121 (`2f48c9a`) merged into `dev`.
+  - 6 auth test cases passed on live HTTP handler: missing key returns 401, invalid key returns 401, valid key returns 200.
+  - Gate: `bunx tsc --noEmit` (Exit 0), `bun run verify` (Exit 0, 83 passed + 8 skipped (91 files) / 752 passed + 40 skipped).
+
+### [x] TASK-12.4: Variant ↔ Option Value Many-to-Many Schema & Backfill (S-4) [COMPLETED 2026-11-03]
+
+- **Owner**: Backend
+- **Size**: M
+- **Dependencies**: Phase 2
+- **Files**:
+  - Create: `drizzle/0012_orange_the_executioner.sql`, `src/db/backfill-variant-options.ts`, `src/orpc/__test__/variant-option-values.test.ts`
+  - Modify: `src/db/schema.ts`, `src/orpc/router/products.ts`, `src/orpc/router/storefront.ts`, `src/orpc/__test__/storefront.db.test.ts`
+- **Description**: Relational join table for variant option value links:
+  - Table `product_variant_option_values` (`variant_id uuid`, `option_value_id uuid`, composite PK, cascade delete) with foreign keys to `product_variants` and `product_option_values`.
+  - Drizzle migration `drizzle/0012_orange_the_executioner.sql`.
+  - `createProduct` and `updateProduct` procedures persist relations atomically in transaction; fail-closed 422 guard if `options` changed without `variants` (PR #125).
+  - Completely dropped legacy `resolveVariantOptionValues` from `src/orpc/router/storefront.ts`: `catalog/bySlug` reads directly from relational junction table.
+  - Idempotent backfill script `src/db/backfill-variant-options.ts` (`onConflictDoNothing()`, warning log for unmatched titles without throwing).
+- **Acceptance Criteria**:
+  - Migration executes cleanly on fresh DB and upgrade from 0011 with existing legacy data.
+  - Backfill executes idempotently (0 new rows on re-run).
+  - Querying variant option values returns exact relational links without string parsing.
+- **Gate**: `bun run verify && bun run test:db` (Exit code: 0).
+- **Verification Evidence (2026-11-03)**:
+  - PR #124 (`34a88ba`) and PR #125 (`7b05896`) merged into `dev`.
+  - Both migration paths verified: fresh DB (13 migrations) and upgrade from 0011 preserving legacy variant data.
+  - Backfill idempotency verified: 4 created on first pass, 0 on second pass; warning log on unmatched variant.
+  - Relations verified via live procedure: create links properly, update reconciles links and drops obsolete values, zero orphan links.
+  - Gate: `bunx tsc --noEmit` (Exit 0), `bun run verify` (Exit 0, 84 passed + 8 skipped (92 files) / 761 passed + 41 skipped), `bun run test:db` (Exit 0, 41 passed on live PostgreSQL clone).
+
+### [x] TASK-12.5: Public Media URL Accessibility Audit (S-5) [COMPLETED 2026-11-03]
+
+- **Owner**: DevOps & Backend & QC
+- **Size**: S
+- **Dependencies**: Phase 2
+- **Files**:
+  - Modify: `docs/media-storage.md`
+- **Description**: Audit and confirm public client accessibility of media assets under option (a):
+  - Architecture Decision (a): Storefront consumers (`StorefrontProductCard.thumbnailUrl` và `StorefrontProductDetail.media[].url`) sử dụng trực tiếp URL S3 gốc từ `product_media.url` (`${endpoint}/${bucket}/${key}`) và `collections.image_url`. Phương án (b) route proxy không merge, nhánh `feat/storefront-media-proxy` được lưu giữ dự phòng cho CDN/private streaming sau này.
+  - Key Construction: Key upload hoàn toàn do server dựng (`products|collections/<id>/<uuid>-<file>`) với giới hạn 10MB và ép đúng MIME type; ký tự traversal `../` được làm sạch triệt để; `scope` lạ bị chặn với 400 `BAD_REQUEST`.
+  - Public Read Verification: Kiểm chứng thực tế qua request ẩn danh (không cookie, không credential): `web_fetch` tải trực tiếp object trả về `direct: image/png 66B`. Cả `catalog.bySlug` và `catalog.list` trả đúng URL S3 gốc.
+  - Ghi nhận 2 khoản chưa đóng trong Technical Debts Registry: (1) policy bucket hiện đang phủ `assets/*` (chờ owner siết ở Neon console), (2) cú POST multipart presigned fields từ browser chưa được chứng minh do sandbox egress proxy chặn (sẽ verify trên Coolify).
+- **Acceptance Criteria**:
+  - URL media đọc ẩn danh trực tiếp trả về 200 với MIME type `image/*`.
+  - Server-side key generation ngăn chặn ghi ngoài phạm vi `products/` và `collections/`.
+- **Gate**: `web_fetch` trả về `direct: image/png` và `bun run verify` (Exit code: 0).
+- **Verification Evidence (2026-11-03)**:
+  - QC verified 8/8 behavioral checks: URL S3 gốc trả về `direct: image/png 66B` không cần auth/cookies; path traversal bị sanitize (`../../private/evil.png` -> `products/...-____private_evil.png`); scope lạ trả 400.
+
+### [x] TASK-12.6: Real Inventory Stock Availability Interop (S-6) [COMPLETED 2026-11-03]
+
+- **Owner**: Backend
+- **Size**: S
+- **Dependencies**: Phase 4
+- **Files**:
+  - Modify: `src/orpc/router/storefront.ts`
+  - Create: `src/orpc/__test__/storefront.db.test.ts`
+- **Description**: Calculate real-time physical stock availability for storefront queries:
+  - Derive `available = exists(inventory_levels where variant_id and quantity > 0)`.
+  - Product card: `available = true` if any variant has positive inventory across any active warehouse.
+  - Product detail: each variant returns its real-time `available: boolean`.
+- **Acceptance Criteria**:
+  - Variants with 0 quantity or missing inventory levels return `available = false`.
+  - Variants with positive stock return `available = true`.
+- **Gate**: `bun run test src/orpc/__test__/storefront.db.test.ts && bun run verify` (Exit code: 0).
+- **Verification Evidence (2026-11-03)**:
+  - PR #121 (`2f48c9a`) merged into `dev`.
+  - Live PostgreSQL tests in `src/orpc/__test__/storefront.db.test.ts` confirm `available` accurately reflects positive inventory in `inventory_levels` without static hardcoding.
+  - Gate: `bunx tsc --noEmit` (Exit 0), `bun run verify` (Exit 0, 83 passed + 8 skipped (91 files) / 752 passed + 40 skipped).
+
+### [x] TASK-12.7: Staging Áo Dài Catalog Seed Data (S-7) [COMPLETED 2026-11-03]
+
+- **Owner**: Backend & QC
+- **Size**: S
+- **Dependencies**: TASK-12.2, TASK-12.4, TASK-12.6
+- **Files**:
+  - Create: `src/db/seed-catalog.ts`, `src/db/__test__/seed-catalog.test.ts`
+  - Modify: `src/db/seed.ts`, `src/db/__test__/seed.db.test.ts`
+- **Description**: Seed representative Vietnamese Áo Dài products for staging storefront testing:
+  - Products: 3 active Áo Dài products (`Áo Dài Truyền Thống`, `Áo Dài Cách Tân`, `Áo Dài Gấm`).
+  - Option names: `Màu sắc` (values: `Đỏ nhung`, `Xanh ngọc`, `Trắng sen`) and `Kích cỡ` (values: `S`, `M`, `L`, `XL`), 36 variants với SKU duy nhất (`ADTT-*`, `ADCT-*`, `ADG-*`).
+  - Variants liên kết với option values qua bảng nối `product_variant_option_values`.
+  - Tồn kho dương (25 units/product) tại kho active, ghi ledger `inventory_adjustments` (`received`), `available` trên storefront trả về `true`.
+  - Media URLs: ảnh placeholder dùng chung đã kiểm chứng qua `web_fetch` trả `image/jpeg` (77KB - 212KB) với ít nhất 2 ảnh/sản phẩm (thumbnail và hover).
+  - Published collection: `Bộ Sưu Tập Áo Dài Tết` (`ao-dai-tet`), `is_published: true`.
+  - Tính idempotent: chạy `seed()` nhiều lần liên tiếp không sinh trùng bất kỳ bản ghi nào.
+- **Acceptance Criteria**:
+  - `bun run db:seed` executes cleanly.
+  - Storefront catalog list and detail queries return complete Áo Dài products with color swatches, size options, and active stock.
+  - Seed script is strictly idempotent.
+- **Gate**: `bun run test src/db/__test__/seed-catalog.test.ts && bun run verify` (Exit code: 0).
+- **Verification Evidence (2026-11-03)**:
+  - PR #127 (`559ca11`) merged into `dev`.
+  - 8 placeholder image URLs verified via `web_fetch` (direct: image/jpeg).
+  - Seed catalog tests pass (128 lines unit test, 127 lines DB test).
+  - Gate: `bunx tsc --noEmit` (Exit 0), `bun run verify` (Exit 0, 85 passed + 8 skipped (93 files) / 768 passed + 42 skipped), `bun run ui:gate` (Exit 0, 56 passed + 2 skipped (58 files) / 452 passed + 6 skipped), `bun run test:db` (Exit 0, 42 passed across 8 test files).

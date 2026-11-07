@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-import { MAX_VARIANTS_PER_PRODUCT } from "@/db/schema.ts";
+import { MAX_VARIANTS_PER_PRODUCT } from "@/orpc/constants.ts";
 
 export const ProductStatusSchema = z.enum(["draft", "active", "archived"]);
 export type ProductStatus = z.infer<typeof ProductStatusSchema>;
@@ -281,7 +281,7 @@ export const GeneratePresignedUrlInputSchema = z.object({
     .number()
     .int()
     .max(10 * 1024 * 1024, "Max image size is 10MB"),
-  scope: z.enum(["product", "collection"]).default("product"),
+  scope: z.enum(["product", "collection", "banner"]).default("product"),
   entityId: z.string().uuid().optional(),
 });
 export type GeneratePresignedUrlInput = z.infer<
@@ -298,4 +298,12 @@ export const GeneratePresignedUrlOutputSchema = z.object({
 });
 export type GeneratePresignedUrlOutput = z.infer<
   typeof GeneratePresignedUrlOutputSchema
+>;
+
+export const GetStorageStatusOutputSchema = z.object({
+  configured: z.boolean(),
+  missing: z.array(z.string()),
+});
+export type GetStorageStatusOutput = z.infer<
+  typeof GetStorageStatusOutputSchema
 >;

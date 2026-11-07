@@ -2,8 +2,8 @@ import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 
-import { ProductPicker } from "../components/product-picker";
-import type { PickerProduct } from "../components/product-picker";
+import { ProductPicker } from "../product-picker";
+import type { PickerProduct } from "../product-picker";
 
 const t = (key: string): string => key;
 

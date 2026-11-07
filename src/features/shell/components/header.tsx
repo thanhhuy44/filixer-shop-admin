@@ -18,6 +18,7 @@ import {
 import {
   DropdownMenu,
   DropdownMenuContent,
+  DropdownMenuGroup,
   DropdownMenuItem,
   DropdownMenuLabel,
   DropdownMenuSeparator,
@@ -27,6 +28,7 @@ import { Kbd } from "@/components/ui/kbd";
 import { Separator } from "@/components/ui/separator";
 import { SidebarTrigger } from "@/components/ui/sidebar";
 import type { Locale } from "@/i18n/locale";
+import { authClient } from "@/lib/auth-client";
 
 import { breadcrumbsFor } from "../breadcrumbs";
 import type { NavItem, StaffRole } from "../nav";
@@ -87,6 +89,16 @@ export const Header = ({
   const goTo = (path: NavItem["path"]): void => {
     setPaletteOpen(false);
     void navigate({ to: path });
+  };
+
+  /**
+   * The account menu's sign-out had no handler at all, so the item did nothing.
+   * `authClient.signOut()` clears the session cookie first; navigating before it
+   * settles would land on `/sign-in` with a live session and bounce back.
+   */
+  const signOut = async (): Promise<void> => {
+    await authClient.signOut();
+    await navigate({ to: "/sign-in" });
   };
 
   const crumbs = breadcrumbsFor(pathname);
@@ -171,15 +183,25 @@ export const Header = ({
           </Avatar>
         </DropdownMenuTrigger>
         <DropdownMenuContent align="end" className="w-56">
-          <DropdownMenuLabel>{t("shell.account")}</DropdownMenuLabel>
+          {/* Base UI 1.9.0 `Menu.GroupLabel` throws "MenuGroupContext is
+              missing" outside a group, which took the whole menu down. */}
+          <DropdownMenuGroup>
+            <DropdownMenuLabel>{t("shell.account")}</DropdownMenuLabel>
+          </DropdownMenuGroup>
           <DropdownMenuSeparator />
           <DropdownMenuItem
-            render={<Link to="/admin/settings" />}
+            render={<Link to="/admin/settings" search={{ tab: "staff" }} />}
             disabled={role !== "owner" && role !== "manager"}
           >
             {t("shell.account_settings")}
           </DropdownMenuItem>
-          <DropdownMenuItem>{t("shell.sign_out")}</DropdownMenuItem>
+          <DropdownMenuItem
+            onClick={() => {
+              void signOut();
+            }}
+          >
+            {t("shell.sign_out")}
+          </DropdownMenuItem>
         </DropdownMenuContent>
       </DropdownMenu>
 

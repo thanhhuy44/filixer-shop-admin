@@ -1,3 +1,4 @@
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
@@ -12,6 +13,12 @@ import { StaffTable } from "../components/staff-table";
 import { SettingsProvider } from "../context";
 import { SettingsPage } from "../index";
 import type { StaffMember } from "../model";
+import {
+  paymentMethodsQueryKey,
+  shippingRatesQueryKey,
+  shippingZonesQueryKey,
+  taxRatesQueryKey,
+} from "../query";
 
 const t = (key: string): string => key;
 
@@ -196,17 +203,31 @@ describe("DestructiveConfirm", () => {
 });
 
 describe("SettingsPage", () => {
+  // The Phase 8 tabs read four server lists. Seeding them empty with
+  // `staleTime: Infinity` keeps this a page test: no fetch, no retry, and the
+  // tables render their honest empty state.
   const renderPage = (): void => {
+    const client = new QueryClient({
+      defaultOptions: { queries: { staleTime: Infinity, retry: false } },
+    });
+
+    client.setQueryData(shippingZonesQueryKey(), []);
+    client.setQueryData(shippingRatesQueryKey(), []);
+    client.setQueryData(taxRatesQueryKey(), []);
+    client.setQueryData(paymentMethodsQueryKey(), []);
+
     render(
-      <LocaleProvider>
-        <SettingsProvider initialMembers={MEMBERS}>
-          <SettingsPage />
-        </SettingsProvider>
-      </LocaleProvider>,
+      <QueryClientProvider client={client}>
+        <LocaleProvider>
+          <SettingsProvider initialMembers={MEMBERS}>
+            <SettingsPage search={{ tab: "staff" }} onTabChange={() => {}} />
+          </SettingsProvider>
+        </LocaleProvider>
+      </QueryClientProvider>,
     );
   };
 
-  it("renders the five sub-tabs and the staff tab body", () => {
+  it("renders the six sub-tabs and the staff tab body", () => {
     renderPage();
 
     expect(screen.getByTestId("settings-page")).toBeInTheDocument();
@@ -214,6 +235,7 @@ describe("SettingsPage", () => {
       "settings.tab_general",
       "settings.tab_locations",
       "settings.tab_shipping",
+      "settings.tab_tax",
       "settings.tab_payments",
       "settings.tab_staff",
     ]) {
@@ -237,5 +259,39 @@ describe("SettingsPage", () => {
     );
 
     expect(await screen.findByText("new@example.com")).toBeInTheDocument();
+  });
+});
+
+describe("StaffTable row menu", () => {
+  it("changes the role on a real click", async () => {
+    const onChangeRole = vi.fn();
+
+    render(<StaffTable members={MEMBERS} t={t} onChangeRole={onChangeRole} />);
+
+    // Scoped to the member's own row: the table sorts, so "first row" is not
+    // "first fixture entry".
+    const row = screen.getByText("Linh Tran").closest("tr");
+    await userEvent.click(
+      within(row as HTMLElement).getByLabelText("settings.actions_for"),
+    );
+    const menu = await screen.findByRole("menu");
+    await userEvent.click(within(menu).getByText("shell.role.fulfillment"));
+
+    expect(onChangeRole).toHaveBeenCalledWith(MEMBERS[0], "fulfillment");
+  });
+
+  it("asks to remove the member on a real click", async () => {
+    const onRemove = vi.fn();
+
+    render(<StaffTable members={MEMBERS} t={t} onRemove={onRemove} />);
+
+    const row = screen.getByText("Linh Tran").closest("tr");
+    await userEvent.click(
+      within(row as HTMLElement).getByLabelText("settings.actions_for"),
+    );
+    const menu = await screen.findByRole("menu");
+    await userEvent.click(within(menu).getByText("settings.remove_member"));
+
+    expect(onRemove).toHaveBeenCalledWith(MEMBERS[0]);
   });
 });
