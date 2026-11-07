@@ -116,6 +116,16 @@ const PAIRS: readonly Pair[] = [
     background: "--surface",
     min: TEXT_MIN,
   },
+  // Debt 29: secondary labels (table headers, meta under a title) sit on raised
+  // cards, not on the page surface. The pair above only proves the page case,
+  // and `surface-raised` is a step darker in light / lighter in dark, so the two
+  // ratios are not the same number.
+  {
+    label: "fg-secondary / surface-raised",
+    foreground: "--text-secondary",
+    background: "--surface-raised",
+    min: TEXT_MIN,
+  },
   {
     label: "muted-foreground / surface",
     foreground: "--muted-foreground",
