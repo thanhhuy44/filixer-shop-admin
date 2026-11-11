@@ -13,23 +13,18 @@ import {
   serverEnv,
 } from "@/env/server.ts";
 import {
-  collectMediaReferences,
-  describeMediaUsage,
-} from "@/orpc/media-references.ts";
-import type { MediaReference } from "@/orpc/media-references.ts";
+  assertMediaScopeAccess,
+  deleteParsedMediaObject,
+} from "@/orpc/media-delete.ts";
 import {
-  canAccessMediaScope,
   canWriteAnyMedia,
   compareMediaObjectsNewestFirst,
   folderForMediaScope,
   mediaBaseUrl,
   mediaObjectName,
-  mediaScopeDeniedMessage,
-  parseMediaKeyFromUrl,
 } from "@/orpc/media-storage.ts";
 import type { MediaScope, MediaStorageConfig } from "@/orpc/media-storage.ts";
 import { staffProcedure } from "@/orpc/procedure.ts";
-import type { StaffRole } from "@/orpc/rbac.ts";
 import {
   DeleteMediaObjectInputSchema,
   DeleteMediaObjectOutputSchema,
@@ -136,29 +131,6 @@ const requireMediaStorage = (): {
     },
   };
 };
-
-const assertMediaScopeAccess = (role: StaffRole, scope: MediaScope): void => {
-  if (canAccessMediaScope(role, scope)) return;
-
-  throw new ORPCError("FORBIDDEN", {
-    message: mediaScopeDeniedMessage(role, scope),
-  });
-};
-
-/**
- * The 409 wire contract: `code: MEDIA_IN_USE`, HTTP 409, and the full usage
- * list in `data.usage` so the dialog can name what still points at the image.
- * Exported because the FE contract depends on it; `deleteObject` is the only
- * caller.
- */
-export const buildMediaInUseError = (
-  usage: readonly MediaReference[],
-): ORPCError<"MEDIA_IN_USE", { usage: MediaReference[] }> =>
-  new ORPCError("MEDIA_IN_USE", {
-    status: 409,
-    message: `Image is still in use by ${describeMediaUsage(usage)}`,
-    data: { usage: [...usage] },
-  });
 
 export const generateMediaPresignedUrl = staffProcedure
   .input(GeneratePresignedUrlInputSchema)
@@ -279,10 +251,15 @@ export const listMediaObjects = staffProcedure
 /**
  * Deletes one object after proving where it came from and that nothing points
  * at it any more:
- *   1. URL → key (must be inside the configured bucket),
- *   2. key prefix → scope → RBAC,
+ *   1. URL → key, inside the configured bucket and matching the exact upload
+ *      shape (`parseMediaKeyFromUrl` + `MEDIA_KEY_PATTERN`),
+ *   2. key scope → RBAC,
  *   3. reference check across the four URL columns,
  *   4. S3 DeleteObject (idempotent: a missing object is still success).
+ *
+ * Steps 1–3 live in `deleteParsedMediaObject`, and its S3 adapter only ever
+ * receives the key that came out of step 1. This handler wires the real
+ * `DeleteObjectCommand`; it never parses or invents a key itself.
  *
  * `Remove` in the form never calls this; only an explicit delete in the library
  * does (decision (c) in `pm/plan.md`).
@@ -293,6 +270,8 @@ export const deleteMediaObject = staffProcedure
   .handler(async ({ context, input }) => {
     const { role } = context.staff;
 
+    // Cheap gate before storage/env work; `planMediaDelete` checks it again
+    // together with the per-scope rule.
     if (!canWriteAnyMedia(role)) {
       throw new ORPCError("FORBIDDEN", {
         message: `Role '${role}' is not authorized to modify media`,
@@ -300,46 +279,28 @@ export const deleteMediaObject = staffProcedure
     }
 
     const { bucket, config } = requireMediaStorage();
-    const parsed = parseMediaKeyFromUrl(input.url, config);
-
-    if (!parsed.ok) {
-      if (parsed.reason === "unsupported_prefix") {
-        throw new ORPCError("FORBIDDEN", {
-          message:
-            "Only products/, collections/ and banners/ objects can be deleted",
-        });
-      }
-
-      throw new ORPCError("BAD_REQUEST", {
-        message: "URL does not point inside the configured media bucket",
-      });
-    }
-
-    const { key, scope } = parsed;
-    assertMediaScopeAccess(role, scope);
-
-    const usage = await collectMediaReferences(input.url);
-
-    if (usage.length > 0) {
-      throw new ORPCError("MEDIA_IN_USE", {
-        status: 409,
-        message: `Image is still in use by ${describeMediaUsage(usage)}`,
-        data: { usage },
-      });
-    }
 
     try {
-      await createMediaS3Client().send(
-        new DeleteObjectCommand({ Bucket: bucket, Key: key }),
-      );
+      const { key } = await deleteParsedMediaObject({
+        url: input.url,
+        role,
+        config,
+        deleteObject: async (parsedKey) => {
+          await createMediaS3Client().send(
+            new DeleteObjectCommand({ Bucket: bucket, Key: parsedKey }),
+          );
+        },
+      });
+
+      return { key, deleted: true as const };
     } catch (error) {
+      if (error instanceof ORPCError) throw error;
+
       console.error("[media] deleteObject failed", error);
       throw new ORPCError("INTERNAL_SERVER_ERROR", {
         message: "Failed to delete media object",
       });
     }
-
-    return { key, deleted: true as const };
   });
 
 export const getStorageStatus = staffProcedure

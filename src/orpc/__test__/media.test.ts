@@ -1,6 +1,13 @@
 import { createProcedureClient } from "@orpc/server";
-import { describe, expect, it } from "vitest";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+import { describe, expect, it, vi } from "vitest";
 
+import {
+  buildMediaInUseError,
+  deleteParsedMediaObject,
+  planMediaDelete,
+} from "@/orpc/media-delete.ts";
 import {
   collectMediaReferences,
   describeMediaUsage,
@@ -15,6 +22,7 @@ import {
   canWriteAnyMedia,
   compareMediaObjectsNewestFirst,
   folderForMediaScope,
+  isStrictMediaKey,
   mediaBaseUrl,
   mediaObjectName,
   mediaScopeForFolder,
@@ -24,7 +32,7 @@ import type { MediaScope } from "@/orpc/media-storage.ts";
 import type { AuthenticatedUser } from "@/orpc/procedure.ts";
 import type { StaffRole } from "@/orpc/rbac.ts";
 import {
-  buildMediaInUseError,
+  buildUploadPolicy,
   deleteMediaObject,
   listMediaObjects,
 } from "@/orpc/router/media.ts";
@@ -158,8 +166,50 @@ describe("parseMediaKeyFromUrl", () => {
 
     expect(parseMediaKeyFromUrl(url, STORAGE)).toEqual({
       ok: false,
-      reason: "unsupported_prefix",
+      reason: "invalid_key_shape",
     });
+  });
+
+  it.each([
+    // absolute key
+    "https://s3.example.com/filixer-media//products/42000000-0000-4000-a000-000000000001/11111111-1111-4111-8111-111111111111-x.webp",
+    // empty segment
+    "https://s3.example.com/filixer-media/products//11111111-1111-4111-8111-111111111111-x.webp",
+    // backslash in the key
+    "https://s3.example.com/filixer-media/products/42000000-0000-4000-a000-000000000001/11111111-1111-4111-8111-111111111111-x%5Cy.webp",
+    // entity segment is not a uuid and not `general`
+    "https://s3.example.com/filixer-media/products/some-product/11111111-1111-4111-8111-111111111111-x.webp",
+    // filename without the uuid prefix
+    "https://s3.example.com/filixer-media/products/42000000-0000-4000-a000-000000000001/photo.webp",
+    // extra segment
+    "https://s3.example.com/filixer-media/products/42000000-0000-4000-a000-000000000001/nested/11111111-1111-4111-8111-111111111111-x.webp",
+  ])("rejects a key outside the exact upload shape: %s", (url) => {
+    expect(parseMediaKeyFromUrl(url, STORAGE)).toEqual({
+      ok: false,
+      reason: "invalid_key_shape",
+    });
+  });
+
+  it("accepts both entity targets the uploader can produce", () => {
+    const generalKey =
+      "banners/general/11111111-1111-4111-8111-111111111111-hero.webp";
+    const entityKey =
+      "collections/42000000-0000-4000-a000-000000000001/11111111-1111-4111-8111-111111111111-cover.webp";
+
+    expect(isStrictMediaKey(generalKey)).toBe(true);
+    expect(isStrictMediaKey(entityKey)).toBe(true);
+    expect(
+      parseMediaKeyFromUrl(
+        `https://s3.example.com/filixer-media/${generalKey}`,
+        STORAGE,
+      ),
+    ).toEqual({ ok: true, key: generalKey, scope: "banner" });
+    expect(
+      parseMediaKeyFromUrl(
+        `https://s3.example.com/filixer-media/${entityKey}`,
+        STORAGE,
+      ),
+    ).toEqual({ ok: true, key: entityKey, scope: "collection" });
   });
 
   it.each([
@@ -396,6 +446,16 @@ describe("media schemas", () => {
     });
   });
 
+  it("ignores a client-supplied prefix: the server builds it from scope", () => {
+    const parsed = ListMediaObjectsInputSchema.parse({
+      scope: "banner",
+      prefix: "products/",
+    });
+
+    expect(parsed).not.toHaveProperty("prefix");
+    expect(parsed.scope).toBe("banner");
+  });
+
   it("caps the page size at 200 and rejects empty pages", () => {
     expect(ListMediaObjectsInputSchema.safeParse({ limit: 201 }).success).toBe(
       false,
@@ -477,5 +537,242 @@ describe("media library procedures (offline behaviour)", () => {
     await expect(client({ url: "not a url" })).rejects.toMatchObject({
       code: "BAD_REQUEST",
     });
+  });
+});
+
+const BANNER_KEY =
+  "banners/general/22222222-2222-4222-8222-222222222222-hero.webp";
+const BANNER_URL = `https://s3.example.com/filixer-media/${BANNER_KEY}`;
+
+const NO_REFERENCES: MediaReferenceQueries = {
+  productMedia: async () => [],
+  collections: async () => [],
+  banners: async () => [],
+};
+
+const queriesWith = (
+  overrides: Partial<MediaReferenceQueries>,
+): MediaReferenceQueries => ({
+  productMedia: overrides.productMedia ?? (async () => []),
+  collections: overrides.collections ?? (async () => []),
+  banners: overrides.banners ?? (async () => []),
+});
+
+const referencedBy = (reference: MediaReference): MediaReferenceQueries =>
+  queriesWith({ productMedia: async () => [reference] });
+
+describe("strict key shape derived from the uploader", () => {
+  it("accepts every key buildUploadPolicy can produce", () => {
+    const entityId = "42000000-0000-4000-a000-000000000001";
+
+    for (const scope of ["product", "collection", "banner"] as const) {
+      const policy = buildUploadPolicy({
+        filename: "Ảnh bìa.webp",
+        contentType: "image/webp",
+        scope,
+        entityId,
+      });
+
+      expect(isStrictMediaKey(policy.Key)).toBe(true);
+      expect(
+        parseMediaKeyFromUrl(
+          `https://s3.example.com/filixer-media/${policy.Key}`,
+          STORAGE,
+        ),
+      ).toEqual({ ok: true, key: policy.Key, scope });
+    }
+  });
+});
+
+describe("planMediaDelete", () => {
+  it("lets owner and manager delete a catalog image", async () => {
+    for (const role of ["owner", "manager"] as const) {
+      await expect(
+        planMediaDelete({
+          url: PRODUCT_URL,
+          role,
+          config: STORAGE,
+          queries: NO_REFERENCES,
+        }),
+      ).resolves.toEqual({ key: PRODUCT_KEY, scope: "product" });
+    }
+  });
+
+  it("keeps a banner-only role out of products/ and in banners/", async () => {
+    await expect(
+      planMediaDelete({
+        url: PRODUCT_URL,
+        role: "marketing",
+        config: STORAGE,
+        queries: NO_REFERENCES,
+      }),
+    ).rejects.toMatchObject({ code: "FORBIDDEN" });
+
+    await expect(
+      planMediaDelete({
+        url: BANNER_URL,
+        role: "marketing",
+        config: STORAGE,
+        queries: NO_REFERENCES,
+      }),
+    ).resolves.toEqual({ key: BANNER_KEY, scope: "banner" });
+  });
+
+  it("forbids fulfillment from every scope", async () => {
+    for (const url of [PRODUCT_URL, BANNER_URL]) {
+      await expect(
+        planMediaDelete({
+          url,
+          role: "fulfillment",
+          config: STORAGE,
+          queries: NO_REFERENCES,
+        }),
+      ).rejects.toMatchObject({ code: "FORBIDDEN" });
+    }
+  });
+
+  it("maps a URL outside the bucket to BAD_REQUEST", async () => {
+    await expect(
+      planMediaDelete({
+        url: "https://s3.example.com/other-bucket/products/x.webp",
+        role: "owner",
+        config: STORAGE,
+        queries: NO_REFERENCES,
+      }),
+    ).rejects.toMatchObject({ code: "BAD_REQUEST" });
+  });
+
+  it("maps a key outside the exact upload shape to FORBIDDEN", async () => {
+    await expect(
+      planMediaDelete({
+        url: "https://s3.example.com/filixer-media/products/some-id/photo.webp",
+        role: "owner",
+        config: STORAGE,
+        queries: NO_REFERENCES,
+      }),
+    ).rejects.toMatchObject({ code: "FORBIDDEN" });
+  });
+
+  it("returns MEDIA_IN_USE when one of the four columns points at it", async () => {
+    const reference: MediaReference = {
+      type: "product",
+      table: "product_media",
+      field: "url",
+      id: "42000000-0000-4000-a000-000000000001",
+      label: "Áo thun cotton",
+    };
+
+    await expect(
+      planMediaDelete({
+        url: PRODUCT_URL,
+        role: "owner",
+        config: STORAGE,
+        queries: referencedBy(reference),
+      }),
+    ).rejects.toMatchObject({
+      code: "MEDIA_IN_USE",
+      status: 409,
+      data: { usage: [reference] },
+    });
+  });
+});
+
+describe("deleteParsedMediaObject (S3 untouched unless the key parsed)", () => {
+  it("passes exactly the parsed key to the deleter", async () => {
+    const deleteObject = vi.fn(async () => {});
+
+    await expect(
+      deleteParsedMediaObject({
+        url: PRODUCT_URL,
+        role: "owner",
+        config: STORAGE,
+        queries: NO_REFERENCES,
+        deleteObject,
+      }),
+    ).resolves.toEqual({ key: PRODUCT_KEY, scope: "product" });
+
+    expect(deleteObject).toHaveBeenCalledTimes(1);
+    expect(deleteObject).toHaveBeenCalledWith(PRODUCT_KEY);
+  });
+
+  it.each([
+    [
+      "outside the bucket",
+      "https://s3.example.com/other-bucket/products/x.webp",
+      "BAD_REQUEST",
+    ],
+    [
+      "absolute key",
+      "https://s3.example.com/filixer-media//products/42000000-0000-4000-a000-000000000001/11111111-1111-4111-8111-111111111111-x.webp",
+      "FORBIDDEN",
+    ],
+    [
+      "encoded traversal",
+      "https://s3.example.com/filixer-media/products/%2E%2E%2Fsecret.webp",
+      "FORBIDDEN",
+    ],
+    [
+      "folder outside the three scopes",
+      "https://s3.example.com/filixer-media/private/devops-probe.txt",
+      "FORBIDDEN",
+    ],
+    [
+      "wrong key shape",
+      "https://s3.example.com/filixer-media/products/some-id/photo.webp",
+      "FORBIDDEN",
+    ],
+  ])("never calls S3 for %s", async (_label, url, code) => {
+    const deleteObject = vi.fn(async () => {});
+
+    await expect(
+      deleteParsedMediaObject({
+        url,
+        role: "owner",
+        config: STORAGE,
+        queries: NO_REFERENCES,
+        deleteObject,
+      }),
+    ).rejects.toMatchObject({ code });
+
+    expect(deleteObject).not.toHaveBeenCalled();
+  });
+
+  it("never calls S3 when the image is still referenced", async () => {
+    const deleteObject = vi.fn(async () => {});
+
+    await expect(
+      deleteParsedMediaObject({
+        url: PRODUCT_URL,
+        role: "owner",
+        config: STORAGE,
+        queries: referencedBy({
+          type: "product",
+          table: "product_media",
+          field: "url",
+          id: "42000000-0000-4000-a000-000000000001",
+          label: "Áo thun cotton",
+        }),
+        deleteObject,
+      }),
+    ).rejects.toMatchObject({ code: "MEDIA_IN_USE" });
+
+    expect(deleteObject).not.toHaveBeenCalled();
+  });
+});
+
+describe("S3 delete call-site guard", () => {
+  it("constructs DeleteObjectCommand once, from the parsed key", () => {
+    const source = readFileSync(
+      join(process.cwd(), "src", "orpc", "router", "media.ts"),
+      "utf-8",
+    );
+
+    expect(source.match(/new DeleteObjectCommand\(/g) ?? []).toHaveLength(1);
+    expect(source).toMatch(
+      /deleteObject: async \(parsedKey\) => \{[\s\S]*?new DeleteObjectCommand\(\{ Bucket: bucket, Key: parsedKey \}\)/,
+    );
+    // Parsing lives in media-delete.ts; the router must not call it directly
+    // (the doc comment may name it, a call would be the bypass).
+    expect(source).not.toMatch(/parseMediaKeyFromUrl\s*\(/);
   });
 });

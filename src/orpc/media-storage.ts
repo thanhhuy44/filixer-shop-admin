@@ -35,6 +35,26 @@ export const mediaScopeForFolder = (folder: string): MediaScope | null => {
   return null;
 };
 
+const UUID_SOURCE =
+  "[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}";
+
+/**
+ * The ONLY key shape this app ever creates (`buildUploadPolicy`):
+ *
+ *   <products|collections|banners>/<entityId|general>/<uuid>-<safe-filename>
+ *
+ * The bucket is Neon object storage with a full-bucket key and no IAM to scope
+ * it (DevOps probe, 2026-11-11), so this pattern — not S3 permissions — is the
+ * last line of defence before `DeleteObject`. Anything that does not match is
+ * refused with the S3 client untouched.
+ */
+export const MEDIA_KEY_PATTERN = new RegExp(
+  `^(?:products|collections|banners)/(?:${UUID_SOURCE}|general)/${UUID_SOURCE}-[A-Za-z0-9._-]+$`,
+);
+
+export const isStrictMediaKey = (key: string): boolean =>
+  MEDIA_KEY_PATTERN.test(key);
+
 /** The subset of the server env this module needs; never the secret key. */
 export interface MediaStorageConfig {
   readonly endpoint?: string | null;
@@ -134,7 +154,7 @@ const mediaBaseUrls = (config: MediaStorageConfig): MediaBaseUrl[] => {
 };
 
 export type MediaKeyError =
-  "invalid_url" | "outside_bucket" | "unsupported_prefix";
+  "invalid_url" | "outside_bucket" | "unsupported_prefix" | "invalid_key_shape";
 
 export type MediaKeyParseResult =
   | { readonly ok: true; readonly key: string; readonly scope: MediaScope }
@@ -142,6 +162,11 @@ export type MediaKeyParseResult =
 
 /**
  * Turns a public media URL into a bucket key plus the scope it belongs to.
+ *
+ * The result is validated twice: first as a safe path (no absolute key, no
+ * `.`/`..` segment, no empty segment, no backslash, no encoded traversal), then
+ * against `MEDIA_KEY_PATTERN`, which pins folder, entity segment and file name
+ * to the shape this app actually writes.
  *
  * The caller must already know storage is configured: without a bucket there is
  * no base to strip, and guessing one is how the wrong object gets deleted.
@@ -210,11 +235,15 @@ export const parseMediaKeyFromUrl = (
       (segment) => segment !== "" && segment !== "." && segment !== "..",
     );
 
-  if (!isSafeKey) return { ok: false, reason: "unsupported_prefix" };
+  if (!isSafeKey) return { ok: false, reason: "invalid_key_shape" };
 
   const scope = mediaScopeForFolder(segments[0] ?? "");
 
   if (!scope) return { ok: false, reason: "unsupported_prefix" };
+
+  if (!isStrictMediaKey(normalized)) {
+    return { ok: false, reason: "invalid_key_shape" };
+  }
 
   return { ok: true, key: normalized, scope };
 };
