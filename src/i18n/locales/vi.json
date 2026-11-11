@@ -1143,7 +1143,8 @@
       "current": "Đang dùng",
       "delete_tile": "Xoá vĩnh viễn",
       "broken": "Ảnh lỗi",
-      "close": "Đóng"
+      "close": "Đóng",
+      "search_more": "Tìm thêm"
     },
     "delete": {
       "title": "Xoá ảnh vĩnh viễn?",

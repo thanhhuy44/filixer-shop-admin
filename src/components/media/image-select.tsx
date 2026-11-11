@@ -6,7 +6,6 @@ import { ImageOffIcon, ImagePlusIcon, PencilIcon, XIcon } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import { FieldError, FieldLabel } from "@/components/ui/field";
-import { Skeleton } from "@/components/ui/skeleton";
 import { useMediaUpload } from "@/hooks/use-media-upload";
 import type { PresignScope } from "@/hooks/use-media-upload";
 import { useLocale } from "@/i18n/context";
@@ -91,10 +90,9 @@ export const ImageSelect = ({
   const triggerId = id ?? `${testId ?? "image-select"}-${generatedId}`;
   const errorId = `${triggerId}-error`;
   const storageMissing = storageConfigured === false;
-  const statusLoading = storageConfigured === undefined;
   // Fail closed while the status is unknown, and never open a picker that
   // cannot list anything. `readOnly` keeps the image readable but inert.
-  const cannotOpen = disabled || readOnly || statusLoading;
+  const cannotOpen = disabled || readOnly;
   const missing = value !== null && failedUrl === value;
   const showUndo = undoValue !== null && value === null;
 
@@ -196,7 +194,7 @@ export const ImageSelect = ({
         aria-invalid={error !== undefined || undefined}
         aria-describedby={error !== undefined ? errorId : undefined}
         aria-disabled={readOnly || undefined}
-        disabled={disabled || statusLoading || storageMissing}
+        disabled={disabled}
         data-testid="image-select-trigger"
         className={cn(
           "group relative w-full overflow-hidden rounded-lg border text-left transition-colors outline-none",
@@ -213,9 +211,7 @@ export const ImageSelect = ({
         )}
         style={{ aspectRatio: String(aspectRatio) }}
       >
-        {statusLoading ? (
-          <Skeleton className="size-full" />
-        ) : missing ? (
+        {missing ? (
           <span
             className="flex size-full flex-col items-center justify-center gap-1 p-4 text-center"
             data-testid="image-select-missing"
@@ -242,7 +238,7 @@ export const ImageSelect = ({
             <img
               key={value}
               src={value}
-              alt=""
+              alt={value.split("?")[0]?.split("/").pop() ?? ""}
               loading="lazy"
               className="size-full object-cover"
               onError={() => setFailedUrl(value)}
@@ -267,7 +263,6 @@ export const ImageSelect = ({
             variant="outline"
             data-testid="image-select-change"
             onClick={openPicker}
-            disabled={statusLoading}
           >
             {t("media.select.change")}
           </Button>

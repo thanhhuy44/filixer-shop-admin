@@ -134,6 +134,7 @@ beforeEach(() => {
   libraryState.isError = false;
   libraryState.hasNextPage = false;
   libraryState.isFetchingNextPage = false;
+  libraryState.fetchNextPage = () => {};
   libraryState.deleteImage = vi.fn();
   libraryState.isDeleting = false;
   libraryState.deletingUrl = null;
@@ -165,6 +166,7 @@ describe("ImageSelect field", () => {
     );
     expect(screen.getByTestId("image-select-change")).toBeInTheDocument();
     expect(screen.getByTestId("image-select-remove")).toBeInTheDocument();
+    expect(screen.getByAltText("a.webp")).toBeInTheDocument();
   });
 
   it("removes only the value and offers undo — no server call", async () => {
@@ -224,24 +226,38 @@ describe("ImageSelect field", () => {
     expect(screen.queryByTestId("image-picker")).not.toBeInTheDocument();
   });
 
-  it("fails closed while the storage status is still loading", () => {
+  it("keeps the picker openable while the storage status is unknown", async () => {
+    // F5 (Designer 2026-11-11): opening is read-only, so an unknown/late status
+    // must not lock the field — only the write actions inside the dialog.
     mediaState.storageConfigured = undefined;
 
     renderField();
 
-    expect(screen.getByTestId("image-select-trigger")).toBeDisabled();
+    const trigger = screen.getByTestId("image-select-trigger");
+
+    expect(trigger).not.toBeDisabled();
+
+    await userEvent.click(trigger);
+
+    expect(await screen.findByTestId("image-picker")).toBeInTheDocument();
   });
 
-  it("names the missing storage variables when storage is not configured", () => {
+  it("still opens the picker when storage is missing, and names the variables", async () => {
     mediaState.storageConfigured = false;
     mediaState.missingStorageKeys = ["S3_BUCKET"];
 
     renderField();
 
-    expect(screen.getByTestId("image-select-trigger")).toBeDisabled();
+    const trigger = screen.getByTestId("image-select-trigger");
+
+    expect(trigger).not.toBeDisabled();
     expect(
       screen.getByTestId("image-select-disabled-reason"),
     ).toHaveTextContent("S3_BUCKET");
+
+    await userEvent.click(trigger);
+
+    expect(await screen.findByTestId("image-picker")).toBeInTheDocument();
   });
 
   it("calls onBlur once focus leaves the field", () => {
@@ -326,6 +342,78 @@ describe("ImageSelect picker", () => {
     expect(screen.getByTestId("image-picker-no-results")).toBeInTheDocument();
   });
 
+  it("keeps the load-more path while searching on pages with no match", async () => {
+    libraryState.items = [item("hero.webp")];
+    libraryState.hasNextPage = true;
+    const fetchNextPage = vi.fn();
+    libraryState.fetchNextPage = fetchNextPage;
+
+    renderField();
+
+    await userEvent.click(screen.getByTestId("image-select-trigger"));
+    await userEvent.type(screen.getByTestId("image-picker-search"), "zzz");
+
+    expect(screen.getByTestId("image-picker-no-results")).toBeInTheDocument();
+
+    // The older page may hold the match, so "Tìm thêm" must stay reachable —
+    // hiding it behind `filteredItems.length > 0` made page 2+ unsearchable.
+    const loadMore = screen.getByTestId("image-picker-load-more");
+
+    expect(loadMore).toHaveTextContent("Search more");
+
+    await userEvent.click(loadMore);
+
+    expect(fetchNextPage).toHaveBeenCalledTimes(1);
+  });
+
+  it("focuses the search box when the picker opens", async () => {
+    renderField();
+
+    await userEvent.click(screen.getByTestId("image-select-trigger"));
+
+    expect(screen.getByTestId("image-picker-search")).toHaveFocus();
+  });
+
+  it("offers a retry after a 5xx delete failure and keeps the image", async () => {
+    const target = item("hero.webp");
+    libraryState.items = [target];
+    libraryState.deleteFailure = { kind: "unknown" };
+    const deleteImage = vi.fn();
+    libraryState.deleteImage = deleteImage;
+
+    renderField({}, target.url);
+
+    await userEvent.click(screen.getByTestId("image-select-trigger"));
+    await userEvent.click(screen.getByTestId("image-picker-tile-delete-0"));
+
+    expect(screen.getByTestId("image-delete-error")).toBeInTheDocument();
+    expect(screen.getByTestId("image-picker-tile-0")).toBeInTheDocument();
+
+    await userEvent.click(screen.getByTestId("image-delete-retry"));
+
+    expect(deleteImage).toHaveBeenCalledWith(
+      target.url,
+      expect.objectContaining({ onDeleted: expect.any(Function) }),
+    );
+  });
+
+  it("explains missing storage instead of a generic list failure", async () => {
+    mediaState.storageConfigured = false;
+    mediaState.missingStorageKeys = ["S3_BUCKET"];
+    libraryState.isError = true;
+
+    renderField();
+
+    await userEvent.click(screen.getByTestId("image-select-trigger"));
+
+    expect(screen.getByTestId("image-picker-error")).toHaveTextContent(
+      "S3_BUCKET",
+    );
+    expect(screen.getByTestId("image-picker-error")).not.toHaveTextContent(
+      "Could not load the library.",
+    );
+  });
+
   it("shows the empty state when the scope has no images", async () => {
     renderField();
 
@@ -388,6 +476,40 @@ describe("ImageSelect picker", () => {
       screen.queryByTestId("image-delete-confirm"),
     ).not.toBeInTheDocument();
     expect(screen.getByTestId("image-picker-tile-0")).toBeInTheDocument();
+  });
+
+  it("names both banner slots when one URL feeds desktop and mobile", async () => {
+    const target = item("hero.webp");
+    libraryState.items = [target];
+    libraryState.deleteFailure = {
+      kind: "in_use",
+      usage: [
+        {
+          type: "banner",
+          table: "campaign_banners",
+          field: "desktop_image_url",
+          id: "b1",
+          label: "Banner · Trang chủ",
+        },
+        {
+          type: "banner",
+          table: "campaign_banners",
+          field: "mobile_image_url",
+          id: "b1",
+          label: "Banner · Trang chủ",
+        },
+      ],
+    };
+
+    renderField({}, target.url);
+
+    await userEvent.click(screen.getByTestId("image-select-trigger"));
+    await userEvent.click(screen.getByTestId("image-picker-tile-delete-0"));
+
+    const block = screen.getByTestId("image-delete-in-use");
+
+    expect(block).toHaveTextContent("Banner · Trang chủ (desktop)");
+    expect(block).toHaveTextContent("Banner · Trang chủ (mobile)");
   });
 
   it("uploads a valid file, marks the row done and selects the URL", async () => {

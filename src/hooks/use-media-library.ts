@@ -129,10 +129,13 @@ export const useMediaLibrary = (
     }),
   );
 
-  // `data` is undefined until the first page resolves — the query starts
-  // disabled while the picker is closed, and oRPC's result type does not say so.
-  // eslint-disable-next-line @typescript-eslint/no-unnecessary-condition
-  const items = listQuery.data?.pages.flatMap((page) => page.items) ?? [];
+  // oRPC's inferred result type says `data` is always there; it is not while the
+  // query is disabled (picker closed) or before the first page resolves. A
+  // widened annotation keeps that truth without an eslint suppression.
+  const infiniteData:
+    | { readonly pages: { readonly items: readonly MediaLibraryItem[] }[] }
+    | undefined = listQuery.data;
+  const items = infiniteData?.pages.flatMap((page) => page.items) ?? [];
 
   const deleteImage = (
     url: string,

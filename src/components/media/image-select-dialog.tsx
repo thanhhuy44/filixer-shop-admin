@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import type { ReactNode } from "react";
+import type { ReactNode, RefObject } from "react";
 
 import { cn } from "cn";
 import {
@@ -82,6 +82,24 @@ interface UploadRow {
   readonly url?: string;
 }
 
+/**
+ * The popup is portalled and mounts after the dialog's own effect has run, so
+ * focusing from the dialog component finds a null ref. This tiny child lives
+ * inside the panel: its effect runs on the commit that actually attaches the
+ * input, and nowhere else.
+ */
+const FocusOnMount = ({
+  target,
+}: {
+  readonly target: RefObject<HTMLInputElement | null>;
+}): null => {
+  useEffect(() => {
+    target.current?.focus();
+  }, [target]);
+
+  return null;
+};
+
 export interface ImageSelectDialogProps {
   readonly open: boolean;
   readonly onOpenChange: (open: boolean) => void;
@@ -135,6 +153,7 @@ export const ImageSelectDialog = ({
   const [uploading, setUploading] = useState(false);
 
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const searchRef = useRef<HTMLInputElement>(null);
   const previewUrlsRef = useRef<Set<string>>(new Set());
   const rowSeqRef = useRef(0);
 
@@ -338,6 +357,8 @@ export const ImageSelectDialog = ({
               value={PICKER_TABS.library}
               className="flex min-h-0 flex-1 flex-col"
             >
+              <FocusOnMount target={searchRef} />
+
               <div className="flex shrink-0 items-center justify-between gap-3 px-4 py-3">
                 <div className="relative w-full max-w-[320px]">
                   <SearchIcon
@@ -345,6 +366,7 @@ export const ImageSelectDialog = ({
                     className="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-muted-foreground"
                   />
                   <Input
+                    ref={searchRef}
                     value={query}
                     onChange={(event) => setQuery(event.target.value)}
                     placeholder={t("media.library.search")}
@@ -392,8 +414,12 @@ export const ImageSelectDialog = ({
                 {library.isError ? (
                   <div className="flex flex-col items-start gap-2">
                     <InlineAlert
-                      tone="error"
-                      message={t("media.library.load_failed")}
+                      tone={storageMissing ? "info" : "error"}
+                      message={
+                        storageMissing
+                          ? `${t("media.upload_unavailable")} ${missingStorageKeys.join(", ")}`
+                          : t("media.library.load_failed")
+                      }
                       testId="image-picker-error"
                     />
                     <Button
@@ -465,7 +491,7 @@ export const ImageSelectDialog = ({
                   />
                 ) : null}
 
-                {library.hasNextPage && filteredItems.length > 0 ? (
+                {library.hasNextPage ? (
                   <div className="mt-4 flex justify-center">
                     <Button
                       type="button"
@@ -477,7 +503,9 @@ export const ImageSelectDialog = ({
                     >
                       {library.isFetchingNextPage
                         ? t("media.library.loading_more")
-                        : t("media.library.load_more")}
+                        : normalizedQuery.length > 0
+                          ? t("media.library.search_more")
+                          : t("media.library.load_more")}
                     </Button>
                   </div>
                 ) : null}
@@ -708,6 +736,11 @@ export const ImageSelectDialog = ({
                     className="text-xs"
                   >
                     {reference.label}
+                    {reference.field === "desktop_image_url"
+                      ? " (desktop)"
+                      : reference.field === "mobile_image_url"
+                        ? " (mobile)"
+                        : null}
                   </li>
                 ))}
               </ul>
@@ -723,11 +756,24 @@ export const ImageSelectDialog = ({
           ) : null}
 
           {deleteFailure?.kind === "unknown" ? (
-            <InlineAlert
-              tone="error"
-              message={t("media.delete.failed")}
-              testId="image-delete-error"
-            />
+            <div className="flex flex-col gap-2">
+              <InlineAlert
+                tone="error"
+                message={t("media.delete.failed")}
+                testId="image-delete-error"
+              />
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                className="self-start"
+                data-testid="image-delete-retry"
+                disabled={deleting || deleteTarget === null}
+                onClick={confirmDelete}
+              >
+                {t("media.library.retry")}
+              </Button>
+            </div>
           ) : null}
 
           <AlertDialogFooter>

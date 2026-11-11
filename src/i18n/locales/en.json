@@ -1143,7 +1143,8 @@
       "current": "In use",
       "delete_tile": "Delete permanently",
       "broken": "Broken image",
-      "close": "Close"
+      "close": "Close",
+      "search_more": "Search more"
     },
     "delete": {
       "title": "Delete image permanently?",
