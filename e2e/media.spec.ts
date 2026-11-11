@@ -244,10 +244,11 @@ const dragTile = async (
   // (`DragOverlay` defaults to a 250ms ease, see its `dropAnimation` docs), and
   // only then accepts a new keyboard lift: right after `mouse.up()` a Space
   // press on a handle was ignored at 0/100/250ms and worked from 500ms (QC
-  // measurement in Chromium). Wait for the React side to unpin the controls
-  // (`dragging` disables them) and for that settle, so the keyboard step never
-  // races a drop that is still animating.
-  await expect(page.getByTestId(`image-multi-drag-${from}`)).toBeEnabled();
+  // measurement in Chromium). The 500ms is what holds the test; the wait before
+  // it is only a readable sync point — ★/✕ are disabled while `dragging`, the
+  // handle itself never is, so `enabled` on a tile control means the field
+  // finished its drag bookkeeping.
+  await expect(page.getByTestId("image-multi-remove-0")).toBeEnabled();
   await page.waitForTimeout(500);
 };
 
