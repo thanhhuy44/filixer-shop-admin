@@ -182,11 +182,13 @@ const upload = async (page: Page): Promise<void> => {
     mimeType: "image/png",
     buffer: PNG,
   });
-  // Real browser: a live FileList that was cleared too early leaves no row.
-  await expect(page.getByTestId("image-upload-row-0")).toContainText(
-    "Đã tải lên",
-    { timeout: 30_000 },
-  );
+  // The upload tab is replaced by the library tab as soon as the upload lands,
+  // so the row itself is not observable reliably. The uploaded object appearing
+  // in the grid + confirm becoming enabled is the same signal — and it stays
+  // disabled when the live FileList bug drops the file.
+  await expect(page.locator(`img[src="${UPLOADED}"]`)).toBeVisible({
+    timeout: 30_000,
+  });
   const confirm = page.getByTestId("image-picker-confirm");
   await expect(confirm).toBeEnabled();
   await confirm.click();
