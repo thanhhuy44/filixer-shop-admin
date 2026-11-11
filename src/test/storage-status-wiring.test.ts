@@ -17,7 +17,6 @@ const ROUTES_DIR = join(process.cwd(), "src", "routes");
 const UPLOAD_ROUTES = [
   "_authed.admin.products_.new.tsx",
   "_authed.admin.products_.$productId.tsx",
-  "_authed.admin.campaigns.tsx",
 ] as const;
 
 const read = (file: string): string =>
@@ -45,6 +44,20 @@ describe("storage status wiring", () => {
       expect(source).not.toContain("uploadMedia(");
     },
   );
+
+  it("keeps the shared ImageSelect on the same storage seam it was given", () => {
+    const component = readFileSync(
+      join(process.cwd(), "src", "components", "media", "image-select.tsx"),
+      "utf-8",
+    );
+
+    // M3 moved banner + collection uploads into this component, so the guard
+    // has to live here now — a new screen gets it by using ImageSelect.
+    expect(component).toContain("useMediaUpload");
+    expect(component).toContain("storageConfigured");
+    expect(component).not.toContain("generateMediaPresignedUrl");
+    expect(component).not.toContain("uploadMedia(");
+  });
 
   it("exposes the status through the procedure, not a hard-coded answer", () => {
     const hook = readFileSync(

@@ -4,11 +4,11 @@ import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import { ImageSelect } from "../media/image-select";
-import type { ImageSelectProps } from "../media/image-select";
-
 import { LocaleProvider } from "@/i18n/context";
 import { MAX_UPLOAD_BYTES } from "@/lib/media";
+
+import { ImageSelect } from "../media/image-select";
+import type { ImageSelectProps } from "../media/image-select";
 
 /**
  * `ImageSelect` field + picker (M2).
@@ -19,34 +19,58 @@ import { MAX_UPLOAD_BYTES } from "@/lib/media";
  * says "configured / missing / loading".
  */
 
-const mediaState = vi.hoisted(() => ({
-  upload: undefined as ((file: File) => Promise<string>) | undefined,
-  storageConfigured: true as boolean | undefined,
-  missingStorageKeys: [] as string[],
+interface MediaState {
+  upload: ((file: File) => Promise<string>) | undefined;
+  storageConfigured: boolean | undefined;
+  missingStorageKeys: string[];
+}
+
+const mediaState = vi.hoisted((): MediaState => ({
+  upload: undefined,
+  storageConfigured: true,
+  missingStorageKeys: [],
 }));
 
 vi.mock("@/hooks/use-media-upload", () => ({
   useMediaUpload: () => mediaState,
 }));
 
-const libraryState = vi.hoisted(() => ({
-  items: [] as {
+interface LibraryState {
+  items: {
     key: string;
     url: string;
     name: string;
     sizeBytes: number;
     lastModified: string | null;
-  }[],
+  }[];
+  isLoading: boolean;
+  isError: boolean;
+  refetch: () => void;
+  hasNextPage: boolean;
+  isFetchingNextPage: boolean;
+  fetchNextPage: () => void;
+  deleteImage: (
+    url: string,
+    options?: { readonly onDeleted?: () => void },
+  ) => void;
+  isDeleting: boolean;
+  deletingUrl: string | null;
+  deleteFailure: unknown;
+  clearDeleteFailure: () => void;
+}
+
+const libraryState = vi.hoisted((): LibraryState => ({
+  items: [],
   isLoading: false,
   isError: false,
   refetch: () => {},
   hasNextPage: false,
   isFetchingNextPage: false,
   fetchNextPage: () => {},
-  deleteImage: (_url: string) => {},
+  deleteImage: () => {},
   isDeleting: false,
-  deletingUrl: null as string | null,
-  deleteFailure: null as unknown,
+  deletingUrl: null,
+  deleteFailure: null,
   clearDeleteFailure: () => {},
 }));
 
@@ -62,11 +86,8 @@ const item = (name: string, url = `https://cdn.example.com/${name}`) => ({
   lastModified: "2026-11-11T00:00:00.000Z",
 });
 
-const imageFile = (
-  name = "hero.png",
-  type = "image/png",
-  size = 1024,
-): File => new File([new Uint8Array(size)], name, { type });
+const imageFile = (name = "hero.png", type = "image/png", size = 1024): File =>
+  new File([new Uint8Array(size)], name, { type });
 
 interface HarnessProps extends Partial<ImageSelectProps> {
   readonly initial?: string | null;
@@ -74,11 +95,7 @@ interface HarnessProps extends Partial<ImageSelectProps> {
 }
 
 /** Mirrors how RHF drives the component: the value really changes. */
-const Harness = ({
-  initial = null,
-  onChangeSpy,
-  ...props
-}: HarnessProps) => {
+const Harness = ({ initial = null, onChangeSpy, ...props }: HarnessProps) => {
   const [value, setValue] = useState<string | null>(initial);
 
   return (
@@ -321,10 +338,8 @@ describe("ImageSelect picker", () => {
     const target = item("hero.webp");
     libraryState.items = [target];
     const deleteImage = vi.fn(
-      (
-        _url: string,
-        options?: { readonly onDeleted?: () => void },
-      ): void => options?.onDeleted?.(),
+      (_url: string, options?: { readonly onDeleted?: () => void }): void =>
+        options?.onDeleted?.(),
     );
     libraryState.deleteImage = deleteImage;
 

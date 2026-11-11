@@ -129,12 +129,18 @@ export const useMediaLibrary = (
     }),
   );
 
+  // `data` is undefined until the first page resolves — the query starts
+  // disabled while the picker is closed, and oRPC's result type does not say so.
+  // eslint-disable-next-line @typescript-eslint/no-unnecessary-condition
   const items = listQuery.data?.pages.flatMap((page) => page.items) ?? [];
 
-  const deleteImage = (url: string, options?: DeleteImageOptions): void => {
+  const deleteImage = (
+    url: string,
+    deleteOptions?: DeleteImageOptions,
+  ): void => {
     deleteMutation.mutate(
       { url },
-      { onSuccess: () => options?.onDeleted?.() },
+      { onSuccess: () => deleteOptions?.onDeleted?.() },
     );
   };
 
@@ -152,9 +158,7 @@ export const useMediaLibrary = (
     },
     deleteImage,
     isDeleting: deleteMutation.isPending,
-    deletingUrl: deleteMutation.isPending
-      ? (deleteMutation.variables?.url ?? null)
-      : null,
+    deletingUrl: deleteMutation.isPending ? deleteMutation.variables.url : null,
     deleteFailure: mapDeleteError(deleteMutation.error),
     clearDeleteFailure: (): void => {
       deleteMutation.reset();

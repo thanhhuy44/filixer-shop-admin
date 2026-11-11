@@ -4,14 +4,14 @@ import type { FocusEvent, ReactNode } from "react";
 import { cn } from "cn";
 import { ImageOffIcon, ImagePlusIcon, PencilIcon, XIcon } from "lucide-react";
 
-import { ImageSelectDialog } from "./image-select-dialog";
-
 import { Button } from "@/components/ui/button";
 import { FieldError, FieldLabel } from "@/components/ui/field";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useMediaUpload } from "@/hooks/use-media-upload";
 import type { PresignScope } from "@/hooks/use-media-upload";
 import { useLocale } from "@/i18n/context";
+
+import { ImageSelectDialog } from "./image-select-dialog";
 
 /**
  * `ImageSelect` — the form field half of the shared image picker (M2).

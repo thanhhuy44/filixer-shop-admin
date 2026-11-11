@@ -8,6 +8,31 @@ import { CollectionEditor } from "../editor-form";
 import type { CollectionDraft } from "../editor-model";
 import { emptyCollectionDraft, makeRule, withTitle } from "../editor-model";
 
+vi.mock("@/hooks/use-media-upload", () => ({
+  useMediaUpload: () => ({
+    upload: async () => "https://cdn.example.com/uploaded.webp",
+    storageConfigured: true,
+    missingStorageKeys: [],
+  }),
+}));
+
+vi.mock("@/hooks/use-media-library", () => ({
+  useMediaLibrary: () => ({
+    items: [],
+    isLoading: false,
+    isError: false,
+    refetch: () => {},
+    hasNextPage: false,
+    isFetchingNextPage: false,
+    fetchNextPage: () => {},
+    deleteImage: () => {},
+    isDeleting: false,
+    deletingUrl: null,
+    deleteFailure: null,
+    clearDeleteFailure: () => {},
+  }),
+}));
+
 const draftOf = (
   overrides: Partial<CollectionDraft> = {},
 ): CollectionDraft => ({

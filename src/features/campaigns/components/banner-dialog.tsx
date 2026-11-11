@@ -1,9 +1,9 @@
 import type { ReactNode } from "react";
-import { useForm } from "react-hook-form";
+import { Controller, useForm } from "react-hook-form";
 
 import { zodResolver } from "@hookform/resolvers/zod";
 
-import { MediaUploader } from "@/components/media/media-uploader";
+import { ImageSelect } from "@/components/media/image-select";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -58,8 +58,6 @@ export interface BannerDialogProps {
   readonly initial: BannerFormValues;
   readonly formKey: string;
   readonly campaigns: readonly CampaignListItem[];
-  /** Injected upload for one asset; omitted means "not wired", the uploader says so. */
-  readonly onUploadImage?: (file: File) => Promise<string>;
   readonly submitting?: boolean;
   readonly submitError?: string | null;
   readonly onSubmit: (values: BannerFormValues) => void;
@@ -69,7 +67,6 @@ const BannerForm = ({
   t,
   initial,
   campaigns,
-  onUploadImage,
   submitting,
   submitError,
   onCancel,
@@ -78,7 +75,6 @@ const BannerForm = ({
   readonly t: (key: string) => string;
   readonly initial: BannerFormValues;
   readonly campaigns: readonly CampaignListItem[];
-  readonly onUploadImage?: (file: File) => Promise<string>;
   readonly submitting: boolean;
   readonly submitError: string | null;
   readonly onCancel: () => void;
@@ -205,40 +201,27 @@ const BannerForm = ({
             <FieldLabel htmlFor="banner-desktop">
               {t("campaigns.banner.desktop")}
             </FieldLabel>
-            {onUploadImage ? (
-              <MediaUploader
-                items={
-                  values.desktopImageUrl === ""
-                    ? []
-                    : [
-                        {
-                          id: "banner-desktop",
-                          url: values.desktopImageUrl,
-                          primary: false,
-                        },
-                      ]
-                }
-                t={t}
-                onFiles={() => {}}
-                onRemove={() =>
-                  form.setValue("desktopImageUrl", "", { shouldValidate: true })
-                }
-                onUpload={async (file) => {
-                  const url = await onUploadImage(file);
-                  form.setValue("desktopImageUrl", url, {
-                    shouldValidate: true,
-                  });
-                  return url;
-                }}
-              />
-            ) : null}
-            <Input
-              id="banner-desktop"
-              className="font-mono"
-              autoComplete="off"
-              placeholder="https://cdn.example.com/hero.webp"
-              aria-invalid={Boolean(errors.desktopImageUrl)}
-              {...form.register("desktopImageUrl")}
+            <Controller
+              control={form.control}
+              name="desktopImageUrl"
+              render={({ field }) => (
+                <ImageSelect
+                  id="banner-desktop"
+                  scope="banner"
+                  value={field.value === "" ? null : field.value}
+                  onChange={(next) => {
+                    field.onChange(next ?? "");
+                    void form.trigger("desktopImageUrl");
+                  }}
+                  onBlur={field.onBlur}
+                  ariaLabel={t("campaigns.banner.desktop")}
+                  error={
+                    errors.desktopImageUrl
+                      ? t("campaigns.banner.url_invalid")
+                      : undefined
+                  }
+                />
+              )}
             />
             <FieldDescription>
               {t("campaigns.banner.assets_hint")}
@@ -252,40 +235,27 @@ const BannerForm = ({
             <FieldLabel htmlFor="banner-mobile">
               {t("campaigns.banner.mobile")}
             </FieldLabel>
-            {onUploadImage ? (
-              <MediaUploader
-                items={
-                  values.mobileImageUrl === ""
-                    ? []
-                    : [
-                        {
-                          id: "banner-mobile",
-                          url: values.mobileImageUrl,
-                          primary: false,
-                        },
-                      ]
-                }
-                t={t}
-                onFiles={() => {}}
-                onRemove={() =>
-                  form.setValue("mobileImageUrl", "", { shouldValidate: true })
-                }
-                onUpload={async (file) => {
-                  const url = await onUploadImage(file);
-                  form.setValue("mobileImageUrl", url, {
-                    shouldValidate: true,
-                  });
-                  return url;
-                }}
-              />
-            ) : null}
-            <Input
-              id="banner-mobile"
-              className="font-mono"
-              autoComplete="off"
-              placeholder={t("campaigns.banner.optional")}
-              aria-invalid={Boolean(errors.mobileImageUrl)}
-              {...form.register("mobileImageUrl")}
+            <Controller
+              control={form.control}
+              name="mobileImageUrl"
+              render={({ field }) => (
+                <ImageSelect
+                  id="banner-mobile"
+                  scope="banner"
+                  value={field.value === "" ? null : field.value}
+                  onChange={(next) => {
+                    field.onChange(next ?? "");
+                    void form.trigger("mobileImageUrl");
+                  }}
+                  onBlur={field.onBlur}
+                  ariaLabel={t("campaigns.banner.mobile")}
+                  error={
+                    errors.mobileImageUrl
+                      ? t("campaigns.banner.url_invalid")
+                      : undefined
+                  }
+                />
+              )}
             />
             {errors.mobileImageUrl ? (
               <FieldError>{t("campaigns.banner.url_invalid")}</FieldError>
@@ -371,7 +341,6 @@ export const BannerDialog = ({
   initial,
   formKey,
   campaigns,
-  onUploadImage,
   submitting = false,
   submitError = null,
   onSubmit,
@@ -392,7 +361,6 @@ export const BannerDialog = ({
         t={t}
         initial={initial}
         campaigns={campaigns}
-        onUploadImage={onUploadImage}
         submitting={submitting}
         submitError={submitError}
         onCancel={() => onOpenChange(false)}

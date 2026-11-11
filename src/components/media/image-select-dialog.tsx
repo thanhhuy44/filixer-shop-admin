@@ -11,10 +11,6 @@ import {
   XIcon,
 } from "lucide-react";
 
-import { compressImageFile } from "./compress";
-import { ImageLibraryGrid, mediaDisplayName } from "./image-library-grid";
-import type { ImageLibraryItem } from "./image-library-grid";
-
 import { InlineAlert } from "@/components/inline-alert";
 import {
   AlertDialog,
@@ -49,9 +45,13 @@ import type { PresignScope } from "@/hooks/use-media-upload";
 import { useLocale } from "@/i18n/context";
 import {
   ACCEPTED_IMAGE_TYPES,
-  MAX_UPLOAD_BYTES,
   isAcceptedImage,
+  MAX_UPLOAD_BYTES,
 } from "@/lib/media";
+
+import { compressImageFile } from "./compress";
+import { ImageLibraryGrid, mediaDisplayName } from "./image-library-grid";
+import type { ImageLibraryItem } from "./image-library-grid";
 
 /**
  * Picker half of `ImageSelect` — Designer spec §3–§5.
@@ -106,7 +106,8 @@ const formatSize = (bytes: number): string => {
 /** Which message the row should show before any upload is attempted. */
 const invalidFileKey = (file: File): string | null => {
   if (file.size > MAX_UPLOAD_BYTES) return "media.upload.file_too_large";
-  if (!ACCEPTED_IMAGE_TYPES.includes(file.type)) return "media.upload.file_type";
+  if (!ACCEPTED_IMAGE_TYPES.includes(file.type))
+    return "media.upload.file_type";
 
   return null;
 };
@@ -127,8 +128,9 @@ export const ImageSelectDialog = ({
   const [tab, setTab] = useState<PickerTab>(PICKER_TABS.library);
   const [query, setQuery] = useState("");
   const [selectedUrl, setSelectedUrl] = useState<string | null>(value);
-  const [deleteTarget, setDeleteTarget] =
-    useState<ImageLibraryItem | null>(null);
+  const [deleteTarget, setDeleteTarget] = useState<ImageLibraryItem | null>(
+    null,
+  );
   const [rows, setRows] = useState<readonly UploadRow[]>([]);
   const [uploading, setUploading] = useState(false);
 
@@ -498,7 +500,6 @@ export const ImageSelectDialog = ({
                     {t("media.library.loading_more")}
                   </p>
                 ) : null}
-
               </div>
             </TabsContent>
 
@@ -612,10 +613,7 @@ export const ImageSelectDialog = ({
                       ) : null}
                       {row.status === "done" ? (
                         <span className="flex items-center gap-1 text-xs text-success">
-                          <CheckIcon
-                            className="size-3.5"
-                            aria-hidden="true"
-                          />
+                          <CheckIcon className="size-3.5" aria-hidden="true" />
                           {t("media.upload.done")}
                         </span>
                       ) : null}

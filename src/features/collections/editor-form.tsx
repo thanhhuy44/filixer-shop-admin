@@ -3,6 +3,7 @@ import type { ReactNode } from "react";
 
 import { PlusIcon, Trash2Icon } from "lucide-react";
 
+import { ImageSelect } from "@/components/media/image-select";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import {
@@ -47,6 +48,8 @@ export interface CollectionEditorProps {
   readonly saved: CollectionDraft;
   readonly errors: DraftErrors;
   readonly canWrite: boolean;
+  /** Collection uuid, so uploads land in `collections/<id>/`; omitted on create. */
+  readonly collectionId?: string;
   readonly isNew: boolean;
   readonly isSaving: boolean;
   readonly previewCount: number | null;
@@ -70,6 +73,7 @@ export const CollectionEditor = ({
   saved,
   errors,
   canWrite,
+  collectionId,
   isNew,
   isSaving,
   previewCount,
@@ -361,31 +365,18 @@ export const CollectionEditor = ({
               <CardTitle>{t("collections.image_title")}</CardTitle>
             </CardHeader>
             <CardContent className="flex flex-col gap-2">
-              <Input
-                value={draft.imageUrl}
-                disabled={readOnly}
-                placeholder="https://"
-                aria-label={t("collections.image_title")}
-                aria-invalid={Boolean(errors.imageUrl)}
-                onChange={(event) =>
-                  onDraftChange({ ...draft, imageUrl: event.target.value })
+              <ImageSelect
+                value={draft.imageUrl === "" ? null : draft.imageUrl}
+                onChange={(next) =>
+                  onDraftChange({ ...draft, imageUrl: next ?? "" })
                 }
-                data-testid="collection-image-url"
+                scope="collection"
+                entityId={collectionId}
+                ariaLabel={t("collections.image_title")}
+                readOnly={readOnly}
+                testId="collection-image"
               />
-              {errors.imageUrl ? (
-                <FieldError>{t(errors.imageUrl)}</FieldError>
-              ) : null}
-              {draft.imageUrl ? (
-                <img
-                  src={draft.imageUrl}
-                  alt=""
-                  className="h-24 w-full rounded-md border border-border object-cover"
-                />
-              ) : (
-                <FieldDescription>
-                  {t("collections.image_hint")}
-                </FieldDescription>
-              )}
+              <FieldDescription>{t("collections.image_hint")}</FieldDescription>
             </CardContent>
           </Card>
 
