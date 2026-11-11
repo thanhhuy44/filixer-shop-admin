@@ -6,8 +6,6 @@ import { DragDropProvider, DragOverlay } from "@dnd-kit/react";
 import { isSortable, useSortable } from "@dnd-kit/react/sortable";
 import { cn } from "cn";
 import {
-  ArrowLeftIcon,
-  ArrowRightIcon,
   GripVerticalIcon,
   ImageOffIcon,
   ImagePlusIcon,
@@ -52,12 +50,10 @@ interface RemovedImage {
 interface SortableTileProps {
   readonly url: string;
   readonly index: number;
-  readonly total: number;
   readonly locked: boolean;
   readonly dragging: boolean;
   readonly broken: boolean;
   readonly onRemove: (index: number) => void;
-  readonly onMove: (from: number, to: number) => void;
   readonly onMakePrimary: (index: number) => void;
   readonly onBroken: (url: string) => void;
 }
@@ -65,12 +61,10 @@ interface SortableTileProps {
 const SortableTile = ({
   url,
   index,
-  total,
   locked,
   dragging,
   broken,
   onRemove,
-  onMove,
   onMakePrimary,
   onBroken,
 }: SortableTileProps): ReactNode => {
@@ -95,7 +89,6 @@ const SortableTile = ({
           "relative aspect-square overflow-hidden rounded-lg border bg-muted",
           isDragSource ? "border-dashed border-accent" : "border-border",
           isDropTarget && "ring-2 ring-accent",
-          isDragSource && "scale-[1.03] shadow-lg",
         )}
       >
         {broken ? (
@@ -115,84 +108,67 @@ const SortableTile = ({
           />
         )}
 
-        {isPrimary ? (
-          <span
-            className="absolute top-1.5 left-1.5 flex items-center gap-1 rounded-full bg-accent px-1.5 py-0.5 text-2xs text-accent-foreground"
-            data-testid="image-multi-primary"
-          >
-            <StarIcon aria-hidden="true" className="size-3" />
-            {t("media.multi.primary")}
-          </span>
-        ) : null}
-
         {!locked ? (
           <>
-            {/* Drag handle only: mobile hides it (no drag there, arrows are the path). */}
+            {/* Primary-star top-left; filled when this tile is index 0. */}
+            <Button
+              type="button"
+              variant="secondary"
+              size="icon-xs"
+              className={cn(
+                "absolute top-1.5 left-1.5 z-10 rounded-full shadow-sm backdrop-blur",
+                isPrimary
+                  ? "bg-accent text-accent-foreground"
+                  : "bg-surface/90 text-fg-secondary",
+              )}
+              aria-label={
+                isPrimary
+                  ? t("media.multi.primary")
+                  : t("media.multi.make_primary")
+              }
+              aria-pressed={isPrimary}
+              title={
+                isPrimary
+                  ? t("media.multi.primary")
+                  : t("media.multi.make_primary")
+              }
+              data-testid={`image-multi-primary-${index}`}
+              disabled={dragging}
+              onClick={() => onMakePrimary(index)}
+            >
+              <StarIcon
+                aria-hidden="true"
+                className={cn(isPrimary && "fill-current")}
+              />
+            </Button>
+
+            {/* Remove top-right; the only destructive control on the tile. */}
+            <Button
+              type="button"
+              variant="secondary"
+              size="icon-xs"
+              className="absolute top-1.5 right-1.5 z-10 rounded-full bg-surface/90 text-destructive shadow-sm backdrop-blur"
+              aria-label={`${t("media.multi.remove")} ${index + 1}`}
+              title={t("media.multi.remove")}
+              data-testid={`image-multi-remove-${index}`}
+              disabled={dragging}
+              onClick={() => onRemove(index)}
+            >
+              <XIcon aria-hidden="true" />
+            </Button>
+
+            {/* Mobile uses the same handle: dnd-kit's touch sensor needs a
+                250ms hold before it starts, so a swipe still scrolls. */}
             <button
               ref={handleRef}
               type="button"
-              aria-label={t("media.multi.drag")}
+              aria-label={`${t("media.multi.drag")} ${index + 1}`}
               title={t("media.multi.drag")}
               data-testid={`image-multi-drag-${index}`}
-              className="absolute top-1.5 right-1.5 hidden size-6 cursor-grab place-items-center rounded-full bg-surface/90 text-fg-secondary shadow-sm backdrop-blur active:cursor-grabbing sm:grid"
+              className="absolute right-1.5 bottom-1.5 grid size-6 cursor-grab place-items-center rounded-full bg-surface/90 text-fg-secondary shadow-sm backdrop-blur active:cursor-grabbing max-sm:size-8"
             >
               <GripVerticalIcon aria-hidden="true" className="size-3.5" />
             </button>
-
-            <div className="absolute inset-x-0 bottom-0 flex items-center justify-center gap-1 bg-gradient-to-t from-black/50 to-transparent p-1 opacity-0 transition-opacity group-focus-within:opacity-100 group-hover:opacity-100 max-sm:opacity-100">
-              <Button
-                type="button"
-                variant="secondary"
-                size="icon-sm"
-                className="max-sm:size-8"
-                aria-label={t("media.multi.make_primary")}
-                title={t("media.multi.make_primary")}
-                data-testid={`image-multi-primary-${index}`}
-                disabled={isPrimary || dragging}
-                onClick={() => onMakePrimary(index)}
-              >
-                <StarIcon aria-hidden="true" />
-              </Button>
-              <Button
-                type="button"
-                variant="secondary"
-                size="icon-sm"
-                className="max-sm:size-8"
-                aria-label={`${t("media.multi.move_left")} ${index + 1}`}
-                title={t("media.multi.move_left")}
-                data-testid={`image-multi-move-left-${index}`}
-                disabled={index === 0 || dragging}
-                onClick={() => onMove(index, index - 1)}
-              >
-                <ArrowLeftIcon aria-hidden="true" />
-              </Button>
-              <Button
-                type="button"
-                variant="secondary"
-                size="icon-sm"
-                className="max-sm:size-8"
-                aria-label={`${t("media.multi.move_right")} ${index + 1}`}
-                title={t("media.multi.move_right")}
-                data-testid={`image-multi-move-right-${index}`}
-                disabled={index === total - 1 || dragging}
-                onClick={() => onMove(index, index + 1)}
-              >
-                <ArrowRightIcon aria-hidden="true" />
-              </Button>
-              <Button
-                type="button"
-                variant="secondary"
-                size="icon-sm"
-                className="text-destructive max-sm:size-8"
-                aria-label={`${t("media.multi.remove")} ${index + 1}`}
-                title={t("media.multi.remove")}
-                data-testid={`image-multi-remove-${index}`}
-                disabled={dragging}
-                onClick={() => onRemove(index)}
-              >
-                <XIcon aria-hidden="true" />
-              </Button>
-            </div>
           </>
         ) : null}
       </div>
@@ -250,19 +226,14 @@ export const MultiImageField = ({
     [],
   );
 
-  const moveTo = (from: number, to: number): void => {
-    if (from === to || from < 0 || to < 0) return;
-    if (from >= value.length || to >= value.length) return;
+  const makePrimary = (index: number): void => {
+    if (index === 0) return;
 
     const next = [...value];
-    const [moved] = next.splice(from, 1);
+    const [moved] = next.splice(index, 1);
 
-    next.splice(to, 0, moved);
+    next.unshift(moved);
     onChange(next);
-  };
-
-  const makePrimary = (index: number): void => {
-    moveTo(index, 0);
     setAnnouncement(t("media.multi.is_primary"));
   };
 
@@ -356,7 +327,7 @@ export const MultiImageField = ({
         onDragEnd={(event) => {
           setDragging(false);
 
-          if (event.canceled) {
+          if (event.operation.canceled) {
             setAnnouncement(t("media.multi.cancelled"));
 
             return;
@@ -389,12 +360,10 @@ export const MultiImageField = ({
               key={url}
               url={url}
               index={index}
-              total={value.length}
               locked={locked}
               dragging={dragging}
               broken={failedUrls.includes(url)}
               onRemove={removeAt}
-              onMove={moveTo}
               onMakePrimary={makePrimary}
               onBroken={(brokenUrl) =>
                 setFailedUrls((current) =>
@@ -447,7 +416,7 @@ export const MultiImageField = ({
 
         <DragOverlay>
           {(source) => (
-            <div className="aspect-square w-24 overflow-hidden rounded-lg shadow-xl ring-2 ring-accent">
+            <div className="aspect-square w-24 scale-[1.03] overflow-hidden rounded-lg shadow-xl ring-2 ring-accent">
               <img
                 src={String(source.id)}
                 alt=""

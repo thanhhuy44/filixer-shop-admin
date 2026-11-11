@@ -532,11 +532,10 @@ describe("ProductEditor", () => {
     await router.load();
     render(<RouterProvider router={router} />);
 
-    expect(
-      within(screen.getByTestId("image-multi-tile-0")).getByTestId(
-        "image-multi-primary",
-      ),
-    ).toBeInTheDocument();
+    expect(screen.getByTestId("image-multi-primary-0")).toHaveAttribute(
+      "aria-pressed",
+      "true",
+    );
 
     await userEvent.click(screen.getByTestId("image-multi-remove-0"));
 
@@ -548,9 +547,10 @@ describe("ProductEditor", () => {
       expect(
         tile.querySelector('img[src="https://cdn.example/b.webp"]'),
       ).not.toBeNull();
-      expect(
-        within(tile).getByTestId("image-multi-primary"),
-      ).toBeInTheDocument();
+      expect(within(tile).getByTestId("image-multi-primary-0")).toHaveAttribute(
+        "aria-pressed",
+        "true",
+      );
     });
   });
 

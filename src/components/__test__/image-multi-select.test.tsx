@@ -150,14 +150,15 @@ describe("MultiImageField", () => {
 
     const first = screen.getByTestId("image-multi-tile-0");
 
-    expect(
-      within(first).getByTestId("image-multi-primary"),
-    ).toBeInTheDocument();
-    expect(
-      within(screen.getByTestId("image-multi-tile-1")).queryByTestId(
-        "image-multi-primary",
-      ),
-    ).toBeNull();
+    // Index 0 reflects primary through the star itself, not a separate badge.
+    expect(within(first).getByTestId("image-multi-primary-0")).toHaveAttribute(
+      "aria-pressed",
+      "true",
+    );
+    expect(screen.getByTestId("image-multi-primary-1")).toHaveAttribute(
+      "aria-pressed",
+      "false",
+    );
 
     await userEvent.click(first.querySelector("img") as HTMLImageElement);
 
@@ -184,22 +185,6 @@ describe("MultiImageField", () => {
     ]);
   });
 
-  it("moves an image one step with the arrow buttons", async () => {
-    const { onChange } = renderField([
-      url("a.webp"),
-      url("b.webp"),
-      url("c.webp"),
-    ]);
-
-    await userEvent.click(screen.getByTestId("image-multi-move-right-0"));
-
-    expect(onChange).toHaveBeenLastCalledWith([
-      url("b.webp"),
-      url("a.webp"),
-      url("c.webp"),
-    ]);
-  });
-
   it("makes an image primary by moving it to the front, not swapping", async () => {
     const { onChange } = renderField([
       url("a.webp"),
@@ -221,7 +206,7 @@ describe("MultiImageField", () => {
 
     expect(screen.getByTestId("image-multi-drag-0")).toHaveAttribute(
       "aria-label",
-      "Drag to reorder",
+      "Drag to reorder 1",
     );
     expect(screen.getByTestId("image-multi-drag-1")).toBeInTheDocument();
   });
@@ -252,7 +237,7 @@ describe("MultiImageField", () => {
     renderField([url("a.webp"), url("b.webp")]);
 
     expect(screen.getByTestId("image-multi-hint")).toHaveTextContent(
-      "2/20 images · The first image is the primary one.",
+      "2/20 images · Hold the handle and drag to reorder (250ms on mobile). The first image is the primary one.",
     );
   });
 

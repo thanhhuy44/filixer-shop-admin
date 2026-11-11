@@ -214,6 +214,7 @@ export const ImageSelectDialog = (props: ImageSelectDialogProps): ReactNode => {
   );
   const [rows, setRows] = useState<readonly UploadRow[]>([]);
   const [uploading, setUploading] = useState(false);
+  const [skippedCount, setSkippedCount] = useState(0);
 
   const fileInputRef = useRef<HTMLInputElement>(null);
   const searchRef = useRef<HTMLInputElement>(null);
@@ -280,13 +281,34 @@ export const ImageSelectDialog = (props: ImageSelectDialogProps): ReactNode => {
     }
   };
 
-  const applyUploadedUrl = (url: string): void => {
-    setSelectedUrls((current) => {
-      if (!multiple) return [url];
-      if (current.includes(url) || current.length >= max) return current;
+  /**
+   * Applies uploaded URLs in upload order. `selectedUrls` grows by as many as
+   * the cap allows; the rest stay in the grid but unselected and are counted so
+   * the dialog can say how many were skipped.
+   */
+  const applyUploadedUrls = (urls: readonly string[]): number => {
+    if (urls.length === 0) return 0;
 
-      return [...current, url];
+    if (!multiple) {
+      setSelectedUrls([urls[urls.length - 1]]);
+
+      return urls.length - 1;
+    }
+
+    const room = Math.max(0, max - selectedUrls.length);
+    const accepted = urls.slice(0, room);
+
+    setSelectedUrls((current) => {
+      const next = [...current];
+
+      for (const url of accepted) {
+        if (next.length < max && !next.includes(url)) next.push(url);
+      }
+
+      return next;
     });
+
+    return urls.length - accepted.length;
   };
 
   const handleFiles = async (files: readonly File[]): Promise<void> => {
@@ -294,8 +316,9 @@ export const ImageSelectDialog = (props: ImageSelectDialogProps): ReactNode => {
     if (files.length === 0) return;
 
     setUploading(true);
+    setSkippedCount(0);
 
-    let lastUrl: string | null = null;
+    const uploadedUrls: string[] = [];
 
     for (const file of files) {
       rowSeqRef.current += 1;
@@ -318,17 +341,15 @@ export const ImageSelectDialog = (props: ImageSelectDialogProps): ReactNode => {
 
       const url = await runUpload(row);
 
-      if (url !== null) lastUrl = url;
+      if (url !== null) uploadedUrls.push(url);
     }
 
     setUploading(false);
 
-    if (lastUrl !== null) {
-      // The uploaded object is not guaranteed to be on the first page (S3
-      // lists by key), so it is merged into the grid from the row itself.
-      // Auto-select the uploaded object: the operator does not have to find
-      // it in the grid and click it again.
-      applyUploadedUrl(lastUrl);
+    if (uploadedUrls.length > 0) {
+      // Auto-select every uploaded object, in upload order (the grid merges
+      // them from the rows, since S3 may not return them on the first page).
+      setSkippedCount(applyUploadedUrls(uploadedUrls));
     }
   };
 
@@ -496,11 +517,24 @@ export const ImageSelectDialog = (props: ImageSelectDialogProps): ReactNode => {
                     <ImagePlusIcon aria-hidden="true" />
                   )}
                   {uploading
-                    ? t("media.upload.sequential")
+                    ? t("media.upload.loading")
                     : t("media.library.empty_cta")}
                 </Button>
               </div>
             </div>
+
+            {skippedCount > 0 ? (
+              <InlineAlert
+                tone="info"
+                message={t("media.upload.skipped").replace(
+                  "{count}",
+                  String(skippedCount),
+                )}
+                onDismiss={() => setSkippedCount(0)}
+                dismissLabel={t("media.dismiss")}
+                testId="image-upload-skipped"
+              />
+            ) : null}
 
             {uploadTiles.length > 0 ? (
               <ul className="mb-3 grid grid-cols-2 gap-3 sm:grid-cols-4">
@@ -552,7 +586,7 @@ export const ImageSelectDialog = (props: ImageSelectDialogProps): ReactNode => {
                               // A retried file must land in the selection too,
                               // otherwise the success tile uploads to nothing.
                               void runUpload(row).then((url) => {
-                                if (url !== null) applyUploadedUrl(url);
+                                if (url !== null) applyUploadedUrls([url]);
                               });
                             }}
                           >
@@ -718,7 +752,7 @@ export const ImageSelectDialog = (props: ImageSelectDialogProps): ReactNode => {
             >
               {filteredItems.length} {t("media.library.count_suffix")} ·{" "}
               {multiple
-                ? `${selectedUrls.length} ${t("media.library.count_suffix")}`
+                ? `${t("media.library.selected_prefix")} ${selectedUrls.length} ${t("media.library.count_suffix")}`
                 : selectedUrls.length === 0
                   ? t("media.library.selected_none")
                   : t("media.library.selected_one")}

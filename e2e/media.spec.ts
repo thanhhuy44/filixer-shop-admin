@@ -241,6 +241,17 @@ const dragTile = async (
   await page.mouse.up();
 };
 
+/**
+ * Keyboard reorder: focus the handle, Space to lift, arrow to move, Space to
+ * drop — the KeyboardSensor path that keeps the grid usable without a pointer.
+ */
+const keyboardMoveRight = async (page: Page, from: number): Promise<void> => {
+  await page.getByTestId(`image-multi-drag-${from}`).focus();
+  await page.keyboard.press(" ");
+  await page.keyboard.press("ArrowRight");
+  await page.keyboard.press(" ");
+};
+
 const expectDeleteBlocked = async (page: Page): Promise<void> => {
   await page.getByTestId("image-picker-tile-delete-0").click();
   await expect(page.getByTestId("image-delete-dialog")).toBeVisible();
@@ -409,13 +420,19 @@ test("product gallery: pick two, move-to-front, remove + undo, positions on save
     field.getByTestId("image-multi-tile-0").locator("img"),
   ).toHaveAttribute("src", firstUrl ?? "");
 
+  // Keyboard path: Space lifts from the handle, ArrowRight moves, Space drops.
+  await keyboardMoveRight(page, 0);
+  await expect(
+    field.getByTestId("image-multi-tile-0").locator("img"),
+  ).toHaveAttribute("src", secondUrl ?? "");
+
   // Remove + undo must restore the exact order, not append to the end.
   await field.getByTestId("image-multi-remove-1").click();
   await expect(field.getByTestId("image-multi-tile-1")).toHaveCount(0);
   await field.getByTestId("image-multi-undo-button").click();
   await expect(
     field.getByTestId("image-multi-tile-1").locator("img"),
-  ).toHaveAttribute("src", secondUrl ?? "");
+  ).toHaveAttribute("src", firstUrl ?? "");
 
   // Save and assert the position column the server would receive.
   let payload: unknown = null;
@@ -435,7 +452,7 @@ test("product gallery: pick two, move-to-front, remove + undo, positions on save
   const media = body.json?.media ?? body.media ?? [];
 
   expect(media.map((entry) => [entry.url, entry.position])).toEqual([
-    [firstUrl, 0],
-    [secondUrl, 1],
+    [secondUrl, 0],
+    [firstUrl, 1],
   ]);
 });
