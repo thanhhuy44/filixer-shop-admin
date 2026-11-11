@@ -18,7 +18,6 @@ import { ORPCError } from "@orpc/server";
 import {
   collectMediaReferences,
   describeMediaUsage,
-  mergeMediaReferences,
 } from "@/orpc/media-references.ts";
 import type {
   MediaReference,
@@ -59,6 +58,38 @@ export const buildMediaInUseError = (
     message: `Image is still in use by ${describeMediaUsage(usage)}`,
     data: { usage: [...usage] },
   });
+
+export interface MediaReferenceUrls {
+  readonly canonicalUrl: string;
+  /** Canonical URL plus the raw spelling the client sent (deduped). */
+  readonly urls: readonly string[];
+}
+
+/**
+ * Builds the URLs the reference check must match.
+ *
+ * Throws instead of falling back to raw-only: when the base cannot be rebuilt
+ * from the configured bucket, the delete cannot prove which object it is about
+ * and must stop (hardening follow-up, 2026-11-11).
+ */
+export const resolveReferenceUrls = (
+  url: string,
+  key: string,
+  config: MediaStorageConfig,
+): MediaReferenceUrls => {
+  const canonicalUrl = buildMediaUrl(key, config);
+
+  if (!canonicalUrl) {
+    throw new ORPCError("INTERNAL_SERVER_ERROR", {
+      message: "Object storage is not configured",
+    });
+  }
+
+  return {
+    canonicalUrl,
+    urls: canonicalUrl !== url ? [canonicalUrl, url] : [url],
+  };
+};
 
 export interface MediaDeletePlan {
   readonly key: string;
@@ -114,20 +145,14 @@ export const planMediaDelete = async ({
 
   assertMediaScopeAccess(role, parsed.scope);
 
-  // The parser strips query/fragment/encoding noise, so two spellings of the
-  // same object can exist: the canonical URL we write and whatever the client
-  // (or a legacy record) sent. Checking only one of them lets the other bypass
-  // the 409 and delete an image that is still referenced (QC blocker #185).
-  const canonicalUrl = buildMediaUrl(parsed.key, config);
-  const referenceUrls =
-    canonicalUrl && canonicalUrl !== url ? [canonicalUrl, url] : [url];
-
-  const usage = mergeMediaReferences(
-    await Promise.all(
-      referenceUrls.map((referenceUrl) =>
-        collectMediaReferences(referenceUrl, queries),
-      ),
-    ),
+  // The parser strips query/fragment/encoding noise, so several spellings of
+  // the same object can exist. The lookup checks the exact URLs (canonical +
+  // raw) and the parsed key (rows stored with a different base, e.g. an old CDN
+  // or endpoint), so no spelling can bypass the 409 (QC blocker #185).
+  const { urls } = resolveReferenceUrls(url, parsed.key, config);
+  const usage = await collectMediaReferences(
+    { urls, key: parsed.key },
+    queries,
   );
 
   if (usage.length > 0) throw buildMediaInUseError(usage);

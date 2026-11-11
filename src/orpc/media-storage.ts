@@ -249,6 +249,54 @@ export const parseMediaKeyFromUrl = (
 };
 
 /**
+ * Extracts the media key from a URL as stored in the database, ignoring its
+ * base.
+ *
+ * `parseMediaKeyFromUrl` needs the configured bucket base to strip, but a row
+ * can legitimately hold a URL from an older base (CDN, renamed endpoint, proxy).
+ * The reference check must still recognise that row as the same object, so this
+ * finds the first `products|collections|banners` segment in the path and
+ * validates the remainder against the exact key shape. Query, fragment and
+ * percent-encoding are ignored the same way the parser ignores them.
+ */
+export const mediaKeyFromStoredUrl = (rawUrl: string): string | null => {
+  const candidate = rawUrl.trim();
+
+  if (candidate.length === 0) return null;
+
+  let parsed: URL;
+
+  try {
+    parsed = new URL(candidate);
+  } catch {
+    return null;
+  }
+
+  if (parsed.protocol !== "https:" && parsed.protocol !== "http:") {
+    return null;
+  }
+
+  let decoded: string;
+
+  try {
+    decoded = decodeURIComponent(parsed.pathname);
+  } catch {
+    return null;
+  }
+
+  const segments = decoded.split("/").filter((segment) => segment.length > 0);
+  const folderIndex = segments.findIndex(
+    (segment) => mediaScopeForFolder(segment) !== null,
+  );
+
+  if (folderIndex === -1) return null;
+
+  const key = segments.slice(folderIndex).join("/");
+
+  return isStrictMediaKey(key) ? key : null;
+};
+
+/**
  * Who may upload/delete in a scope. Catalog images follow catalog write;
  * campaign banners follow the campaigns module. Shared with the presign
  * procedure so upload and delete can never drift apart.

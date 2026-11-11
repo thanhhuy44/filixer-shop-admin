@@ -16,7 +16,7 @@
  * unit-tested without a database, exactly like the storage helpers. A query
  * failure propagates: refusing to delete is always the safe side.
  */
-import { eq, or } from "drizzle-orm";
+import { eq, inArray, like, or } from "drizzle-orm";
 
 import { db } from "@/db/index.ts";
 import {
@@ -25,6 +25,7 @@ import {
   productMedia,
   products,
 } from "@/db/schema.ts";
+import { mediaKeyFromStoredUrl } from "@/orpc/media-storage.ts";
 
 export type MediaReferenceType = "product" | "collection" | "banner";
 
@@ -44,11 +45,46 @@ export interface MediaReference {
   readonly label: string;
 }
 
-export interface MediaReferenceQueries {
-  readonly productMedia: (url: string) => Promise<MediaReference[]>;
-  readonly collections: (url: string) => Promise<MediaReference[]>;
-  readonly banners: (url: string) => Promise<MediaReference[]>;
+export interface MediaReferenceLookup {
+  /** Exact URL spellings to match: canonical plus whatever the client sent. */
+  readonly urls: readonly string[];
+  /**
+   * Key parsed from the delete URL. Matches rows whose stored URL uses another
+   * base (legacy endpoint, CDN, proxy) but the same object key.
+   */
+  readonly key: string;
 }
+
+export interface MediaReferenceQueries {
+  readonly productMedia: (
+    lookup: MediaReferenceLookup,
+  ) => Promise<MediaReference[]>;
+  readonly collections: (
+    lookup: MediaReferenceLookup,
+  ) => Promise<MediaReference[]>;
+  readonly banners: (lookup: MediaReferenceLookup) => Promise<MediaReference[]>;
+}
+
+/** Escapes LIKE metacharacters so a filename's `_`/`%` cannot widen the scan. */
+const escapeLikePattern = (value: string): string =>
+  value.replace(/([%_\\])/g, "\\$1");
+
+const keyLikePattern = (key: string): string => `%${escapeLikePattern(key)}%`;
+
+/**
+ * The DB row matches when it stores one of the exact spellings, or when its
+ * stored URL (whatever its base) parses to the same key.
+ */
+const matchesLookup = (
+  storedUrl: string | null,
+  lookup: MediaReferenceLookup,
+): boolean => {
+  if (!storedUrl) return false;
+
+  if (lookup.urls.includes(storedUrl)) return true;
+
+  return mediaKeyFromStoredUrl(storedUrl) === lookup.key;
+};
 
 const labelOrFallback = (
   title: string | null | undefined,
@@ -60,43 +96,62 @@ const labelOrFallback = (
 };
 
 export const drizzleMediaReferenceQueries: MediaReferenceQueries = {
-  productMedia: async (url) => {
+  productMedia: async (lookup) => {
     const rows = await db
       .select({
         productId: productMedia.productId,
+        url: productMedia.url,
         title: products.title,
       })
       .from(productMedia)
       .innerJoin(products, eq(productMedia.productId, products.id))
-      .where(eq(productMedia.url, url));
+      .where(
+        or(
+          inArray(productMedia.url, [...lookup.urls]),
+          like(productMedia.url, keyLikePattern(lookup.key)),
+        ),
+      );
 
-    return rows.map((row) => ({
-      type: "product" as const,
-      table: "product_media" as const,
-      field: "url",
-      id: row.productId,
-      label: labelOrFallback(row.title, row.productId),
-    }));
+    return rows
+      .filter((row) => matchesLookup(row.url, lookup))
+      .map((row) => ({
+        type: "product" as const,
+        table: "product_media" as const,
+        field: "url",
+        id: row.productId,
+        label: labelOrFallback(row.title, row.productId),
+      }));
   },
-  collections: async (url) => {
+  collections: async (lookup) => {
     const rows = await db
       .select({
         id: collections.id,
+        imageUrl: collections.imageUrl,
         title: collections.title,
         slug: collections.slug,
       })
       .from(collections)
-      .where(eq(collections.imageUrl, url));
+      .where(
+        or(
+          inArray(collections.imageUrl, [...lookup.urls]),
+          like(collections.imageUrl, keyLikePattern(lookup.key)),
+        ),
+      );
 
-    return rows.map((row) => ({
-      type: "collection" as const,
-      table: "collections" as const,
-      field: "image_url",
-      id: row.id,
-      label: labelOrFallback(row.title, row.slug),
-    }));
+    return rows
+      .filter((row) => matchesLookup(row.imageUrl, lookup))
+      .map((row) => ({
+        type: "collection" as const,
+        table: "collections" as const,
+        field: "image_url",
+        id: row.id,
+        label: labelOrFallback(row.title, row.slug),
+      }));
   },
-  banners: async (url) => {
+  banners: async (lookup) => {
+    const pattern = keyLikePattern(lookup.key);
+    const urls = [...lookup.urls];
+
     const rows = await db
       .select({
         id: campaignBanners.id,
@@ -107,13 +162,15 @@ export const drizzleMediaReferenceQueries: MediaReferenceQueries = {
       .from(campaignBanners)
       .where(
         or(
-          eq(campaignBanners.desktopImageUrl, url),
-          eq(campaignBanners.mobileImageUrl, url),
+          inArray(campaignBanners.desktopImageUrl, urls),
+          inArray(campaignBanners.mobileImageUrl, urls),
+          like(campaignBanners.desktopImageUrl, pattern),
+          like(campaignBanners.mobileImageUrl, pattern),
         ),
       );
 
     return rows.reduce<MediaReference[]>((refs, row) => {
-      if (row.desktopImageUrl === url) {
+      if (matchesLookup(row.desktopImageUrl, lookup)) {
         refs.push({
           type: "banner",
           table: "campaign_banners",
@@ -123,7 +180,7 @@ export const drizzleMediaReferenceQueries: MediaReferenceQueries = {
         });
       }
 
-      if (row.mobileImageUrl === url) {
+      if (matchesLookup(row.mobileImageUrl, lookup)) {
         refs.push({
           type: "banner",
           table: "campaign_banners",
@@ -164,18 +221,18 @@ export const mergeMediaReferences = (
 };
 
 /**
- * Returns every place that still points at `url`; an empty array means the
- * object is safe to delete. Deduplicated by `table:field:id` so a gallery that
- * stores the same URL twice reports the product once.
+ * Returns every place that still points at the object identified by `lookup`;
+ * an empty array means it is safe to delete. Deduplicated by `table:field:id`
+ * so a gallery that stores the same URL twice reports the product once.
  */
 export const collectMediaReferences = async (
-  url: string,
+  lookup: MediaReferenceLookup,
   queries: MediaReferenceQueries = drizzleMediaReferenceQueries,
 ): Promise<MediaReference[]> => {
   const groups = await Promise.all([
-    queries.productMedia(url),
-    queries.collections(url),
-    queries.banners(url),
+    queries.productMedia(lookup),
+    queries.collections(lookup),
+    queries.banners(lookup),
   ]);
 
   return mergeMediaReferences(groups);

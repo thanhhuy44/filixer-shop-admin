@@ -1,4 +1,4 @@
-import { createProcedureClient } from "@orpc/server";
+import { createProcedureClient, ORPCError } from "@orpc/server";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it, vi } from "vitest";
@@ -7,6 +7,7 @@ import {
   buildMediaInUseError,
   deleteParsedMediaObject,
   planMediaDelete,
+  resolveReferenceUrls,
 } from "@/orpc/media-delete.ts";
 import {
   collectMediaReferences,
@@ -14,6 +15,7 @@ import {
 } from "@/orpc/media-references.ts";
 import type {
   MediaReference,
+  MediaReferenceLookup,
   MediaReferenceQueries,
 } from "@/orpc/media-references.ts";
 import {
@@ -24,6 +26,7 @@ import {
   folderForMediaScope,
   isStrictMediaKey,
   mediaBaseUrl,
+  mediaKeyFromStoredUrl,
   mediaObjectName,
   mediaScopeForFolder,
   parseMediaKeyFromUrl,
@@ -336,24 +339,24 @@ describe("collectMediaReferences", () => {
     overrides: Partial<MediaReferenceQueries> = {},
     seen: string[] = [],
   ): MediaReferenceQueries => ({
-    productMedia: async (url) => {
-      seen.push(`product_media:${url}`);
-      return overrides.productMedia ? overrides.productMedia(url) : [];
+    productMedia: async (lookup) => {
+      seen.push(`product_media:${lookup.urls[0]}`);
+      return overrides.productMedia ? overrides.productMedia(lookup) : [];
     },
-    collections: async (url) => {
-      seen.push(`collections:${url}`);
-      return overrides.collections ? overrides.collections(url) : [];
+    collections: async (lookup) => {
+      seen.push(`collections:${lookup.urls[0]}`);
+      return overrides.collections ? overrides.collections(lookup) : [];
     },
-    banners: async (url) => {
-      seen.push(`campaign_banners:${url}`);
-      return overrides.banners ? overrides.banners(url) : [];
+    banners: async (lookup) => {
+      seen.push(`campaign_banners:${lookup.urls[0]}`);
+      return overrides.banners ? overrides.banners(lookup) : [];
     },
   });
 
   it("checks all four columns and returns every usage", async () => {
     const seen: string[] = [];
     const references = await collectMediaReferences(
-      PRODUCT_URL,
+      { urls: [PRODUCT_URL], key: PRODUCT_KEY },
       buildQueries(
         {
           productMedia: async () => [productRef],
@@ -373,14 +376,17 @@ describe("collectMediaReferences", () => {
   });
 
   it("returns an empty list when nothing points at the image", async () => {
-    expect(await collectMediaReferences(PRODUCT_URL, buildQueries())).toEqual(
-      [],
-    );
+    expect(
+      await collectMediaReferences(
+        { urls: [PRODUCT_URL], key: PRODUCT_KEY },
+        buildQueries(),
+      ),
+    ).toEqual([]);
   });
 
   it("deduplicates the same record and column", async () => {
     const references = await collectMediaReferences(
-      PRODUCT_URL,
+      { urls: [PRODUCT_URL], key: PRODUCT_KEY },
       buildQueries({ productMedia: async () => [productRef, productRef] }),
     );
 
@@ -389,7 +395,7 @@ describe("collectMediaReferences", () => {
 
   it("keeps the desktop and mobile usage of one banner separate", async () => {
     const references = await collectMediaReferences(
-      PRODUCT_URL,
+      { urls: [PRODUCT_URL], key: PRODUCT_KEY },
       buildQueries({ banners: async () => bannerRefs }),
     );
 
@@ -570,7 +576,8 @@ const referencedByStoredUrl = (
   reference: MediaReference,
 ): MediaReferenceQueries =>
   queriesWith({
-    productMedia: async (url) => (url === storedUrl ? [reference] : []),
+    productMedia: async (lookup) =>
+      lookup.urls.includes(storedUrl) ? [reference] : [],
   });
 
 describe("strict key shape derived from the uploader", () => {
@@ -844,6 +851,26 @@ describe("deleteParsedMediaObject canonicalises the reference URL (QC #185)", ()
     expect(deleteObject).not.toHaveBeenCalled();
   });
 
+  it("blocks when the DB stores the same key under a different base (CDN)", async () => {
+    const cdnUrl = `https://cdn.example.com/assets/${PRODUCT_KEY}`;
+    const deleteObject = vi.fn(async () => {});
+
+    await expect(
+      deleteParsedMediaObject({
+        url: PRODUCT_URL,
+        role: "owner",
+        config: STORAGE,
+        queries: queriesWith({
+          productMedia: async (lookup) =>
+            mediaKeyFromStoredUrl(cdnUrl) === lookup.key ? [reference] : [],
+        }),
+        deleteObject,
+      }),
+    ).rejects.toMatchObject({ code: "MEDIA_IN_USE" });
+
+    expect(deleteObject).not.toHaveBeenCalled();
+  });
+
   it("still deletes when neither spelling is referenced", async () => {
     const deleteObject = vi.fn(async () => {});
 
@@ -858,6 +885,97 @@ describe("deleteParsedMediaObject canonicalises the reference URL (QC #185)", ()
     ).resolves.toEqual({ key: PRODUCT_KEY, scope: "product" });
 
     expect(deleteObject).toHaveBeenCalledWith(PRODUCT_KEY);
+  });
+});
+
+describe("mediaKeyFromStoredUrl (legacy / CDN base)", () => {
+  it.each([
+    ["CDN base", `https://cdn.example.com/assets/${PRODUCT_KEY}`],
+    [
+      "legacy endpoint with query + fragment",
+      `https://old-s3.example.net/filixer-media/${PRODUCT_KEY}?v=2#x`,
+    ],
+    ["proxy prefix", `https://proxy.example.com/bucket/media/${PRODUCT_KEY}`],
+    [
+      "percent-encoded filename",
+      `https://cdn.example.com/${PRODUCT_KEY.replace("photo.webp", "photo%2Ewebp")}`,
+    ],
+  ])("extracts the key from %s", (_label, url) => {
+    expect(mediaKeyFromStoredUrl(url)).toBe(PRODUCT_KEY);
+  });
+
+  it.each([
+    [
+      "a folder outside the three scopes",
+      "https://cdn.example.com/private/x.webp",
+    ],
+    [
+      "a path that is not the exact upload shape",
+      "https://cdn.example.com/products/some-id/photo.webp",
+    ],
+    ["a non-URL", "not a url"],
+    ["a non-http scheme", "ftp://cdn.example.com/products/x.webp"],
+  ])("returns null for %s", (_label, url) => {
+    expect(mediaKeyFromStoredUrl(url)).toBeNull();
+  });
+});
+
+describe("collectMediaReferences lookup", () => {
+  it("passes both URL spellings and the parsed key to every query", async () => {
+    const lookups: MediaReferenceLookup[] = [];
+    const capture = async (
+      lookup: MediaReferenceLookup,
+    ): Promise<MediaReference[]> => {
+      lookups.push(lookup);
+      return [];
+    };
+    const lookup: MediaReferenceLookup = {
+      urls: [PRODUCT_URL, `${PRODUCT_URL}?v=2`],
+      key: PRODUCT_KEY,
+    };
+
+    await collectMediaReferences(lookup, {
+      productMedia: capture,
+      collections: capture,
+      banners: capture,
+    });
+
+    expect(lookups).toHaveLength(3);
+    for (const seen of lookups) expect(seen).toEqual(lookup);
+  });
+});
+
+describe("resolveReferenceUrls", () => {
+  it("returns canonical plus the raw spelling the client sent", () => {
+    const raw = `${PRODUCT_URL}?v=2`;
+
+    expect(resolveReferenceUrls(raw, PRODUCT_KEY, STORAGE)).toEqual({
+      canonicalUrl: PRODUCT_URL,
+      urls: [PRODUCT_URL, raw],
+    });
+  });
+
+  it("does not duplicate an already canonical URL", () => {
+    expect(resolveReferenceUrls(PRODUCT_URL, PRODUCT_KEY, STORAGE)).toEqual({
+      canonicalUrl: PRODUCT_URL,
+      urls: [PRODUCT_URL],
+    });
+  });
+
+  it("throws instead of falling back to raw-only when the base cannot be rebuilt", () => {
+    let thrown: unknown;
+
+    try {
+      resolveReferenceUrls(PRODUCT_URL, PRODUCT_KEY, {});
+    } catch (error) {
+      thrown = error;
+    }
+
+    expect(thrown).toBeInstanceOf(ORPCError);
+    expect(thrown).toMatchObject({
+      code: "INTERNAL_SERVER_ERROR",
+      message: expect.stringContaining("Object storage is not configured"),
+    });
   });
 });
 
