@@ -195,11 +195,14 @@ const upload = async (page: Page): Promise<void> => {
     mimeType: "image/png",
     buffer: PNG,
   });
-  // Real browser: a live FileList that was cleared too early leaves no row.
-  await expect(page.getByTestId("image-upload-row-0")).toContainText(
-    "Đã tải lên",
-    { timeout: 30_000 },
-  );
+  // The upload tab is swapped for the library tab as soon as the upload lands,
+  // so the row is not observable reliably (QC ace5cf5). The uploaded object
+  // appearing in the grid is the same signal — and it stays absent when the
+  // live FileList bug drops the file. Pattern match because every upload gets
+  // its own URL in this harness.
+  await expect(page.locator('img[src*="-uploaded-"]').first()).toBeVisible({
+    timeout: 30_000,
+  });
   const confirm = page.getByTestId("image-picker-confirm");
   await expect(confirm).toBeEnabled();
   await confirm.click();
@@ -321,6 +324,16 @@ test("product gallery: pick two, move-to-front, remove + undo, positions on save
 
   const productId =
     process.env.E2E_PRODUCT ?? "50000000-0000-4000-a000-000000000501";
+
+  // The test saves two images onto this fixture product, so a second run on the
+  // same scratch DB has to start from an empty gallery. Reset through the real
+  // RPC (same session cookie) instead of relying on a fresh database.
+  const reset = await page.request.post(`${BASE_URL}/api/rpc/products/update`, {
+    data: { json: { id: productId, media: [] } },
+  });
+
+  expect(reset.ok()).toBeTruthy();
+
   await page.goto(`/admin/products/${productId}`);
 
   const field = page.getByTestId("image-multi-select");
