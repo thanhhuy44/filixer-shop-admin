@@ -1109,6 +1109,60 @@
     "move_left": "Move left",
     "move_right": "Move right",
     "upload_failed": "Upload failed. The image was not saved — try again.",
-    "dismiss": "Dismiss"
+    "dismiss": "Dismiss",
+    "select": {
+      "add": "Add image",
+      "change": "Change image",
+      "remove": "Remove image",
+      "removed": "Image removed from this field.",
+      "undo": "Undo",
+      "empty_hint": "JPEG, PNG or WebP · ≤10MB",
+      "missing": "Image no longer available",
+      "trigger_label": "Image for {label} — click to change"
+    },
+    "library": {
+      "title": "Image library",
+      "tab_library": "Library",
+      "tab_upload": "Upload",
+      "search": "Search by file name…",
+      "count_suffix": "images",
+      "empty_title": "No images yet",
+      "empty_body": "Upload your first image to use it for products, collections and banners.",
+      "empty_cta": "Upload an image",
+      "no_results": "No images match that search.",
+      "clear_search": "Clear search",
+      "load_more": "Load more",
+      "loading_more": "Loading more…",
+      "end": "End of library",
+      "load_failed": "Could not load the library.",
+      "retry": "Retry",
+      "selected_none": "No image selected",
+      "selected_one": "1 image selected",
+      "cancel": "Cancel",
+      "confirm": "Use this image",
+      "current": "In use",
+      "delete_tile": "Delete permanently",
+      "broken": "Broken image",
+      "close": "Close"
+    },
+    "delete": {
+      "title": "Delete image permanently?",
+      "body": "The image will be deleted from storage and cannot be recovered. Images still in use cannot be deleted.",
+      "confirm": "Delete permanently",
+      "deleting": "Deleting…",
+      "in_use_title": "Image is in use",
+      "in_use_body": "Remove the image from the places below, then try again.",
+      "forbidden": "You do not have permission to delete this image.",
+      "failed": "Could not delete the image. Try again.",
+      "success": "Image deleted from storage."
+    },
+    "upload": {
+      "file_too_large": "Image is larger than 10MB",
+      "file_type": "Unsupported format — JPEG, PNG, WebP only",
+      "file_failed": "Upload failed",
+      "retry": "Retry",
+      "done": "Uploaded",
+      "sequential": "Uploading images one at a time…"
+    }
   }
 }
