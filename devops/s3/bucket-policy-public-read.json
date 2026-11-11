@@ -1,0 +1,16 @@
+{
+  "Version": "2012-10-17",
+  "Statement": [
+    {
+      "Sid": "PublicReadMediaPrefixes",
+      "Effect": "Allow",
+      "Principal": "*",
+      "Action": ["s3:GetObject"],
+      "Resource": [
+        "arn:aws:s3:::REPLACE_WITH_BUCKET/products/*",
+        "arn:aws:s3:::REPLACE_WITH_BUCKET/collections/*",
+        "arn:aws:s3:::REPLACE_WITH_BUCKET/banners/*"
+      ]
+    }
+  ]
+}
