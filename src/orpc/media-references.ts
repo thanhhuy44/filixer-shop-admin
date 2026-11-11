@@ -16,7 +16,7 @@
  * unit-tested without a database, exactly like the storage helpers. A query
  * failure propagates: refusing to delete is always the safe side.
  */
-import { eq, inArray, like, or } from "drizzle-orm";
+import { eq } from "drizzle-orm";
 
 import { db } from "@/db/index.ts";
 import {
@@ -65,12 +65,6 @@ export interface MediaReferenceQueries {
   readonly banners: (lookup: MediaReferenceLookup) => Promise<MediaReference[]>;
 }
 
-/** Escapes LIKE metacharacters so a filename's `_`/`%` cannot widen the scan. */
-const escapeLikePattern = (value: string): string =>
-  value.replace(/([%_\\])/g, "\\$1");
-
-const keyLikePattern = (key: string): string => `%${escapeLikePattern(key)}%`;
-
 /**
  * The DB row matches when it stores one of the exact spellings, or when its
  * stored URL (whatever its base) parses to the same key.
@@ -95,22 +89,34 @@ const labelOrFallback = (
   return trimmed && trimmed.length > 0 ? trimmed : fallback;
 };
 
-export const drizzleMediaReferenceQueries: MediaReferenceQueries = {
+export type MediaReferenceDatabase = Omit<typeof db, "$client">;
+
+/**
+ * Builds the queries against a given Drizzle database. Production passes the
+ * app `db`; the DB test passes a scratch-database client, because `db` is bound
+ * to `DATABASE_URL` and must never be pointed at `shop_admin`.
+ *
+ * No SQL prefilter on purpose: a `LIKE %key%` is NOT a superset of the rows
+ * whose URL parses to that key — a stored `...cover%2Ewebp` or `products%2F...`
+ * contains no plain key, so the prefilter would drop the row before the JS
+ * matcher could see it and the delete would go through (QC major on #192).
+ * Fetching the three URL columns and filtering in JS is the only provably safe
+ * order. Cost: one sequential scan per delete; the media columns are small and
+ * this is a rare admin action — revisit with a generated `media_key` column +
+ * index when they grow.
+ */
+export const createDrizzleMediaReferenceQueries = (
+  database: MediaReferenceDatabase,
+): MediaReferenceQueries => ({
   productMedia: async (lookup) => {
-    const rows = await db
+    const rows = await database
       .select({
         productId: productMedia.productId,
         url: productMedia.url,
         title: products.title,
       })
       .from(productMedia)
-      .innerJoin(products, eq(productMedia.productId, products.id))
-      .where(
-        or(
-          inArray(productMedia.url, [...lookup.urls]),
-          like(productMedia.url, keyLikePattern(lookup.key)),
-        ),
-      );
+      .innerJoin(products, eq(productMedia.productId, products.id));
 
     return rows
       .filter((row) => matchesLookup(row.url, lookup))
@@ -123,20 +129,14 @@ export const drizzleMediaReferenceQueries: MediaReferenceQueries = {
       }));
   },
   collections: async (lookup) => {
-    const rows = await db
+    const rows = await database
       .select({
         id: collections.id,
         imageUrl: collections.imageUrl,
         title: collections.title,
         slug: collections.slug,
       })
-      .from(collections)
-      .where(
-        or(
-          inArray(collections.imageUrl, [...lookup.urls]),
-          like(collections.imageUrl, keyLikePattern(lookup.key)),
-        ),
-      );
+      .from(collections);
 
     return rows
       .filter((row) => matchesLookup(row.imageUrl, lookup))
@@ -149,25 +149,14 @@ export const drizzleMediaReferenceQueries: MediaReferenceQueries = {
       }));
   },
   banners: async (lookup) => {
-    const pattern = keyLikePattern(lookup.key);
-    const urls = [...lookup.urls];
-
-    const rows = await db
+    const rows = await database
       .select({
         id: campaignBanners.id,
         title: campaignBanners.title,
         desktopImageUrl: campaignBanners.desktopImageUrl,
         mobileImageUrl: campaignBanners.mobileImageUrl,
       })
-      .from(campaignBanners)
-      .where(
-        or(
-          inArray(campaignBanners.desktopImageUrl, urls),
-          inArray(campaignBanners.mobileImageUrl, urls),
-          like(campaignBanners.desktopImageUrl, pattern),
-          like(campaignBanners.mobileImageUrl, pattern),
-        ),
-      );
+      .from(campaignBanners);
 
     return rows.reduce<MediaReference[]>((refs, row) => {
       if (matchesLookup(row.desktopImageUrl, lookup)) {
@@ -193,7 +182,10 @@ export const drizzleMediaReferenceQueries: MediaReferenceQueries = {
       return refs;
     }, []);
   },
-};
+});
+
+export const drizzleMediaReferenceQueries =
+  createDrizzleMediaReferenceQueries(db);
 
 /**
  * Deduplicates one or more reference lists by `table:field:id`, keeping the

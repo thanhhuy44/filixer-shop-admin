@@ -123,7 +123,8 @@ Reference check so khớp **ba lớp** của cùng một object:
   hoa/thường, ký tự percent-encoded (parser đã strip các phần này);
 - **URL thô** client gửi — bắt ca record legacy đang lưu đúng dạng không chuẩn đó;
 - **key parse từ URL trong DB** (`mediaKeyFromStoredUrl`) — bắt record lưu URL với
-  base khác (CDN, endpoint cũ, proxy) nhưng cùng object key.
+  base khác (CDN, endpoint cũ, proxy) nhưng cùng object key; bắt cả row lưu key
+  trần (không scheme) hoặc `/products/...`.
 
 Một trong ba khớp là `409`. Chỉ so chuỗi URL sẽ bỏ lọt record base khác; chỉ so
 canonical sẽ bỏ lọt record legacy; chỉ so URL thô sẽ bỏ lọt biến thể client gửi
@@ -131,6 +132,11 @@ canonical sẽ bỏ lọt record legacy; chỉ so URL thô sẽ bỏ lọt biế
 
 Nếu không dựng lại được canonical URL từ `S3_*` (thiếu bucket), delete trả
 `INTERNAL_SERVER_ERROR` — không fallback sang so URL thô.
+
+> Chi phí: lookup đọc cột URL của 3 bảng rồi lọc trong JS, **không prefilter bằng
+> `LIKE %key%`** — prefilter đó không phải superset khi URL bị encode (`%2E`,
+> `%2F`) nên có thể bỏ sót row và cho xoá nhầm. Hiện dữ liệu nhỏ; khi lớn chuyển
+> sang cột `media_key` + index (phase 2).
 
 ### Lỗi
 

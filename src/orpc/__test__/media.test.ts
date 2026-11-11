@@ -900,6 +900,9 @@ describe("mediaKeyFromStoredUrl (legacy / CDN base)", () => {
       "percent-encoded filename",
       `https://cdn.example.com/${PRODUCT_KEY.replace("photo.webp", "photo%2Ewebp")}`,
     ],
+    ["a bare key without scheme", PRODUCT_KEY],
+    ["a rooted path", `/${PRODUCT_KEY}`],
+    ["a bare key with query noise", `${PRODUCT_KEY}?v=2`],
   ])("extracts the key from %s", (_label, url) => {
     expect(mediaKeyFromStoredUrl(url)).toBe(PRODUCT_KEY);
   });

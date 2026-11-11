@@ -264,6 +264,16 @@ export const mediaKeyFromStoredUrl = (rawUrl: string): string | null => {
 
   if (candidate.length === 0) return null;
 
+  // Legacy rows may store the bare key (no scheme/host) or a rooted path such
+  // as `/products/...`; both are still the same object and must be blocked.
+  const bareCandidate = candidate.split(/[?#]/)[0] ?? "";
+
+  if (isStrictMediaKey(bareCandidate)) return bareCandidate;
+
+  const withoutLeadingSlash = bareCandidate.replace(/^\/+/, "");
+
+  if (isStrictMediaKey(withoutLeadingSlash)) return withoutLeadingSlash;
+
   let parsed: URL;
 
   try {
