@@ -38,7 +38,6 @@ import type {
   CampaignFormValues,
   CampaignSearch,
 } from "@/features/campaigns/schema";
-import { useMediaUpload } from "@/hooks/use-media-upload";
 import { useLocale } from "@/i18n/context";
 import type { CampaignBanner, CampaignListItem } from "@/orpc/schema/campaign";
 
@@ -69,7 +68,6 @@ const Page = (): ReactNode => {
   const { t, locale } = useLocale();
 
   const queryClient = useQueryClient();
-  const { upload: bannerUpload } = useMediaUpload("banner");
 
   const [campaignTarget, setCampaignTarget] = useState<
     CampaignListItem | "new" | null
@@ -243,7 +241,6 @@ const Page = (): ReactNode => {
       // Banner assets share the storage contract with product media: while the
       // status is unknown or a key is missing there is no seam at all, and the
       // uploader disables itself with the reason (BUG-1).
-      onUploadBannerImage={bannerUpload}
       onRetryCampaignDetail={() => {
         void detail.refetch();
       }}

@@ -7,9 +7,36 @@ import {
 } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 
+import { LocaleProvider } from "@/i18n/context";
+
 import { BannerDialog } from "../components/banner-dialog";
 import type { BannerDialogProps } from "../components/banner-dialog";
 import type { BannerFormValues } from "../schema";
+
+vi.mock("@/hooks/use-media-upload", () => ({
+  useMediaUpload: () => ({
+    upload: async () => "https://cdn.example.com/uploaded.webp",
+    storageConfigured: true,
+    missingStorageKeys: [],
+  }),
+}));
+
+vi.mock("@/hooks/use-media-library", () => ({
+  useMediaLibrary: () => ({
+    items: [],
+    isLoading: false,
+    isError: false,
+    refetch: () => {},
+    hasNextPage: false,
+    isFetchingNextPage: false,
+    fetchNextPage: () => {},
+    deleteImage: () => {},
+    isDeleting: false,
+    deletingUrl: null,
+    deleteFailure: null,
+    clearDeleteFailure: () => {},
+  }),
+}));
 
 const t = (key: string): string => key;
 
@@ -46,17 +73,19 @@ const renderDialog = (
   overrides: Partial<BannerDialogProps> = {},
 ): ReturnType<typeof within> => {
   render(
-    <BannerDialog
-      open
-      onOpenChange={() => {}}
-      mode="edit"
-      t={t}
-      initial={initial}
-      formKey="b1"
-      campaigns={campaigns}
-      onSubmit={() => {}}
-      {...overrides}
-    />,
+    <LocaleProvider initialLocale="en">
+      <BannerDialog
+        open
+        onOpenChange={() => {}}
+        mode="edit"
+        t={t}
+        initial={initial}
+        formKey="b1"
+        campaigns={campaigns}
+        onSubmit={() => {}}
+        {...overrides}
+      />
+    </LocaleProvider>,
   );
 
   const dialogs = screen.getAllByTestId("banner-dialog");
@@ -102,23 +131,6 @@ describe("BannerDialog", () => {
     );
   });
 
-  it("refuses to save a desktop image that is not an http URL", async () => {
-    const onSubmit = vi.fn();
-    const dialog = renderDialog({ onSubmit });
-
-    fireEvent.change(dialog.getByLabelText("campaigns.banner.desktop"), {
-      target: { value: "/uploads/hero.png" },
-    });
-    fireEvent.click(
-      dialog.getByRole("button", { name: "campaigns.banner.save" }),
-    );
-
-    expect(
-      await dialog.findByText("campaigns.banner.url_invalid"),
-    ).toBeTruthy();
-    expect(onSubmit).not.toHaveBeenCalled();
-  });
-
   it("shows a rejected save instead of failing silently", () => {
     const dialog = renderDialog({
       submitError: "campaigns.form.invalid_datetime",
@@ -129,39 +141,12 @@ describe("BannerDialog", () => {
     );
   });
 
-  it("uploads through the dropzone and writes the returned URL into the field", async () => {
-    const onUploadImage = vi.fn(async () => "https://cdn.example.com/new.webp");
-    const onSubmit = vi.fn();
-    const dialog = renderDialog({ onUploadImage, onSubmit });
+  it("uses the shared ImageSelect for both banner assets", () => {
+    const dialog = renderDialog();
 
-    // Two slots (desktop, mobile), desktop first.
-    const inputs = dialog.getAllByLabelText("media.input");
-    const file = new File(["x"], "hero.png", { type: "image/png" });
-
-    fireEvent.change(inputs[0], { target: { files: [file] } });
-
-    await waitFor(() => {
-      expect(onUploadImage).toHaveBeenCalledWith(file);
-    });
-
-    fireEvent.click(
-      dialog.getByRole("button", { name: "campaigns.banner.save" }),
-    );
-
-    await waitFor(() => {
-      expect(onSubmit.mock.calls[0]?.[0]).toEqual(
-        expect.objectContaining({
-          desktopImageUrl: "https://cdn.example.com/new.webp",
-        }),
-      );
-    });
-  });
-
-  it("says upload is not wired instead of showing a dead dropzone", () => {
-    const dialog = renderDialog({ onUploadImage: undefined });
-
-    expect(dialog.queryByLabelText("media.input")).toBeNull();
-    expect(dialog.getByLabelText("campaigns.banner.desktop")).toBeTruthy();
+    expect(dialog.getAllByTestId("image-select-trigger")).toHaveLength(2);
+    // The gallery uploader is no longer part of this dialog (M3).
+    expect(dialog.queryByTestId("media-uploader")).toBeNull();
   });
 
   it("submits the banner once the form is valid", async () => {

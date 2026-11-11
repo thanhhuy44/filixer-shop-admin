@@ -1109,6 +1109,61 @@
     "move_left": "Chuyển sang trái",
     "move_right": "Chuyển sang phải",
     "upload_failed": "Tải ảnh lên thất bại. Ảnh chưa được lưu — thử lại.",
-    "dismiss": "Bỏ qua"
+    "dismiss": "Bỏ qua",
+    "select": {
+      "add": "Thêm ảnh",
+      "change": "Thay ảnh",
+      "remove": "Gỡ ảnh",
+      "removed": "Đã gỡ ảnh khỏi mục này.",
+      "undo": "Hoàn tác",
+      "empty_hint": "JPEG, PNG hoặc WebP · ≤10MB",
+      "missing": "Ảnh không còn tồn tại",
+      "trigger_label": "Ảnh cho {label} — bấm để thay"
+    },
+    "library": {
+      "title": "Thư viện ảnh",
+      "tab_library": "Thư viện",
+      "tab_upload": "Tải ảnh lên",
+      "search": "Tìm theo tên tệp…",
+      "count_suffix": "ảnh",
+      "empty_title": "Chưa có ảnh nào",
+      "empty_body": "Tải ảnh đầu tiên lên để dùng cho sản phẩm, bộ sưu tập và banner.",
+      "empty_cta": "Tải ảnh lên",
+      "no_results": "Không tìm thấy ảnh khớp từ khoá.",
+      "clear_search": "Xoá từ khoá",
+      "load_more": "Tải thêm",
+      "loading_more": "Đang tải thêm…",
+      "end": "Đã hết ảnh",
+      "load_failed": "Không tải được thư viện.",
+      "retry": "Thử lại",
+      "selected_none": "Chưa chọn ảnh",
+      "selected_one": "Đã chọn 1 ảnh",
+      "cancel": "Huỷ",
+      "confirm": "Dùng ảnh này",
+      "current": "Đang dùng",
+      "delete_tile": "Xoá vĩnh viễn",
+      "broken": "Ảnh lỗi",
+      "close": "Đóng",
+      "search_more": "Tìm thêm"
+    },
+    "delete": {
+      "title": "Xoá ảnh vĩnh viễn?",
+      "body": "Ảnh sẽ bị xoá khỏi kho lưu trữ và không thể hoàn tác. Ảnh đang được dùng ở nơi khác sẽ không xoá được.",
+      "confirm": "Xoá vĩnh viễn",
+      "deleting": "Đang xoá…",
+      "in_use_title": "Ảnh đang được dùng",
+      "in_use_body": "Gỡ ảnh khỏi các nơi dưới đây rồi thử lại.",
+      "forbidden": "Bạn không có quyền xoá ảnh này.",
+      "failed": "Không xoá được ảnh. Thử lại.",
+      "success": "Đã xoá ảnh khỏi kho lưu trữ."
+    },
+    "upload": {
+      "file_too_large": "Ảnh vượt quá 10MB",
+      "file_type": "Định dạng không hỗ trợ — chỉ JPEG, PNG, WebP",
+      "file_failed": "Tải lên thất bại",
+      "retry": "Thử lại",
+      "done": "Đã tải lên",
+      "sequential": "Đang tải lần lượt từng ảnh…"
+    }
   }
 }
