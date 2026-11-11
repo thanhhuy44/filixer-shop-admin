@@ -475,6 +475,58 @@ describe("ImageSelect picker", () => {
     );
   });
 
+  it("offers upload in the same row as the search, with no tabs", async () => {
+    renderField();
+
+    await userEvent.click(screen.getByTestId("image-select-trigger"));
+
+    expect(screen.queryByTestId("image-picker-tab-upload")).toBeNull();
+    expect(screen.queryByTestId("image-picker-tab-library")).toBeNull();
+    expect(screen.getByTestId("image-upload-pick")).toBeInTheDocument();
+    expect(screen.getByTestId("image-upload-input")).toBeInTheDocument();
+    expect(screen.getByTestId("image-picker-search")).toBeInTheDocument();
+  });
+
+  it("loads the next page when the sentinel scrolls into view", async () => {
+    libraryState.items = [item("hero.webp")];
+    libraryState.hasNextPage = true;
+    const fetchNextPage = vi.fn();
+    libraryState.fetchNextPage = fetchNextPage;
+
+    const observers: { trigger: () => void }[] = [];
+    class FakeIntersectionObserver {
+      constructor(callback: (entries: { isIntersecting: boolean }[]) => void) {
+        observers.push({
+          trigger: () => callback([{ isIntersecting: true }]),
+        });
+      }
+
+      observe(): void {
+        observers.at(-1)?.trigger();
+      }
+
+      disconnect(): void {}
+
+      unobserve(): void {}
+    }
+
+    vi.stubGlobal("IntersectionObserver", FakeIntersectionObserver);
+
+    try {
+      renderField();
+
+      await userEvent.click(screen.getByTestId("image-select-trigger"));
+
+      await waitFor(() => {
+        expect(fetchNextPage).toHaveBeenCalled();
+      });
+      // The manual button stays as the keyboard/a11y fallback.
+      expect(screen.getByTestId("image-picker-load-more")).toBeInTheDocument();
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
   it("shows the empty state when the scope has no images", async () => {
     renderField();
 
@@ -596,8 +648,6 @@ describe("ImageSelect picker", () => {
     const { onChange } = renderField();
 
     await userEvent.click(screen.getByTestId("image-select-trigger"));
-    await userEvent.click(screen.getByTestId("image-picker-tab-upload"));
-
     fireEvent.change(screen.getByTestId("image-upload-input"), {
       target: { files: [imageFile()] },
     });
@@ -611,6 +661,9 @@ describe("ImageSelect picker", () => {
       );
     });
     expect(upload).toHaveBeenCalledTimes(1);
+    // One action: the uploaded object is selected, so confirm is already live.
+    expect(screen.getByTestId("image-picker-selection-0")).toBeInTheDocument();
+    expect(screen.getByTestId("image-picker-confirm")).toBeEnabled();
 
     await userEvent.click(screen.getByTestId("image-picker-confirm"));
 
@@ -625,8 +678,6 @@ describe("ImageSelect picker", () => {
     renderField();
 
     await userEvent.click(screen.getByTestId("image-select-trigger"));
-    await userEvent.click(screen.getByTestId("image-picker-tab-upload"));
-
     const input = screen.getByTestId("image-upload-input");
 
     setLiveFileList(input, [imageFile()]);
@@ -652,8 +703,6 @@ describe("ImageSelect picker", () => {
     const { onChange } = renderField();
 
     await userEvent.click(screen.getByTestId("image-select-trigger"));
-    await userEvent.click(screen.getByTestId("image-picker-tab-upload"));
-
     fireEvent.change(screen.getByTestId("image-upload-input"), {
       target: { files: [imageFile()] },
     });
@@ -666,12 +715,10 @@ describe("ImageSelect picker", () => {
 
     await userEvent.click(screen.getByTestId("image-upload-retry-0"));
 
+    // The pending tile becomes a real grid tile on success (and is selected).
     await waitFor(() => {
-      expect(screen.getByTestId("image-upload-row-0")).toHaveTextContent(
-        "Uploaded",
-      );
+      expect(screen.getByTestId("image-picker-confirm")).toBeEnabled();
     });
-
     await userEvent.click(screen.getByTestId("image-picker-confirm"));
 
     expect(onChange).toHaveBeenCalledWith("https://cdn.example.com/retry.webp");
@@ -694,8 +741,6 @@ describe("ImageSelect picker", () => {
       const { unmount } = renderField();
 
       await userEvent.click(screen.getByTestId("image-select-trigger"));
-      await userEvent.click(screen.getByTestId("image-picker-tab-upload"));
-
       fireEvent.change(screen.getByTestId("image-upload-input"), {
         target: { files: [imageFile()] },
       });
@@ -721,8 +766,6 @@ describe("ImageSelect picker", () => {
     renderField();
 
     await userEvent.click(screen.getByTestId("image-select-trigger"));
-    await userEvent.click(screen.getByTestId("image-picker-tab-upload"));
-
     fireEvent.change(screen.getByTestId("image-upload-input"), {
       target: { files: [imageFile("vector.svg", "image/svg+xml")] },
     });
@@ -739,8 +782,6 @@ describe("ImageSelect picker", () => {
     renderField();
 
     await userEvent.click(screen.getByTestId("image-select-trigger"));
-    await userEvent.click(screen.getByTestId("image-picker-tab-upload"));
-
     fireEvent.change(screen.getByTestId("image-upload-input"), {
       target: {
         files: [imageFile("huge.png", "image/png", MAX_UPLOAD_BYTES + 1)],

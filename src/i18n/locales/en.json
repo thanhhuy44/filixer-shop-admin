@@ -1176,7 +1176,12 @@
       "undo": "Image removed from the list.",
       "hint": "The first image is the primary one.",
       "limit_reached": "Maximum of 20 images reached.",
-      "empty": "No images"
+      "empty": "No images",
+      "drag": "Drag to reorder",
+      "dragging": "Moving image {index}",
+      "dropped": "Image placed at position {position}",
+      "cancelled": "Drag cancelled, order unchanged",
+      "is_primary": "This image is the primary one"
     }
   }
 }

@@ -465,7 +465,6 @@ describe("ProductEditor", () => {
     // M5: uploads now go through the shared picker, so the stored URL reaches
     // the draft only after the operator confirms it.
     await userEvent.click(screen.getByTestId("image-multi-add"));
-    await userEvent.click(screen.getByTestId("image-picker-tab-upload"));
 
     fireEvent.change(screen.getByTestId("image-upload-input"), {
       target: {

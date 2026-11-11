@@ -189,7 +189,8 @@ const chooseTile = async (page: Page): Promise<void> => {
 };
 
 const upload = async (page: Page): Promise<void> => {
-  await page.getByTestId("image-picker-tab-upload").click();
+  // No tabs any more: the Upload button and the hidden file input live in the
+  // toolbar row next to the search field.
   await page.getByTestId("image-upload-input").setInputFiles({
     name: "qc-cover.png",
     mimeType: "image/png",
@@ -207,6 +208,37 @@ const upload = async (page: Page): Promise<void> => {
   await expect(confirm).toBeEnabled();
   await confirm.click();
   await expect(picker(page)).toHaveCount(0);
+};
+
+/**
+ * Pointer drag from a tile's handle onto another tile, the same path a user
+ * takes (the handle is the only draggable element).
+ */
+const dragTile = async (
+  page: Page,
+  from: number,
+  to: number,
+): Promise<void> => {
+  const handle = page.getByTestId(`image-multi-drag-${from}`);
+  const target = page.getByTestId(`image-multi-tile-${to}`);
+  const handleBox = await handle.boundingBox();
+  const targetBox = await target.boundingBox();
+
+  if (handleBox === null || targetBox === null) {
+    throw new Error("drag boxes missing");
+  }
+
+  await page.mouse.move(
+    handleBox.x + handleBox.width / 2,
+    handleBox.y + handleBox.height / 2,
+  );
+  await page.mouse.down();
+  await page.mouse.move(
+    targetBox.x + targetBox.width / 2,
+    targetBox.y + targetBox.height / 2,
+    { steps: 12 },
+  );
+  await page.mouse.up();
 };
 
 const expectDeleteBlocked = async (page: Page): Promise<void> => {
@@ -370,13 +402,20 @@ test("product gallery: pick two, move-to-front, remove + undo, positions on save
     field.getByTestId("image-multi-tile-0").locator("img"),
   ).toHaveAttribute("src", secondUrl ?? "");
 
+  // Drag handle path: drag the primary onto the second slot — the array order
+  // follows the drop and index 0 is primary again with no extra state.
+  await dragTile(page, 0, 1);
+  await expect(
+    field.getByTestId("image-multi-tile-0").locator("img"),
+  ).toHaveAttribute("src", firstUrl ?? "");
+
   // Remove + undo must restore the exact order, not append to the end.
   await field.getByTestId("image-multi-remove-1").click();
   await expect(field.getByTestId("image-multi-tile-1")).toHaveCount(0);
   await field.getByTestId("image-multi-undo-button").click();
   await expect(
     field.getByTestId("image-multi-tile-1").locator("img"),
-  ).toHaveAttribute("src", firstUrl ?? "");
+  ).toHaveAttribute("src", secondUrl ?? "");
 
   // Save and assert the position column the server would receive.
   let payload: unknown = null;
@@ -396,7 +435,7 @@ test("product gallery: pick two, move-to-front, remove + undo, positions on save
   const media = body.json?.media ?? body.media ?? [];
 
   expect(media.map((entry) => [entry.url, entry.position])).toEqual([
-    [secondUrl, 0],
-    [firstUrl, 1],
+    [firstUrl, 0],
+    [secondUrl, 1],
   ]);
 });

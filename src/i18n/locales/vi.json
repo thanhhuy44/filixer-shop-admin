@@ -1176,7 +1176,12 @@
       "undo": "Đã gỡ ảnh khỏi danh sách.",
       "hint": "Ảnh đầu tiên là ảnh chính.",
       "limit_reached": "Đã đạt tối đa 20 ảnh.",
-      "empty": "Chưa có ảnh"
+      "empty": "Chưa có ảnh",
+      "drag": "Kéo để sắp thứ tự",
+      "dragging": "Đang kéo ảnh {index}",
+      "dropped": "Đã đặt ảnh vào vị trí {position}",
+      "cancelled": "Đã huỷ kéo, thứ tự giữ nguyên",
+      "is_primary": "Ảnh này là ảnh chính"
     }
   }
 }

@@ -85,6 +85,9 @@ vi.mock("@/hooks/use-media-library", () => ({
 
 const url = (name: string): string => `https://cdn.example.com/${name}`;
 
+const imageFile = (name = "hero.png", type = "image/png", size = 1024): File =>
+  new File([new Uint8Array(size)], name, { type });
+
 const item = (name: string) => ({
   key: `products/general/${name}`,
   url: url(name),
@@ -213,14 +216,24 @@ describe("MultiImageField", () => {
     ]);
   });
 
-  it("reorders with drag and drop", async () => {
-    const { onChange } = renderField([url("a.webp"), url("b.webp")]);
+  it("gives each tile a drag handle for pointer reordering", () => {
+    renderField([url("a.webp"), url("b.webp")]);
 
-    fireEvent.dragStart(screen.getByTestId("image-multi-tile-0"));
-    fireEvent.dragOver(screen.getByTestId("image-multi-tile-1"));
-    fireEvent.drop(screen.getByTestId("image-multi-tile-1"));
+    expect(screen.getByTestId("image-multi-drag-0")).toHaveAttribute(
+      "aria-label",
+      "Drag to reorder",
+    );
+    expect(screen.getByTestId("image-multi-drag-1")).toBeInTheDocument();
+  });
 
-    expect(onChange).toHaveBeenLastCalledWith([url("b.webp"), url("a.webp")]);
+  it("announces the new primary through the live region", async () => {
+    renderField([url("a.webp"), url("b.webp")]);
+
+    await userEvent.click(screen.getByTestId("image-multi-primary-1"));
+
+    expect(screen.getByTestId("image-multi-live")).toHaveTextContent(
+      "This image is the primary one",
+    );
   });
 
   it("caps the list at 20 images without truncating a longer value", () => {
@@ -331,6 +344,32 @@ describe("MultiImageField picker", () => {
     expect(
       screen.queryByTestId("image-picker-tile-pinned-0"),
     ).not.toBeInTheDocument();
+  });
+
+  it("appends an uploaded image to the selection and the list", async () => {
+    mediaState.upload = async () => url("uploaded.webp");
+    const { onChange } = renderField([url("a.webp")]);
+
+    await userEvent.click(screen.getByTestId("image-multi-add"));
+    fireEvent.change(screen.getByTestId("image-upload-input"), {
+      target: { files: [imageFile()] },
+    });
+
+    await waitFor(() => {
+      expect(screen.getByTestId("image-picker-tile-0")).toHaveAttribute(
+        "aria-label",
+        "hero.png",
+      );
+    });
+
+    expect(screen.getByTestId("image-picker-confirm")).toBeEnabled();
+
+    await userEvent.click(screen.getByTestId("image-picker-confirm"));
+
+    expect(onChange).toHaveBeenLastCalledWith([
+      url("a.webp"),
+      url("uploaded.webp"),
+    ]);
   });
 
   it("drops a deleted object out of the field value", async () => {
