@@ -1175,7 +1175,7 @@
       "primary": "Ảnh chính",
       "make_primary": "Đặt làm ảnh chính",
       "undo": "Đã gỡ ảnh khỏi danh sách.",
-      "hint": "Giữ tay cầm và kéo để sắp thứ tự (mobile giữ 250ms). Ảnh đầu tiên là ảnh chính.",
+      "hint": "Giữ tay cầm và kéo để sắp thứ tự. Ảnh đầu tiên là ảnh chính.",
       "limit_reached": "Đã đạt tối đa 20 ảnh.",
       "empty": "Chưa có ảnh",
       "drag": "Kéo để sắp thứ tự",

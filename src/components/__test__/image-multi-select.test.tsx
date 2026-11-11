@@ -237,7 +237,7 @@ describe("MultiImageField", () => {
     renderField([url("a.webp"), url("b.webp")]);
 
     expect(screen.getByTestId("image-multi-hint")).toHaveTextContent(
-      "2/20 images · Hold the handle and drag to reorder (250ms on mobile). The first image is the primary one.",
+      "2/20 images · Hold the handle and drag to reorder. The first image is the primary one.",
     );
   });
 

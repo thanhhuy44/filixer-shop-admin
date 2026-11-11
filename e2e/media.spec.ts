@@ -239,6 +239,16 @@ const dragTile = async (
     { steps: 12 },
   );
   await page.mouse.up();
+
+  // dnd-kit keeps the drag operation busy until the drop animation finishes
+  // (`DragOverlay` defaults to a 250ms ease, see its `dropAnimation` docs), and
+  // only then accepts a new keyboard lift: right after `mouse.up()` a Space
+  // press on a handle was ignored at 0/100/250ms and worked from 500ms (QC
+  // measurement in Chromium). Wait for the React side to unpin the controls
+  // (`dragging` disables them) and for that settle, so the keyboard step never
+  // races a drop that is still animating.
+  await expect(page.getByTestId(`image-multi-drag-${from}`)).toBeEnabled();
+  await page.waitForTimeout(500);
 };
 
 /**

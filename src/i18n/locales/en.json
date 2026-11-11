@@ -1175,7 +1175,7 @@
       "primary": "Primary image",
       "make_primary": "Make primary image",
       "undo": "Image removed from the list.",
-      "hint": "Hold the handle and drag to reorder (250ms on mobile). The first image is the primary one.",
+      "hint": "Hold the handle and drag to reorder. The first image is the primary one.",
       "limit_reached": "Maximum of 20 images reached.",
       "empty": "No images",
       "drag": "Drag to reorder",

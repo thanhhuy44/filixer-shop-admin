@@ -53,9 +53,12 @@ import type { ImageLibraryItem } from "./image-library-grid";
 /**
  * Picker half of `ImageSelect` — Designer spec §3–§5.
  *
- * Two tabs: the scope's library (cursor-paged `media.listObjects`) and an
- * upload tab that reuses the existing compression + presigned-POST path
- * (`compressImageFile` + the `upload` seam handed in by `useMediaUpload`).
+ * One merged view, no tabs: search plus an upload button share the top row and
+ * the scope's library (`media.listObjects`, cursor-paged and infinitely
+ * scrolled while the query is empty) fills the grid below. Uploading reuses the
+ * existing compression + presigned-POST path (`compressImageFile` + the `upload`
+ * seam handed in by `useMediaUpload`) and lands as a tile at the front of the
+ * grid.
  *
  * Nothing applies itself: picking a tile only marks it, and `onSelect` fires on
  * **Dùng ảnh này** — one `onChange` per completed action, as the contract says.
