@@ -12,9 +12,10 @@ Cập nhật: 2026-11-11 · Owner: DevOps · Liên quan: Image Select (M1: `medi
   public-read ở 3 prefix trên (khớp khuyến nghị của Chief).
 - Chưa có `ListObjectsV2`/`DeleteObject` trong code (M1 sẽ thêm), nhưng IAM key phải có sẵn quyền thì
   M1 mới chạy được.
-- **Chặn xác minh**: repo không có `.env.local`, env `S3_*` trên Coolify (app `shop-admin`
-  `38domklpfqz7uvz1raveqvxk`) đang trống → chưa thể chạy thử bằng key thật. Ba file JSON dưới đây là
-  cấu hình sẵn, chỉ cần thay placeholder rồi áp.
+- Storage thực tế (xác minh 2026-11-11): **Neon object storage** (S3-compatible), bucket `uploads`,
+  region `ap-southeast-1`, host dạng `<branch-id>.storage.c-4.ap-southeast-1.aws.neon.tech`.
+  Credential Neon cấp là key toàn quyền trên bucket — xem mục 8. Ba file JSON AWS-style dưới đây
+  **không áp được** cho Neon (không có IAM/bucket policy do người dùng tự đặt).
 
 ## 2. File cấu hình
 
@@ -123,3 +124,43 @@ curl -s -i -X OPTIONS "$S3_ENDPOINT/$S3_BUCKET/products/general/probe.webp" \
    `s3:GetObject` cho CDN origin access identity.
 3. Nếu M1 gửi `Delimiter` trong `ListObjectsV2`, phải thêm
    `StringEquals: { "s3:delimiter": "/" }` vào condition `MediaListPrefixes`.
+
+## 8. Kết quả xác minh bằng credential thật (2026-11-11)
+
+Chạy bằng script Node + `@aws-sdk/client-s3` (không có `aws` CLI trong máy), cùng cấu hình client với
+app (`forcePathStyle: true`), đọc `S3_*` từ `.env`. Không in credential, không in signed URL.
+
+| # | Kiểm | Kết quả |
+| --- | --- | --- |
+| 1 | `ListObjectsV2` prefix `products/` | **PASS** — HTTP 200, 5 object |
+| 2 | `ListObjectsV2` prefix `collections/` | **PASS** — HTTP 200, 0 object |
+| 3 | `ListObjectsV2` prefix `banners/` | **PASS** — HTTP 200, 0 object |
+| 4 | `PutObject` + `DeleteObject` trên cả 3 prefix | **PASS** — ghi rồi xoá, không lỗi |
+| 5 | Public read over HTTPS, không credential (cả 3 prefix) | **PASS** — HTTP 200 → `<img src={fileUrl}>` chạy được |
+| 6 | CORS preflight `OPTIONS` | **PASS** — HTTP 200, `access-control-allow-origin: *` |
+| 7 | Prefix **ngoài** 3 prefix phải bị từ chối | **FAIL (đúng thiết kế IAM, nhưng không áp được)** |
+
+### 8.1 Phát hiện: IAM không giới hạn prefix
+
+Key Neon cấp là **toàn quyền trên bucket**, đo được:
+
+- `ListObjectsV2` prefix rỗng → **ALLOWED** (đọc được toàn bucket, không chỉ 3 prefix).
+- `PutObject` key `private/devops-probe.txt` → **ALLOWED** (đã xoá ngay sau khi test).
+- `DeleteObject` cùng key → **ALLOWED**.
+
+Hệ quả cho M1: **toàn bộ việc giới hạn prefix và phân quyền nằm ở code app**, không có lưới an toàn
+ở tầng storage. `media.listObjects`/`media.deleteObject` bắt buộc phải tự validate key + RBAC trước
+khi gọi S3 (đúng như quyết định (b)/(e) trong plan). Nếu một ngày đổi sang AWS S3 thật thì mới áp
+được `iam-policy.json` để có defense in depth.
+
+### 8.2 CORS đang là wildcard
+
+Provider trả `access-control-allow-origin: *` cho mọi origin, không phải danh sách origin của mình.
+Upload từ browser vẫn chạy; chỉ là không giới hạn được origin ở tầng bucket. Nếu cần siết, phải dùng
+CDN/reverse proxy trước bucket hoặc đổi provider.
+
+### 8.3 Runtime
+
+Sau lần deploy 2026-11-11T02:53:33Z, container `shop-admin` đã có đủ 5 biến `S3_*` (kiểm bằng tên
+biến trong `docker inspect`, không đọc giá trị), nên `assertStorageEnv()`/`isStorageConfigured()`
+sẽ qua.
