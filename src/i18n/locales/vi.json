@@ -1174,7 +1174,9 @@
       "move_right": "Chuyển sang phải",
       "make_primary": "Đặt làm ảnh chính",
       "undo": "Đã gỡ ảnh khỏi danh sách.",
-      "hint": "Kéo thả hoặc dùng nút mũi tên để sắp thứ tự. Ảnh đầu tiên là ảnh chính."
+      "hint": "Ảnh đầu tiên là ảnh chính.",
+      "limit_reached": "Đã đạt tối đa 20 ảnh.",
+      "empty": "Chưa có ảnh"
     }
   }
 }

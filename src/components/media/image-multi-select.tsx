@@ -283,6 +283,15 @@ export const MultiImageField = ({
           );
         })}
 
+        {locked && value.length === 0 ? (
+          <li
+            className="col-span-3 flex aspect-square w-full items-center justify-center rounded-lg border border-dashed border-border bg-surface p-2 text-center text-xs text-fg-secondary sm:col-span-4"
+            data-testid="image-multi-empty"
+          >
+            {t("media.multi.empty")}
+          </li>
+        ) : null}
+
         {!locked ? (
           <li>
             <button
@@ -312,6 +321,25 @@ export const MultiImageField = ({
           </li>
         ) : null}
       </ul>
+
+      {value.length > 0 ? (
+        <p
+          className="text-2xs text-fg-secondary"
+          data-testid="image-multi-hint"
+        >
+          {value.length}/{MAX_IMAGES} {t("media.library.count_suffix")} ·{" "}
+          {t("media.multi.hint")}
+        </p>
+      ) : null}
+
+      {atMax ? (
+        <p
+          className="text-2xs text-fg-secondary"
+          data-testid="image-multi-limit"
+        >
+          {t("media.multi.limit_reached")}
+        </p>
+      ) : null}
 
       {removed !== null ? (
         <div

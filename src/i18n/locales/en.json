@@ -1174,7 +1174,9 @@
       "move_right": "Move right",
       "make_primary": "Make primary image",
       "undo": "Image removed from the list.",
-      "hint": "Drag or use the arrow buttons to reorder. The first image is the primary one."
+      "hint": "The first image is the primary one.",
+      "limit_reached": "Maximum of 20 images reached.",
+      "empty": "No images"
     }
   }
 }

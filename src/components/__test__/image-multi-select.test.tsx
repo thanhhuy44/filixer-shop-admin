@@ -230,6 +230,26 @@ describe("MultiImageField", () => {
 
     expect(screen.getByTestId("image-multi-add")).toBeDisabled();
     expect(screen.getAllByTestId(/^image-multi-tile-/)).toHaveLength(20);
+    expect(screen.getByTestId("image-multi-limit")).toHaveTextContent(
+      "Maximum of 20 images reached.",
+    );
+  });
+
+  it("states the count and which image is primary", () => {
+    renderField([url("a.webp"), url("b.webp")]);
+
+    expect(screen.getByTestId("image-multi-hint")).toHaveTextContent(
+      "2/20 images · The first image is the primary one.",
+    );
+  });
+
+  it("shows a static placeholder when a read-only field is empty", () => {
+    renderField([], { readOnly: true });
+
+    expect(screen.getByTestId("image-multi-empty")).toHaveTextContent(
+      "No images",
+    );
+    expect(screen.queryByTestId("image-multi-add")).toBeNull();
   });
 
   it("shows no write actions for a read-only field", () => {
