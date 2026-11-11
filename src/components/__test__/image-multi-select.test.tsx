@@ -312,6 +312,27 @@ describe("MultiImageField picker", () => {
     expect(onChange).toHaveBeenLastCalledWith([url("b.webp")]);
   });
 
+  it("pins selected images that live outside the loaded page", async () => {
+    libraryState.items = [item("a.webp")];
+    renderField([url("off-page.webp")]);
+
+    await userEvent.click(screen.getByTestId("image-multi-add"));
+
+    const pinned = screen.getByTestId("image-picker-tile-pinned-0");
+
+    expect(pinned).toBeInTheDocument();
+    expect(
+      screen.getByTestId("image-picker-selection-pinned-0"),
+    ).toHaveTextContent("1");
+
+    // Deselecting the off-page image has to be possible without loading more.
+    await userEvent.click(pinned);
+
+    expect(
+      screen.queryByTestId("image-picker-tile-pinned-0"),
+    ).not.toBeInTheDocument();
+  });
+
   it("drops a deleted object out of the field value", async () => {
     const target = item("a.webp");
     libraryState.items = [target];

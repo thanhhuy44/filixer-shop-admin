@@ -29,7 +29,9 @@ test.skip(
 
 const UUID = "4f1c2f2e-1111-4222-8333-444455556666";
 const IMG = `${BASE_URL}/__qc_img/${UUID}-cover.png`;
-const UPLOADED = `${BASE_URL}/__qc_img/9a9a9a9a-2222-4333-8444-555566667777-uploaded.png`;
+const IMG_2 = `${BASE_URL}/__qc_img/${UUID}-cover-2.png`;
+/** The first presigned upload of a page; each upload gets its own URL after. */
+const UPLOADED = `${BASE_URL}/__qc_img/${UUID}-uploaded-1.png`;
 
 /** 1x1 PNG: enough for compressImageFile + canvas.toBlob("image/webp"). */
 const PNG = Buffer.from(
@@ -86,13 +88,24 @@ const stubMedia = async (page: Page): Promise<void> => {
             sizeBytes: 1024,
             lastModified: "2026-11-11T00:00:00.000Z",
           },
+          {
+            key: `collections/general/${UUID}-cover-2.png`,
+            url: IMG_2,
+            name: `${UUID}-cover-2.png`,
+            sizeBytes: 1024,
+            lastModified: "2026-11-11T00:00:00.000Z",
+          },
         ],
         nextCursor: null,
       }),
     }),
   );
 
+  let uploadSeq = 0;
+
   await page.route("**/api/rpc/media/generate*PresignedUrl**", (route) => {
+    uploadSeq += 1;
+    const uploadedUrl = `${BASE_URL}/__qc_img/${UUID}-uploaded-${uploadSeq}.png`;
     // The browser compresses PNG to WebP before presigning; mirror whatever
     // contentType the client asked for so uploadMedia's equality check passes.
     let contentType = "image/webp";
@@ -114,8 +127,8 @@ const stubMedia = async (page: Page): Promise<void> => {
       body: json({
         uploadUrl: `${BASE_URL}/__qc_upload`,
         fields: {},
-        key: `collections/general/${UUID}-uploaded.png`,
-        fileUrl: UPLOADED,
+        key: `collections/general/${UUID}-uploaded-${uploadSeq}.png`,
+        fileUrl: uploadedUrl,
         contentType,
         expiresInSeconds: 300,
       }),
@@ -298,4 +311,79 @@ test("banner upload: live FileList queues and applies the image", async ({
   await openPicker(page, desktop);
   await upload(page);
   await expect(desktop.locator("img")).toHaveAttribute("src", UPLOADED);
+});
+
+test("product gallery: pick two, move-to-front, remove + undo, positions on save", async ({
+  page,
+}) => {
+  await stubMedia(page);
+  await signIn(page);
+
+  const productId =
+    process.env.E2E_PRODUCT ?? "50000000-0000-4000-a000-000000000501";
+  await page.goto(`/admin/products/${productId}`);
+
+  const field = page.getByTestId("image-multi-select");
+  await expect(field).toBeVisible();
+
+  // First image from the library.
+  await field.getByTestId("image-multi-add").click();
+  await expect(picker(page)).toBeVisible();
+  await page.getByTestId("image-picker-tile-0").click();
+  await page.getByTestId("image-picker-confirm").click();
+  await expect(picker(page)).toHaveCount(0);
+  await expect(field.getByTestId("image-multi-tile-0")).toBeVisible();
+
+  // Second image through the upload tab (live FileList path).
+  await field.getByTestId("image-multi-add").click();
+  await upload(page);
+  await expect(field.getByTestId("image-multi-tile-1")).toBeVisible();
+
+  const firstUrl = await field
+    .getByTestId("image-multi-tile-0")
+    .locator("img")
+    .getAttribute("src");
+  const secondUrl = await field
+    .getByTestId("image-multi-tile-1")
+    .locator("img")
+    .getAttribute("src");
+
+  expect(firstUrl).toBe(IMG);
+  expect(secondUrl).toBe(UPLOADED);
+
+  // Primary is index 0: starring the second image moves it to the front.
+  await field.getByTestId("image-multi-primary-1").click();
+  await expect(
+    field.getByTestId("image-multi-tile-0").locator("img"),
+  ).toHaveAttribute("src", secondUrl ?? "");
+
+  // Remove + undo must restore the exact order, not append to the end.
+  await field.getByTestId("image-multi-remove-1").click();
+  await expect(field.getByTestId("image-multi-tile-1")).toHaveCount(0);
+  await field.getByTestId("image-multi-undo-button").click();
+  await expect(
+    field.getByTestId("image-multi-tile-1").locator("img"),
+  ).toHaveAttribute("src", firstUrl ?? "");
+
+  // Save and assert the position column the server would receive.
+  let payload: unknown = null;
+
+  await page.route("**/api/rpc/products/update**", async (route) => {
+    payload = route.request().postDataJSON();
+    await route.continue();
+  });
+
+  await page.getByTestId("editor-save").click();
+  await expect.poll(() => payload).not.toBeNull();
+
+  const body = payload as {
+    json?: { media?: { url: string; position: number }[] };
+    media?: { url: string; position: number }[];
+  };
+  const media = body.json?.media ?? body.media ?? [];
+
+  expect(media.map((entry) => [entry.url, entry.position])).toEqual([
+    [secondUrl, 0],
+    [firstUrl, 1],
+  ]);
 });

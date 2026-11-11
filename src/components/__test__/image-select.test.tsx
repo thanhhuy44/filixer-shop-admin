@@ -643,6 +643,78 @@ describe("ImageSelect picker", () => {
     expect(upload).toHaveBeenCalledTimes(1);
   });
 
+  it("states a failed upload and retries it from the row", async () => {
+    const upload = vi
+      .fn<() => Promise<string>>()
+      .mockRejectedValueOnce(new Error("403 from the presigned POST"))
+      .mockResolvedValueOnce("https://cdn.example.com/retry.webp");
+    mediaState.upload = upload;
+    const { onChange } = renderField();
+
+    await userEvent.click(screen.getByTestId("image-select-trigger"));
+    await userEvent.click(screen.getByTestId("image-picker-tab-upload"));
+
+    fireEvent.change(screen.getByTestId("image-upload-input"), {
+      target: { files: [imageFile()] },
+    });
+
+    await waitFor(() => {
+      expect(screen.getByTestId("image-upload-row-0")).toHaveTextContent(
+        "Upload failed",
+      );
+    });
+
+    await userEvent.click(screen.getByTestId("image-upload-retry-0"));
+
+    await waitFor(() => {
+      expect(screen.getByTestId("image-upload-row-0")).toHaveTextContent(
+        "Uploaded",
+      );
+    });
+
+    await userEvent.click(screen.getByTestId("image-picker-confirm"));
+
+    expect(onChange).toHaveBeenCalledWith("https://cdn.example.com/retry.webp");
+  });
+
+  it("revokes preview object URLs when the picker unmounts", async () => {
+    const create = vi.fn(() => "blob:preview");
+    const revoke = vi.fn();
+    const originalCreate = URL.createObjectURL;
+    const originalRevoke = URL.revokeObjectURL;
+
+    Object.assign(URL, {
+      createObjectURL: create,
+      revokeObjectURL: revoke,
+    });
+    // Never resolves, so the row (and its blob preview) is still alive at unmount.
+    mediaState.upload = vi.fn(() => new Promise<string>(() => {}));
+
+    try {
+      const { unmount } = renderField();
+
+      await userEvent.click(screen.getByTestId("image-select-trigger"));
+      await userEvent.click(screen.getByTestId("image-picker-tab-upload"));
+
+      fireEvent.change(screen.getByTestId("image-upload-input"), {
+        target: { files: [imageFile()] },
+      });
+
+      await waitFor(() => {
+        expect(create).toHaveBeenCalled();
+      });
+
+      unmount();
+
+      expect(revoke).toHaveBeenCalledWith("blob:preview");
+    } finally {
+      Object.assign(URL, {
+        createObjectURL: originalCreate,
+        revokeObjectURL: originalRevoke,
+      });
+    }
+  });
+
   it("rejects an unsupported file before calling the upload seam", async () => {
     const upload = vi.fn(async () => "https://cdn.example.com/x.webp");
     mediaState.upload = upload;

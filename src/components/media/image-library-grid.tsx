@@ -63,7 +63,8 @@ const fileNameFromUrl = (url: string): string => {
 
 interface LibraryTileProps {
   readonly item: ImageLibraryItem;
-  readonly index: number | null;
+  /** Suffix for the test ids: an index, "current" or "pinned-N". */
+  readonly testSuffix: string;
   readonly selected: boolean;
   /** 1-based position in the selection, shown in multi mode. */
   readonly selectionIndex: number | null;
@@ -82,7 +83,7 @@ interface LibraryTileProps {
  */
 const LibraryTile = ({
   item,
-  index,
+  testSuffix,
   selected,
   selectionIndex,
   multiple,
@@ -95,7 +96,6 @@ const LibraryTile = ({
 }: LibraryTileProps): ReactNode => {
   const [brokenUrl, setBrokenUrl] = useState<string | null>(null);
   const broken = brokenUrl === item.url;
-  const testSuffix = index === null ? "current" : String(index);
 
   return (
     <li
@@ -106,11 +106,7 @@ const LibraryTile = ({
     >
       <button
         type="button"
-        data-testid={
-          index === null
-            ? "image-picker-tile-current"
-            : `image-picker-tile-${index}`
-        }
+        data-testid={`image-picker-tile-${testSuffix}`}
         onClick={() => onPick(item.url)}
         disabled={broken || deleting}
         aria-pressed={selected}
@@ -154,7 +150,7 @@ const LibraryTile = ({
       {selected ? (
         <span
           className="pointer-events-none absolute top-1.5 left-1.5 flex size-5 items-center justify-center rounded-full bg-accent text-2xs text-accent-foreground"
-          data-testid={`image-picker-selection-${index ?? "current"}`}
+          data-testid={`image-picker-selection-${testSuffix}`}
         >
           {multiple ? (
             selectionIndex
@@ -208,41 +204,51 @@ export const ImageLibraryGrid = ({
     return index < 0 ? null : index + 1;
   };
 
-  // The current value may sit on a page the operator has not loaded yet: pin it
-  // first so "which image is in use?" is always answerable without scrolling.
-  const currentMissing =
-    currentUrl !== null && !items.some((item) => item.url === currentUrl);
-  const pinned: ImageLibraryItem | null = currentMissing
-    ? { key: currentUrl, url: currentUrl, name: fileNameFromUrl(currentUrl) }
-    : null;
+  // A chosen/current image may sit on a page the operator has not loaded yet:
+  // pin it first so "which image is in use?" and "un-choose it" stay reachable
+  // without scrolling. Multi pins every selected URL, single pins its value.
+  const pinnedUrls = [
+    ...new Set([...(currentUrl === null ? [] : [currentUrl]), ...selectedUrls]),
+  ].filter((url) => !items.some((item) => item.url === url));
+
+  const pinnedItems: readonly ImageLibraryItem[] = pinnedUrls.map((url) => ({
+    key: url,
+    url,
+    name: fileNameFromUrl(url),
+  }));
 
   return (
     <ul
       className="grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-4"
       data-testid="image-picker-grid"
     >
-      {pinned ? (
-        <LibraryTile
-          key={pinned.key}
-          item={pinned}
-          index={null}
-          selected={selectionIndexOf(pinned.url) !== null}
-          selectionIndex={selectionIndexOf(pinned.url)}
-          multiple={multiple}
-          atLimit={atLimit}
-          current
-          deleting={pinned.url === deletingUrl}
-          onPick={onPick}
-          onRequestDelete={onRequestDelete}
-          t={t}
-        />
-      ) : null}
+      {pinnedItems.map((pinned, pinnedIndex) => {
+        const testSuffix =
+          pinned.url === currentUrl ? "current" : `pinned-${pinnedIndex}`;
+
+        return (
+          <LibraryTile
+            key={pinned.key}
+            item={pinned}
+            testSuffix={testSuffix}
+            selected={selectionIndexOf(pinned.url) !== null}
+            selectionIndex={selectionIndexOf(pinned.url)}
+            multiple={multiple}
+            atLimit={atLimit}
+            current
+            deleting={pinned.url === deletingUrl}
+            onPick={onPick}
+            onRequestDelete={onRequestDelete}
+            t={t}
+          />
+        );
+      })}
 
       {items.map((item, index) => (
         <LibraryTile
           key={item.key}
           item={item}
-          index={index}
+          testSuffix={String(index)}
           selected={selectionIndexOf(item.url) !== null}
           selectionIndex={selectionIndexOf(item.url)}
           multiple={multiple}

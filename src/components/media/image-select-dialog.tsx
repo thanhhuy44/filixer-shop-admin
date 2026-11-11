@@ -248,6 +248,15 @@ export const ImageSelectDialog = (props: ImageSelectDialogProps): ReactNode => {
     }
   };
 
+  const applyUploadedUrl = (url: string): void => {
+    setSelectedUrls((current) => {
+      if (!multiple) return [url];
+      if (current.includes(url) || current.length >= max) return current;
+
+      return [...current, url];
+    });
+  };
+
   const handleFiles = async (files: readonly File[]): Promise<void> => {
     if (upload === undefined) return;
     if (files.length === 0) return;
@@ -285,13 +294,7 @@ export const ImageSelectDialog = (props: ImageSelectDialogProps): ReactNode => {
     if (lastUrl !== null) {
       // The uploaded object is not guaranteed to be on the first page (S3
       // lists by key), so it is merged into the grid from the row itself.
-      setSelectedUrls((current) => {
-        if (!multiple) return [lastUrl];
-
-        return current.includes(lastUrl) || current.length >= max
-          ? current
-          : [...current, lastUrl];
-      });
+      applyUploadedUrl(lastUrl);
       setTab(PICKER_TABS.library);
     }
   };
@@ -713,7 +716,13 @@ export const ImageSelectDialog = (props: ImageSelectDialogProps): ReactNode => {
                             variant="outline"
                             data-testid={`image-upload-retry-${index}`}
                             disabled={uploading || !canUpload}
-                            onClick={() => void runUpload(row)}
+                            onClick={() => {
+                              // A retried file must land in the selection too,
+                              // otherwise the success row uploads to nothing.
+                              void runUpload(row).then((url) => {
+                                if (url !== null) applyUploadedUrl(url);
+                              });
+                            }}
                           >
                             {t("media.upload.retry")}
                           </Button>
