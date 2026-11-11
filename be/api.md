@@ -117,9 +117,15 @@ thành công một cái gì đó".
 > Hệ quả chấp nhận: object cũ (nếu có) không khớp shape này sẽ bị từ chối xoá —
 > an toàn theo hướng không mất dữ liệu; xử lý thủ công ở bucket nếu thật sự cần.
 
-Reference check so khớp **đúng URL** (chuỗi) — đúng bằng URL mà
-`generatePresignedUrl` trả về và DB đang lưu. Không nhận key tuỳ ý, không
-"gỡ hộ" khỏi record.
+Reference check so khớp **cả hai dạng** của cùng một key:
+
+- **canonical** = `buildMediaUrl(key)` — bắt ca client gửi `?v=2`, `#frag`, host
+  hoa/thường, ký tự percent-encoded (parser đã strip các phần này);
+- **URL thô** client gửi — bắt ca record legacy đang lưu đúng dạng không chuẩn đó.
+
+Một trong hai khớp là `409`. Chỉ so canonical sẽ bỏ lọt record legacy; chỉ so URL
+thô sẽ bỏ lọt khi client gửi biến thể của URL canonical (QC blocker #185). Không
+nhận key tuỳ ý, không "gỡ hộ" khỏi record.
 
 ### Lỗi
 

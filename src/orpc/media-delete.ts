@@ -18,12 +18,14 @@ import { ORPCError } from "@orpc/server";
 import {
   collectMediaReferences,
   describeMediaUsage,
+  mergeMediaReferences,
 } from "@/orpc/media-references.ts";
 import type {
   MediaReference,
   MediaReferenceQueries,
 } from "@/orpc/media-references.ts";
 import {
+  buildMediaUrl,
   canAccessMediaScope,
   canWriteAnyMedia,
   mediaScopeDeniedMessage,
@@ -112,7 +114,21 @@ export const planMediaDelete = async ({
 
   assertMediaScopeAccess(role, parsed.scope);
 
-  const usage = await collectMediaReferences(url, queries);
+  // The parser strips query/fragment/encoding noise, so two spellings of the
+  // same object can exist: the canonical URL we write and whatever the client
+  // (or a legacy record) sent. Checking only one of them lets the other bypass
+  // the 409 and delete an image that is still referenced (QC blocker #185).
+  const canonicalUrl = buildMediaUrl(parsed.key, config);
+  const referenceUrls =
+    canonicalUrl && canonicalUrl !== url ? [canonicalUrl, url] : [url];
+
+  const usage = mergeMediaReferences(
+    await Promise.all(
+      referenceUrls.map((referenceUrl) =>
+        collectMediaReferences(referenceUrl, queries),
+      ),
+    ),
+  );
 
   if (usage.length > 0) throw buildMediaInUseError(usage);
 

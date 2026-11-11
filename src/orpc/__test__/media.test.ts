@@ -124,7 +124,10 @@ describe("parseMediaKeyFromUrl", () => {
     });
   });
 
-  it("ignores query strings and fragments", () => {
+  it("derives the key even when the URL carries query/fragment (delete must canonicalise it)", () => {
+    // Parsing stays permissive on purpose; the delete flow is what has to
+    // compare this key's canonical URL with the raw URL before allowing S3
+    // (QC blocker #185 — see the canonical-reference tests below).
     const url = `${PRODUCT_URL}?v=2#preview`;
 
     expect(parseMediaKeyFromUrl(url, STORAGE)).toMatchObject({
@@ -561,6 +564,15 @@ const queriesWith = (
 const referencedBy = (reference: MediaReference): MediaReferenceQueries =>
   queriesWith({ productMedia: async () => [reference] });
 
+/** Simulates a DB row that stores exactly `storedUrl`, nothing else. */
+const referencedByStoredUrl = (
+  storedUrl: string,
+  reference: MediaReference,
+): MediaReferenceQueries =>
+  queriesWith({
+    productMedia: async (url) => (url === storedUrl ? [reference] : []),
+  });
+
 describe("strict key shape derived from the uploader", () => {
   it("accepts every key buildUploadPolicy can produce", () => {
     const entityId = "42000000-0000-4000-a000-000000000001";
@@ -757,6 +769,95 @@ describe("deleteParsedMediaObject (S3 untouched unless the key parsed)", () => {
     ).rejects.toMatchObject({ code: "MEDIA_IN_USE" });
 
     expect(deleteObject).not.toHaveBeenCalled();
+  });
+});
+
+describe("deleteParsedMediaObject canonicalises the reference URL (QC #185)", () => {
+  const reference: MediaReference = {
+    type: "product",
+    table: "product_media",
+    field: "url",
+    id: "42000000-0000-4000-a000-000000000001",
+    label: "Áo thun cotton",
+  };
+
+  const variants: Array<[string, string]> = [
+    ["query string", `${PRODUCT_URL}?v=2`],
+    ["fragment", `${PRODUCT_URL}#x`],
+    ["trailing space", `${PRODUCT_URL} `],
+    ["uppercase host", PRODUCT_URL.replace("s3.example.com", "S3.EXAMPLE.COM")],
+    [
+      "percent-encoded filename",
+      PRODUCT_URL.replace("photo.webp", "photo%2Ewebp"),
+    ],
+    [
+      "encoded entity segment",
+      PRODUCT_URL.replace(
+        "42000000-0000-4000-a000-000000000001",
+        "42000000-0000-4000-a000-00000000000%31",
+      ),
+    ],
+  ];
+
+  it.each(variants)(
+    "blocks %s when the DB holds the canonical URL",
+    async (_label, url) => {
+      // The variant must still be reachable through the public RPC input.
+      expect(DeleteMediaObjectInputSchema.safeParse({ url }).success).toBe(
+        true,
+      );
+
+      const deleteObject = vi.fn(async () => {});
+
+      await expect(
+        deleteParsedMediaObject({
+          url,
+          role: "owner",
+          config: STORAGE,
+          queries: referencedByStoredUrl(PRODUCT_URL, reference),
+          deleteObject,
+        }),
+      ).rejects.toMatchObject({
+        code: "MEDIA_IN_USE",
+        status: 409,
+        data: { usage: [reference] },
+      });
+
+      expect(deleteObject).not.toHaveBeenCalled();
+    },
+  );
+
+  it("blocks when the DB holds the non-canonical spelling the client sent", async () => {
+    const legacyUrl = `${PRODUCT_URL}?v=2`;
+    const deleteObject = vi.fn(async () => {});
+
+    await expect(
+      deleteParsedMediaObject({
+        url: legacyUrl,
+        role: "owner",
+        config: STORAGE,
+        queries: referencedByStoredUrl(legacyUrl, reference),
+        deleteObject,
+      }),
+    ).rejects.toMatchObject({ code: "MEDIA_IN_USE" });
+
+    expect(deleteObject).not.toHaveBeenCalled();
+  });
+
+  it("still deletes when neither spelling is referenced", async () => {
+    const deleteObject = vi.fn(async () => {});
+
+    await expect(
+      deleteParsedMediaObject({
+        url: `${PRODUCT_URL}?v=2`,
+        role: "owner",
+        config: STORAGE,
+        queries: NO_REFERENCES,
+        deleteObject,
+      }),
+    ).resolves.toEqual({ key: PRODUCT_KEY, scope: "product" });
+
+    expect(deleteObject).toHaveBeenCalledWith(PRODUCT_KEY);
   });
 });
 

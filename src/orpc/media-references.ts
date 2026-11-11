@@ -139,6 +139,31 @@ export const drizzleMediaReferenceQueries: MediaReferenceQueries = {
 };
 
 /**
+ * Deduplicates one or more reference lists by `table:field:id`, keeping the
+ * first-seen order. A delete checks more than one spelling of the same URL
+ * (canonical + raw), so the merged result must not list a record twice.
+ */
+export const mergeMediaReferences = (
+  groups: ReadonlyArray<readonly MediaReference[]>,
+): MediaReference[] => {
+  const seen = new Set<string>();
+  const references: MediaReference[] = [];
+
+  for (const group of groups) {
+    for (const reference of group) {
+      const dedupeKey = `${reference.table}:${reference.field}:${reference.id}`;
+
+      if (seen.has(dedupeKey)) continue;
+
+      seen.add(dedupeKey);
+      references.push(reference);
+    }
+  }
+
+  return references;
+};
+
+/**
  * Returns every place that still points at `url`; an empty array means the
  * object is safe to delete. Deduplicated by `table:field:id` so a gallery that
  * stores the same URL twice reports the product once.
@@ -153,19 +178,7 @@ export const collectMediaReferences = async (
     queries.banners(url),
   ]);
 
-  const seen = new Set<string>();
-  const references: MediaReference[] = [];
-
-  for (const reference of groups.flat()) {
-    const dedupeKey = `${reference.table}:${reference.field}:${reference.id}`;
-
-    if (seen.has(dedupeKey)) continue;
-
-    seen.add(dedupeKey);
-    references.push(reference);
-  }
-
-  return references;
+  return mergeMediaReferences(groups);
 };
 
 /** Bounded message text for the 409 body; the full list stays in `data.usage`. */
