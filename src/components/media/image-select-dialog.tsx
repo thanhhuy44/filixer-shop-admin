@@ -217,11 +217,8 @@ export const ImageSelectDialog = ({
     }
   };
 
-  const handleFiles = async (fileList: FileList | null): Promise<void> => {
-    if (fileList === null || upload === undefined) return;
-
-    const files = [...fileList];
-
+  const handleFiles = async (files: readonly File[]): Promise<void> => {
+    if (upload === undefined) return;
     if (files.length === 0) return;
 
     setUploading(true);
@@ -553,7 +550,7 @@ export const ImageSelectDialog = ({
                 onDrop={(event) => {
                   if (!canUpload) return;
                   event.preventDefault();
-                  void handleFiles(event.dataTransfer.files);
+                  void handleFiles([...event.dataTransfer.files]);
                 }}
                 className={cn(
                   "flex flex-col items-center justify-center gap-2 rounded-lg border border-dashed border-border p-6 text-center transition-colors",
@@ -581,7 +578,9 @@ export const ImageSelectDialog = ({
                   data-testid="image-upload-input"
                   disabled={!canUpload || uploading}
                   onChange={(event) => {
-                    const files = event.target.files;
+                    // `FileList` is live: resetting the input value empties it,
+                    // so the snapshot has to happen before the reset (QC e2e).
+                    const files = [...(event.target.files ?? [])];
                     event.target.value = "";
                     void handleFiles(files);
                   }}

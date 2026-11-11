@@ -51,3 +51,20 @@ No database required.
 ## Database Integration Tests (`test:db`)
 
 `bun run test:db` executes real PostgreSQL tests across procedures using `QC_TEST_DATABASE_URL`. The suite runs with `--no-file-parallelism` (tuần tự) because database test files share the database connection and fixtures.
+
+## `media.spec.ts` — ImageSelect flows (opt-in)
+
+Needs the same scratch database as `real-data.spec.ts` (migrations + seeded
+owner + `seed-real-data.sql`). The media RPC and the presigned S3 POST are
+intercepted, so no bucket credentials or objects are touched.
+
+```bash
+E2E_MEDIA=1 DATABASE_URL=postgres://postgres:qcpass@127.0.0.1:55432/shop_admin \
+  bunx playwright test e2e/media.spec.ts
+```
+
+Covers collection cover and banner desktop/mobile: open the picker, pick an
+existing image, upload, remove/undo, and the `409 MEDIA_IN_USE` path. The two
+upload cases are the regression guard for the live-`FileList` bug (clearing
+`input.value` before copying `files` empties the list; a mocked FileList in a
+unit test cannot reproduce it).

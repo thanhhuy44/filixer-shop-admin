@@ -111,6 +111,51 @@ const Harness = ({ initial = null, onChangeSpy, ...props }: HarnessProps) => {
   );
 };
 
+/**
+ * jsdom's `fireEvent.change(input, { target: { files } })` installs a plain
+ * array-like that does NOT empty when the input value is reset, which is why
+ * the original bug (spreading a live `FileList` after `value = ""`) passed 27
+ * tests. This stands in for the browser: the list empties on reset, and the
+ * object captured earlier sees it.
+ */
+class LiveFileList {
+  #files: File[];
+
+  constructor(files: readonly File[]) {
+    this.#files = [...files];
+  }
+
+  get length(): number {
+    return this.#files.length;
+  }
+
+  item(index: number): File | null {
+    return this.#files[index] ?? null;
+  }
+
+  [Symbol.iterator](): ArrayIterator<File> {
+    return this.#files[Symbol.iterator]();
+  }
+
+  clear(): void {
+    this.#files = [];
+  }
+}
+
+const setLiveFileList = (input: HTMLElement, files: readonly File[]): void => {
+  const live = new LiveFileList(files);
+
+  Object.defineProperty(input, "files", {
+    configurable: true,
+    get: (): LiveFileList => live,
+  });
+  Object.defineProperty(input, "value", {
+    configurable: true,
+    get: (): string => "",
+    set: (): void => live.clear(),
+  });
+};
+
 const renderField = (
   props: Partial<ImageSelectProps> = {},
   initial: string | null = null,
@@ -572,6 +617,30 @@ describe("ImageSelect picker", () => {
     expect(onChange).toHaveBeenCalledWith(
       "https://cdn.example.com/uploaded.webp",
     );
+  });
+
+  it("snapshots a live FileList before resetting the input (QC e2e regression)", async () => {
+    const upload = vi.fn(async () => "https://cdn.example.com/uploaded.webp");
+    mediaState.upload = upload;
+    renderField();
+
+    await userEvent.click(screen.getByTestId("image-select-trigger"));
+    await userEvent.click(screen.getByTestId("image-picker-tab-upload"));
+
+    const input = screen.getByTestId("image-upload-input");
+
+    setLiveFileList(input, [imageFile()]);
+    fireEvent.change(input);
+
+    // With the bug, resetting `value` emptied the list the handler was about to
+    // read, no presign happened and the grid stayed empty.
+    await waitFor(() => {
+      expect(screen.getByTestId("image-picker-tile-0")).toHaveAttribute(
+        "aria-label",
+        "hero.png",
+      );
+    });
+    expect(upload).toHaveBeenCalledTimes(1);
   });
 
   it("rejects an unsupported file before calling the upload seam", async () => {
