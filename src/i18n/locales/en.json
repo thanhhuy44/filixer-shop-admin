@@ -1144,7 +1144,8 @@
       "delete_tile": "Delete permanently",
       "broken": "Broken image",
       "close": "Close",
-      "search_more": "Search more"
+      "search_more": "Search more",
+      "confirm_many": "Use {count} images"
     },
     "delete": {
       "title": "Delete image permanently?",
@@ -1164,6 +1165,16 @@
       "retry": "Retry",
       "done": "Uploaded",
       "sequential": "Uploading images one at a time…"
+    },
+    "multi": {
+      "add": "Add image",
+      "remove": "Remove image from the list",
+      "primary": "Primary image",
+      "move_left": "Move left",
+      "move_right": "Move right",
+      "make_primary": "Make primary image",
+      "undo": "Image removed from the list.",
+      "hint": "Drag or use the arrow buttons to reorder. The first image is the primary one."
     }
   }
 }

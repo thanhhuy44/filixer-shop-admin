@@ -1,0 +1,361 @@
+import { useState } from "react";
+
+import {
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+
+import { LocaleProvider } from "@/i18n/context";
+
+import { ImageLibraryGrid } from "../media/image-library-grid";
+import { MultiImageField } from "../media/image-multi-select";
+import type { ImageSelectMultipleProps } from "../media/image-select-types";
+
+/**
+ * Multi image field — Designer `multi-addendum.md` (M5).
+ *
+ * The array order is the whole state: index 0 is primary and the `position`
+ * sent to the API. These tests pin the order semantics (move-to-front, undo at
+ * the original index) rather than the visuals.
+ */
+
+interface MediaState {
+  upload: ((file: File) => Promise<string>) | undefined;
+  storageConfigured: boolean | undefined;
+  missingStorageKeys: string[];
+}
+
+const mediaState = vi.hoisted((): MediaState => ({
+  upload: undefined,
+  storageConfigured: true,
+  missingStorageKeys: [],
+}));
+
+vi.mock("@/hooks/use-media-upload", () => ({
+  useMediaUpload: () => mediaState,
+}));
+
+interface LibraryState {
+  items: {
+    key: string;
+    url: string;
+    name: string;
+    sizeBytes: number;
+    lastModified: string | null;
+  }[];
+  isLoading: boolean;
+  isError: boolean;
+  refetch: () => void;
+  hasNextPage: boolean;
+  isFetchingNextPage: boolean;
+  fetchNextPage: () => void;
+  deleteImage: (
+    url: string,
+    options?: { readonly onDeleted?: () => void },
+  ) => void;
+  isDeleting: boolean;
+  deletingUrl: string | null;
+  deleteFailure: unknown;
+  clearDeleteFailure: () => void;
+}
+
+const libraryState = vi.hoisted((): LibraryState => ({
+  items: [],
+  isLoading: false,
+  isError: false,
+  refetch: () => {},
+  hasNextPage: false,
+  isFetchingNextPage: false,
+  fetchNextPage: () => {},
+  deleteImage: () => {},
+  isDeleting: false,
+  deletingUrl: null,
+  deleteFailure: null,
+  clearDeleteFailure: () => {},
+}));
+
+vi.mock("@/hooks/use-media-library", () => ({
+  useMediaLibrary: () => libraryState,
+}));
+
+const url = (name: string): string => `https://cdn.example.com/${name}`;
+
+const item = (name: string) => ({
+  key: `products/general/${name}`,
+  url: url(name),
+  name,
+  sizeBytes: 1024,
+  lastModified: "2026-11-11T00:00:00.000Z",
+});
+
+interface HarnessProps extends Partial<ImageSelectMultipleProps> {
+  readonly initial?: readonly string[];
+  readonly onChangeSpy: (value: readonly string[]) => void;
+}
+
+const Harness = ({ initial = [], onChangeSpy, ...props }: HarnessProps) => {
+  const [value, setValue] = useState<readonly string[]>(initial);
+
+  return (
+    <MultiImageField
+      multiple
+      value={value}
+      onChange={(next) => {
+        onChangeSpy(next);
+        setValue(next);
+      }}
+      scope="product"
+      {...props}
+    />
+  );
+};
+
+const renderField = (
+  initial: readonly string[],
+  props: Partial<ImageSelectMultipleProps> = {},
+) => {
+  const onChange = vi.fn();
+
+  render(
+    <LocaleProvider initialLocale="en">
+      <Harness initial={initial} onChangeSpy={onChange} {...props} />
+    </LocaleProvider>,
+  );
+
+  return { onChange };
+};
+
+beforeEach(() => {
+  mediaState.upload = async () => url("uploaded.webp");
+  mediaState.storageConfigured = true;
+  mediaState.missingStorageKeys = [];
+  libraryState.items = [];
+  libraryState.isLoading = false;
+  libraryState.isError = false;
+  libraryState.deleteFailure = null;
+  libraryState.deleteImage = vi.fn();
+});
+
+describe("MultiImageField", () => {
+  it("marks index 0 as primary and clicking a tile does not open the picker", async () => {
+    renderField([url("a.webp"), url("b.webp")]);
+
+    const first = screen.getByTestId("image-multi-tile-0");
+
+    expect(
+      within(first).getByTestId("image-multi-primary"),
+    ).toBeInTheDocument();
+    expect(
+      within(screen.getByTestId("image-multi-tile-1")).queryByTestId(
+        "image-multi-primary",
+      ),
+    ).toBeNull();
+
+    await userEvent.click(first.querySelector("img") as HTMLImageElement);
+
+    expect(screen.queryByTestId("image-picker")).not.toBeInTheDocument();
+  });
+
+  it("removes an image and restores it at the same index on undo", async () => {
+    const { onChange } = renderField([
+      url("a.webp"),
+      url("b.webp"),
+      url("c.webp"),
+    ]);
+
+    await userEvent.click(screen.getByTestId("image-multi-remove-1"));
+
+    expect(onChange).toHaveBeenLastCalledWith([url("a.webp"), url("c.webp")]);
+
+    await userEvent.click(screen.getByTestId("image-multi-undo-button"));
+
+    expect(onChange).toHaveBeenLastCalledWith([
+      url("a.webp"),
+      url("b.webp"),
+      url("c.webp"),
+    ]);
+  });
+
+  it("moves an image one step with the arrow buttons", async () => {
+    const { onChange } = renderField([
+      url("a.webp"),
+      url("b.webp"),
+      url("c.webp"),
+    ]);
+
+    await userEvent.click(screen.getByTestId("image-multi-move-right-0"));
+
+    expect(onChange).toHaveBeenLastCalledWith([
+      url("b.webp"),
+      url("a.webp"),
+      url("c.webp"),
+    ]);
+  });
+
+  it("makes an image primary by moving it to the front, not swapping", async () => {
+    const { onChange } = renderField([
+      url("a.webp"),
+      url("b.webp"),
+      url("c.webp"),
+    ]);
+
+    await userEvent.click(screen.getByTestId("image-multi-primary-2"));
+
+    expect(onChange).toHaveBeenLastCalledWith([
+      url("c.webp"),
+      url("a.webp"),
+      url("b.webp"),
+    ]);
+  });
+
+  it("reorders with drag and drop", async () => {
+    const { onChange } = renderField([url("a.webp"), url("b.webp")]);
+
+    fireEvent.dragStart(screen.getByTestId("image-multi-tile-0"));
+    fireEvent.dragOver(screen.getByTestId("image-multi-tile-1"));
+    fireEvent.drop(screen.getByTestId("image-multi-tile-1"));
+
+    expect(onChange).toHaveBeenLastCalledWith([url("b.webp"), url("a.webp")]);
+  });
+
+  it("caps the list at 20 images without truncating a longer value", () => {
+    const many = Array.from({ length: 20 }, (_, index) => url(`${index}.webp`));
+
+    renderField(many);
+
+    expect(screen.getByTestId("image-multi-add")).toBeDisabled();
+    expect(screen.getAllByTestId(/^image-multi-tile-/)).toHaveLength(20);
+  });
+
+  it("shows no write actions for a read-only field", () => {
+    renderField([url("a.webp")], { readOnly: true });
+
+    expect(screen.queryByTestId("image-multi-add")).toBeNull();
+    expect(screen.queryByTestId("image-multi-remove-0")).toBeNull();
+
+    // The image itself is still readable.
+    expect(
+      screen.getByTestId("image-multi-tile-0").querySelector("img"),
+    ).not.toBeNull();
+  });
+
+  it("still shows images when storage is missing, and names the variables", () => {
+    mediaState.storageConfigured = false;
+    mediaState.missingStorageKeys = ["S3_BUCKET"];
+
+    renderField([url("a.webp")]);
+
+    expect(screen.getByTestId("image-multi-disabled-reason")).toHaveTextContent(
+      "S3_BUCKET",
+    );
+    expect(screen.getByTestId("image-multi-tile-0")).toBeInTheDocument();
+  });
+});
+
+describe("MultiImageField picker", () => {
+  it("numbers the selection and confirms the whole ordered list", async () => {
+    libraryState.items = [item("a.webp"), item("b.webp")];
+    const { onChange } = renderField([]);
+
+    await userEvent.click(screen.getByTestId("image-multi-add"));
+    await userEvent.click(screen.getByTestId("image-picker-tile-1"));
+    await userEvent.click(screen.getByTestId("image-picker-tile-0"));
+
+    expect(screen.getByTestId("image-picker-selection-1")).toHaveTextContent(
+      "1",
+    );
+    expect(screen.getByTestId("image-picker-selection-0")).toHaveTextContent(
+      "2",
+    );
+
+    await userEvent.click(screen.getByTestId("image-picker-confirm"));
+
+    expect(onChange).toHaveBeenLastCalledWith([url("b.webp"), url("a.webp")]);
+  });
+
+  it("deselects a chosen tile when it is clicked again", async () => {
+    libraryState.items = [item("a.webp"), item("b.webp")];
+    const { onChange } = renderField([]);
+
+    await userEvent.click(screen.getByTestId("image-multi-add"));
+    await userEvent.click(screen.getByTestId("image-picker-tile-0"));
+    await userEvent.click(screen.getByTestId("image-picker-tile-1"));
+    await userEvent.click(screen.getByTestId("image-picker-tile-0"));
+
+    await userEvent.click(screen.getByTestId("image-picker-confirm"));
+
+    expect(onChange).toHaveBeenLastCalledWith([url("b.webp")]);
+  });
+
+  it("drops a deleted object out of the field value", async () => {
+    const target = item("a.webp");
+    libraryState.items = [target];
+    const onChange = vi.fn();
+    libraryState.deleteImage = vi.fn(
+      (_url: string, options?: { readonly onDeleted?: () => void }): void =>
+        options?.onDeleted?.(),
+    );
+
+    const HarnessDelete = () => {
+      const [value, setValue] = useState<readonly string[]>([target.url]);
+
+      return (
+        <LocaleProvider initialLocale="en">
+          <MultiImageField
+            multiple
+            scope="product"
+            value={value}
+            onChange={(next) => {
+              onChange(next);
+              setValue(next);
+            }}
+          />
+        </LocaleProvider>
+      );
+    };
+
+    render(<HarnessDelete />);
+
+    await userEvent.click(screen.getByTestId("image-multi-add"));
+    await userEvent.click(screen.getByTestId("image-picker-tile-delete-0"));
+    await userEvent.click(screen.getByTestId("image-delete-confirm"));
+
+    await waitFor(() => {
+      expect(onChange).toHaveBeenLastCalledWith([]);
+    });
+  });
+});
+
+describe("ImageLibraryGrid limits", () => {
+  it("announces unselected tiles as unavailable when the cap is reached", () => {
+    render(
+      <LocaleProvider initialLocale="en">
+        <ImageLibraryGrid
+          items={[
+            { key: "k1", url: url("a.webp"), name: "a.webp" },
+            { key: "k2", url: url("b.webp"), name: "b.webp" },
+          ]}
+          selectedUrls={[url("a.webp")]}
+          multiple
+          atLimit
+          onPick={() => {}}
+          onRequestDelete={() => {}}
+          t={(key) => key}
+        />
+      </LocaleProvider>,
+    );
+
+    expect(screen.getByTestId("image-picker-tile-1")).toHaveAttribute(
+      "aria-disabled",
+      "true",
+    );
+    expect(screen.getByTestId("image-picker-tile-0")).not.toHaveAttribute(
+      "aria-disabled",
+    );
+  });
+});

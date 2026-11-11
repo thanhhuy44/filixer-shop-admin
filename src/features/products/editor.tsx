@@ -1,8 +1,7 @@
-import { useEffect, useRef, useState } from "react";
+import { useState } from "react";
 import type { ReactNode } from "react";
 
-import type { MediaItem } from "@/components/media/media-uploader";
-import { MediaUploader } from "@/components/media/media-uploader";
+import { ImageSelect } from "@/components/media/image-select";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -23,11 +22,11 @@ import { SidebarCards } from "./components/form/sidebar-cards";
 import { VariantMatrix } from "./components/form/variant-matrix";
 import {
   buildVariantMatrix,
-  removeImage,
+  imagesFromUrls,
   validateVariants,
   variantErrorFrom,
 } from "./editor-model";
-import type { OptionDraft, VariantDraft } from "./editor-model";
+import type { OptionDraft, ProductImage, VariantDraft } from "./editor-model";
 import type { ProductStatus } from "./model";
 
 /**
@@ -48,7 +47,8 @@ export interface ProductEditorProps {
   readonly stockLocations?: readonly StockLocationOption[];
   readonly onSave?: (draft: EditorDraft) => void;
   readonly onDiscard?: () => void;
-  readonly onUpload?: (file: File) => Promise<string>;
+  /** Product uuid on the edit screen; uploads land in `products/<id>/`. */
+  readonly productId?: string;
   /**
    * The raw failure from `products.update`, if any. The editor maps it to a row
    * itself because it is the only place that knows the current variant keys.
@@ -74,7 +74,7 @@ export interface EditorDraft {
   readonly baseSku: string;
   readonly options: readonly OptionDraft[];
   readonly variants: readonly VariantDraft[];
-  readonly images: readonly MediaItem[];
+  readonly images: readonly ProductImage[];
   /** Chosen warehouse for initial stock; empty means "no stock is sent". */
   readonly stockLocationId: string;
 }
@@ -101,22 +101,11 @@ export const ProductEditor = ({
   categories = [],
   onSave,
   onDiscard,
-  onUpload,
+  productId,
   saveError = null,
   stockLocations,
 }: ProductEditorProps): ReactNode => {
   const { t } = useLocale();
-
-  // Object URLs created for the local preview when there is no uploader. They
-  // are only reachable while the draft lives, so the unmount cleanup below is
-  // the only place that can hand them back.
-  const blobUrls = useRef<string[]>([]);
-  useEffect(
-    () => () => {
-      for (const url of blobUrls.current) URL.revokeObjectURL(url);
-    },
-    [],
-  );
 
   const [draft, setDraft] = useState<EditorDraft>({
     ...EMPTY_DRAFT,
@@ -187,19 +176,6 @@ export const ProductEditor = ({
     });
   };
 
-  const moveImage = (fromId: string, toId: string): void => {
-    const from = draft.images.findIndex((item) => item.id === fromId);
-    const to = draft.images.findIndex((item) => item.id === toId);
-
-    if (from < 0 || to < 0) return;
-
-    const next = [...draft.images];
-    const [moved] = next.splice(from, 1);
-    next.splice(to, 0, moved);
-
-    patch({ images: next });
-  };
-
   const discard = (): void => {
     setDraft({ ...EMPTY_DRAFT, ...initial });
     onDiscard?.();
@@ -238,49 +214,14 @@ export const ProductEditor = ({
             />
           </div>
 
-          <MediaUploader
-            items={draft.images}
-            t={t}
-            onUpload={onUpload}
-            // BUG-4: the uploader now hands back the stored URL. Appending it
-            // here is what makes the product *have* an image — without it the
-            // gallery stayed empty and `toCreateProductInput` sent `media: []`,
-            // so the row was saved with the file already in the bucket.
-            onUploaded={(_file, url) => {
-              setDraft((current) => ({
-                ...current,
-                images: [
-                  ...current.images,
-                  {
-                    id: url,
-                    url,
-                    primary: current.images.length === 0,
-                  },
-                ],
-              }));
-            }}
-            onMove={moveImage}
-            onFiles={(files) => {
-              const added: MediaItem[] = files.map((file, index) => {
-                const url = URL.createObjectURL(file);
-                blobUrls.current.push(url);
-
-                return {
-                  id: `${file.name}-${index}`,
-                  url,
-                  primary: draft.images.length === 0 && index === 0,
-                };
-              });
-              patch({ images: [...draft.images, ...added] });
-            }}
-            onRemove={(id) => patch({ images: removeImage(draft.images, id) })}
-            onMakePrimary={(id) =>
-              patch({
-                images: draft.images.map((item) => ({
-                  ...item,
-                  primary: item.id === id,
-                })),
-              })
+          <ImageSelect
+            multiple
+            scope="product"
+            entityId={productId}
+            label={t("media.title")}
+            value={draft.images.map((image) => image.url)}
+            onChange={(urls) =>
+              patch({ images: imagesFromUrls(urls, draft.images) })
             }
           />
 

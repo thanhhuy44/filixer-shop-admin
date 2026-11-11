@@ -9,7 +9,6 @@ import type {
   EditorDraft,
   StockLocationOption,
 } from "@/features/products/editor";
-import { useMediaUpload } from "@/hooks/use-media-upload";
 import { orpc } from "@/orpc/client";
 
 /**
@@ -44,11 +43,6 @@ const Page = (): ReactNode => {
     }),
   );
 
-  // Undefined while the storage status loads and when the server is missing an
-  // S3_* variable: the uploader then disables the control and says why, instead
-  // of letting the operator fill in the whole form for a 500 on submit (BUG-1).
-  const { upload } = useMediaUpload();
-
   const save = (draft: EditorDraft): void => {
     // Same fallback the picker shows, so the warehouse on screen is the one the
     // stock lands in.
@@ -63,7 +57,6 @@ const Page = (): ReactNode => {
   return (
     <ProductEditor
       stockLocations={stockLocations}
-      onUpload={upload}
       onSave={save}
       onDiscard={() =>
         void navigate({

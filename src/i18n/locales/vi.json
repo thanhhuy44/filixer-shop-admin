@@ -1144,7 +1144,8 @@
       "delete_tile": "Xoá vĩnh viễn",
       "broken": "Ảnh lỗi",
       "close": "Đóng",
-      "search_more": "Tìm thêm"
+      "search_more": "Tìm thêm",
+      "confirm_many": "Dùng {count} ảnh"
     },
     "delete": {
       "title": "Xoá ảnh vĩnh viễn?",
@@ -1164,6 +1165,16 @@
       "retry": "Thử lại",
       "done": "Đã tải lên",
       "sequential": "Đang tải lần lượt từng ảnh…"
+    },
+    "multi": {
+      "add": "Thêm ảnh",
+      "remove": "Xoá ảnh khỏi danh sách",
+      "primary": "Ảnh chính",
+      "move_left": "Chuyển sang trái",
+      "move_right": "Chuyển sang phải",
+      "make_primary": "Đặt làm ảnh chính",
+      "undo": "Đã gỡ ảnh khỏi danh sách.",
+      "hint": "Kéo thả hoặc dùng nút mũi tên để sắp thứ tự. Ảnh đầu tiên là ảnh chính."
     }
   }
 }

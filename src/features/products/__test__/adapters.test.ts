@@ -61,8 +61,8 @@ const DRAFT: EditorDraft = {
     },
   ],
   images: [
-    { id: "img-1", url: "https://cdn.example/a.webp", primary: true },
-    { id: "img-2", url: "https://cdn.example/b.webp", primary: false },
+    { id: "img-1", url: "https://cdn.example/a.webp" },
+    { id: "img-2", url: "https://cdn.example/b.webp" },
   ],
   stockLocationId: "",
 };
@@ -269,7 +269,6 @@ describe("toEditorDraft", () => {
       {
         id: DETAIL.media[0].id,
         url: "https://cdn.example.com/a.jpg",
-        primary: true,
       },
     ]);
   });

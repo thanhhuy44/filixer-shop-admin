@@ -100,19 +100,39 @@ const FocusOnMount = ({
   return null;
 };
 
-export interface ImageSelectDialogProps {
+interface ImageSelectDialogCommonProps {
   readonly open: boolean;
   readonly onOpenChange: (open: boolean) => void;
   readonly scope: PresignScope;
   readonly entityId?: string;
-  readonly value: string | null;
-  /** Fires with the confirmed URL, or `null` when the current object was deleted. */
-  readonly onSelect: (value: string | null) => void;
   /** `undefined` while storage is unknown or unconfigured — uploads stay off. */
   readonly upload: ((file: File) => Promise<string>) | undefined;
   readonly storageConfigured: boolean | undefined;
   readonly missingStorageKeys: readonly string[];
+  /** Fired after the server confirmed an object is gone (multi removes it). */
+  readonly onObjectDeleted?: (url: string) => void;
 }
+
+export interface ImageSelectDialogSingleProps extends ImageSelectDialogCommonProps {
+  readonly multiple?: false;
+  readonly value: string | null;
+  /** Confirmed URL, or `null` when the current object was deleted. */
+  readonly onSelect: (value: string | null) => void;
+}
+
+export interface ImageSelectDialogMultipleProps extends ImageSelectDialogCommonProps {
+  readonly multiple: true;
+  readonly value: readonly string[];
+  /** Selection cap; a longer incoming value is kept as-is, never truncated. */
+  readonly max?: number;
+  readonly onSelect: (value: readonly string[]) => void;
+}
+
+export type ImageSelectDialogProps =
+  ImageSelectDialogSingleProps | ImageSelectDialogMultipleProps;
+
+/** Spec: a gallery never silently loses images beyond the cap. */
+const DEFAULT_MAX_IMAGES = 20;
 
 const formatSize = (bytes: number): string => {
   if (bytes >= 1024 * 1024) return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
@@ -130,22 +150,33 @@ const invalidFileKey = (file: File): string | null => {
   return null;
 };
 
-export const ImageSelectDialog = ({
-  open,
-  onOpenChange,
-  scope,
-  value,
-  onSelect,
-  upload,
-  storageConfigured,
-  missingStorageKeys,
-}: ImageSelectDialogProps): ReactNode => {
+export const ImageSelectDialog = (props: ImageSelectDialogProps): ReactNode => {
+  const {
+    open,
+    onOpenChange,
+    scope,
+    upload,
+    storageConfigured,
+    missingStorageKeys,
+    onObjectDeleted,
+  } = props;
   const { t } = useLocale();
   const library = useMediaLibrary(scope, { enabled: open });
 
+  const multiple = props.multiple === true;
+  const max = props.multiple === true ? (props.max ?? DEFAULT_MAX_IMAGES) : 1;
+  const singleValue = props.multiple === true ? null : props.value;
+  const initialSelection: readonly string[] =
+    props.multiple === true
+      ? [...props.value]
+      : props.value === null
+        ? []
+        : [props.value];
+
   const [tab, setTab] = useState<PickerTab>(PICKER_TABS.library);
   const [query, setQuery] = useState("");
-  const [selectedUrl, setSelectedUrl] = useState<string | null>(value);
+  const [selectedUrls, setSelectedUrls] =
+    useState<readonly string[]>(initialSelection);
   const [deleteTarget, setDeleteTarget] = useState<ImageLibraryItem | null>(
     null,
   );
@@ -254,7 +285,13 @@ export const ImageSelectDialog = ({
     if (lastUrl !== null) {
       // The uploaded object is not guaranteed to be on the first page (S3
       // lists by key), so it is merged into the grid from the row itself.
-      setSelectedUrl(lastUrl);
+      setSelectedUrls((current) => {
+        if (!multiple) return [lastUrl];
+
+        return current.includes(lastUrl) || current.length >= max
+          ? current
+          : [...current, lastUrl];
+      });
       setTab(PICKER_TABS.library);
     }
   };
@@ -272,18 +309,39 @@ export const ImageSelectDialog = ({
     library.deleteImage(target.url, {
       onDeleted: () => {
         setDeleteTarget(null);
-        setSelectedUrl((current) => (current === target.url ? null : current));
+        setSelectedUrls((current) =>
+          current.filter((item) => item !== target.url),
+        );
+        onObjectDeleted?.(target.url);
 
-        // The field cannot keep pointing at an object that no longer exists.
-        if (target.url === value) onSelect(null);
+        // The single field cannot keep pointing at an object that is gone.
+        if (target.url === singleValue && props.multiple !== true) {
+          props.onSelect(null);
+        }
       },
     });
   };
 
-  const handleConfirm = (): void => {
-    if (selectedUrl === null) return;
+  const handlePick = (url: string): void => {
+    setSelectedUrls((current) => {
+      if (!multiple) return [url];
+      // Clicking a chosen tile un-chooses it; the cap only blocks adding.
+      if (current.includes(url)) return current.filter((item) => item !== url);
+      if (current.length >= max) return current;
 
-    onSelect(selectedUrl);
+      return [...current, url];
+    });
+  };
+
+  const handleConfirm = (): void => {
+    if (selectedUrls.length === 0) return;
+
+    if (props.multiple === true) {
+      props.onSelect(selectedUrls);
+    } else {
+      props.onSelect(selectedUrls[0] ?? null);
+    }
+
     onOpenChange(false);
   };
 
@@ -479,9 +537,11 @@ export const ImageSelectDialog = ({
                 {filteredItems.length > 0 ? (
                   <ImageLibraryGrid
                     items={filteredItems}
-                    selectedUrl={selectedUrl}
-                    currentUrl={value}
-                    onPick={setSelectedUrl}
+                    selectedUrls={selectedUrls}
+                    multiple={multiple}
+                    atLimit={multiple && selectedUrls.length >= max}
+                    currentUrl={multiple ? null : singleValue}
+                    onPick={handlePick}
                     onRequestDelete={requestDelete}
                     deletingUrl={library.deletingUrl}
                     t={t}
@@ -668,9 +728,11 @@ export const ImageSelectDialog = ({
 
           <div className="flex shrink-0 items-center justify-between gap-3 border-t border-border px-4 py-3">
             <span className="text-xs text-muted-foreground">
-              {selectedUrl === null
-                ? t("media.library.selected_none")
-                : t("media.library.selected_one")}
+              {multiple
+                ? `${selectedUrls.length} ${t("media.library.count_suffix")}`
+                : selectedUrls.length === 0
+                  ? t("media.library.selected_none")
+                  : t("media.library.selected_one")}
             </span>
             <div className="flex items-center gap-2">
               <Button
@@ -684,10 +746,15 @@ export const ImageSelectDialog = ({
               <Button
                 type="button"
                 data-testid="image-picker-confirm"
-                disabled={selectedUrl === null}
+                disabled={selectedUrls.length === 0}
                 onClick={handleConfirm}
               >
-                {t("media.library.confirm")}
+                {multiple
+                  ? t("media.library.confirm_many").replace(
+                      "{count}",
+                      String(selectedUrls.length),
+                    )
+                  : t("media.library.confirm")}
               </Button>
             </div>
           </div>

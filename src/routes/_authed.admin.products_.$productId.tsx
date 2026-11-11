@@ -10,7 +10,6 @@ import {
 import { ProductEditor } from "@/features/products/editor";
 import type { EditorDraft } from "@/features/products/editor";
 import { BackendErrorCard } from "@/features/shell/components/backend-error-card";
-import { useMediaUpload } from "@/hooks/use-media-upload";
 import { useLocale } from "@/i18n/context";
 import { orpc } from "@/orpc/client";
 
@@ -48,11 +47,6 @@ const Page = (): ReactNode => {
     }),
   );
 
-  // Same rule as /new: no upload seam while storage is unknown or unconfigured,
-  // so the uploader disables itself with an explanation instead of failing at
-  // submit with a 500 (BUG-1).
-  const { upload } = useMediaUpload();
-
   if (detail.isError) {
     return (
       <main className="p-6">
@@ -84,7 +78,7 @@ const Page = (): ReactNode => {
   return (
     <ProductEditor
       initial={toEditorDraft(detail.data)}
-      onUpload={upload}
+      productId={productId}
       // The editor turns a variant-scoped refusal into a row message; anything
       // else becomes one line above the action bar.
       saveError={update.error}

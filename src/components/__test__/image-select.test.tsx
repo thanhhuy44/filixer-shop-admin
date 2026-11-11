@@ -8,7 +8,7 @@ import { LocaleProvider } from "@/i18n/context";
 import { MAX_UPLOAD_BYTES } from "@/lib/media";
 
 import { ImageSelect } from "../media/image-select";
-import type { ImageSelectProps } from "../media/image-select";
+import type { ImageSelectSingleProps } from "../media/image-select";
 
 /**
  * `ImageSelect` field + picker (M2).
@@ -89,7 +89,7 @@ const item = (name: string, url = `https://cdn.example.com/${name}`) => ({
 const imageFile = (name = "hero.png", type = "image/png", size = 1024): File =>
   new File([new Uint8Array(size)], name, { type });
 
-interface HarnessProps extends Partial<ImageSelectProps> {
+interface HarnessProps extends Partial<ImageSelectSingleProps> {
   readonly initial?: string | null;
   readonly onChangeSpy: (value: string | null) => void;
 }
@@ -157,11 +157,11 @@ const setLiveFileList = (input: HTMLElement, files: readonly File[]): void => {
 };
 
 const renderField = (
-  props: Partial<ImageSelectProps> = {},
+  props: Partial<ImageSelectSingleProps> = {},
   initial: string | null = null,
 ) => {
   const onChange = vi.fn();
-  const element = (next: Partial<ImageSelectProps>) => (
+  const element = (next: Partial<ImageSelectSingleProps>) => (
     <LocaleProvider initialLocale="en">
       <Harness initial={initial} onChangeSpy={onChange} {...props} {...next} />
     </LocaleProvider>
@@ -171,7 +171,7 @@ const renderField = (
   return {
     ...view,
     onChange,
-    rerenderField: (next: Partial<ImageSelectProps> = {}): void => {
+    rerenderField: (next: Partial<ImageSelectSingleProps> = {}): void => {
       view.rerender(element(next));
     },
   };
