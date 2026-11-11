@@ -10,6 +10,7 @@ import { useMediaUpload } from "@/hooks/use-media-upload";
 import type { PresignScope } from "@/hooks/use-media-upload";
 import { useLocale } from "@/i18n/context";
 
+import { mediaDisplayName } from "./image-library-grid";
 import { ImageSelectDialog } from "./image-select-dialog";
 
 /**
@@ -90,8 +91,9 @@ export const ImageSelect = ({
   const triggerId = id ?? `${testId ?? "image-select"}-${generatedId}`;
   const errorId = `${triggerId}-error`;
   const storageMissing = storageConfigured === false;
-  // Fail closed while the status is unknown, and never open a picker that
-  // cannot list anything. `readOnly` keeps the image readable but inert.
+  // F5: opening the picker is read-only, so storage status never locks the
+  // field. Only `readOnly` (view-only role) and `disabled` keep it shut; the
+  // dialog itself turns the write actions off when storage is missing.
   const cannotOpen = disabled || readOnly;
   const missing = value !== null && failedUrl === value;
   const showUndo = undoValue !== null && value === null;
@@ -238,7 +240,9 @@ export const ImageSelect = ({
             <img
               key={value}
               src={value}
-              alt={value.split("?")[0]?.split("/").pop() ?? ""}
+              alt={mediaDisplayName(
+                value.split("?")[0]?.split("/").pop() ?? "",
+              )}
               loading="lazy"
               className="size-full object-cover"
               onError={() => setFailedUrl(value)}

@@ -116,13 +116,20 @@ const renderField = (
   initial: string | null = null,
 ) => {
   const onChange = vi.fn();
-  const view = render(
+  const element = (next: Partial<ImageSelectProps>) => (
     <LocaleProvider initialLocale="en">
-      <Harness initial={initial} onChangeSpy={onChange} {...props} />
-    </LocaleProvider>,
+      <Harness initial={initial} onChangeSpy={onChange} {...props} {...next} />
+    </LocaleProvider>
   );
+  const view = render(element({}));
 
-  return { ...view, onChange };
+  return {
+    ...view,
+    onChange,
+    rerenderField: (next: Partial<ImageSelectProps> = {}): void => {
+      view.rerender(element(next));
+    },
+  };
 };
 
 beforeEach(() => {
@@ -167,6 +174,15 @@ describe("ImageSelect field", () => {
     expect(screen.getByTestId("image-select-change")).toBeInTheDocument();
     expect(screen.getByTestId("image-select-remove")).toBeInTheDocument();
     expect(screen.getByAltText("a.webp")).toBeInTheDocument();
+  });
+
+  it("strips the uuid prefix from the preview alt text", () => {
+    renderField(
+      {},
+      "https://cdn.example.com/4f1c2f2e-1111-4222-8333-444455556666-hero.webp",
+    );
+
+    expect(screen.getByAltText("hero.webp")).toBeInTheDocument();
   });
 
   it("removes only the value and offers undo — no server call", async () => {
@@ -446,6 +462,23 @@ describe("ImageSelect picker", () => {
     );
     // The deleted object was the field value, so the field cannot keep it.
     expect(onChange).toHaveBeenCalledWith(null);
+  });
+
+  it("locks the cancel button while a delete is in flight", async () => {
+    const target = item("hero.webp");
+    libraryState.items = [target];
+
+    const { rerenderField } = renderField({}, target.url);
+
+    await userEvent.click(screen.getByTestId("image-select-trigger"));
+    await userEvent.click(screen.getByTestId("image-picker-tile-delete-0"));
+
+    // The mutation starts after the confirm; the dialog stays open on purpose.
+    libraryState.isDeleting = true;
+    libraryState.deletingUrl = target.url;
+    rerenderField({});
+
+    expect(screen.getByTestId("image-delete-cancel")).toBeDisabled();
   });
 
   it("keeps the image and names the records when the server says in use", async () => {

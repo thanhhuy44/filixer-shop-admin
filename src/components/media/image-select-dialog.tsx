@@ -779,6 +779,8 @@ export const ImageSelectDialog = ({
           <AlertDialogFooter>
             <AlertDialogCancel
               data-testid="image-delete-cancel"
+              // Spec §5: both buttons stay locked while the delete is in flight.
+              disabled={deleting}
               onClick={() => {
                 setDeleteTarget(null);
                 library.clearDeleteFailure();
