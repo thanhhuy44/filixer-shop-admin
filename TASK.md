@@ -2177,7 +2177,7 @@
   - Modify: `src/orpc/media-references.ts`, `src/orpc/media-storage.ts`, `src/components/media/image-select-dialog.tsx`, `src/components/media/image-library-grid.tsx`
   - Create: `scripts/sweep-orphan-media.ts`, `src/orpc/__test__/media-hardening.test.ts`
 - **Description**:
-  1. Reference-check key comparison: Compare parsed S3 object keys instead of raw URL strings in `collectMediaReferences` to prevent CDN/host/query variations from bypassing the deletion guard. Throw explicit error when `buildMediaUrl` returns null.
+  1. Remaining media guard gaps (the key-based comparison and the `buildMediaUrl` throw already shipped in #192 — do **not** rebuild them): block a **bare key + percent-encoded** value (`products/.../photo%2E.webp`, no scheme), which parses to `null` today and therefore escapes the guard; keep the existing behaviour for canonical/raw/parsed-key matches.
   2. Conflict details in 409 response: The `409 MEDIA_IN_USE` error panel currently only renders `label`, making identical titles across different entities indistinguishable. Enhance response payload to include `entityType` (`product`, `collection`, `banner`) and format UI dialog accordingly.
   3. Orphan media cleanup utility: Implement script `scripts/sweep-orphan-media.ts` (dry-run & execute) to scan S3 bucket for objects without DB references older than 7 days.
 - **Acceptance Criteria**:
@@ -2212,14 +2212,14 @@
   - Modify: `src/components/media/image-multi-select.tsx`, `src/features/products/editor.tsx`
   - Create: `e2e/mobile-gallery.spec.ts`
 - **Description**:
-  1. Touch reordering: Wire and verify dnd-kit `TouchSensor` with 250ms long-press activation delay for mobile devices.
+  1. Touch reordering: the long-press touch path is already the default of `@dnd-kit/react` (see the comment at `src/components/media/image-multi-select.tsx:160`), so this task covers it with an e2e spec rather than wiring a sensor. Only change app code if the spec proves the behaviour is broken.
   2. Responsive audit (390px): Sweep the 19 admin routes and ensure no horizontal overflow, truncated buttons, or unusable dialog drawers at 390px viewport width (iPhone 12/13/14 baseline).
   3. Client-only route documentation: Ensure client-only form routes (`products_.new`, `campaigns`) carry explicit architecture comments confirming intentional omission of SSR loader.
 - **Acceptance Criteria**:
   - Mobile drag-and-drop reorders tiles via long-press without triggering native scroll interference.
   - 19 routes load cleanly at 390x844 viewport with 0 horizontal scrollbar.
   - Playwright mobile e2e spec passes consistently.
-- **Gate**: `bun run verify` (Exit 0) + `npx playwright test e2e/mobile-gallery.spec.ts --project=mobile-chrome` passes.
+- **Gate**: `bun run verify` (Exit 0) + `npx playwright test e2e/mobile-gallery.spec.ts` passes (`playwright.config.ts` defines a single `chromium` project, so the spec sets its own mobile viewport — do not add a project name that does not exist).
 
 ### [ ] TASK-15.5: QC Audit Backlog Remediation
 
@@ -2272,4 +2272,4 @@
   - PR #188 merged cleanly into `master`.
   - Migrations complete with 0 errors.
   - Production URL responds HTTP 200 with live database content.
-- **Gate**: Production smoke test checklist passed (HTTP 200 on `/`, `/sign-in`, `/api/rpc`, and storefront endpoints).
+- **Gate**: Production smoke test checklist passed (HTTP 200 on `/` and `/sign-in`; a real **POST** to `/api/rpc` returns a result rather than 405; the storefront endpoint answers with the API key).
