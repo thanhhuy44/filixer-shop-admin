@@ -1,15 +1,5 @@
 import { ORPCError } from "@orpc/server";
-import {
-  and,
-  asc,
-  count,
-  eq,
-  exists,
-  ilike,
-  inArray,
-  or,
-  sql,
-} from "drizzle-orm";
+import { and, asc, count, eq, exists, inArray, or, sql } from "drizzle-orm";
 import type { SQL } from "drizzle-orm";
 
 import { db } from "@/db/index.ts";
@@ -50,6 +40,7 @@ import {
   ProductMutationOutputSchema,
   UpdateProductInputSchema,
 } from "@/orpc/schema/product.ts";
+import { unaccentIlike } from "@/orpc/search.ts";
 
 export const slugify = (text: string): string =>
   text
@@ -98,7 +89,7 @@ export const buildProductListConditions = (
     // since TASK-2.2).
     conditions.push(
       or(
-        ilike(products.title, pattern),
+        unaccentIlike(products.title, pattern),
         exists(
           database
             .select({ matched: sql`1` })
@@ -106,7 +97,7 @@ export const buildProductListConditions = (
             .where(
               and(
                 eq(productVariants.productId, products.id),
-                ilike(productVariants.sku, pattern),
+                unaccentIlike(productVariants.sku, pattern),
               ),
             ),
         ),

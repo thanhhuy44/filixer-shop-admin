@@ -1,16 +1,5 @@
 import { ORPCError } from "@orpc/server";
-import {
-  and,
-  asc,
-  count,
-  desc,
-  eq,
-  gte,
-  ilike,
-  lte,
-  or,
-  sql,
-} from "drizzle-orm";
+import { and, asc, count, desc, eq, gte, lte, or, sql } from "drizzle-orm";
 
 import { db } from "@/db/index.ts";
 import {
@@ -63,6 +52,7 @@ import type {
   OrderDetail,
   RefundOrderOutput,
 } from "@/orpc/schema/order.ts";
+import { unaccentIlike } from "@/orpc/search.ts";
 
 export const escapeLikePattern = (str: string): string =>
   str.replace(/[%_\\]/g, "\\$&");
@@ -104,10 +94,10 @@ export const listOrders = requireModule("orders")
       const pattern = `%${escapeLikePattern(q.trim())}%`;
       conditions.push(
         or(
-          ilike(orders.orderNumber, pattern),
-          ilike(orders.customerName, pattern),
-          ilike(orders.customerEmail, pattern),
-          ilike(orders.customerPhone, pattern),
+          unaccentIlike(orders.orderNumber, pattern),
+          unaccentIlike(orders.customerName, pattern),
+          unaccentIlike(orders.customerEmail, pattern),
+          unaccentIlike(orders.customerPhone, pattern),
         )!,
       );
     }

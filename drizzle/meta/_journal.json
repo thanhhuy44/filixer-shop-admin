@@ -127,6 +127,13 @@
       "when": 1793926339139,
       "tag": "0017_steady_ink",
       "breakpoints": true
+    },
+    {
+      "idx": 18,
+      "version": "7",
+      "when": 1794493703346,
+      "tag": "0018_enable-unaccent",
+      "breakpoints": true
     }
   ]
 }
