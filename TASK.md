@@ -30,6 +30,7 @@
 | **Phase 10**  | Store Dashboard Analytics & Administrative Audit Trail    | 5           | Backend, Frontend, QC           | `[x] completed (2026-11-05) (5/5 completed)`                 |
 | **Phase 11**  | Production Hardening, Performance Gate & Launch Readiness | 3           | QC, Frontend, Backend           | `[x] completed (2026-11-06) (3/3 completed)`                 |
 | **Phase 12**  | Storefront Public API (Contract-First oRPC 1.15.0)        | 7           | Backend, QC, DevOps             | `[x] completed (2026-11-03)`                                 |
+| **Phase 13**  | Shared Image Select & Product Gallery Rework              | 5           | Backend, Frontend, Designer, QC, DevOps | `[~] in progress (4/5; release waits on user)`        |
 
 ---
 
@@ -2016,3 +2017,95 @@
   - 8 placeholder image URLs verified via `web_fetch` (direct: image/jpeg).
   - Seed catalog tests pass (128 lines unit test, 127 lines DB test).
   - Gate: `bunx tsc --noEmit` (Exit 0), `bun run verify` (Exit 0, 85 passed + 8 skipped (93 files) / 768 passed + 42 skipped), `bun run ui:gate` (Exit 0, 56 passed + 2 skipped (58 files) / 452 passed + 6 skipped), `bun run test:db` (Exit 0, 42 passed across 8 test files).
+
+---
+
+## Phase 13: Shared Image Select & Product Gallery Rework [IN PROGRESS]
+
+> **Working agreement (2026-11-11)**: only the user merges into `master`. The team opens PRs into `dev` and leaves release PRs for the user.
+> **Storage constraint**: the object-storage key is full-bucket (DevOps verified with real credentials: `ListBucket` / `PutObject` / `DeleteObject` all succeed outside the three prefixes). Prefix scoping and delete authorisation therefore live **only** in app code — there is no IAM safety net.
+
+### [x] TASK-13.1: Media library server — list + delete with strict key guard [COMPLETED 2026-11-11]
+
+- **Owner**: Backend
+- **Size**: M
+- **Dependencies**: None
+- **Files**:
+  - Create: `src/orpc/media-storage.ts`, `src/orpc/media-references.ts`, `src/orpc/schema/media.ts`, `src/orpc/__test__/media.test.ts`
+  - Modify: `src/orpc/router/media.ts`, `src/hooks/use-media-upload.ts`
+- **Description**: `media.listObjects` (prefix built server-side from the scope, `NextContinuationToken`, limit ≤ 200) and `media.deleteObject` (URL → key, validated absolutely before any S3 call). Reference check across the four real columns — `product_media.url`, `collections.image_url`, `campaign_banners.desktop_image_url`, `campaign_banners.mobile_image_url`. Note `products` has **no** `image` column; the one at `schema.ts:187` belongs to `user`. Delete RBAC mirrors upload: `canMutateCatalog` for catalog scopes, `canAccessModule(role,"campaigns")` for banners.
+- **Acceptance Criteria**:
+  - Malformed keys are rejected before the S3 client is touched; `DeleteObjectCommand` has exactly one call site and is fed only by a parsed key.
+  - A referenced URL returns `409 MEDIA_IN_USE` with `usage[]`.
+  - The 4-role × 3-scope RBAC matrix is covered by tests.
+- **Gate**: `bun run verify` (Exit 0) + real-bucket verification by DevOps.
+- **Verification Evidence (2026-11-11)**:
+  - PR #185 squashed as `3cab996`.
+  - QC found a data-loss blocker at review: query-string/fragment variants (`?v=2`, `#x`, trailing space, upper-case host, `%2E`, encoded entity) bypassed the reference check and deleted a referenced object. Fixed in `b316429` by checking **both** the canonical URL (`buildMediaUrl(parsed.key, config)`) and the raw URL, with 6 regression variants; QC re-ran the probes and mutation-tested the guard (removing either side turns tests red).
+
+### [x] TASK-13.2: ImageSelect field + library dialog, wired into collection & banner [COMPLETED 2026-11-11]
+
+- **Owner**: Frontend & Designer
+- **Size**: L
+- **Dependencies**: TASK-13.1
+- **Files**:
+  - Create: `src/components/media/image-select.tsx`, `src/components/media/image-select-dialog.tsx`, `src/components/media/image-library-grid.tsx`, `src/hooks/use-media-library.ts`
+  - Modify: `src/features/collections/editor-form.tsx`, `src/features/campaigns/components/banner-dialog.tsx`, `src/i18n/locales/{vi,en}.json`
+- **Description**: A controlled field (`value`, `onChange`, `onBlur`, `name`, `readOnly`, `disabled`, `disabledReason`, `error`) that drops into react-hook-form like any input, plus a picker that reuses `useMediaUpload` + `compressImageFile` instead of re-implementing upload.
+- **Acceptance Criteria**:
+  - Remove detaches only and never deletes from the bucket.
+  - Deleting from the library requires confirmation and surfaces `409` with the places in use.
+  - Missing storage keeps the picker readable but blocks writes (fail-open to view, fail-closed to write).
+- **Gate**: `bun run verify` (Exit 0) and `tsc --noEmit` (Exit 0) on the PR head.
+- **Verification Evidence (2026-11-11)**: PR #186 squashed as `507d29a`. QC verified on the exact head `094e946` (ancestry of `3cab996` confirmed, `tsc` 0, new guards mutation-tested) after rejecting an earlier head whose `tsc` could not be reproduced from the PR itself.
+
+### [x] TASK-13.3: Upload no-op — live `FileList` reset [COMPLETED 2026-11-11]
+
+- **Owner**: Frontend & QC
+- **Size**: S
+- **Dependencies**: TASK-13.2
+- **Files**:
+  - Modify: `src/components/media/image-select-dialog.tsx`
+  - Create: `e2e/media.spec.ts` (opt-in `E2E_MEDIA=1`)
+- **Description**: `onChange` read `event.target.files` and then set `event.target.value = ""`. `FileList` is live, so the spread inside `handleFiles` saw zero files: no presign request, no upload, nothing on screen. Fixed by snapshotting the array before resetting; the handler now takes `readonly File[]`.
+- **Acceptance Criteria**: Selecting a file uploads it and selects it; a regression test uses a genuinely live `FileList`; e2e covers upload on collection and banner.
+- **Gate**: `bun run verify` (Exit 0) + e2e green twice in a row on the same scratch DB.
+- **Verification Evidence (2026-11-11)**: PR #187 squashed as `537bb4e`; QC confirmed 2/2 upload cases green on the PR head before merge.
+
+### [ ] TASK-13.4: Multi-image gallery, merged popup, dnd-kit grid [IN PROGRESS]
+
+- **Owner**: Frontend, Designer & QC
+- **Size**: L
+- **Dependencies**: TASK-13.1, TASK-13.2
+- **Files**:
+  - Create: `src/components/media/image-multi-select.tsx`, `src/components/media/image-select-types.ts`, `src/components/__test__/image-multi-select.test.tsx`
+  - Modify: `src/components/media/image-select-dialog.tsx`, `src/components/media/image-select.tsx`, `src/features/products/editor.tsx` + both product routes, i18n
+  - Delete: `src/components/media/media-uploader.tsx` and its test (superseded)
+- **Description**: Replace the old gallery with `ImageSelect multiple`. One merged popup, no tabs: a single `flex justify-between` row with the search input on the left and one Upload button on the right; the image list below loads infinitely on scroll (`IntersectionObserver`, with the manual button kept as the keyboard fallback). Tiles carry only **★ top-left** (move-to-front; index 0 is primary) and **✕ top-right** (detach only, never deletes from the bucket), with the drag grip bottom-right. Ordering uses `@dnd-kit/react@0.5.3` + `@dnd-kit/helpers` (`DragDropProvider`, `useSortable`, `move()`), not the legacy `@dnd-kit/core`. Multi-file upload appends every URL in order and reports files skipped past `max = 20`.
+- **Acceptance Criteria**:
+  - `position` = array index on create and edit; the first image is the primary; no separate `primary` flag anywhere.
+  - Multi-file upload selects every uploaded image unless the cap is hit.
+  - Pointer drag, keyboard reorder (Space/→/Space) and Esc-cancel work; mobile reorders by long-pressing the grip.
+  - No behaviour is lost from the deleted uploader: BUG-4 (URL reaches the form), primary promotion on removal, upload failure + retry, blob-URL revocation.
+- **Gate**: `bun run verify` (Exit 0), `tsc --noEmit` (Exit 0), e2e gallery green twice on the same scratch DB.
+- **Verification Evidence (in progress 2026-11-11)**: PR #190 on `feat/image-select-multiple`, head `b539b13`. Earlier heads were rejected because the e2e keyboard step was red: dnd-kit's drag feedback needs ~500 ms to settle after a pointer drag before `KeyboardSensor` will start (measured 0/100/250 ms fail, 500/1000 ms pass) — a test-timing bug, not an app bug. Awaiting QC sign-off on `b539b13`.
+
+### [ ] TASK-13.5: Release `dev` → `master` and deploy [BLOCKED ON USER]
+
+- **Owner**: Chief (opens PR) / **user (merges)**
+- **Size**: M
+- **Dependencies**: TASK-13.1 … TASK-13.4
+- **Files**: none (release only)
+- **Description**: PR #188 carries `dev` → `master` and stays open for the user; nobody on the team merges into `master`. The first attempt showed `dirty` because `master` holds the squashed release `#111` (`4d31a98`) parallel to `dev`'s own history. PR #189 merged `master` into `dev` with `-X ours` (tree identical to `dev`, `git diff` empty), so the release PR now shows only the real delta (28 files at the time of writing).
+- **Acceptance Criteria**:
+  - The release PR is `CLEAN/MERGEABLE` and is merged **by the user**.
+  - After merge: `bun run db:migrate` against the production `DATABASE_URL`, then deploy `shop-admin` on Coolify manually (webhook auto-deploy is off because the repo uses a deploy key).
+- **Gate**: production app answers `HTTP 200` after deploy and migrations report nothing pending.
+- **Post-release follow-ups**:
+  - Open the PR for the QC e2e spec (`qc/media-e2e` @ `ace5cf5`) and rebase the S3 IAM/CORS docs PR #184.
+  - `media.delete.success` is never shown; no focus move after a delete.
+  - The `409` panel prints only `label`, so two identically named records are indistinguishable — add the record type.
+  - `buildMediaUrl` returning `null` silently falls back to a raw-only reference check; it should throw.
+  - The reference check compares URL **strings**; compare parsed **keys** to survive a legacy/CDN base.
+  - Production env still misses `VNPAY_TMN_CODE` / `VNPAY_HASH_SECRET` / `VNPAY_URL` and `STOREFRONT_API_KEY`.
+  - Orphan-image sweep for uploads abandoned mid-form (phase 2); banner `entityId` still not passed.
