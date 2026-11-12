@@ -2346,6 +2346,19 @@
 - **Gate**: `bun run verify` (Exit 0) + a Playwright check asserting focus stays inside `[role="dialog"]` for 20 tabs and returns to the trigger after `Esc`.
 - **Not a bug (verified, no ticket)**: double-submit is blocked — the discount Save disables while the mutation is pending and two rapid clicks produce exactly **1** request. Failure states behave correctly — a 500 shows "Thay đổi bị từ chối. Chưa có gì được lưu — thử lại." and keeps the form; an aborted connection (net::ERR_CONNECTION_FAILED) shows the same error, re-enables Save and the retry succeeds.
 
+### [ ] TASK-15.14: Customer write paths still accept whitespace-only and untrimmed values (QC BUG-09)
+
+- **Owner**: Backend
+- **Severity**: Low (data quality; same family as TASK-15.9, reported while fixing it)
+- **Procedure**: `updateCustomer` (`src/orpc/router/customers.ts`), `CreateCustomerAddressInputSchema` (`src/orpc/schema/customer.ts`)
+- **Repro**: `updateCustomer({ id, firstName: "   " })` succeeds and leaves a whitespace-only name on an existing customer; a create-address payload with padded values (`label: "  Nhà  "`, `recipientName: "  An  "`) stores the padding verbatim. TASK-15.9 fixed only the create-customer path.
+- **Expected**: the same rule as TASK-15.9 — trim every identifier at the schema boundary, reject a value that is empty after trimming when the record would lose its only identifier, and persist trimmed values.
+- **Acceptance Criteria**:
+  - `updateCustomer` with a whitespace-only name returns `400 BAD_REQUEST` when it would leave the customer without any identifier; padded values are persisted trimmed.
+  - Address create/update trims `label`, `recipientName`, `phone`, `addressLine*` and rejects whitespace-only where the field is required.
+  - A test covers both procedures against a real database, and the existing duplicate-email `409` path is unchanged.
+- **Gate**: `bun run verify` (Exit 0) + unit test for the trim rule + `bun run test:db` for the persisted values.
+
 ---
 
 ## Phase 16: Production Readiness, Migration & Launch Verification [NOT STARTED]
