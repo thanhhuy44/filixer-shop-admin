@@ -1144,7 +1144,9 @@
       "delete_tile": "Delete permanently",
       "broken": "Broken image",
       "close": "Close",
-      "search_more": "Search more"
+      "search_more": "Search more",
+      "confirm_many": "Use {count} images",
+      "selected_prefix": "Selected"
     },
     "delete": {
       "title": "Delete image permanently?",
@@ -1163,7 +1165,24 @@
       "file_failed": "Upload failed",
       "retry": "Retry",
       "done": "Uploaded",
-      "sequential": "Uploading images one at a time…"
+      "sequential": "Uploading images one at a time…",
+      "loading": "Uploading…",
+      "skipped": "Skipped {count} images (maximum 20)"
+    },
+    "multi": {
+      "add": "Add image",
+      "remove": "Remove image from the list",
+      "primary": "Primary image",
+      "make_primary": "Make primary image",
+      "undo": "Image removed from the list.",
+      "hint": "Hold the handle and drag to reorder. The first image is the primary one.",
+      "limit_reached": "Maximum of 20 images reached.",
+      "empty": "No images",
+      "drag": "Drag to reorder",
+      "dragging": "Moving image {index}",
+      "dropped": "Image placed at position {position}",
+      "cancelled": "Drag cancelled, order unchanged",
+      "is_primary": "This image is the primary one"
     }
   }
 }

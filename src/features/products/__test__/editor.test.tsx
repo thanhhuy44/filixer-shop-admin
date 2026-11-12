@@ -17,8 +17,6 @@ import {
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 
-import { MediaUploader } from "@/components/media/media-uploader";
-import type { MediaItem } from "@/components/media/media-uploader";
 import { LocaleProvider } from "@/i18n/context";
 import { translate } from "@/i18n/dictionaries";
 import { DEFAULT_LOCALE } from "@/i18n/locale";
@@ -36,12 +34,36 @@ import {
   formatOptionValues,
   MAX_VARIANTS,
   parseOptionValues,
-  removeImage,
   skuFor,
   slugify,
   validateVariants,
   variantErrorFrom,
 } from "../editor-model";
+
+vi.mock("@/hooks/use-media-upload", () => ({
+  useMediaUpload: () => ({
+    upload: async () => "https://cdn.example/uploaded.webp",
+    storageConfigured: true,
+    missingStorageKeys: [],
+  }),
+}));
+
+vi.mock("@/hooks/use-media-library", () => ({
+  useMediaLibrary: () => ({
+    items: [],
+    isLoading: false,
+    isError: false,
+    refetch: () => {},
+    hasNextPage: false,
+    isFetchingNextPage: false,
+    fetchNextPage: () => {},
+    deleteImage: () => {},
+    isDeleting: false,
+    deletingUrl: null,
+    deleteFailure: null,
+    clearDeleteFailure: () => {},
+  }),
+}));
 
 const t = (key: string): string => key;
 const label = (key: string): string => translate(DEFAULT_LOCALE, key);
@@ -406,7 +428,6 @@ describe("ProductEditor", () => {
 
   it("puts the uploaded image into the product, not just the bucket (BUG-4)", async () => {
     const storedUrl = "https://cdn.example/uploaded.webp";
-    const onUpload = vi.fn(async () => storedUrl);
     const onSave = vi.fn();
 
     const rootRoute = createRootRoute({
@@ -427,7 +448,6 @@ describe("ProductEditor", () => {
                 },
               ],
             }}
-            onUpload={onUpload}
             onSave={onSave}
           />
         </LocaleProvider>
@@ -442,7 +462,11 @@ describe("ProductEditor", () => {
     await router.load();
     render(<RouterProvider router={router} />);
 
-    fireEvent.change(screen.getByLabelText(label("media.input")), {
+    // M5: uploads now go through the shared picker, so the stored URL reaches
+    // the draft only after the operator confirms it.
+    await userEvent.click(screen.getByTestId("image-multi-add"));
+
+    fireEvent.change(screen.getByTestId("image-upload-input"), {
       target: {
         files: [
           new File([new Uint8Array([1])], "hero.png", { type: "image/png" }),
@@ -450,12 +474,19 @@ describe("ProductEditor", () => {
       },
     });
 
-    // The gallery renders `draft.images`, so the tile is proof the URL landed
-    // in the draft rather than being dropped by the uploader.
     await waitFor(() => {
-      const uploader = screen.getByTestId("media-uploader");
+      expect(screen.getByTestId("image-picker-tile-0")).toHaveAttribute(
+        "aria-label",
+        "hero.png",
+      );
+    });
 
-      expect(uploader.querySelector(`img[src="${storedUrl}"]`)).not.toBeNull();
+    await userEvent.click(screen.getByTestId("image-picker-confirm"));
+
+    await waitFor(() => {
+      const tile = screen.getByTestId("image-multi-tile-0");
+
+      expect(tile.querySelector(`img[src="${storedUrl}"]`)).not.toBeNull();
     });
 
     await userEvent.click(
@@ -476,7 +507,7 @@ describe("ProductEditor", () => {
     ]);
   });
 
-  it("hands the primary badge to the next image when the primary tile is removed (Debt 32)", async () => {
+  it("keeps index 0 as the primary image when the first tile is removed", async () => {
     const rootRoute = createRootRoute({
       component: () => (
         <LocaleProvider>
@@ -484,8 +515,8 @@ describe("ProductEditor", () => {
             initial={{
               title: "Áo thun",
               images: [
-                { id: "a", url: "https://cdn.example/a.webp", primary: true },
-                { id: "b", url: "https://cdn.example/b.webp", primary: false },
+                { id: "a", url: "https://cdn.example/a.webp" },
+                { id: "b", url: "https://cdn.example/b.webp" },
               ],
             }}
           />
@@ -501,58 +532,26 @@ describe("ProductEditor", () => {
     await router.load();
     render(<RouterProvider router={router} />);
 
-    await userEvent.click(
-      within(screen.getByTestId("media-item-a")).getByRole("button", {
-        name: label("media.remove"),
-      }),
+    expect(screen.getByTestId("image-multi-primary-0")).toHaveAttribute(
+      "aria-pressed",
+      "true",
     );
 
-    // No tile left behind, and the thumbnail the list would use moved with it.
-    expect(screen.queryByTestId("media-item-a")).toBeNull();
-    expect(
-      within(screen.getByTestId("media-item-b")).getByText(
-        label("media.primary"),
-      ),
-    ).toBeInTheDocument();
-  });
+    await userEvent.click(screen.getByTestId("image-multi-remove-0"));
 
-  it("revokes the local preview URLs when the editor unmounts", async () => {
-    const revoke = vi.fn();
-    vi.stubGlobal("URL", {
-      ...URL,
-      createObjectURL: () => "blob:preview",
-      revokeObjectURL: revoke,
+    // The array order is the primary flag: after removing index 0, the old
+    // second image becomes index 0 and inherits the badge.
+    await waitFor(() => {
+      const tile = screen.getByTestId("image-multi-tile-0");
+
+      expect(
+        tile.querySelector('img[src="https://cdn.example/b.webp"]'),
+      ).not.toBeNull();
+      expect(within(tile).getByTestId("image-multi-primary-0")).toHaveAttribute(
+        "aria-pressed",
+        "true",
+      );
     });
-
-    const rootRoute = createRootRoute({
-      component: () => (
-        <LocaleProvider>
-          <ProductEditor categories={[]} />
-        </LocaleProvider>
-      ),
-    });
-    const router = createRouter({
-      routeTree: rootRoute,
-      context: {},
-      history: createMemoryHistory({ initialEntries: ["/admin/products/new"] }),
-    });
-
-    await router.load();
-
-    const { unmount } = render(<RouterProvider router={router} />);
-
-    fireEvent.change(screen.getByLabelText(label("media.input")), {
-      target: {
-        files: [
-          new File([new Uint8Array([1])], "a.png", { type: "image/png" }),
-        ],
-      },
-    });
-
-    unmount();
-
-    expect(revoke).toHaveBeenCalledWith("blob:preview");
-    vi.unstubAllGlobals();
   });
 
   it("renders the two-column editor with the sticky action bar", async () => {
@@ -597,78 +596,6 @@ describe("ProductEditor", () => {
     expect(screen.getByLabelText("Giá 1")).toHaveAttribute(
       "aria-invalid",
       "true",
-    );
-  });
-});
-
-describe("MediaUploader", () => {
-  const IMAGES = [
-    { id: "a", url: "blob:a", primary: true },
-    { id: "b", url: "blob:b", primary: false },
-  ];
-
-  it("reorders with the keyboard buttons", async () => {
-    const onMove = vi.fn();
-
-    render(
-      <MediaUploader
-        items={IMAGES}
-        t={t}
-        onFiles={() => {}}
-        onRemove={() => {}}
-        onMakePrimary={() => {}}
-        onMove={onMove}
-      />,
-    );
-
-    await userEvent.click(
-      screen.getByRole("button", { name: "media.move_left 2" }),
-    );
-
-    expect(onMove).toHaveBeenCalledWith("b", "a");
-  });
-
-  it("compresses and hands the file to onUpload when an upload exists", async () => {
-    const onUpload = vi.fn(async () => "https://cdn.example/a.webp");
-
-    render(
-      <MediaUploader
-        items={[]}
-        t={t}
-        onFiles={() => {}}
-        onRemove={() => {}}
-        onMakePrimary={() => {}}
-        onUpload={onUpload}
-      />,
-    );
-
-    const file = new File(["x"], "a.png", { type: "image/png" });
-
-    fireEvent.change(screen.getByLabelText("media.input"), {
-      target: { files: [file] },
-    });
-
-    expect(onUpload).toHaveBeenCalledWith(file);
-  });
-
-  it("disables the control and states why when no upload handler is provided", () => {
-    render(
-      <MediaUploader
-        items={[]}
-        t={t}
-        onFiles={() => {}}
-        onRemove={() => {}}
-        onMakePrimary={() => {}}
-      />,
-    );
-
-    // BUG-1's failure mode: an enabled control that only fails at submit. With
-    // no upload seam the button and the file input are both off, and the reason
-    // is on screen.
-    expect(screen.getByTestId("media-add")).toBeDisabled();
-    expect(screen.getByLabelText("media.input")).toBeDisabled();
-    expect(screen.getByTestId("media-upload-unavailable")).toHaveTextContent(
-      "media.upload_unavailable",
     );
   });
 });
@@ -951,33 +878,3 @@ describe("variant matrix — initial stock on the create screen", () => {
  * that keeps images but loses its primary is contradictory data. Deleting the
  * primary therefore hands it to the first image left, in display order.
  */
-describe("removeImage (Debt 32)", () => {
-  const IMAGES: readonly MediaItem[] = [
-    { id: "a", url: "https://cdn/a.webp", primary: true },
-    { id: "b", url: "https://cdn/b.webp", primary: false },
-    { id: "c", url: "https://cdn/c.webp", primary: false },
-  ];
-
-  const flags = (images: readonly MediaItem[]): [string, boolean][] =>
-    images.map((item) => [item.id, item.primary]);
-
-  it("promotes the first remaining image when the primary goes", () => {
-    expect(flags(removeImage(IMAGES, "a"))).toEqual([
-      ["b", true],
-      ["c", false],
-    ]);
-  });
-
-  it("leaves the primary untouched when a secondary image goes", () => {
-    expect(flags(removeImage(IMAGES, "b"))).toEqual([
-      ["a", true],
-      ["c", false],
-    ]);
-  });
-
-  it("empties the gallery with no primary when the last image goes", () => {
-    const single: readonly MediaItem[] = [IMAGES[0]];
-
-    expect(removeImage(single, "a")).toEqual([]);
-  });
-});

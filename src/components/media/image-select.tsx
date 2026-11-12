@@ -7,11 +7,16 @@ import { ImageOffIcon, ImagePlusIcon, PencilIcon, XIcon } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { FieldError, FieldLabel } from "@/components/ui/field";
 import { useMediaUpload } from "@/hooks/use-media-upload";
-import type { PresignScope } from "@/hooks/use-media-upload";
 import { useLocale } from "@/i18n/context";
 
 import { mediaDisplayName } from "./image-library-grid";
+import { MultiImageField } from "./image-multi-select";
 import { ImageSelectDialog } from "./image-select-dialog";
+import type {
+  ImageSelectProps,
+  ImageSelectSingleProps,
+  ImageSelectValue,
+} from "./image-select-types";
 
 /**
  * `ImageSelect` — the form field half of the shared image picker (M2).
@@ -27,39 +32,20 @@ import { ImageSelectDialog } from "./image-select-dialog";
  * deletes is the library dialog, behind a confirm.
  */
 
-export type ImageSelectValue = string | null;
-
-export interface ImageSelectProps {
-  readonly value: ImageSelectValue;
-  readonly onChange: (value: ImageSelectValue) => void;
-  readonly onBlur?: () => void;
-  readonly name?: string;
-  readonly id?: string;
-  /** Folder + RBAC scope of the library this field reads from. */
-  readonly scope: PresignScope;
-  /** Entity uuid when editing; omitted when creating. */
-  readonly entityId?: string;
-  /** Rendered label, skipped when the call site already has one. */
-  readonly label?: string;
-  /** Accessible name for call sites that label the field externally. */
-  readonly ariaLabel?: string;
-  /** Already-translated error message rendered under the field. */
-  readonly error?: string;
-  /** View-only: image readable, no actions, trigger does not open. */
-  readonly readOnly?: boolean;
-  readonly disabled?: boolean;
-  /** Why the control is disabled — shown as text under it (E-1). */
-  readonly disabledReason?: string;
-  /** Preview ratio, defaults to 16 / 10 per the UI spec. */
-  readonly aspectRatio?: number;
-  readonly testId?: string;
-}
+export type {
+  ImageSelectCommonProps,
+  ImageSelectMultipleProps,
+  ImageSelectMultiValue,
+  ImageSelectProps,
+  ImageSelectSingleProps,
+  ImageSelectValue,
+} from "./image-select-types";
 
 /** Designer §2: the undo strip lives 7s and is pure local state. */
 const UNDO_TIMEOUT_MS = 7000;
 const DEFAULT_ASPECT_RATIO = 16 / 10;
 
-export const ImageSelect = ({
+const SingleImageField = ({
   value,
   onChange,
   onBlur,
@@ -75,7 +61,7 @@ export const ImageSelect = ({
   disabledReason,
   aspectRatio = DEFAULT_ASPECT_RATIO,
   testId,
-}: ImageSelectProps): ReactNode => {
+}: ImageSelectSingleProps): ReactNode => {
   const { t } = useLocale();
   const generatedId = useId();
   const [open, setOpen] = useState(false);
@@ -339,3 +325,14 @@ export const ImageSelect = ({
     </section>
   );
 };
+
+/**
+ * One public component, two shapes: single keeps its exact v1 contract, and
+ * `multiple` switches to the ordered gallery used by the product editor.
+ */
+export const ImageSelect = (props: ImageSelectProps): ReactNode =>
+  props.multiple === true ? (
+    <MultiImageField {...props} />
+  ) : (
+    <SingleImageField {...props} />
+  );

@@ -1,9 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import type { ReactNode, RefObject } from "react";
 
-import { cn } from "cn";
 import {
-  CheckIcon,
   ImagePlusIcon,
   Loader2Icon,
   SearchIcon,
@@ -39,7 +37,6 @@ import {
 } from "@/components/ui/empty";
 import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useMediaLibrary } from "@/hooks/use-media-library";
 import type { PresignScope } from "@/hooks/use-media-upload";
 import { useLocale } from "@/i18n/context";
@@ -56,22 +53,18 @@ import type { ImageLibraryItem } from "./image-library-grid";
 /**
  * Picker half of `ImageSelect` — Designer spec §3–§5.
  *
- * Two tabs: the scope's library (cursor-paged `media.listObjects`) and an
- * upload tab that reuses the existing compression + presigned-POST path
- * (`compressImageFile` + the `upload` seam handed in by `useMediaUpload`).
+ * One merged view, no tabs: search plus an upload button share the top row and
+ * the scope's library (`media.listObjects`, cursor-paged and infinitely
+ * scrolled while the query is empty) fills the grid below. Uploading reuses the
+ * existing compression + presigned-POST path (`compressImageFile` + the `upload`
+ * seam handed in by `useMediaUpload`) and lands as a tile at the front of the
+ * grid.
  *
  * Nothing applies itself: picking a tile only marks it, and `onSelect` fires on
  * **Dùng ảnh này** — one `onChange` per completed action, as the contract says.
  * Deletes are the only destructive action, always behind a confirm, and a 409
  * keeps the image and names the records that still point at it.
  */
-
-const PICKER_TABS = {
-  library: "library",
-  upload: "upload",
-} as const;
-
-type PickerTab = (typeof PICKER_TABS)[keyof typeof PICKER_TABS];
 
 interface UploadRow {
   readonly id: string;
@@ -100,26 +93,89 @@ const FocusOnMount = ({
   return null;
 };
 
-export interface ImageSelectDialogProps {
+/**
+ * Infinite-scroll accelerator. Its own component so the effect runs on the
+ * commit that actually attaches the sentinel (the dialog is portalled, so a
+ * dialog-level effect would find a null ref). The manual "Tải thêm" button stays
+ * as the keyboard/a11y fallback and this is skipped where IO is unavailable.
+ */
+const InfiniteSentinel = ({
+  enabled,
+  onIntersect,
+}: {
+  readonly enabled: boolean;
+  readonly onIntersect: () => void;
+}): ReactNode => {
+  const nodeRef = useRef<HTMLDivElement>(null);
+  const callbackRef = useRef(onIntersect);
+
+  useEffect(() => {
+    callbackRef.current = onIntersect;
+  });
+
+  useEffect(() => {
+    if (!enabled || typeof IntersectionObserver !== "function") return;
+
+    const node = nodeRef.current;
+
+    if (node === null) return;
+
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (entries.some((entry) => entry.isIntersecting)) {
+          callbackRef.current();
+        }
+      },
+      { rootMargin: "200px" },
+    );
+
+    observer.observe(node);
+
+    return () => observer.disconnect();
+  }, [enabled]);
+
+  return (
+    <div
+      ref={nodeRef}
+      className="h-px w-full"
+      data-testid="image-picker-sentinel"
+    />
+  );
+};
+
+interface ImageSelectDialogCommonProps {
   readonly open: boolean;
   readonly onOpenChange: (open: boolean) => void;
   readonly scope: PresignScope;
   readonly entityId?: string;
-  readonly value: string | null;
-  /** Fires with the confirmed URL, or `null` when the current object was deleted. */
-  readonly onSelect: (value: string | null) => void;
   /** `undefined` while storage is unknown or unconfigured — uploads stay off. */
   readonly upload: ((file: File) => Promise<string>) | undefined;
   readonly storageConfigured: boolean | undefined;
   readonly missingStorageKeys: readonly string[];
+  /** Fired after the server confirmed an object is gone (multi removes it). */
+  readonly onObjectDeleted?: (url: string) => void;
 }
 
-const formatSize = (bytes: number): string => {
-  if (bytes >= 1024 * 1024) return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
-  if (bytes >= 1024) return `${Math.round(bytes / 1024)} KB`;
+export interface ImageSelectDialogSingleProps extends ImageSelectDialogCommonProps {
+  readonly multiple?: false;
+  readonly value: string | null;
+  /** Confirmed URL, or `null` when the current object was deleted. */
+  readonly onSelect: (value: string | null) => void;
+}
 
-  return `${bytes} B`;
-};
+export interface ImageSelectDialogMultipleProps extends ImageSelectDialogCommonProps {
+  readonly multiple: true;
+  readonly value: readonly string[];
+  /** Selection cap; a longer incoming value is kept as-is, never truncated. */
+  readonly max?: number;
+  readonly onSelect: (value: readonly string[]) => void;
+}
+
+export type ImageSelectDialogProps =
+  ImageSelectDialogSingleProps | ImageSelectDialogMultipleProps;
+
+/** Spec: a gallery never silently loses images beyond the cap. */
+const DEFAULT_MAX_IMAGES = 20;
 
 /** Which message the row should show before any upload is attempted. */
 const invalidFileKey = (file: File): string | null => {
@@ -130,27 +186,38 @@ const invalidFileKey = (file: File): string | null => {
   return null;
 };
 
-export const ImageSelectDialog = ({
-  open,
-  onOpenChange,
-  scope,
-  value,
-  onSelect,
-  upload,
-  storageConfigured,
-  missingStorageKeys,
-}: ImageSelectDialogProps): ReactNode => {
+export const ImageSelectDialog = (props: ImageSelectDialogProps): ReactNode => {
+  const {
+    open,
+    onOpenChange,
+    scope,
+    upload,
+    storageConfigured,
+    missingStorageKeys,
+    onObjectDeleted,
+  } = props;
   const { t } = useLocale();
   const library = useMediaLibrary(scope, { enabled: open });
 
-  const [tab, setTab] = useState<PickerTab>(PICKER_TABS.library);
+  const multiple = props.multiple === true;
+  const max = props.multiple === true ? (props.max ?? DEFAULT_MAX_IMAGES) : 1;
+  const singleValue = props.multiple === true ? null : props.value;
+  const initialSelection: readonly string[] =
+    props.multiple === true
+      ? [...props.value]
+      : props.value === null
+        ? []
+        : [props.value];
+
   const [query, setQuery] = useState("");
-  const [selectedUrl, setSelectedUrl] = useState<string | null>(value);
+  const [selectedUrls, setSelectedUrls] =
+    useState<readonly string[]>(initialSelection);
   const [deleteTarget, setDeleteTarget] = useState<ImageLibraryItem | null>(
     null,
   );
   const [rows, setRows] = useState<readonly UploadRow[]>([]);
   const [uploading, setUploading] = useState(false);
+  const [skippedCount, setSkippedCount] = useState(0);
 
   const fileInputRef = useRef<HTMLInputElement>(null);
   const searchRef = useRef<HTMLInputElement>(null);
@@ -217,13 +284,44 @@ export const ImageSelectDialog = ({
     }
   };
 
+  /**
+   * Applies uploaded URLs in upload order. `selectedUrls` grows by as many as
+   * the cap allows; the rest stay in the grid but unselected and are counted so
+   * the dialog can say how many were skipped.
+   */
+  const applyUploadedUrls = (urls: readonly string[]): number => {
+    if (urls.length === 0) return 0;
+
+    if (!multiple) {
+      setSelectedUrls([urls[urls.length - 1]]);
+
+      return urls.length - 1;
+    }
+
+    const room = Math.max(0, max - selectedUrls.length);
+    const accepted = urls.slice(0, room);
+
+    setSelectedUrls((current) => {
+      const next = [...current];
+
+      for (const url of accepted) {
+        if (next.length < max && !next.includes(url)) next.push(url);
+      }
+
+      return next;
+    });
+
+    return urls.length - accepted.length;
+  };
+
   const handleFiles = async (files: readonly File[]): Promise<void> => {
     if (upload === undefined) return;
     if (files.length === 0) return;
 
     setUploading(true);
+    setSkippedCount(0);
 
-    let lastUrl: string | null = null;
+    const uploadedUrls: string[] = [];
 
     for (const file of files) {
       rowSeqRef.current += 1;
@@ -246,16 +344,15 @@ export const ImageSelectDialog = ({
 
       const url = await runUpload(row);
 
-      if (url !== null) lastUrl = url;
+      if (url !== null) uploadedUrls.push(url);
     }
 
     setUploading(false);
 
-    if (lastUrl !== null) {
-      // The uploaded object is not guaranteed to be on the first page (S3
-      // lists by key), so it is merged into the grid from the row itself.
-      setSelectedUrl(lastUrl);
-      setTab(PICKER_TABS.library);
+    if (uploadedUrls.length > 0) {
+      // Auto-select every uploaded object, in upload order (the grid merges
+      // them from the rows, since S3 may not return them on the first page).
+      setSkippedCount(applyUploadedUrls(uploadedUrls));
     }
   };
 
@@ -272,18 +369,39 @@ export const ImageSelectDialog = ({
     library.deleteImage(target.url, {
       onDeleted: () => {
         setDeleteTarget(null);
-        setSelectedUrl((current) => (current === target.url ? null : current));
+        setSelectedUrls((current) =>
+          current.filter((item) => item !== target.url),
+        );
+        onObjectDeleted?.(target.url);
 
-        // The field cannot keep pointing at an object that no longer exists.
-        if (target.url === value) onSelect(null);
+        // The single field cannot keep pointing at an object that is gone.
+        if (target.url === singleValue && props.multiple !== true) {
+          props.onSelect(null);
+        }
       },
     });
   };
 
-  const handleConfirm = (): void => {
-    if (selectedUrl === null) return;
+  const handlePick = (url: string): void => {
+    setSelectedUrls((current) => {
+      if (!multiple) return [url];
+      // Clicking a chosen tile un-chooses it; the cap only blocks adding.
+      if (current.includes(url)) return current.filter((item) => item !== url);
+      if (current.length >= max) return current;
 
-    onSelect(selectedUrl);
+      return [...current, url];
+    });
+  };
+
+  const handleConfirm = (): void => {
+    if (selectedUrls.length === 0) return;
+
+    if (props.multiple === true) {
+      props.onSelect(selectedUrls);
+    } else {
+      props.onSelect(selectedUrls[0] ?? null);
+    }
+
     onOpenChange(false);
   };
 
@@ -303,6 +421,7 @@ export const ImageSelectDialog = ({
     );
 
   const gridItems = [...uploadedItems, ...libraryItems];
+  const uploadTiles = rows.filter((row) => row.status !== "done");
   const normalizedQuery = query.trim().toLowerCase();
   const filteredItems =
     normalizedQuery.length === 0
@@ -327,247 +446,50 @@ export const ImageSelectDialog = ({
             </DialogTitle>
           </DialogHeader>
 
-          <Tabs
-            value={tab}
-            onValueChange={(next) => setTab(next as PickerTab)}
-            className="min-h-0 flex-1 gap-0"
-          >
-            <TabsList
-              variant="line"
-              className="h-10 w-full shrink-0 justify-start border-b border-border px-2"
-            >
-              <TabsTrigger
-                value={PICKER_TABS.library}
-                data-testid="image-picker-tab-library"
-              >
-                {t("media.library.tab_library")}
-              </TabsTrigger>
-              <TabsTrigger
-                value={PICKER_TABS.upload}
-                data-testid="image-picker-tab-upload"
-              >
-                {t("media.library.tab_upload")}
-              </TabsTrigger>
-            </TabsList>
+          {storageMissing ? (
+            <div className="shrink-0 px-4 pt-3">
+              <InlineAlert
+                tone="info"
+                message={`${t("media.upload_unavailable")} ${missingStorageKeys.join(", ")}`}
+                testId="image-upload-disabled"
+              />
+            </div>
+          ) : null}
 
-            <TabsContent
-              value={PICKER_TABS.library}
-              className="flex min-h-0 flex-1 flex-col"
-            >
-              <FocusOnMount target={searchRef} />
+          <div className="flex shrink-0 flex-col gap-2 px-4 py-3">
+            <FocusOnMount target={searchRef} />
 
-              <div className="flex shrink-0 items-center justify-between gap-3 px-4 py-3">
-                <div className="relative w-full max-w-[320px]">
-                  <SearchIcon
-                    aria-hidden="true"
-                    className="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-muted-foreground"
-                  />
-                  <Input
-                    ref={searchRef}
-                    value={query}
-                    onChange={(event) => setQuery(event.target.value)}
-                    placeholder={t("media.library.search")}
-                    aria-label={t("media.library.search")}
-                    data-testid="image-picker-search"
-                    className="h-8 pl-8"
-                  />
-                  {query.length > 0 ? (
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      size="icon-xs"
-                      className="absolute top-1/2 right-1 -translate-y-1/2"
-                      aria-label={t("media.library.clear_search")}
-                      data-testid="image-picker-search-clear"
-                      onClick={() => setQuery("")}
-                    >
-                      <XIcon aria-hidden="true" />
-                    </Button>
-                  ) : null}
-                </div>
-                <span
-                  className="text-xs text-muted-foreground"
-                  data-testid="image-picker-count"
-                >
-                  {filteredItems.length} {t("media.library.count_suffix")}
-                </span>
-              </div>
-
-              <div
-                className="min-h-0 flex-1 overflow-y-auto px-4 pb-4"
-                aria-busy={library.isLoading || library.isFetchingNextPage}
-              >
-                {library.isLoading ? (
-                  <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-4">
-                    {Array.from({ length: 8 }, (_, index) => (
-                      <Skeleton
-                        key={index}
-                        className="aspect-square rounded-md"
-                      />
-                    ))}
-                  </div>
-                ) : null}
-
-                {library.isError ? (
-                  <div className="flex flex-col items-start gap-2">
-                    <InlineAlert
-                      tone={storageMissing ? "info" : "error"}
-                      message={
-                        storageMissing
-                          ? `${t("media.upload_unavailable")} ${missingStorageKeys.join(", ")}`
-                          : t("media.library.load_failed")
-                      }
-                      testId="image-picker-error"
-                    />
-                    <Button
-                      type="button"
-                      variant="outline"
-                      size="sm"
-                      onClick={library.refetch}
-                    >
-                      {t("media.library.retry")}
-                    </Button>
-                  </div>
-                ) : null}
-
-                {!library.isLoading &&
-                !library.isError &&
-                gridItems.length === 0 ? (
-                  <Empty data-testid="image-picker-empty">
-                    <EmptyHeader>
-                      <EmptyMedia variant="icon">
-                        <ImagePlusIcon aria-hidden="true" />
-                      </EmptyMedia>
-                      <EmptyTitle>{t("media.library.empty_title")}</EmptyTitle>
-                      <EmptyDescription>
-                        {t("media.library.empty_body")}
-                      </EmptyDescription>
-                    </EmptyHeader>
-                    <EmptyContent>
-                      <Button
-                        type="button"
-                        size="sm"
-                        onClick={() => setTab(PICKER_TABS.upload)}
-                      >
-                        {t("media.library.empty_cta")}
-                      </Button>
-                    </EmptyContent>
-                  </Empty>
-                ) : null}
-
-                {gridItems.length > 0 && filteredItems.length === 0 ? (
-                  <div
-                    className="flex flex-col items-center gap-2 py-10 text-center"
-                    data-testid="image-picker-no-results"
-                  >
-                    <SearchXIcon
-                      aria-hidden="true"
-                      className="text-muted-foreground"
-                    />
-                    <p className="text-sm">{t("media.library.no_results")}</p>
-                    <Button
-                      type="button"
-                      variant="outline"
-                      size="sm"
-                      onClick={() => setQuery("")}
-                    >
-                      {t("media.library.clear_search")}
-                    </Button>
-                  </div>
-                ) : null}
-
-                {filteredItems.length > 0 ? (
-                  <ImageLibraryGrid
-                    items={filteredItems}
-                    selectedUrl={selectedUrl}
-                    currentUrl={value}
-                    onPick={setSelectedUrl}
-                    onRequestDelete={requestDelete}
-                    deletingUrl={library.deletingUrl}
-                    t={t}
-                  />
-                ) : null}
-
-                {library.hasNextPage ? (
-                  <div className="mt-4 flex justify-center">
-                    <Button
-                      type="button"
-                      variant="outline"
-                      size="sm"
-                      data-testid="image-picker-load-more"
-                      disabled={library.isFetchingNextPage}
-                      onClick={library.fetchNextPage}
-                    >
-                      {library.isFetchingNextPage
-                        ? t("media.library.loading_more")
-                        : normalizedQuery.length > 0
-                          ? t("media.library.search_more")
-                          : t("media.library.load_more")}
-                    </Button>
-                  </div>
-                ) : null}
-
-                {!library.hasNextPage && gridItems.length > 0 ? (
-                  <p
-                    className="mt-4 text-center text-xs text-muted-foreground"
-                    data-testid="image-picker-end"
-                  >
-                    {t("media.library.end")}
-                  </p>
-                ) : null}
-
-                {library.isFetchingNextPage ? (
-                  <p
-                    role="status"
-                    className="mt-2 text-center text-xs text-muted-foreground"
-                    data-testid="image-picker-loading-more"
-                  >
-                    {t("media.library.loading_more")}
-                  </p>
-                ) : null}
-              </div>
-            </TabsContent>
-
-            <TabsContent
-              value={PICKER_TABS.upload}
-              className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto px-4 py-4"
-            >
-              {storageMissing ? (
-                <InlineAlert
-                  tone="info"
-                  message={`${t("media.upload_unavailable")} ${missingStorageKeys.join(", ")}`}
-                  testId="image-upload-disabled"
-                />
-              ) : null}
-
-              <div
-                data-testid="image-upload-dropzone"
-                data-disabled={canUpload ? undefined : true}
-                onDragOver={(event) => {
-                  if (!canUpload) return;
-                  event.preventDefault();
-                }}
-                onDrop={(event) => {
-                  if (!canUpload) return;
-                  event.preventDefault();
-                  void handleFiles([...event.dataTransfer.files]);
-                }}
-                className={cn(
-                  "flex flex-col items-center justify-center gap-2 rounded-lg border border-dashed border-border p-6 text-center transition-colors",
-                  canUpload
-                    ? "hover:border-accent hover:bg-accent-soft/40"
-                    : "opacity-60",
-                )}
-              >
-                <ImagePlusIcon
+            <div className="flex items-center justify-between gap-3">
+              <div className="relative w-full max-w-[320px]">
+                <SearchIcon
                   aria-hidden="true"
-                  size={20}
-                  className="text-muted-foreground"
+                  className="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-muted-foreground"
                 />
-                <span className="text-sm">{t("media.dropzone")}</span>
-                <span className="text-2xs text-fg-secondary">
-                  {t("media.hint")}
-                </span>
+                <Input
+                  ref={searchRef}
+                  value={query}
+                  onChange={(event) => setQuery(event.target.value)}
+                  placeholder={t("media.library.search")}
+                  aria-label={t("media.library.search")}
+                  data-testid="image-picker-search"
+                  className="h-8 pl-8"
+                />
+                {query.length > 0 ? (
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="icon-xs"
+                    className="absolute top-1/2 right-1 -translate-y-1/2"
+                    aria-label={t("media.library.clear_search")}
+                    data-testid="image-picker-search-clear"
+                    onClick={() => setQuery("")}
+                  >
+                    <XIcon aria-hidden="true" />
+                  </Button>
+                ) : null}
+              </div>
+
+              <div className="flex shrink-0 items-center gap-2">
                 <input
                   ref={fileInputRef}
                   type="file"
@@ -588,7 +510,6 @@ export const ImageSelectDialog = ({
                 <Button
                   type="button"
                   size="sm"
-                  variant="secondary"
                   data-testid="image-upload-pick"
                   disabled={!canUpload || uploading}
                   onClick={() => fileInputRef.current?.click()}
@@ -599,53 +520,64 @@ export const ImageSelectDialog = ({
                     <ImagePlusIcon aria-hidden="true" />
                   )}
                   {uploading
-                    ? t("media.upload.sequential")
+                    ? t("media.upload.loading")
                     : t("media.library.empty_cta")}
                 </Button>
               </div>
+            </div>
 
-              {rows.length > 0 ? (
-                <ul className="flex flex-col gap-2">
-                  {rows.map((row, index) => (
+            {skippedCount > 0 ? (
+              <InlineAlert
+                tone="info"
+                message={t("media.upload.skipped").replace(
+                  "{count}",
+                  String(skippedCount),
+                )}
+                onDismiss={() => setSkippedCount(0)}
+                dismissLabel={t("media.dismiss")}
+                testId="image-upload-skipped"
+              />
+            ) : null}
+
+            {uploadTiles.length > 0 ? (
+              <ul className="mb-3 grid grid-cols-2 gap-3 sm:grid-cols-4">
+                {uploadTiles.map((row) => {
+                  const index = rows.indexOf(row);
+
+                  return (
                     <li
                       key={row.id}
                       data-testid={`image-upload-row-${index}`}
-                      className="flex items-center gap-3 rounded-md border border-border bg-surface p-2"
+                      className="relative aspect-square overflow-hidden rounded-md border border-border bg-muted"
+                      title={row.file.name}
                     >
                       {row.previewUrl === null ? (
-                        <span className="size-10 shrink-0 rounded-md bg-muted" />
+                        <span className="flex size-full items-center justify-center">
+                          <ImagePlusIcon
+                            aria-hidden="true"
+                            className="text-muted-foreground"
+                          />
+                        </span>
                       ) : (
                         <img
                           src={row.previewUrl}
-                          alt=""
-                          className="size-10 shrink-0 rounded-md object-cover opacity-60"
+                          alt={row.file.name}
+                          className="size-full object-cover opacity-60"
                         />
                       )}
-                      <span className="min-w-0 flex-1">
-                        <span className="block truncate text-xs">
-                          {row.file.name}
-                        </span>
-                        <span className="block text-2xs text-muted-foreground">
-                          {formatSize(row.file.size)}
-                        </span>
-                      </span>
+
                       {row.status === "uploading" ? (
-                        <span className="flex items-center gap-1 text-xs">
+                        <span className="absolute inset-0 flex flex-col items-center justify-center gap-1 bg-background/60 text-2xs">
                           <Loader2Icon
-                            className="size-3.5 animate-spin"
+                            className="size-4 animate-spin"
                             aria-hidden="true"
                           />
                           {t("media.uploading")}
                         </span>
                       ) : null}
-                      {row.status === "done" ? (
-                        <span className="flex items-center gap-1 text-xs text-success">
-                          <CheckIcon className="size-3.5" aria-hidden="true" />
-                          {t("media.upload.done")}
-                        </span>
-                      ) : null}
+
                       {row.status === "error" ? (
-                        <span className="flex items-center gap-2 text-xs text-destructive">
+                        <span className="absolute inset-0 flex flex-col items-center justify-center gap-1 bg-background/80 p-1 text-center text-2xs text-destructive">
                           {t(row.errorKey ?? "media.upload.file_failed")}
                           <Button
                             type="button"
@@ -653,24 +585,180 @@ export const ImageSelectDialog = ({
                             variant="outline"
                             data-testid={`image-upload-retry-${index}`}
                             disabled={uploading || !canUpload}
-                            onClick={() => void runUpload(row)}
+                            onClick={() => {
+                              // A retried file must land in the selection too,
+                              // otherwise the success tile uploads to nothing.
+                              void runUpload(row).then((url) => {
+                                if (url !== null) applyUploadedUrls([url]);
+                              });
+                            }}
                           >
                             {t("media.upload.retry")}
                           </Button>
                         </span>
                       ) : null}
                     </li>
-                  ))}
-                </ul>
-              ) : null}
-            </TabsContent>
-          </Tabs>
+                  );
+                })}
+              </ul>
+            ) : null}
+          </div>
+
+          <div
+            className="min-h-0 flex-1 overflow-y-auto px-4 pb-4"
+            aria-busy={library.isLoading || library.isFetchingNextPage}
+          >
+            {library.isLoading ? (
+              <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-4">
+                {Array.from({ length: 8 }, (_, index) => (
+                  <Skeleton key={index} className="aspect-square rounded-md" />
+                ))}
+              </div>
+            ) : null}
+
+            {library.isError ? (
+              <div className="flex flex-col items-start gap-2">
+                <InlineAlert
+                  tone={storageMissing ? "info" : "error"}
+                  message={
+                    storageMissing
+                      ? `${t("media.upload_unavailable")} ${missingStorageKeys.join(", ")}`
+                      : t("media.library.load_failed")
+                  }
+                  testId="image-picker-error"
+                />
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={library.refetch}
+                >
+                  {t("media.library.retry")}
+                </Button>
+              </div>
+            ) : null}
+
+            {!library.isLoading &&
+            !library.isError &&
+            gridItems.length === 0 ? (
+              <Empty data-testid="image-picker-empty">
+                <EmptyHeader>
+                  <EmptyMedia variant="icon">
+                    <ImagePlusIcon aria-hidden="true" />
+                  </EmptyMedia>
+                  <EmptyTitle>{t("media.library.empty_title")}</EmptyTitle>
+                  <EmptyDescription>
+                    {t("media.library.empty_body")}
+                  </EmptyDescription>
+                </EmptyHeader>
+                <EmptyContent>
+                  <Button
+                    type="button"
+                    size="sm"
+                    data-testid="image-picker-empty-upload"
+                    disabled={!canUpload}
+                    onClick={() => fileInputRef.current?.click()}
+                  >
+                    {t("media.library.empty_cta")}
+                  </Button>
+                </EmptyContent>
+              </Empty>
+            ) : null}
+
+            {gridItems.length > 0 && filteredItems.length === 0 ? (
+              <div
+                className="flex flex-col items-center gap-2 py-10 text-center"
+                data-testid="image-picker-no-results"
+              >
+                <SearchXIcon
+                  aria-hidden="true"
+                  className="text-muted-foreground"
+                />
+                <p className="text-sm">{t("media.library.no_results")}</p>
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={() => setQuery("")}
+                >
+                  {t("media.library.clear_search")}
+                </Button>
+              </div>
+            ) : null}
+
+            {filteredItems.length > 0 ? (
+              <ImageLibraryGrid
+                items={filteredItems}
+                selectedUrls={selectedUrls}
+                multiple={multiple}
+                atLimit={multiple && selectedUrls.length >= max}
+                currentUrl={multiple ? null : singleValue}
+                onPick={handlePick}
+                onRequestDelete={requestDelete}
+                deletingUrl={library.deletingUrl}
+                t={t}
+              />
+            ) : null}
+
+            <InfiniteSentinel
+              enabled={
+                normalizedQuery.length === 0 &&
+                library.hasNextPage &&
+                !library.isFetchingNextPage
+              }
+              onIntersect={library.fetchNextPage}
+            />
+
+            {library.hasNextPage ? (
+              <div className="mt-4 flex justify-center">
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  data-testid="image-picker-load-more"
+                  disabled={library.isFetchingNextPage}
+                  onClick={library.fetchNextPage}
+                >
+                  {library.isFetchingNextPage
+                    ? t("media.library.loading_more")
+                    : normalizedQuery.length > 0
+                      ? t("media.library.search_more")
+                      : t("media.library.load_more")}
+                </Button>
+              </div>
+            ) : null}
+
+            {!library.hasNextPage && gridItems.length > 0 ? (
+              <p
+                className="mt-4 text-center text-xs text-muted-foreground"
+                data-testid="image-picker-end"
+              >
+                {t("media.library.end")}
+              </p>
+            ) : null}
+
+            {library.isFetchingNextPage ? (
+              <p
+                role="status"
+                className="mt-2 text-center text-xs text-muted-foreground"
+                data-testid="image-picker-loading-more"
+              >
+                {t("media.library.loading_more")}
+              </p>
+            ) : null}
+          </div>
 
           <div className="flex shrink-0 items-center justify-between gap-3 border-t border-border px-4 py-3">
-            <span className="text-xs text-muted-foreground">
-              {selectedUrl === null
-                ? t("media.library.selected_none")
-                : t("media.library.selected_one")}
+            <span
+              className="text-xs text-muted-foreground"
+              data-testid="image-picker-count"
+            >
+              {filteredItems.length} {t("media.library.count_suffix")} ·{" "}
+              {multiple
+                ? `${t("media.library.selected_prefix")} ${selectedUrls.length} ${t("media.library.count_suffix")}`
+                : selectedUrls.length === 0
+                  ? t("media.library.selected_none")
+                  : t("media.library.selected_one")}
             </span>
             <div className="flex items-center gap-2">
               <Button
@@ -684,10 +772,15 @@ export const ImageSelectDialog = ({
               <Button
                 type="button"
                 data-testid="image-picker-confirm"
-                disabled={selectedUrl === null}
+                disabled={selectedUrls.length === 0}
                 onClick={handleConfirm}
               >
-                {t("media.library.confirm")}
+                {multiple
+                  ? t("media.library.confirm_many").replace(
+                      "{count}",
+                      String(selectedUrls.length),
+                    )
+                  : t("media.library.confirm")}
               </Button>
             </div>
           </div>

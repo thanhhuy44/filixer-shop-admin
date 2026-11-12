@@ -8,7 +8,7 @@ import { LocaleProvider } from "@/i18n/context";
 import { MAX_UPLOAD_BYTES } from "@/lib/media";
 
 import { ImageSelect } from "../media/image-select";
-import type { ImageSelectProps } from "../media/image-select";
+import type { ImageSelectSingleProps } from "../media/image-select";
 
 /**
  * `ImageSelect` field + picker (M2).
@@ -89,7 +89,7 @@ const item = (name: string, url = `https://cdn.example.com/${name}`) => ({
 const imageFile = (name = "hero.png", type = "image/png", size = 1024): File =>
   new File([new Uint8Array(size)], name, { type });
 
-interface HarnessProps extends Partial<ImageSelectProps> {
+interface HarnessProps extends Partial<ImageSelectSingleProps> {
   readonly initial?: string | null;
   readonly onChangeSpy: (value: string | null) => void;
 }
@@ -157,11 +157,11 @@ const setLiveFileList = (input: HTMLElement, files: readonly File[]): void => {
 };
 
 const renderField = (
-  props: Partial<ImageSelectProps> = {},
+  props: Partial<ImageSelectSingleProps> = {},
   initial: string | null = null,
 ) => {
   const onChange = vi.fn();
-  const element = (next: Partial<ImageSelectProps>) => (
+  const element = (next: Partial<ImageSelectSingleProps>) => (
     <LocaleProvider initialLocale="en">
       <Harness initial={initial} onChangeSpy={onChange} {...props} {...next} />
     </LocaleProvider>
@@ -171,7 +171,7 @@ const renderField = (
   return {
     ...view,
     onChange,
-    rerenderField: (next: Partial<ImageSelectProps> = {}): void => {
+    rerenderField: (next: Partial<ImageSelectSingleProps> = {}): void => {
       view.rerender(element(next));
     },
   };
@@ -475,6 +475,58 @@ describe("ImageSelect picker", () => {
     );
   });
 
+  it("offers upload in the same row as the search, with no tabs", async () => {
+    renderField();
+
+    await userEvent.click(screen.getByTestId("image-select-trigger"));
+
+    expect(screen.queryByTestId("image-picker-tab-upload")).toBeNull();
+    expect(screen.queryByTestId("image-picker-tab-library")).toBeNull();
+    expect(screen.getByTestId("image-upload-pick")).toBeInTheDocument();
+    expect(screen.getByTestId("image-upload-input")).toBeInTheDocument();
+    expect(screen.getByTestId("image-picker-search")).toBeInTheDocument();
+  });
+
+  it("loads the next page when the sentinel scrolls into view", async () => {
+    libraryState.items = [item("hero.webp")];
+    libraryState.hasNextPage = true;
+    const fetchNextPage = vi.fn();
+    libraryState.fetchNextPage = fetchNextPage;
+
+    const observers: { trigger: () => void }[] = [];
+    class FakeIntersectionObserver {
+      constructor(callback: (entries: { isIntersecting: boolean }[]) => void) {
+        observers.push({
+          trigger: () => callback([{ isIntersecting: true }]),
+        });
+      }
+
+      observe(): void {
+        observers.at(-1)?.trigger();
+      }
+
+      disconnect(): void {}
+
+      unobserve(): void {}
+    }
+
+    vi.stubGlobal("IntersectionObserver", FakeIntersectionObserver);
+
+    try {
+      renderField();
+
+      await userEvent.click(screen.getByTestId("image-select-trigger"));
+
+      await waitFor(() => {
+        expect(fetchNextPage).toHaveBeenCalled();
+      });
+      // The manual button stays as the keyboard/a11y fallback.
+      expect(screen.getByTestId("image-picker-load-more")).toBeInTheDocument();
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
   it("shows the empty state when the scope has no images", async () => {
     renderField();
 
@@ -596,8 +648,6 @@ describe("ImageSelect picker", () => {
     const { onChange } = renderField();
 
     await userEvent.click(screen.getByTestId("image-select-trigger"));
-    await userEvent.click(screen.getByTestId("image-picker-tab-upload"));
-
     fireEvent.change(screen.getByTestId("image-upload-input"), {
       target: { files: [imageFile()] },
     });
@@ -611,6 +661,9 @@ describe("ImageSelect picker", () => {
       );
     });
     expect(upload).toHaveBeenCalledTimes(1);
+    // One action: the uploaded object is selected, so confirm is already live.
+    expect(screen.getByTestId("image-picker-selection-0")).toBeInTheDocument();
+    expect(screen.getByTestId("image-picker-confirm")).toBeEnabled();
 
     await userEvent.click(screen.getByTestId("image-picker-confirm"));
 
@@ -625,8 +678,6 @@ describe("ImageSelect picker", () => {
     renderField();
 
     await userEvent.click(screen.getByTestId("image-select-trigger"));
-    await userEvent.click(screen.getByTestId("image-picker-tab-upload"));
-
     const input = screen.getByTestId("image-upload-input");
 
     setLiveFileList(input, [imageFile()]);
@@ -643,14 +694,78 @@ describe("ImageSelect picker", () => {
     expect(upload).toHaveBeenCalledTimes(1);
   });
 
+  it("states a failed upload and retries it from the row", async () => {
+    const upload = vi
+      .fn<() => Promise<string>>()
+      .mockRejectedValueOnce(new Error("403 from the presigned POST"))
+      .mockResolvedValueOnce("https://cdn.example.com/retry.webp");
+    mediaState.upload = upload;
+    const { onChange } = renderField();
+
+    await userEvent.click(screen.getByTestId("image-select-trigger"));
+    fireEvent.change(screen.getByTestId("image-upload-input"), {
+      target: { files: [imageFile()] },
+    });
+
+    await waitFor(() => {
+      expect(screen.getByTestId("image-upload-row-0")).toHaveTextContent(
+        "Upload failed",
+      );
+    });
+
+    await userEvent.click(screen.getByTestId("image-upload-retry-0"));
+
+    // The pending tile becomes a real grid tile on success (and is selected).
+    await waitFor(() => {
+      expect(screen.getByTestId("image-picker-confirm")).toBeEnabled();
+    });
+    await userEvent.click(screen.getByTestId("image-picker-confirm"));
+
+    expect(onChange).toHaveBeenCalledWith("https://cdn.example.com/retry.webp");
+  });
+
+  it("revokes preview object URLs when the picker unmounts", async () => {
+    const create = vi.fn(() => "blob:preview");
+    const revoke = vi.fn();
+    const originalCreate = URL.createObjectURL;
+    const originalRevoke = URL.revokeObjectURL;
+
+    Object.assign(URL, {
+      createObjectURL: create,
+      revokeObjectURL: revoke,
+    });
+    // Never resolves, so the row (and its blob preview) is still alive at unmount.
+    mediaState.upload = vi.fn(() => new Promise<string>(() => {}));
+
+    try {
+      const { unmount } = renderField();
+
+      await userEvent.click(screen.getByTestId("image-select-trigger"));
+      fireEvent.change(screen.getByTestId("image-upload-input"), {
+        target: { files: [imageFile()] },
+      });
+
+      await waitFor(() => {
+        expect(create).toHaveBeenCalled();
+      });
+
+      unmount();
+
+      expect(revoke).toHaveBeenCalledWith("blob:preview");
+    } finally {
+      Object.assign(URL, {
+        createObjectURL: originalCreate,
+        revokeObjectURL: originalRevoke,
+      });
+    }
+  });
+
   it("rejects an unsupported file before calling the upload seam", async () => {
     const upload = vi.fn(async () => "https://cdn.example.com/x.webp");
     mediaState.upload = upload;
     renderField();
 
     await userEvent.click(screen.getByTestId("image-select-trigger"));
-    await userEvent.click(screen.getByTestId("image-picker-tab-upload"));
-
     fireEvent.change(screen.getByTestId("image-upload-input"), {
       target: { files: [imageFile("vector.svg", "image/svg+xml")] },
     });
@@ -667,8 +782,6 @@ describe("ImageSelect picker", () => {
     renderField();
 
     await userEvent.click(screen.getByTestId("image-select-trigger"));
-    await userEvent.click(screen.getByTestId("image-picker-tab-upload"));
-
     fireEvent.change(screen.getByTestId("image-upload-input"), {
       target: {
         files: [imageFile("huge.png", "image/png", MAX_UPLOAD_BYTES + 1)],
