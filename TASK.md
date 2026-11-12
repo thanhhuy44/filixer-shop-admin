@@ -32,7 +32,7 @@
 | **Phase 12**  | Storefront Public API (Contract-First oRPC 1.15.0)        | 7           | Backend, QC, DevOps                     | `[x] completed (2026-11-03)`                                 |
 | **Phase 13**  | Shared Image Select & Product Gallery Rework              | 5           | Backend, Frontend, Designer, QC, DevOps | `[~] in progress (4/5; release waits on user)`               |
 | **Phase 14**  | Full SSR Data Loading (route loader prefetch)             | 1           | Frontend, QC                            | `[x] completed (2026-11-12) (1/1 completed)`                 |
-| **Phase 15**  | Quality Hardening, Edge-Case Safety & Bug Backlog         | 5           | Backend, Frontend, QC                   | `[ ] not started`                                            |
+| **Phase 15**  | Quality Hardening, Edge-Case Safety & Bug Backlog         | 14          | Backend, Frontend, QC, BA               | `[~] in progress (3/14 done; 15.14 in gate)`                 |
 | **Phase 16**  | Production Readiness, Migration & Launch Verification     | 2           | DevOps, Chief, User                     | `[ ] not started`                                            |
 
 ---
@@ -2151,7 +2151,7 @@
 > **Working agreement (2026-11-12)**: Each task is sized for a single automated scheduler slot (11:00 / 17:00 / 23:00 UTC+7).
 > Tasks are executed strictly sequentially. Each task must have a verifiable CLI/evidence gate before merge.
 
-### [ ] TASK-15.1: Backend search unaccent & SQL safety hardening
+### [x] TASK-15.1: Backend search unaccent & SQL safety hardening [COMPLETED 2026-11-12]
 
 - **Owner**: Backend
 - **Size**: M (1 slot)
@@ -2234,7 +2234,7 @@
   - The remaining sweep areas (dialogs, focus trap, double-submit, failure states) are either fixed or filed as new tasks.
 - **Gate**: `bun run verify` (Exit 0) + full Playwright test suite passes.
 
-### [ ] TASK-15.6: Mobile overflow on the product editor at 390px (QC BUG-01)
+### [x] TASK-15.6: Mobile overflow on the product editor at 390px (QC BUG-01) [COMPLETED 2026-11-12]
 
 - **Owner**: Frontend
 - **Severity**: High
@@ -2248,7 +2248,7 @@
 - **Gate**: `bun run verify` (Exit 0) + a Playwright check that asserts `scrollWidth === clientWidth` on `/admin/products/$id` at 390x844.
 - **Evidence (QC, 2026-11-12)**: build production + scratch DB, owner session; measured with `document.documentElement.scrollWidth` and `getBoundingClientRect()` on the widest elements.
 
-### [ ] TASK-15.7: Document language is hard-coded to `en` (QC BUG-02)
+### [~] TASK-15.7: Document language is hard-coded to `en` (QC BUG-02) [FE Dev]
 
 - **Owner**: Frontend
 - **Severity**: Medium (accessibility / SEO)
@@ -2261,7 +2261,7 @@
   - A test asserts the rendered document language for the default locale.
 - **Gate**: `bun run verify` (Exit 0) + a test asserting the server-rendered `lang` attribute.
 
-### [ ] TASK-15.8: Language choice resets on reload and full navigation (QC BUG-03)
+### [~] TASK-15.8: Language choice resets on reload and full navigation (QC BUG-03) [FE Dev]
 
 - **Owner**: Frontend
 - **Severity**: Medium
@@ -2274,7 +2274,7 @@
   - A test covers persistence (storage read/write) and the SSR default when no preference exists.
 - **Gate**: `bun run verify` (Exit 0) + unit test for the persistence path.
 
-### [ ] TASK-15.9: `createCustomer` accepts an empty payload and creates a blank customer (QC BUG-04)
+### [x] TASK-15.9: `createCustomer` accepts an empty payload and creates a blank customer (QC BUG-04) [COMPLETED 2026-11-12]
 
 - **Owner**: Backend
 - **Severity**: Medium (data quality)
@@ -2346,7 +2346,7 @@
 - **Gate**: `bun run verify` (Exit 0) + a Playwright check asserting focus stays inside `[role="dialog"]` for 20 tabs and returns to the trigger after `Esc`.
 - **Not a bug (verified, no ticket)**: double-submit is blocked — the discount Save disables while the mutation is pending and two rapid clicks produce exactly **1** request. Failure states behave correctly — a 500 shows "Thay đổi bị từ chối. Chưa có gì được lưu — thử lại." and keeps the form; an aborted connection (net::ERR_CONNECTION_FAILED) shows the same error, re-enables Save and the retry succeeds.
 
-### [ ] TASK-15.14: Customer write paths still accept whitespace-only and untrimmed values (QC BUG-09)
+### [~] TASK-15.14: Customer write paths still accept whitespace-only and untrimmed values (QC BUG-09) [PR #212]
 
 - **Owner**: Backend
 - **Severity**: Low (data quality; same family as TASK-15.9, reported while fixing it)
