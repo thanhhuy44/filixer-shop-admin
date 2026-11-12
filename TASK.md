@@ -2021,7 +2021,7 @@
 
 ---
 
-## Phase 13: Shared Image Select & Product Gallery Rework [IN PROGRESS]
+## Phase 13: Shared Image Select & Product Gallery Rework [4/5 — TASK-13.5 waits on the user]
 
 > **Working agreement (2026-11-11)**: only the user merges into `master`. The team opens PRs into `dev` and leaves release PRs for the user.
 > **Storage constraint**: the object-storage key is full-bucket (DevOps verified with real credentials: `ListBucket` / `PutObject` / `DeleteObject` all succeed outside the three prefixes). Prefix scoping and delete authorisation therefore live **only** in app code — there is no IAM safety net.
@@ -2073,7 +2073,7 @@
 - **Gate**: `bun run verify` (Exit 0) + e2e green twice in a row on the same scratch DB.
 - **Verification Evidence (2026-11-11)**: PR #187 squashed as `537bb4e`; QC confirmed 2/2 upload cases green on the PR head before merge.
 
-### [ ] TASK-13.4: Multi-image gallery, merged popup, dnd-kit grid [IN PROGRESS]
+### [x] TASK-13.4: Multi-image gallery, merged popup, dnd-kit grid [COMPLETED 2026-11-12]
 
 - **Owner**: Frontend, Designer & QC
 - **Size**: L
@@ -2089,7 +2089,7 @@
   - Pointer drag, keyboard reorder (Space/→/Space) and Esc-cancel work; mobile reorders by long-pressing the grip.
   - No behaviour is lost from the deleted uploader: BUG-4 (URL reaches the form), primary promotion on removal, upload failure + retry, blob-URL revocation.
 - **Gate**: `bun run verify` (Exit 0), `tsc --noEmit` (Exit 0), e2e gallery green twice on the same scratch DB.
-- **Verification Evidence (in progress 2026-11-11)**: PR #190 on `feat/image-select-multiple`, head `b539b13`. Earlier heads were rejected because the e2e keyboard step was red: dnd-kit's drag feedback needs ~500 ms to settle after a pointer drag before `KeyboardSensor` will start (measured 0/100/250 ms fail, 500/1000 ms pass) — a test-timing bug, not an app bug. Awaiting QC sign-off on `b539b13`.
+- **Verification Evidence (2026-11-12)**: PR #190 squashed as `7cc428a` after QC signed head `7ab3865`. The gallery e2e passed 5/5 twice in a row on the same scratch DB (the keyboard step needs a 500 ms settle after a pointer drag — dnd-kit's `KeyboardSensor` will not start before the drag feedback finishes), `tsc` 0, full unit 1315+ pass. The merged `dev` tree was re-verified afterwards (verify + `test:db` + e2e). Non-blocking follow-ups kept for Phase 15: `DragOverlay` hard-codes `w-24` instead of measuring `source.shape`, and the mobile long-press path has no e2e.
 
 ### [ ] TASK-13.5: Release `dev` → `master` and deploy [BLOCKED ON USER]
 
