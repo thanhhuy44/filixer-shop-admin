@@ -2326,6 +2326,26 @@
   - All settings tabs remain reachable by touch and keyboard.
 - **Gate**: `bun run verify` (Exit 0) + sweep assertion for `/admin/settings` at 390x844.
 
+### [ ] TASK-15.13: Modal dialogs do not trap focus and do not restore it (QC BUG-08)
+
+- **Owner**: Frontend
+- **Severity**: Medium (keyboard / screen-reader accessibility)
+- **Route**: any page with a dialog — verified on `/admin/products/new` (image picker), `/admin/discounts/$id` (delete confirm), `/admin/settings` (invite member)
+- **Repro**:
+  1. Sign in as owner and open the dialog (e.g. product editor → "Thêm ảnh", or a discount → "Xoá").
+  2. Press `Tab` repeatedly (12–16 times).
+  3. Focus leaves the dialog: the sequence goes `dialog → span → body → nav-item-dashboard → nav-item-orders → nav-item-products …`, i.e. the sidebar behind the overlay becomes reachable and can be activated while the modal is open.
+  4. Close the image picker with `Esc`: focus lands on `body` (and after the escape sequence, on `nav-item-products`) instead of returning to the "Thêm ảnh" trigger. The delete confirm does restore focus to its trigger, so the behaviour is inconsistent.
+- **Measured (2026-11-12, production build, owner session)**: image picker — 11 of 16 tab presses outside the dialog; delete confirm — 9 of 12; invite dialog — 5 of 12. Only one visible `[role="dialog"]` existed during the measurement, so this is not a probe artefact.
+- **Expected**: `Tab`/`Shift+Tab` cycle inside the modal (focus trap), the page behind stays unreachable, and closing the dialog returns focus to the element that opened it.
+- **Notes for the fix**: the dialogs use `DialogPrimitive.Root` from `@base-ui/react` without a `modal` prop, and Base UI's documented and installed default is `modal: true` (docs: base-ui.com/react/components/dialog; installed `@base-ui/react/dialog/store/DialogStore.js` sets `modal: true`). So the trap should already be on — investigate what defeats it here (e.g. portal/`inert` interaction, the custom `FocusOnMount`/autoFocus in the picker, or the controlled `open` without `Dialog.Trigger`), then add the missing focus restore for the picker.
+- **Acceptance Criteria**:
+  - With any of the three dialogs open, 20 `Tab` presses never move focus outside the dialog.
+  - `Esc` (and Cancel/Close) returns focus to the trigger; for the image picker that is `image-multi-add` / `image-select-trigger`.
+  - Unit or e2e coverage for the trap + restore on at least the image picker.
+- **Gate**: `bun run verify` (Exit 0) + a Playwright check asserting focus stays inside `[role="dialog"]` for 20 tabs and returns to the trigger after `Esc`.
+- **Not a bug (verified, no ticket)**: double-submit is blocked — the discount Save disables while the mutation is pending and two rapid clicks produce exactly **1** request. Failure states behave correctly — a 500 shows "Thay đổi bị từ chối. Chưa có gì được lưu — thử lại." and keeps the form; an aborted connection (net::ERR_CONNECTION_FAILED) shows the same error, re-enables Save and the retry succeeds.
+
 ---
 
 ## Phase 16: Production Readiness, Migration & Launch Verification [NOT STARTED]
