@@ -58,7 +58,17 @@ function CommandDialog({
         )}
         showCloseButton={showCloseButton}
       >
-        {children}
+        {/*
+          The children of `CommandDialog` are `CommandInput`, `CommandList`,
+          `CommandItem`… and every one of them reads cmdk's context. The Base
+          preset of this primitive renders `{children}` bare (checked against
+          the upstream registry), so a consumer that does not wrap them itself
+          mounts those parts outside the `Command` root and cmdk throws
+          "Cannot read properties of undefined (reading 'subscribe')" as soon
+          as the input mounts — clicking the header search did exactly that.
+          Wrapping here makes the dialog self-contained.
+        */}
+        <Command>{children}</Command>
       </DialogContent>
     </Dialog>
   );

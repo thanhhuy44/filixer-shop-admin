@@ -8,6 +8,7 @@ import {
   RouterProvider,
 } from "@tanstack/react-router";
 import { render, screen, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { describe, expect, it } from "vitest";
 
 import { LocaleProvider } from "@/i18n/context";
@@ -104,5 +105,26 @@ describe("admin shell", () => {
 
     expect(await screen.findByTestId("forbidden-card")).toBeInTheDocument();
     expect(screen.queryByText("module content")).not.toBeInTheDocument();
+  });
+
+  /**
+   * The palette's parts (`CommandInput`, `CommandList`, `CommandItem`) all read
+   * cmdk's context. Without a `Command` root above them, cmdk throws
+   * "Cannot read properties of undefined (reading 'subscribe')" the moment the
+   * input mounts — which is what happened when the header search was clicked.
+   * Typing here proves the context is present, not merely that a dialog opened.
+   */
+  it("opens the command palette and accepts typing", async () => {
+    await renderShell("/admin");
+
+    await userEvent.click(await screen.findByTestId("header-search-trigger"));
+
+    const input = await screen.findByPlaceholderText(
+      translate(DEFAULT_LOCALE, "shell.search_placeholder"),
+    );
+
+    await userEvent.type(input, "san");
+
+    expect(input).toHaveValue("san");
   });
 });
