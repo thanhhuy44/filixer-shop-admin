@@ -2151,6 +2151,28 @@
 > **Working agreement (2026-11-12)**: Each task is sized for a single automated scheduler slot (11:00 / 17:00 / 23:00 UTC+7).
 > Tasks are executed strictly sequentially. Each task must have a verifiable CLI/evidence gate before merge.
 
+#### Slot plan (owner: Chief, set 2026-11-12)
+
+Each scheduler slot (11:00 / 17:00 / 23:00 UTC+7) closes **one band of work**, not the whole phase. Work in flight at a slot boundary finishes first; a new slot never opens a task while the previous band is still in gate. One task per person per slot.
+
+| Slot (UTC+7)     | FE Dev                                       | BE Dev                                       | QC                           |
+| ---------------- | -------------------------------------------- | -------------------------------------------- | ---------------------------- |
+| 2026-11-12 23:00 | 15.7 + 15.8 (lang/locale)                    | 15.14 in gate (#212)                         | gate #212                    |
+| 2026-11-13 11:00 | 15.11 (`h1` on 7 routes)                     | 15.10 (payment owner-only)                   | gate 15.11 + 15.10           |
+| 2026-11-13 17:00 | 15.12 (Settings tabs 390px)                  | 15.2a (bare-key guard + 409 `entityType`)    | gate 15.12 + 15.2a           |
+| 2026-11-13 23:00 | 15.13 (dialog focus trap)                    | 15.2c (`sweep-orphan-media` script, dry-run) | gate 15.13 + 15.2c           |
+| 2026-11-14 11:00 | 15.2b (render `entityType` in the 409 panel) | —                                            | gate 15.2b                   |
+| 2026-11-14 17:00 | 15.3 (DragOverlay + focus after delete)      | —                                            | 15.4 (mobile touch e2e spec) |
+| 2026-11-14 23:00 | —                                            | —                                            | 15.4 sweep @390, close 15.5  |
+| 2026-11-15 11:00 | —                                            | —                                            | DevOps: 16.1 env audit       |
+
+Rules that keep the bands honest:
+
+- A task leaves `[~]` only when its PR is merged **and** the flag flips in the same PR (this file drifted twice already: TASK-13.4 and TASK-15.1/15.6/15.9).
+- If a slot's task is not finished, the next slot finishes it — it does not start the following band.
+- `TASK-15.5` is the umbrella; it closes when 15.2a/b/c, 15.3, 15.4 and 15.6–15.14 are all merged.
+- `TASK-13.5` (release, #188) and `TASK-16.2` stay blocked on the user; the scheduler never picks them up.
+
 ### [x] TASK-15.1: Backend search unaccent & SQL safety hardening [COMPLETED 2026-11-12]
 
 - **Owner**: Backend
