@@ -2228,11 +2228,100 @@
 - **Dependencies**: TASK-15.1, TASK-15.2, TASK-15.3, TASK-15.4
 - **Files**: various across `src/features/` and `src/i18n/`
 - **Description**:
-  Address all defect tickets identified by QC during the full-system audit of 19 routes (desktop 1440 & mobile 390, Vietnamese and English locales). Focus on missing i18n translation keys, layout shift under slow networks, and edge-case form validation.
+  Umbrella for the QC audit. First pass (2026-11-12) loaded all 19 routes at 1440x900 and 390x844 in vi and en on a production build with a scratch DB; the defects it found are filed as **TASK-15.6 … TASK-15.12** and this task now tracks the remainder: dialog focus trap, double-submit, empty/error states under failure injection, and the retest after 15.6–15.12 land.
 - **Acceptance Criteria**:
-  - 0 missing i18n keys reported in console during route sweep.
-  - All QC audit tickets from Phase 15 audit checklist resolved.
+  - TASK-15.6 … TASK-15.12 are closed and re-verified by QC on `dev`.
+  - The remaining sweep areas (dialogs, focus trap, double-submit, failure states) are either fixed or filed as new tasks.
 - **Gate**: `bun run verify` (Exit 0) + full Playwright test suite passes.
+
+### [ ] TASK-15.6: Mobile overflow on the product editor at 390px (QC BUG-01)
+
+- **Owner**: Frontend
+- **Severity**: High
+- **Route**: `/admin/products/$id` (product editor)
+- **Repro**: sign in as owner → open any product at 390x844 → the page scrolls horizontally; `document.documentElement.scrollWidth` is **520px** against a 390px viewport. The widest box is a `div.flex.flex-col.gap-4` measured at **504px** inside `div.grid.gap-4.md:grid-cols-[65%_1fr]` (358px) — a variant/field row keeps its desktop width below `md`.
+- **Expected**: no horizontal scrolling on any admin route at 390px; the editor rows collapse to one column and inputs shrink to the viewport.
+- **Acceptance Criteria**:
+  - At 390x844, `/admin/products/$id` has `scrollWidth === clientWidth` (0 horizontal scrollbar).
+  - Every root of overflow measured in the QC sweep (`div.flex.flex-col.gap-4`, its `section`, the field `div.group/field`, `label`, `input`) stays inside the viewport.
+  - No regression at 1440px: the two-column layout is unchanged.
+- **Gate**: `bun run verify` (Exit 0) + a Playwright check that asserts `scrollWidth === clientWidth` on `/admin/products/$id` at 390x844.
+- **Evidence (QC, 2026-11-12)**: build production + scratch DB, owner session; measured with `document.documentElement.scrollWidth` and `getBoundingClientRect()` on the widest elements.
+
+### [ ] TASK-15.7: Document language is hard-coded to `en` (QC BUG-02)
+
+- **Owner**: Frontend
+- **Severity**: Medium (accessibility / SEO)
+- **Route**: all pages (`src/routes/__root.tsx:45`)
+- **Repro**: request any page — the server renders `<html lang="en">` while the default locale is `vi` (`src/i18n/locale.ts:9`) and the visible content is Vietnamese. Screen readers therefore pronounce Vietnamese text with English phonetics; `document.documentElement.lang` only changes after clicking the VI/EN toggle.
+- **Expected**: the document language reflects the active locale (default `vi`), both in SSR output and after a client-side toggle.
+- **Acceptance Criteria**:
+  - SSR HTML for the default locale has `<html lang="vi">`.
+  - Switching to EN updates `document.documentElement.lang` to `en` (already done in the provider) and keeps it after navigation.
+  - A test asserts the rendered document language for the default locale.
+- **Gate**: `bun run verify` (Exit 0) + a test asserting the server-rendered `lang` attribute.
+
+### [ ] TASK-15.8: Language choice resets on reload and full navigation (QC BUG-03)
+
+- **Owner**: Frontend
+- **Severity**: Medium
+- **Route**: all pages (`src/i18n/context.tsx:33`)
+- **Repro**: open `/admin`, click **EN** (header pill) → UI switches to English → reload the page (or follow a full page navigation): the UI is Vietnamese again. Locale lives only in React state (`useState(DEFAULT_LOCALE)`), nothing is persisted, so every SSR document starts as `vi`.
+- **Expected**: the chosen language survives reloads, full navigations and new tabs, the same way a normal locale preference does.
+- **Acceptance Criteria**:
+  - Choosing EN and reloading keeps the UI in English.
+  - The preference is stored in a cookie or `localStorage` and read on the server so SSR renders in the chosen language (no flash of Vietnamese).
+  - A test covers persistence (storage read/write) and the SSR default when no preference exists.
+- **Gate**: `bun run verify` (Exit 0) + unit test for the persistence path.
+
+### [ ] TASK-15.9: `createCustomer` accepts an empty payload and creates a blank customer (QC BUG-04)
+
+- **Owner**: Backend
+- **Severity**: Medium (data quality)
+- **Procedure**: `createCustomer` (`src/orpc/router/customers.ts:230`, schema `src/orpc/schema/customer.ts:96`)
+- **Repro**: `POST /api/rpc/createCustomer` with `{"json":{}}` as an owner → **200**, a customer row is created with `firstName`, `lastName`, `email` and `phone` all `null`. Repeating the call creates more blank rows. Whitespace-only names pass as well because the schema only enforces `max()`.
+- **Expected**: reject the request unless at least one of `firstName`/`lastName`/`email`/`phone` is non-empty after trimming (`BAD_REQUEST` with a field-level issue), matching the shop-admin rule that a customer is reachable or identifiable.
+- **Acceptance Criteria**:
+  - `createCustomer({})`, `{ firstName: "   " }` and `{ email: "" }` return `400 BAD_REQUEST` with a field pointing at the requirement.
+  - A payload with only `email` (or only a name, or only a phone) still succeeds — the rule is "at least one", not "all".
+  - An existing duplicate-email path still returns `409 CONFLICT` (verified today).
+- **Gate**: `bun run verify` (Exit 0) + a unit test for the "at least one identifier" rule.
+
+### [ ] TASK-15.10: Confirm server-side owner-only guard for payment gateway settings (QC BUG-05, needs BA)
+
+- **Owner**: Backend & BA
+- **Severity**: Low (security review — behaviour may be intended)
+- **Procedure**: `updatePaymentMethod` (`src/orpc/router/payments.ts:176`)
+- **Repro**: the procedure is guarded only by `requireModule("settings")`, which admits `owner` **and** `manager`. Meanwhile `ROLE_PERMISSIONS.manager` grants `settings:partial` (not `settings:write`) and `canManageStoreFinancials()` (owner-only) exists in `src/orpc/rbac.ts:96` but is not used by any server procedure. A manager can therefore change payment-gateway configuration (the same surface that stores credentials).
+- **Expected**: BA confirms whether payment configuration is owner-only. If yes, gate the write procedures (payment config, gateway credentials) with `canManageStoreFinancials`; if managers are allowed, document it explicitly in the RBAC table so the intent is not ambiguous.
+- **Acceptance Criteria**:
+  - The decision is recorded next to `ROLE_PERMISSIONS` (comment or BRD link).
+  - If owner-only: a `manager` calling `updatePaymentMethod` gets `403 FORBIDDEN`, and the rule is covered by a test; `settings:partial` keeps managing non-financial settings.
+- **Gate**: `bun run verify` (Exit 0) + RBAC test for the confirmed rule.
+
+### [ ] TASK-15.11: Pages without an `h1` (QC BUG-06)
+
+- **Owner**: Frontend
+- **Severity**: Low (accessibility)
+- **Route**: `/admin/products`, `/admin/products/new`, `/admin/products/$id`, `/admin/collections/new`, `/admin/collections/$id`, `/admin/products?q=…`, `/admin/settings`
+- **Repro**: load each route at 1440x900 and 390x844 (vi and en) and count headings — `document.querySelectorAll("h1").length === 0`; the page title is rendered as a non-heading element. Screen-reader users get no page heading, and the document outline is flat.
+- **Expected**: each page exposes exactly one `h1` naming the screen (list title, "New product", product title, "Settings", …).
+- **Acceptance Criteria**:
+  - All 19 admin routes have exactly one visible `h1` in both locales.
+  - Existing visual style is preserved (the heading may be styled down, but must remain an `h1`).
+- **Gate**: `bun run verify` (Exit 0) + a sweep assertion `h1 === 1` per route.
+
+### [ ] TASK-15.12: Settings tab strip overflows at 390px (QC BUG-07)
+
+- **Owner**: Frontend
+- **Severity**: Low
+- **Route**: `/admin/settings`
+- **Repro**: at 390x844, the tab strip (`div.group/tabs-list`) measures **389px** with its last tab ending at **405px**, so the page scrolls horizontally by ~15px (measured `scrollWidth` 405 vs 390). At 1440 there is no overflow.
+- **Expected**: tabs fit the viewport — either scroll within the strip or wrap to a second row — without widening the page.
+- **Acceptance Criteria**:
+  - `scrollWidth === clientWidth` on `/admin/settings` at 390x844.
+  - All settings tabs remain reachable by touch and keyboard.
+- **Gate**: `bun run verify` (Exit 0) + sweep assertion for `/admin/settings` at 390x844.
 
 ---
 
