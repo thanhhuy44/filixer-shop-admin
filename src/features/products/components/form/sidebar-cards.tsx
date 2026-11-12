@@ -48,7 +48,7 @@ export const SidebarCards = ({
   onTagsChange,
 }: SidebarCardsProps): ReactNode => {
   return (
-    <aside className="flex flex-col gap-3" data-testid="sidebar-cards">
+    <aside className="flex min-w-0 flex-col gap-3" data-testid="sidebar-cards">
       <Card>
         <CardHeader>
           <CardTitle className="text-sm">{t("products.side_status")}</CardTitle>
