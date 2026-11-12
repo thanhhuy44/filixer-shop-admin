@@ -21,6 +21,9 @@ import { INVENTORY_SEARCH_DEFAULTS } from "@/features/inventory/schema";
 import { ORDER_SEARCH_DEFAULTS } from "@/features/orders/schema";
 import { useStaff } from "@/features/shell/context";
 import { useLocale } from "@/i18n/context";
+import { prefetchRouteQuery } from "@/lib/route-prefetch";
+import { orpc } from "@/orpc/client";
+import type { StaffRole } from "@/orpc/rbac";
 
 /**
  * `/admin` — Screen 1. The route owns the role decision, the query and every
@@ -106,12 +109,46 @@ const Page = (): ReactNode => {
   );
 };
 
+/**
+ * Only the field this loader reads. The entry itself is written by the
+ * `_authed` layout's `staff.me` prefetch; narrowing here keeps the dashboard
+ * route independent of the rest of that payload.
+ */
+interface CachedStaff {
+  readonly staff: { readonly role: StaffRole };
+}
+
 export const Route = createFileRoute("/_authed/admin/")({
   validateSearch: dashboardSearchFrom,
   // The default period is resolved by `validateSearch`, so without this every
   // entry into `/admin` would write `?period=7d` into the URL.
   search: {
     middlewares: [stripSearchParams(DASHBOARD_SEARCH_DEFAULTS)],
+  },
+  loaderDeps: ({ search }) => search,
+  /**
+   * Which procedure the page may call is a role decision, and the role is
+   * already in the cache from the layout's prefetch. Prefetching only the
+   * allowed one keeps a fulfillment session from asking for revenue (403) —
+   * the exact mistake `dashboardQueryFlags` exists to prevent.
+   */
+  loader: async ({ context, deps }) => {
+    const staff = context.queryClient.getQueryData<CachedStaff>(
+      orpc.staff.me.queryOptions().queryKey,
+    );
+
+    // No role yet means no session the guard would let through (or the dev
+    // stub, which has no backend): there is nothing to prefetch.
+    if (staff === undefined) return;
+
+    const flags = dashboardQueryFlags(staff.staff.role);
+
+    await prefetchRouteQuery(
+      context.queryClient,
+      flags.summary
+        ? dashboardSummaryQueryOptions(deps, flags)
+        : dashboardOpsSummaryQueryOptions(deps, flags),
+    );
   },
   component: Page,
 });

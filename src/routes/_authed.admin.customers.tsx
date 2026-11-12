@@ -21,6 +21,7 @@ import {
 } from "@/features/customers/schema";
 import { BackendErrorCard } from "@/features/shell/components/backend-error-card";
 import { useLocale } from "@/i18n/context";
+import { prefetchRouteQuery } from "@/lib/route-prefetch";
 import { orpc } from "@/orpc/client";
 import type { CustomerItem } from "@/orpc/schema/customer";
 
@@ -172,5 +173,9 @@ export const Route = createFileRoute("/_authed/admin/customers")({
   search: {
     middlewares: [stripSearchParams(CUSTOMER_SEARCH_DEFAULTS)],
   },
+  // `q`, `tag`, `page` and `pageSize` all reach the factory's input.
+  loaderDeps: ({ search }) => search,
+  loader: ({ context, deps }) =>
+    prefetchRouteQuery(context.queryClient, customersListQueryOptions(deps)),
   component: Page,
 });

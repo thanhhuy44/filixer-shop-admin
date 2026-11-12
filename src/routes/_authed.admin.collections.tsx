@@ -14,6 +14,7 @@ import type { CollectionsSearch } from "@/features/collections/schema";
 import { BackendErrorCard } from "@/features/shell/components/backend-error-card";
 import { can, useStaff } from "@/features/shell/context";
 import { useLocale } from "@/i18n/context";
+import { prefetchRouteQuery } from "@/lib/route-prefetch";
 import { orpc } from "@/orpc/client";
 
 /**
@@ -24,9 +25,8 @@ import { orpc } from "@/orpc/client";
  * `useQuery` stays here rather than moving into `collections/context`: sharing
  * the factory is what keeps the key aligned, and a provider would be a
  * structural change in a refactor that is not allowed to change behaviour.
- * There is deliberately no `loader` prefetch yet — adding one changes when the
- * data is fetched (SSR instead of client), which needs its own PR and e2e
- * proof, not a rename.
+ * The loader prefetches that same factory (TASK-14.1), so the row table reaches
+ * the SSR HTML instead of a skeleton.
  */
 
 const Page = (): ReactNode => {
@@ -101,5 +101,8 @@ const Page = (): ReactNode => {
 
 export const Route = createFileRoute("/_authed/admin/collections")({
   validateSearch: collectionsSearchFrom,
+  loaderDeps: ({ search }) => search,
+  loader: ({ context, deps }) =>
+    prefetchRouteQuery(context.queryClient, collectionsListQueryOptions(deps)),
   component: Page,
 });

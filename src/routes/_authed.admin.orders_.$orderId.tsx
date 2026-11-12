@@ -31,6 +31,7 @@ import { ORDER_SEARCH_DEFAULTS } from "@/features/orders/schema";
 import { BackendErrorCard } from "@/features/shell/components/backend-error-card";
 import { can, useStaff } from "@/features/shell/context";
 import { useLocale } from "@/i18n/context";
+import { prefetchRouteQuery } from "@/lib/route-prefetch";
 import { orpc } from "@/orpc/client";
 import { canManageOrders } from "@/orpc/rbac";
 
@@ -247,5 +248,16 @@ const Page = (): ReactNode => {
 };
 
 export const Route = createFileRoute("/_authed/admin/orders_/$orderId")({
+  // Both queries the screen mounts, in parallel: the fulfil dialog cannot open
+  // before its location list is there, so prefetching only the detail would move
+  // the waterfall one render later instead of removing it.
+  loader: ({ context, params }) =>
+    Promise.all([
+      prefetchRouteQuery(
+        context.queryClient,
+        orderDetailQueryOptions(params.orderId),
+      ),
+      prefetchRouteQuery(context.queryClient, orderLocationsQueryOptions()),
+    ]),
   component: Page,
 });

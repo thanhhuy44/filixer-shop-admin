@@ -9,8 +9,10 @@ import {
 } from "@/features/products/adapters";
 import { ProductEditor } from "@/features/products/editor";
 import type { EditorDraft } from "@/features/products/editor";
+import { productDetailQueryOptions } from "@/features/products/query";
 import { BackendErrorCard } from "@/features/shell/components/backend-error-card";
 import { useLocale } from "@/i18n/context";
+import { prefetchRouteQuery } from "@/lib/route-prefetch";
 import { orpc } from "@/orpc/client";
 
 /**
@@ -28,10 +30,7 @@ const Page = (): ReactNode => {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
 
-  const detail = useQuery({
-    ...orpc.products.get.queryOptions({ input: { id: productId } }),
-    retry: false,
-  });
+  const detail = useQuery(productDetailQueryOptions(productId));
 
   const update = useMutation(
     orpc.products.update.mutationOptions({
@@ -94,5 +93,10 @@ const Page = (): ReactNode => {
 };
 
 export const Route = createFileRoute("/_authed/admin/products_/$productId")({
+  loader: ({ context, params }) =>
+    prefetchRouteQuery(
+      context.queryClient,
+      productDetailQueryOptions(params.productId),
+    ),
   component: Page,
 });

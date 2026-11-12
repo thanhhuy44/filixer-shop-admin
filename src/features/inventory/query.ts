@@ -33,3 +33,14 @@ export const inventoryListQueryOptions = (search: InventorySearch) => ({
   ...orpc.inventory.listLevels.queryOptions({ input: listInput(search) }),
   retry: false,
 });
+
+/**
+ * The physical locations, shared by the grid's filter, the adjust/transfer
+ * dialogs and the product editor's initial-stock picker. A bare array on
+ * purpose: a store has a handful of warehouses, so this is one cached key for
+ * every screen rather than a paginated query per caller.
+ */
+export const inventoryLocationsQueryOptions = () => ({
+  ...orpc.inventory.listLocations.queryOptions(),
+  retry: false,
+});

@@ -16,6 +16,7 @@ import {
 } from "@/features/orders/schema";
 import { BackendErrorCard } from "@/features/shell/components/backend-error-card";
 import { useLocale } from "@/i18n/context";
+import { prefetchRouteQuery } from "@/lib/route-prefetch";
 
 /**
  * `/admin/orders` — Screen 16 (spec §4.16). Thin: URL contract in `schema.ts`,
@@ -99,5 +100,9 @@ export const Route = createFileRoute("/_authed/admin/orders")({
   search: {
     middlewares: [stripSearchParams(ORDER_SEARCH_DEFAULTS)],
   },
+  // Four status filters and the page window all reach the factory's input.
+  loaderDeps: ({ search }) => search,
+  loader: ({ context, deps }) =>
+    prefetchRouteQuery(context.queryClient, ordersListQueryOptions(deps)),
   component: Page,
 });

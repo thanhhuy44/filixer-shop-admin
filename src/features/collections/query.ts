@@ -33,3 +33,16 @@ export const collectionsListQueryOptions = (search: CollectionsSearch) => ({
   // retries only delay the correct screen.
   retry: false,
 });
+
+/**
+ * The editor's single collection query. The detail payload is paginated on the
+ * server, so the page window is pinned here once: the loader and the route's
+ * `useQuery` must ask for the same first page or the editor mounts from a cache
+ * entry nobody read.
+ */
+export const collectionDetailQueryOptions = (id: string) => ({
+  ...orpc.collections.getCollection.queryOptions({
+    input: { id, page: 1, limit: 50 },
+  }),
+  retry: false,
+});

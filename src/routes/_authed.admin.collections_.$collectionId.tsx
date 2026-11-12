@@ -4,10 +4,11 @@ import { useQuery } from "@tanstack/react-query";
 import { createFileRoute, useParams } from "@tanstack/react-router";
 
 import { CollectionEditorRoute } from "@/features/collections/editor";
+import { collectionDetailQueryOptions } from "@/features/collections/query";
 import { BackendErrorCard } from "@/features/shell/components/backend-error-card";
 import { ShellSkeleton } from "@/features/shell/components/shell-skeleton";
 import { useLocale } from "@/i18n/context";
-import { orpc } from "@/orpc/client";
+import { prefetchRouteQuery } from "@/lib/route-prefetch";
 
 /**
  * `/admin/collections/$collectionId` — edit mode. The detail query runs here and
@@ -21,12 +22,7 @@ const Page = (): ReactNode => {
     from: "/_authed/admin/collections_/$collectionId",
   });
 
-  const detail = useQuery({
-    ...orpc.collections.getCollection.queryOptions({
-      input: { id: collectionId, page: 1, limit: 50 },
-    }),
-    retry: false,
-  });
+  const detail = useQuery(collectionDetailQueryOptions(collectionId));
 
   if (detail.isError) {
     return (
@@ -57,5 +53,12 @@ const Page = (): ReactNode => {
 export const Route = createFileRoute(
   "/_authed/admin/collections_/$collectionId",
 )({
+  // The id is in the URL, so the loader re-runs on navigation to another
+  // collection without a dependency: `params` is already part of the match.
+  loader: ({ context, params }) =>
+    prefetchRouteQuery(
+      context.queryClient,
+      collectionDetailQueryOptions(params.collectionId),
+    ),
   component: Page,
 });

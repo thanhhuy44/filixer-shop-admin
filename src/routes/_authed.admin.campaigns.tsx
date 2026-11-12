@@ -39,6 +39,7 @@ import type {
   CampaignSearch,
 } from "@/features/campaigns/schema";
 import { useLocale } from "@/i18n/context";
+import { prefetchRouteQuery } from "@/lib/route-prefetch";
 import type { CampaignBanner, CampaignListItem } from "@/orpc/schema/campaign";
 
 /**
@@ -264,6 +265,30 @@ export const Route = createFileRoute("/_authed/admin/campaigns")({
   validateSearch: campaignSearchFrom,
   search: {
     middlewares: [stripSearchParams(CAMPAIGN_SEARCH_DEFAULTS)],
+  },
+  loaderDeps: ({ search }) => search,
+  /**
+   * The list always; the banners only on their tab, because
+   * `campaignBannersQueryOptions` is `enabled` on `tab === "banners"` and
+   * `ensureQueryData` ignores `enabled` — prefetching it unconditionally would
+   * fetch exactly what the component is written not to ask for.
+   *
+   * `campaigns.get` stays client-only on purpose: its `enabled` flag is a dialog
+   * target (`campaignTarget`), which is local state, so there is nothing for a
+   * loader to know before the operator clicks a row.
+   */
+  loader: async ({ context, deps }) => {
+    await prefetchRouteQuery(
+      context.queryClient,
+      campaignsListQueryOptions(deps),
+    );
+
+    if (deps.tab === "banners") {
+      await prefetchRouteQuery(
+        context.queryClient,
+        campaignBannersQueryOptions(deps),
+      );
+    }
   },
   component: Page,
 });

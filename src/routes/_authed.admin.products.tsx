@@ -9,6 +9,7 @@ import { ProductsProvider } from "@/features/products/context";
 import type { StatusFilter } from "@/features/products/model";
 import { productsListQueryOptions } from "@/features/products/query";
 import { productsSearchFrom } from "@/features/products/schema";
+import { prefetchRouteQuery } from "@/lib/route-prefetch";
 import { orpc } from "@/orpc/client";
 
 /**
@@ -16,10 +17,10 @@ import { orpc } from "@/orpc/client";
  * URL state (`?q=`, `?status=`) so the view stays shareable. Thin on purpose:
  * the URL contract lives in `schema.ts`, the query in `query.ts`.
  *
- * `useQuery` stays here rather than moving into `products/context`: sharing the
- * factory is what keeps the key aligned, and a provider would be a structural
- * change in a refactor that is not allowed to change behaviour. No `loader`
- * prefetch yet — that changes *when* data is fetched and needs its own PR.
+ * The loader prefetches the same options object the component reads (TASK-14.1),
+ * and `loaderDeps` carries the search so a filter change refetches while a
+ * first hydration does not: the cache arrives filled from SSR and is still fresh
+ * for `staleTime`, so `useQuery` reads it instead of asking twice.
  */
 
 const Page = (): ReactNode => {
@@ -95,5 +96,10 @@ const Page = (): ReactNode => {
 
 export const Route = createFileRoute("/_authed/admin/products")({
   validateSearch: productsSearchFrom,
+  // The whole search is the dependency: the input built by the factory reads
+  // both filters, so a change to either must re-run the loader.
+  loaderDeps: ({ search }) => search,
+  loader: ({ context, deps }) =>
+    prefetchRouteQuery(context.queryClient, productsListQueryOptions(deps)),
   component: Page,
 });
