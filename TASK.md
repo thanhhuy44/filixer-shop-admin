@@ -2350,14 +2350,21 @@
 
 - **Owner**: Backend
 - **Severity**: Low (data quality; same family as TASK-15.9, reported while fixing it)
-- **Procedure**: `updateCustomer` (`src/orpc/router/customers.ts`), `CreateCustomerAddressInputSchema` (`src/orpc/schema/customer.ts`)
-- **Repro**: `updateCustomer({ id, firstName: "   " })` succeeds and leaves a whitespace-only name on an existing customer; a create-address payload with padded values (`label: "  Nhà  "`, `recipientName: "  An  "`) stores the padding verbatim. TASK-15.9 fixed only the create-customer path.
-- **Expected**: the same rule as TASK-15.9 — trim every identifier at the schema boundary, reject a value that is empty after trimming when the record would lose its only identifier, and persist trimmed values.
+- **Procedure**: `updateCustomer`, `addCustomerAddress`, and the nested `address` of `createCustomer` (`src/orpc/router/customers.ts`); schemas `UpdateCustomerInputSchema`, `CreateCustomerAddressInputSchema` (`src/orpc/schema/customer.ts`). There is **no** address-update procedure — `customersRouter` exposes only `addAddress`; both address write paths share `CreateCustomerAddressInputSchema`.
+- **Repro (baseline measured by BE Dev on `dev` @ `3519e1b`, schema unchanged)**:
+  - `updateCustomer {firstName: "   ", lastName: "  "}` → accepted, stores `"   "`.
+  - `updateCustomer {firstName: "  Nguyễn  "}` → stores `"  Nguyễn  "` (padding kept).
+  - `addCustomerAddress {addressLine1: "  123 Lê Lợi  "}` → stores the padding verbatim.
+  - `addCustomerAddress {addressLine1: "   ", city: "  "}` → **accepted**: `.min(1)` counts spaces, so the two required address fields take whitespace only. Most severe item in this task.
+- **Expected**: the TASK-15.9 rule extended to these paths — trim at the schema boundary, persist trimmed values, reject required fields that are empty after trim.
+- **Real address fields** (no `label` / `recipientName` exist in the schema or in `customer_addresses`): `firstName`, `lastName`, `company`, `addressLine1`, `addressLine2`, `city`, `province`, `country`, `postalCode`, `phone`.
 - **Acceptance Criteria**:
-  - `updateCustomer` with a whitespace-only name returns `400 BAD_REQUEST` when it would leave the customer without any identifier; padded values are persisted trimmed.
-  - Address create/update trims `label`, `recipientName`, `phone`, `addressLine*` and rejects whitespace-only where the field is required.
-  - A test covers both procedures against a real database, and the existing duplicate-email `409` path is unchanged.
-- **Gate**: `bun run verify` (Exit 0) + unit test for the trim rule + `bun run test:db` for the persisted values.
+  - **Schema**: `UpdateCustomerInputSchema` trims `firstName`, `lastName`, `phone` (email keeps `.email()`); `CreateCustomerAddressInputSchema` trims every string field listed above; `addressLine1` and `city` reject a value that is empty **after** trim (`400 BAD_REQUEST`, path on the field). Optional fields trimmed to `""` are stored as `null`, matching TASK-15.9.
+  - **Handler, not schema** (the rule depends on the stored row): `updateCustomer` merges the input over the loaded `existing` row and re-runs `hasCustomerIdentifier()` from TASK-15.9; if the result has no name, email or phone it returns `400 BAD_REQUEST` and writes nothing. Clearing the name of a customer who still has an email or phone is **allowed**.
+  - Duplicate-email `409` on `updateCustomer` is unchanged (`conflict-mapping.db.test.ts` stays green).
+  - Tests: unit tests for the schema trim/reject cases; DB tests asserting the **persisted** values (`"  Nguyễn  "` → `Nguyễn`, `"  123 Lê Lợi  "` → `123 Lê Lợi`), the whitespace-only `addressLine1`/`city` rejection creating no row, and the identifier-loss rejection leaving the row unchanged. Each new test must fail on `3519e1b` and pass on the PR head.
+- **Dependencies**: TASK-15.9 (PR #208) merged first — same files; rebase onto it, do not branch in parallel.
+- **Gate**: `bun run verify` (Exit 0) + `bun run test:db` (new DB tests green) + QC re-runs the 4 baseline repros above against the PR head and gets the expected results.
 
 ---
 
