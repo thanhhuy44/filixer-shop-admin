@@ -27,7 +27,7 @@ bun run format                 # Prettier write + ESLint fix
 bun run check                  # Prettier check only
 
 # Verification gate (run before every PR)
-bun run verify                 # check && lint && build && test
+bun run verify                 # check && lint && tsc --noEmit && build && scan:secrets && test
 bun run ui:gate                # feature unit tests only (src/features/)
 
 # Testing (Vitest)
