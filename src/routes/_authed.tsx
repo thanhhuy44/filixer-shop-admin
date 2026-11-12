@@ -16,6 +16,7 @@ import { resolveGuardState } from "@/features/shell/guard-state";
 import type { StaffRole } from "@/features/shell/nav";
 import { readStaffStubRole } from "@/features/shell/staff-stub";
 import { LocaleProvider, useLocale } from "@/i18n/context";
+import { prefetchRouteQuery } from "@/lib/route-prefetch";
 import { orpc } from "@/orpc/client";
 import { getRolePermissions } from "@/orpc/rbac";
 
@@ -115,5 +116,18 @@ const AuthedLayout = (): ReactNode => (
 );
 
 export const Route = createFileRoute("/_authed")({
+  /**
+   * `staff.me` is what decides between sign-in, the forbidden card and the
+   * screen, and `useQuery` never runs on the server: without this prefetch the
+   * server rendered `ShellSkeleton` and the `<Outlet />` — the page itself —
+   * never reached the HTML. The prefetch is best effort, so a missing session
+   * still falls through to the guard's `auth-required` state instead of the
+   * router's error boundary (see `prefetchRouteQuery`).
+   */
+  loader: ({ context }) =>
+    prefetchRouteQuery(context.queryClient, {
+      ...orpc.staff.me.queryOptions(),
+      retry: false,
+    }),
   component: AuthedLayout,
 });

@@ -31,7 +31,7 @@
 | **Phase 11**  | Production Hardening, Performance Gate & Launch Readiness | 3           | QC, Frontend, Backend                   | `[x] completed (2026-11-06) (3/3 completed)`                 |
 | **Phase 12**  | Storefront Public API (Contract-First oRPC 1.15.0)        | 7           | Backend, QC, DevOps                     | `[x] completed (2026-11-03)`                                 |
 | **Phase 13**  | Shared Image Select & Product Gallery Rework              | 5           | Backend, Frontend, Designer, QC, DevOps | `[~] in progress (4/5; release waits on user)`               |
-| **Phase 14**  | Full SSR Data Loading (route loader prefetch)             | 1           | Frontend, QC                            | `[ ] not started`                                            |
+| **Phase 14**  | Full SSR Data Loading (route loader prefetch)             | 1           | Frontend, QC                            | `[x] completed (2026-11-12) (1/1 completed)`                 |
 
 ---
 
@@ -2113,9 +2113,9 @@
 
 ---
 
-## Phase 14: Full SSR Data Loading (route loader prefetch) [NOT STARTED]
+## Phase 14: Full SSR Data Loading (route loader prefetch) [COMPLETED 2026-11-12]
 
-### [ ] TASK-14.1: Prefetch every route query in its loader so pages render server-side
+### [x] TASK-14.1: Prefetch every route query in its loader so pages render server-side [COMPLETED 2026-11-12]
 
 - **Owner**: Frontend & QC
 - **Size**: L (mechanical, but touches every screen)
@@ -2130,4 +2130,14 @@
   - Route files stay thin: no domain logic, query options still owned by each feature's `query.ts`.
   - If a query deliberately stays client-only (auth-dependent or interactive), the route says so in a comment; silence is not allowed.
 - **Gate**: `bun run verify` (Exit 0), plus an SSR test that renders at least the products list with `renderToString` and asserts real data appears in the markup, plus a manual `curl` of a built server showing rows in the HTML.
-- **Verification Evidence**: _pending_
+- **Verification Evidence (2026-11-12)**:
+  - **The blocker that made the prefetch worthless was the guard, not the routes.** `src/routes/_authed.tsx` decided sign-in/forbidden/content from `useQuery(staff.me)`, and plain `useQuery` does not run on the server, so the SSR HTML was `ShellSkeleton` and the `<Outlet />` never rendered. The layout now prefetches `staff.me` in its loader (best effort: a missing session still falls through to the guard's `auth-required`, not the router error boundary). Verified against a built server: `/admin/products` now returns the shell **and** the page.
+  - **Route loaders** — 16 of the 19 `_authed.admin*.tsx` files that render a query got `loaderDeps` + `loader` calling `context.queryClient.ensureQueryData(<feature factory>)`; the three form routes (`collections_.new`, `customers_.new`, `discounts_.new`) render no query and need none. Detail routes (`$collectionId`, `$customerId`, `$discountId`, `$orderId`, `$productId`) prefetch from `params`, so they re-run on navigation without a dependency.
+  - **URL state** — list routes pass their whole `search` through `loaderDeps`, so a filter/page change re-runs the loader; a repeat visit is served from the cache (no double fetch: the cache arrives filled from SSR and is fresh for `staleTime: 30s`).
+  - **Client-only queries, in code comments**: `campaigns.get` (its `enabled` flag is the dialog target, i.e. local state) and `campaignBanners` (only on `?tab=banners`, because `ensureQueryData` ignores `enabled` — prefetching it unconditionally would fetch what the component deliberately does not ask for).
+  - **`src/lib/route-prefetch.ts`** — one shared `prefetchRouteQuery`: awaits `ensureQueryData` (so the first HTML has the data instead of a streamed skeleton) and swallows a failure, because each screen already owns its error/forbidden state; letting the error escape would replace `BackendErrorCard`/`ForbiddenCard` with the router's error boundary.
+  - **Query ownership** — new factories in the feature `query.ts` instead of inline inputs: `productDetailQueryOptions`, `collectionDetailQueryOptions`, `discountDetailQueryOptions`, `inventoryLocationsQueryOptions` (the last one is now reused by the inventory grid, `products_.new` and `orders_.$orderId`).
+  - **Tests** — `src/lib/__test__/route-prefetch.test.ts` (3: fills the cache, swallows failure while caching the error, does not refetch a fresh entry) and `src/test/ssr-prefetch.test.tsx` (2: the products route **loader** fills the exact key `productsListQueryOptions` reads, then `renderToString` contains the row title/SKU; a second loader run returns the same cache object instead of fetching again).
+  - **Gate** — `bun` is not on `PATH` in this workspace, so `bun run verify` was run command for command with the local binaries: `prettier --check .` → clean, `eslint` → 0 errors (1 pre-existing `no-shadow` warning in `src/features/orders/__test__/model.test.ts`), `vite build` → success, `node scripts/scan-secrets.mjs` → PASSED (284 files), `vitest run` → 134 files / 1320 tests passed; the only failure is `src/test/timezone.test.ts`, which spawns `bun` (`spawnSync bun ENOENT`), i.e. the same missing binary, not a code failure. `tsc --noEmit` → clean.
+  - **`curl` against the built server** (`node .output/server/index.mjs`, real Neon DB, signed-in owner, 2026-11-12): `/admin/products` → 200 with a real `<td>` (image, `ao dau inter miami`, `S-M-M-DO-S`) in the HTML; `/admin/products/1407be59-…` → 200 with `value="ao dau inter miami"` in the title input; all 10 list routes → 200 with their `data-testid="…-page"` and no error boundary; the 3 form routes and the 4 detail routes with a fake id → 200 (no crash). `loaderDeps` proven on the wire: `?status=draft` renders the row, `?status=active` does not.
+  - **Found during verification, not fixed (out of scope, FE bug report)**: `products.listProducts` answers **500 INTERNAL_SERVER_ERROR** whenever `q` is non-empty — reproducible with a direct RPC call (`POST /api/rpc/products/listProducts`, body `{"json":{"page":1,"limit":50,"status":"all","q":"ao"}}`) while `q: ""` returns the row, and the equivalent raw SQL (title `ILIKE` OR the variant-SKU `EXISTS`) runs fine in Postgres. Consequence: `?q=` on the products screen renders the error/empty state even though the loader now runs server-side. Handed to the bug backlog for Backend.

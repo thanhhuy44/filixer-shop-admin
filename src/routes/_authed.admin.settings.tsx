@@ -9,9 +9,16 @@ import {
 import { SettingsPage } from "@/features/settings";
 import { SettingsProvider } from "@/features/settings/context";
 import {
+  paymentMethodsQueryOptions,
+  shippingRatesQueryOptions,
+  shippingZonesQueryOptions,
+  taxRatesQueryOptions,
+} from "@/features/settings/query";
+import {
   SETTINGS_SEARCH_DEFAULTS,
   settingsSearchFrom,
 } from "@/features/settings/schema";
+import { prefetchRouteQuery } from "@/lib/route-prefetch";
 
 /**
  * `/admin/settings`. The tab lives in the URL (`?tab=shipping|tax|payments`), so
@@ -44,5 +51,19 @@ export const Route = createFileRoute("/_authed/admin/settings")({
   search: {
     middlewares: [stripSearchParams(SETTINGS_SEARCH_DEFAULTS)],
   },
+  /**
+   * All four lists, not just the visible tab: `SettingsPage` mounts every
+   * `useQuery` regardless of `?tab=` (the tab only decides which section is
+   * drawn), so prefetching one would leave three requests to hydration — the
+   * swap-in this task is supposed to remove. None of them reads the URL, so
+   * there is no `loaderDeps`.
+   */
+  loader: ({ context }) =>
+    Promise.all([
+      prefetchRouteQuery(context.queryClient, shippingZonesQueryOptions()),
+      prefetchRouteQuery(context.queryClient, shippingRatesQueryOptions()),
+      prefetchRouteQuery(context.queryClient, taxRatesQueryOptions()),
+      prefetchRouteQuery(context.queryClient, paymentMethodsQueryOptions()),
+    ]),
   component: Page,
 });

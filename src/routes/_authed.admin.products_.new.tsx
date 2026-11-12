@@ -3,12 +3,14 @@ import type { ReactNode } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 
+import { inventoryLocationsQueryOptions } from "@/features/inventory/query";
 import { toCreateProductInput } from "@/features/products/adapters";
 import { ProductEditor } from "@/features/products/editor";
 import type {
   EditorDraft,
   StockLocationOption,
 } from "@/features/products/editor";
+import { prefetchRouteQuery } from "@/lib/route-prefetch";
 import { orpc } from "@/orpc/client";
 
 /**
@@ -24,7 +26,7 @@ const Page = (): ReactNode => {
   // The initial-stock picker needs real warehouses. Inactive ones are filtered
   // out here because the procedure refuses them (`unknown_location`), so offering
   // one would only produce a rejected save.
-  const locations = useQuery(orpc.inventory.listLocations.queryOptions());
+  const locations = useQuery(inventoryLocationsQueryOptions());
   const stockLocations: readonly StockLocationOption[] = (locations.data ?? [])
     .filter((location) => location.isActive)
     .map((location) => ({ id: location.id, name: location.name }));
@@ -69,5 +71,10 @@ const Page = (): ReactNode => {
 };
 
 export const Route = createFileRoute("/_authed/admin/products_/new")({
+  // The initial-stock picker is part of the form, so the warehouse list has to
+  // be in the first HTML too: a disabled picker that fills in after hydration is
+  // the same half-rendered page this task removes.
+  loader: ({ context }) =>
+    prefetchRouteQuery(context.queryClient, inventoryLocationsQueryOptions()),
   component: Page,
 });
