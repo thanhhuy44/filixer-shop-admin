@@ -9,10 +9,12 @@ import {
   AddCustomerAddressInputSchema,
   AddCustomerNoteInputSchema,
   CreateCustomerInputSchema,
+  CUSTOMER_IDENTIFIER_REQUIRED_MESSAGE,
   CustomerAddressSchema,
   CustomerDetailSchema,
   CustomerNoteItemSchema,
   GetCustomerDetailInputSchema,
+  hasCustomerIdentifier,
   ListCustomersInputSchema,
   ListCustomersOutputSchema,
   UpdateCustomerInputSchema,
@@ -261,14 +263,14 @@ export const createCustomer = requireCustomerDirectory
               // falls back to the customer's name instead of storing "".
               firstName: input.address.firstName || input.firstName || null,
               lastName: input.address.lastName || input.lastName || null,
-              company: input.address.company ?? null,
+              company: input.address.company || null,
               addressLine1: input.address.addressLine1,
-              addressLine2: input.address.addressLine2 ?? null,
+              addressLine2: input.address.addressLine2 || null,
               city: input.address.city,
-              province: input.address.province ?? null,
+              province: input.address.province || null,
               country: input.address.country,
-              postalCode: input.address.postalCode ?? null,
-              phone: input.address.phone ?? input.phone ?? null,
+              postalCode: input.address.postalCode || null,
+              phone: input.address.phone || input.phone || null,
               isDefault: true,
             })
             .returning();
@@ -359,27 +361,35 @@ export const updateCustomer = requireCustomerDirectory
         });
       }
 
+      // Merge before writing, then decide: clearing a name is legitimate while
+      // the customer still has an email or a phone, and becomes the last
+      // identifier gone once nothing is left. That question needs the stored
+      // row, which is why the rule lives here and not in the schema
+      // (TASK-15.14). The schema trims, so "" lands as NULL.
+      const next = {
+        firstName:
+          input.firstName !== undefined
+            ? input.firstName || null
+            : existing.firstName,
+        lastName:
+          input.lastName !== undefined
+            ? input.lastName || null
+            : existing.lastName,
+        email: input.email !== undefined ? input.email || null : existing.email,
+        phone: input.phone !== undefined ? input.phone || null : existing.phone,
+      };
+
+      if (!hasCustomerIdentifier(next)) {
+        throw new ORPCError("BAD_REQUEST", {
+          message: CUSTOMER_IDENTIFIER_REQUIRED_MESSAGE,
+          data: { field: "firstName" },
+        });
+      }
+
       await db
         .update(customers)
         .set({
-          firstName:
-            input.firstName !== undefined
-              ? input.firstName
-              : existing.firstName,
-          lastName:
-            input.lastName !== undefined ? input.lastName : existing.lastName,
-          email:
-            input.email !== undefined
-              ? input.email
-                ? input.email.trim()
-                : null
-              : existing.email,
-          phone:
-            input.phone !== undefined
-              ? input.phone
-                ? input.phone.trim()
-                : null
-              : existing.phone,
+          ...next,
           tags: input.tags !== undefined ? input.tags : existing.tags,
           updatedAt: new Date(),
         })
@@ -503,16 +513,18 @@ export const addCustomerAddress = requireCustomerDirectory
         .insert(customerAddresses)
         .values({
           customerId: input.customerId,
-          firstName: input.firstName ?? null,
-          lastName: input.lastName ?? null,
-          company: input.company ?? null,
+          // Schema trims; `||` turns a blank optional field into NULL instead
+          // of storing an empty string (TASK-15.14).
+          firstName: input.firstName || null,
+          lastName: input.lastName || null,
+          company: input.company || null,
           addressLine1: input.addressLine1,
-          addressLine2: input.addressLine2 ?? null,
+          addressLine2: input.addressLine2 || null,
           city: input.city,
-          province: input.province ?? null,
+          province: input.province || null,
           country: input.country,
-          postalCode: input.postalCode ?? null,
-          phone: input.phone ?? null,
+          postalCode: input.postalCode || null,
+          phone: input.phone || null,
           isDefault: input.isDefault,
         })
         .returning();

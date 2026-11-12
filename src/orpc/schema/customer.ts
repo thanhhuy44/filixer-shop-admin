@@ -76,17 +76,23 @@ export const CustomerDetailSchema = CustomerItemSchema.extend({
 });
 export type CustomerDetail = z.infer<typeof CustomerDetailSchema>;
 
+/**
+ * Trimmed at the edge (TASK-15.14): the stored value must never carry padding,
+ * and a required field has to reject whitespace — `.min(1)` alone counts
+ * `"   "` as a value of length 3, which is how a blank street line used to be
+ * accepted.
+ */
 export const CreateCustomerAddressInputSchema = z.object({
-  firstName: z.string().max(100).optional().nullable(),
-  lastName: z.string().max(100).optional().nullable(),
-  company: z.string().max(255).optional().nullable(),
-  addressLine1: z.string().min(1, "Address line 1 is required").max(255),
-  addressLine2: z.string().max(255).optional().nullable(),
-  city: z.string().min(1, "City is required").max(100),
-  province: z.string().max(100).optional().nullable(),
-  country: z.string().max(2).default("VN"),
-  postalCode: z.string().max(20).optional().nullable(),
-  phone: z.string().max(30).optional().nullable(),
+  firstName: z.string().trim().max(100).optional().nullable(),
+  lastName: z.string().trim().max(100).optional().nullable(),
+  company: z.string().trim().max(255).optional().nullable(),
+  addressLine1: z.string().trim().min(1, "Address line 1 is required").max(255),
+  addressLine2: z.string().trim().max(255).optional().nullable(),
+  city: z.string().trim().min(1, "City is required").max(100),
+  province: z.string().trim().max(100).optional().nullable(),
+  country: z.string().trim().max(2).default("VN"),
+  postalCode: z.string().trim().max(20).optional().nullable(),
+  phone: z.string().trim().max(30).optional().nullable(),
   isDefault: z.boolean().default(true),
 });
 export type CreateCustomerAddressInput = z.infer<
@@ -112,6 +118,14 @@ export const CUSTOMER_IDENTIFIER_FIELDS = [
 
 export type CustomerIdentifierField =
   (typeof CUSTOMER_IDENTIFIER_FIELDS)[number];
+
+/**
+ * One wording for one rule: the create path reports it as a Zod issue, the
+ * update path as a `BAD_REQUEST` (it can only decide after reading the stored
+ * row), and both must say the same thing (TASK-15.14).
+ */
+export const CUSTOMER_IDENTIFIER_REQUIRED_MESSAGE =
+  "At least one of firstName, lastName, email or phone is required";
 
 export const hasCustomerIdentifier = (
   input: Partial<Record<CustomerIdentifierField, string | null | undefined>>,
@@ -145,18 +159,23 @@ export const CreateCustomerInputSchema = z
       // message on; the text still names all four so an API caller sees the rule.
       path: ["firstName"],
       input: value.firstName ?? null,
-      message:
-        "At least one of firstName, lastName, email or phone is required",
+      message: CUSTOMER_IDENTIFIER_REQUIRED_MESSAGE,
     });
   });
 export type CreateCustomerInput = z.infer<typeof CreateCustomerInputSchema>;
 
+/**
+ * Trimmed like the create schema (TASK-15.14). The "at least one identifier"
+ * rule is **not** here: whether clearing a name is legal depends on the stored
+ * row (an email on file keeps the customer reachable), so `updateCustomer`
+ * decides it after loading the record.
+ */
 export const UpdateCustomerInputSchema = z.object({
   id: z.string().uuid(),
-  firstName: z.string().max(100).optional().nullable(),
-  lastName: z.string().max(100).optional().nullable(),
-  email: z.string().email("Invalid email format").optional().nullable(),
-  phone: z.string().max(30).optional().nullable(),
+  firstName: z.string().trim().max(100).optional().nullable(),
+  lastName: z.string().trim().max(100).optional().nullable(),
+  email: z.string().trim().email("Invalid email format").optional().nullable(),
+  phone: z.string().trim().max(30).optional().nullable(),
   tags: ProductTagsSchema.optional(),
 });
 export type UpdateCustomerInput = z.infer<typeof UpdateCustomerInputSchema>;
