@@ -153,6 +153,16 @@ describe("RBAC Permissions on Inventory Procedures (TASK-4.1)", () => {
           }),
         }),
       } as any)
+      // Inventory image subquery: select().from().where().orderBy().limit(1)
+      .mockReturnValueOnce({
+        from: () => ({
+          where: () => ({
+            orderBy: () => ({
+              limit: () => ({}),
+            }),
+          }),
+        }),
+      } as any)
       .mockReturnValueOnce({
         from: () => ({
           innerJoin: () => ({
@@ -204,6 +214,16 @@ describe("RBAC Permissions on Inventory Procedures (TASK-4.1)", () => {
           innerJoin: () => ({
             innerJoin: () => ({
               where: async () => [{ total: 1 }],
+            }),
+          }),
+        }),
+      } as any)
+      // Inventory image subquery: select().from().where().orderBy().limit(1)
+      .mockReturnValueOnce({
+        from: () => ({
+          where: () => ({
+            orderBy: () => ({
+              limit: () => ({}),
             }),
           }),
         }),

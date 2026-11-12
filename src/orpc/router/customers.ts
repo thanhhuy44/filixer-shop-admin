@@ -1,5 +1,5 @@
 import { ORPCError } from "@orpc/server";
-import { and, count, desc, eq, ilike, or, sql } from "drizzle-orm";
+import { and, count, desc, eq, or, sql } from "drizzle-orm";
 
 import { db } from "@/db/index.ts";
 import { customerAddresses, customerNotes, customers } from "@/db/schema.ts";
@@ -17,6 +17,7 @@ import {
   ListCustomersOutputSchema,
   UpdateCustomerInputSchema,
 } from "@/orpc/schema/customer.ts";
+import { unaccentIlike } from "@/orpc/search.ts";
 
 export const escapeLikePattern = (str: string): string =>
   str.replace(/[%_\\]/g, "\\$&");
@@ -34,11 +35,14 @@ export const listCustomers = requireCustomerDirectory
       const pattern = `%${escapeLikePattern(q.trim())}%`;
       conditions.push(
         or(
-          ilike(customers.firstName, pattern),
-          ilike(customers.lastName, pattern),
-          ilike(customers.email, pattern),
-          ilike(customers.phone, pattern),
-          sql`concat(${customers.firstName}, ' ', ${customers.lastName}) ILIKE ${pattern}`,
+          unaccentIlike(customers.firstName, pattern),
+          unaccentIlike(customers.lastName, pattern),
+          unaccentIlike(customers.email, pattern),
+          unaccentIlike(customers.phone, pattern),
+          unaccentIlike(
+            sql`concat(${customers.firstName}, ' ', ${customers.lastName})`,
+            pattern,
+          ),
         )!,
       );
     }

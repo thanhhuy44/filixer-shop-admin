@@ -965,8 +965,12 @@ describe("Collection CRUD Operations via Mocks", () => {
 
     const pgDialect = new PgDialect();
     const query = pgDialect.sqlToQuery(passedWhere);
-    expect(query.sql).toContain("LIKE lower($1) ESCAPE '\\'");
-    expect(query.sql).toContain("LIKE lower($2) ESCAPE '\\'");
+    expect(query.sql).toContain(
+      'unaccent("collections"."title") ILIKE unaccent($1)',
+    );
+    expect(query.sql).toContain(
+      'unaccent("collections"."slug") ILIKE unaccent($2)',
+    );
     expect(query.params).toEqual(["%100\\%\\_special%", "%100\\%\\_special%"]);
 
     countSpy.mockRestore();
