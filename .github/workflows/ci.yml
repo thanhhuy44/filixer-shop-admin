@@ -1,0 +1,99 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [dev, master]
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    name: tsc + verify
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.x
+
+      - name: Install dependencies
+        run: bun install --frozen-lockfile
+
+      - name: Stub .env.local so the local-env guard has a file to read
+        # `src/test/scan-secrets.test.ts` asserts that a checkout has an
+        # `.env.local` (that guard is what stopped the scan from reporting a pass
+        # it had not earned). CI has no such file, so we create one with the key
+        # names from `.env.example` and **empty** values: the file exists, and
+        # `collectSecretsToScan` still finds zero values >= 8 chars, so the scan
+        # reports the honest "SKIPPED: nothing was verified" instead of a PASS
+        # that only searched for our own placeholders.
+        run: |
+          grep -oE '^[A-Z0-9_]+' .env.example | sort -u | sed 's/$/=/' > .env.local
+          wc -l < .env.local
+
+      - name: Typecheck
+        run: bunx tsc --noEmit
+
+      - name: Verify (prettier, eslint, build, secret scan, unit tests)
+        env:
+          # `bun run verify` ends with `bun run scan:secrets`, and that script
+          # fails closed ("unverified") when it has no real secret values to look
+          # for -- which is every CI run, because .env.local is never committed.
+          # The scan is a local guard against leaking the developer's own secrets,
+          # so skipping it here is honest (the log prints "SKIPPED: ... Nothing
+          # was verified"), not a silent pass.
+          ALLOW_UNSCANNED_SECRETS: "1"
+        run: bun run verify
+
+  test-db:
+    name: DB tests (real Postgres)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    services:
+      postgres:
+        image: postgres:18-alpine
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: shop_admin_ci
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d shop_admin_ci"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+    env:
+      # Two different variables on purpose:
+      #   DATABASE_URL          -> drizzle-kit migrate, which creates the schema
+      #   QC_TEST_DATABASE_URL  -> the tests themselves; src/test/db-url.ts only
+      #                            reads this one and refuses a database named
+      #                            `shop_admin`, hence shop_admin_ci below.
+      # No repository secret is used: these are throwaway service-container values.
+      DATABASE_URL: postgresql://postgres:postgres@localhost:5432/shop_admin_ci
+      QC_TEST_DATABASE_URL: postgresql://postgres:postgres@localhost:5432/shop_admin_ci
+      BETTER_AUTH_SECRET: ci-only-placeholder-secret-not-a-real-value
+      BETTER_AUTH_URL: http://localhost:3000
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.x
+
+      - name: Install dependencies
+        run: bun install --frozen-lockfile
+
+      - name: Apply migrations to the service database
+        run: bun run db:migrate
+
+      - name: Run DB tests (must not skip)
+        run: bun run test:db
