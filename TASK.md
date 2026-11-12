@@ -32,6 +32,8 @@
 | **Phase 12**  | Storefront Public API (Contract-First oRPC 1.15.0)        | 7           | Backend, QC, DevOps                     | `[x] completed (2026-11-03)`                                 |
 | **Phase 13**  | Shared Image Select & Product Gallery Rework              | 5           | Backend, Frontend, Designer, QC, DevOps | `[~] in progress (4/5; release waits on user)`               |
 | **Phase 14**  | Full SSR Data Loading (route loader prefetch)             | 1           | Frontend, QC                            | `[x] completed (2026-11-12) (1/1 completed)`                 |
+| **Phase 15**  | Quality Hardening, Edge-Case Safety & Bug Backlog         | 5           | Backend, Frontend, QC                   | `[ ] not started`                                            |
+| **Phase 16**  | Production Readiness, Migration & Launch Verification     | 2           | DevOps, Chief, User                     | `[ ] not started`                                            |
 
 ---
 
@@ -2141,3 +2143,133 @@
   - **Gate** — `bun` is not on `PATH` in this workspace, so `bun run verify` was run command for command with the local binaries: `prettier --check .` → clean, `eslint` → 0 errors (1 pre-existing `no-shadow` warning in `src/features/orders/__test__/model.test.ts`), `vite build` → success, `node scripts/scan-secrets.mjs` → PASSED (284 files), `vitest run` → 134 files / 1320 tests passed; the only failure is `src/test/timezone.test.ts`, which spawns `bun` (`spawnSync bun ENOENT`), i.e. the same missing binary, not a code failure. `tsc --noEmit` → clean.
   - **`curl` against the built server** (`node .output/server/index.mjs`, real Neon DB, signed-in owner, 2026-11-12): `/admin/products` → 200 with a real `<td>` (image, `ao dau inter miami`, `S-M-M-DO-S`) in the HTML; `/admin/products/1407be59-…` → 200 with `value="ao dau inter miami"` in the title input; all 10 list routes → 200 with their `data-testid="…-page"` and no error boundary; the 3 form routes and the 4 detail routes with a fake id → 200 (no crash). `loaderDeps` proven on the wire: `?status=draft` renders the row, `?status=active` does not.
   - **Found during verification, not fixed (out of scope, FE bug report)**: `products.listProducts` answers **500 INTERNAL_SERVER_ERROR** whenever `q` is non-empty — reproducible with a direct RPC call (`POST /api/rpc/products/listProducts`, body `{"json":{"page":1,"limit":50,"status":"all","q":"ao"}}`) while `q: ""` returns the row, and the equivalent raw SQL (title `ILIKE` OR the variant-SKU `EXISTS`) runs fine in Postgres. Consequence: `?q=` on the products screen renders the error/empty state even though the loader now runs server-side. Handed to the bug backlog for Backend.
+
+---
+
+## Phase 15: Quality Hardening, Edge-Case Safety & Bug Backlog [NOT STARTED]
+
+> **Working agreement (2026-11-12)**: Each task is sized for a single automated scheduler slot (11:00 / 17:00 / 23:00 UTC+7).
+> Tasks are executed strictly sequentially. Each task must have a verifiable CLI/evidence gate before merge.
+
+### [ ] TASK-15.1: Backend search unaccent & SQL safety hardening
+
+- **Owner**: Backend
+- **Size**: M (1 slot)
+- **Dependencies**: none
+- **Files**:
+  - Modify: `src/orpc/router/products.ts`, `src/orpc/router/inventory.ts`, `src/orpc/router/collections.ts`, `src/orpc/router/customers.ts`, `src/orpc/router/orders.ts`
+  - Create: `src/orpc/__test__/search-unaccent.db.test.ts`
+- **Description**:
+  1. Search Vietnamese unaccent: Address the issue where searching unaccented queries (e.g. `?q=ao`) fails to match accented database records (e.g. `Áo Dài`). Utilize Postgres `unaccent(lower(...))` or normalization helper so both accented and unaccented inputs match predictably.
+  2. SQL safety audit: Refactor `src/orpc/router/inventory.ts:141-150` where `imageUrlSql` embeds external table definitions in raw SQL fragments. Align with parameterized Drizzle `sql` expressions to eliminate regression risks similar to bug #199.
+- **Acceptance Criteria**:
+  - `products.listProducts({ q: "ao" })` returns records with title `Áo Dài Cách Tân`.
+  - Collections, customers, and orders search endpoints handle unaccented queries consistently.
+  - `imageUrlSql` in inventory router uses safe parameterized expressions with no raw table string interpolations.
+- **Gate**: `bun run verify` (Exit 0) + `bun run test:db` (unaccent tests pass on real Postgres scratch DB).
+
+### [ ] TASK-15.2: Media reference-check hardening, 409 conflict detail & orphan cleanup
+
+- **Owner**: Backend & Frontend
+- **Size**: M (1 slot)
+- **Dependencies**: TASK-15.1
+- **Files**:
+  - Modify: `src/orpc/media-references.ts`, `src/orpc/media-storage.ts`, `src/components/media/image-select-dialog.tsx`, `src/components/media/image-library-grid.tsx`
+  - Create: `scripts/sweep-orphan-media.ts`, `src/orpc/__test__/media-hardening.test.ts`
+- **Description**:
+  1. Reference-check key comparison: Compare parsed S3 object keys instead of raw URL strings in `collectMediaReferences` to prevent CDN/host/query variations from bypassing the deletion guard. Throw explicit error when `buildMediaUrl` returns null.
+  2. Conflict details in 409 response: The `409 MEDIA_IN_USE` error panel currently only renders `label`, making identical titles across different entities indistinguishable. Enhance response payload to include `entityType` (`product`, `collection`, `banner`) and format UI dialog accordingly.
+  3. Orphan media cleanup utility: Implement script `scripts/sweep-orphan-media.ts` (dry-run & execute) to scan S3 bucket for objects without DB references older than 7 days.
+- **Acceptance Criteria**:
+  - Deleting an image in use returns detailed 409 containing both entity type and title.
+  - S3 key comparison handles custom endpoint/CDN domains without false negative reference checks.
+  - Sweep script correctly identifies unreferenced objects on dry-run without deleting active files.
+- **Gate**: `bun run verify` (Exit 0) + unit test covering key parsing variations and conflict formatting.
+
+### [ ] TASK-15.3: UI Polish: Dynamic DragOverlay dimensions & Focus restoration
+
+- **Owner**: Frontend
+- **Size**: M (1 slot)
+- **Dependencies**: none
+- **Files**:
+  - Modify: `src/components/media/image-multi-select.tsx`, `src/components/media/image-select.tsx`
+  - Test: `src/components/__test__/image-multi-select.test.tsx`
+- **Description**:
+  1. DragOverlay dimensions: In `image-multi-select.tsx`, replace the hardcoded `w-24` style on `DragOverlay` with dynamic dimension matching the active tile's actual bounding box or responsive layout token.
+  2. Accessible focus restoration: After a user deletes an image via the ✕ button in the multi-select gallery, focus is currently dropped to `document.body`. Implement focus management to shift focus to the nearest adjacent tile or the dropzone button.
+  3. Empty & loading states: Verify consistent skeleton and alert styling across light/dark modes.
+- **Acceptance Criteria**:
+  - DragOverlay preview matches tile aspect ratio and width during drag interactions.
+  - Keyboard users retain focus on the previous/next image tile after removing a tile via ✕.
+- **Gate**: `bun run verify` (Exit 0) + `src/components/__test__/image-multi-select.test.tsx` passing.
+
+### [ ] TASK-15.4: Mobile Responsiveness (390px) & Touch Gestures e2e
+
+- **Owner**: Frontend & QC
+- **Size**: M (1 slot)
+- **Dependencies**: TASK-15.3
+- **Files**:
+  - Modify: `src/components/media/image-multi-select.tsx`, `src/features/products/editor.tsx`
+  - Create: `e2e/mobile-gallery.spec.ts`
+- **Description**:
+  1. Touch reordering: Wire and verify dnd-kit `TouchSensor` with 250ms long-press activation delay for mobile devices.
+  2. Responsive audit (390px): Sweep the 19 admin routes and ensure no horizontal overflow, truncated buttons, or unusable dialog drawers at 390px viewport width (iPhone 12/13/14 baseline).
+  3. Client-only route documentation: Ensure client-only form routes (`products_.new`, `campaigns`) carry explicit architecture comments confirming intentional omission of SSR loader.
+- **Acceptance Criteria**:
+  - Mobile drag-and-drop reorders tiles via long-press without triggering native scroll interference.
+  - 19 routes load cleanly at 390x844 viewport with 0 horizontal scrollbar.
+  - Playwright mobile e2e spec passes consistently.
+- **Gate**: `bun run verify` (Exit 0) + `npx playwright test e2e/mobile-gallery.spec.ts --project=mobile-chrome` passes.
+
+### [ ] TASK-15.5: QC Audit Backlog Remediation
+
+- **Owner**: Frontend & QC
+- **Size**: M (1 slot)
+- **Dependencies**: TASK-15.1, TASK-15.2, TASK-15.3, TASK-15.4
+- **Files**: various across `src/features/` and `src/i18n/`
+- **Description**:
+  Address all defect tickets identified by QC during the full-system audit of 19 routes (desktop 1440 & mobile 390, Vietnamese and English locales). Focus on missing i18n translation keys, layout shift under slow networks, and edge-case form validation.
+- **Acceptance Criteria**:
+  - 0 missing i18n keys reported in console during route sweep.
+  - All QC audit tickets from Phase 15 audit checklist resolved.
+- **Gate**: `bun run verify` (Exit 0) + full Playwright test suite passes.
+
+---
+
+## Phase 16: Production Readiness, Migration & Launch Verification [NOT STARTED]
+
+> **Working agreement (2026-11-12)**: Production release is controlled exclusively by the User merging PR #188.
+
+### [ ] TASK-16.1: Production Environment & Secret Configuration Audit
+
+- **Owner**: DevOps
+- **Size**: S (1 slot)
+- **Dependencies**: Phase 15 completed
+- **Files**: `devops/coolify-deploy.md`, `.env.example`
+- **Description**:
+  Audit and confirm all required production secrets and environment variables in Coolify project `Shop` (application `shop-admin`):
+  1. Mandatory boot: `DATABASE_URL`, `BETTER_AUTH_SECRET` (≥32 chars), `BETTER_AUTH_URL` (custom production domain).
+  2. Storage: `S3_BUCKET`, `S3_REGION`, `S3_ENDPOINT`, `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY`.
+  3. Gateways & APIs: `VNPAY_TMN_CODE`, `VNPAY_HASH_SECRET`, `VNPAY_URL`, `STOREFRONT_API_KEY`.
+  4. Buildpack controls: `NIXPACKS_NODE_VERSION=22`.
+- **Acceptance Criteria**:
+  - DevOps checklist confirms 100% required production env keys set on Coolify without crash-loop risks.
+  - Storage connectivity and bucket permissions (`s3:ListBucket`, `s3:PutObject`, `s3:DeleteObject`) verified on live bucket.
+- **Gate**: Pre-deploy env checklist sign-off in `devops/coolify-deploy.md`.
+
+### [ ] TASK-16.2: Master Release Execution, Database Migration & Live Smoke Test
+
+- **Owner**: Chief & User
+- **Size**: M (1 slot)
+- **Dependencies**: TASK-16.1, PR #188
+- **Files**: none (Release & Verification)
+- **Description**:
+  1. User merges release PR #188 (`dev` → `master`).
+  2. Run database migrations: `bun run db:migrate` against the production `DATABASE_URL`.
+  3. Trigger deployment in Coolify console for `shop-admin`.
+  4. Perform post-deployment smoke test across core workflows: auth sign-in, product catalog listing with images, SSR HTML rendering, and storefront API health.
+- **Acceptance Criteria**:
+  - PR #188 merged cleanly into `master`.
+  - Migrations complete with 0 errors.
+  - Production URL responds HTTP 200 with live database content.
+- **Gate**: Production smoke test checklist passed (HTTP 200 on `/`, `/sign-in`, `/api/rpc`, and storefront endpoints).
