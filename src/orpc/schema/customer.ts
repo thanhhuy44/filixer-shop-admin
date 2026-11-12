@@ -93,15 +93,62 @@ export type CreateCustomerAddressInput = z.infer<
   typeof CreateCustomerAddressInputSchema
 >;
 
-export const CreateCustomerInputSchema = z.object({
-  firstName: z.string().max(100).optional().nullable(),
-  lastName: z.string().max(100).optional().nullable(),
-  email: z.string().email("Invalid email format").optional().nullable(),
-  phone: z.string().max(30).optional().nullable(),
-  tags: ProductTagsSchema.optional(),
-  note: z.string().max(2000).optional().nullable(),
-  address: CreateCustomerAddressInputSchema.optional().nullable(),
-});
+/**
+ * A customer record is only useful if somebody can be found or reached again,
+ * so creating one needs at least one identifier. TASK-15.9: `createCustomer({})`
+ * used to return 200 and insert an all-null row, because every field was
+ * optional with no cross-field rule (only `max()`), and a whitespace-only name
+ * slipped through the same way.
+ *
+ * The rule is "at least one", not "all": a phone-only walk-in customer and an
+ * email-only online customer are both legitimate records.
+ */
+export const CUSTOMER_IDENTIFIER_FIELDS = [
+  "firstName",
+  "lastName",
+  "email",
+  "phone",
+] as const;
+
+export type CustomerIdentifierField =
+  (typeof CUSTOMER_IDENTIFIER_FIELDS)[number];
+
+export const hasCustomerIdentifier = (
+  input: Partial<Record<CustomerIdentifierField, string | null | undefined>>,
+): boolean =>
+  CUSTOMER_IDENTIFIER_FIELDS.some(
+    (field) => (input[field] ?? "").trim() !== "",
+  );
+
+export const CreateCustomerInputSchema = z
+  .object({
+    // Trimmed at the edge so "at least one identifier" means non-blank and the
+    // stored value never carries padding — the handler can then map "" to null.
+    firstName: z.string().trim().max(100).optional().nullable(),
+    lastName: z.string().trim().max(100).optional().nullable(),
+    email: z
+      .string()
+      .trim()
+      .email("Invalid email format")
+      .optional()
+      .nullable(),
+    phone: z.string().trim().max(30).optional().nullable(),
+    tags: ProductTagsSchema.optional(),
+    note: z.string().max(2000).optional().nullable(),
+    address: CreateCustomerAddressInputSchema.optional().nullable(),
+  })
+  .superRefine((value, ctx) => {
+    if (hasCustomerIdentifier(value)) return;
+    ctx.addIssue({
+      code: "custom",
+      // Attributed to the first identifier so a form has a field to render the
+      // message on; the text still names all four so an API caller sees the rule.
+      path: ["firstName"],
+      input: value.firstName ?? null,
+      message:
+        "At least one of firstName, lastName, email or phone is required",
+    });
+  });
 export type CreateCustomerInput = z.infer<typeof CreateCustomerInputSchema>;
 
 export const UpdateCustomerInputSchema = z.object({

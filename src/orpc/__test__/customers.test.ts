@@ -380,3 +380,91 @@ describe("Customer CRUD Procedures (TASK-5.1)", () => {
     insertSpy.mockRestore();
   });
 });
+
+describe("createCustomer requires at least one identifier (TASK-15.9)", () => {
+  const ownerContext = () => ({
+    user: mockUser,
+    staff: createMockStaff("owner"),
+    store: mockStore,
+  });
+
+  // Every one of these used to reach the insert and create a row nobody could
+  // find again; the schema only enforced `max()`, so blank payloads passed.
+  // `{ email: "" }` is caught by the format check before the cross-field rule
+  // can speak, which is the better message for that case — hence the per-case
+  // expectation of which field the issue is attributed to.
+  it.each([
+    ["an empty payload", {}, ["firstName"], /at least one/i],
+    [
+      "a whitespace-only first name",
+      { firstName: "   " },
+      ["firstName"],
+      /at least one/i,
+    ],
+    [
+      "a whitespace-only last name",
+      { lastName: "\t \n" },
+      ["firstName"],
+      /at least one/i,
+    ],
+    ["an empty email", { email: "" }, ["email"], /invalid email/i],
+    [
+      "every identifier explicitly null",
+      { firstName: null, lastName: null, email: null, phone: null },
+      ["firstName"],
+      /at least one/i,
+    ],
+    [
+      "only tags and a note",
+      { tags: ["VIP"], note: "walk-in on Sundays" },
+      ["firstName"],
+      /at least one/i,
+    ],
+  ])("rejects %s", (_label, payload, expectedPath, expectedMessage) => {
+    const parsed = CreateCustomerInputSchema.safeParse(payload);
+
+    expect(parsed.success).toBe(false);
+    if (parsed.success) return;
+
+    const [issue] = parsed.error.issues;
+    expect(issue.path).toEqual(expectedPath);
+    expect(issue.message).toMatch(expectedMessage);
+  });
+
+  // The rule is "at least one", not "all" — each identifier on its own is a
+  // legitimate customer (walk-in with a phone, online with an email only).
+  it.each([
+    ["a first name", { firstName: "An" }],
+    ["a last name", { lastName: "Nguyễn" }],
+    ["an email", { email: "an@example.com" }],
+    ["a phone", { phone: "0901234567" }],
+  ])("still accepts a payload with only %s", (_label, payload) => {
+    expect(CreateCustomerInputSchema.safeParse(payload).success).toBe(true);
+  });
+
+  it("trims identifiers so padding alone never satisfies the rule", () => {
+    const parsed = CreateCustomerInputSchema.parse({
+      firstName: "  An  ",
+      email: "  an@example.com  ",
+    });
+
+    expect(parsed.firstName).toBe("An");
+    expect(parsed.email).toBe("an@example.com");
+  });
+
+  it("returns BAD_REQUEST and never opens a transaction for an empty payload", async () => {
+    const client = createProcedureClient(createCustomer, {
+      context: ownerContext,
+    });
+    const transactionSpy = vi.spyOn(db, "transaction");
+    const insertSpy = vi.spyOn(db, "insert");
+
+    await expect(client({})).rejects.toMatchObject({ code: "BAD_REQUEST" });
+
+    expect(transactionSpy).not.toHaveBeenCalled();
+    expect(insertSpy).not.toHaveBeenCalled();
+
+    transactionSpy.mockRestore();
+    insertSpy.mockRestore();
+  });
+});
