@@ -19,11 +19,11 @@ Cập nhật: 2026-11-11 · Owner: DevOps · Liên quan: Image Select (M1: `medi
 
 ## 2. File cấu hình
 
-| File | Dùng để |
-| --- | --- |
-| `devops/s3/iam-policy.json` | Policy gắn cho IAM user/role của app: `PutObject` + `ListBucket` (giới hạn prefix) + `DeleteObject` trên 3 prefix |
-| `devops/s3/bucket-policy-public-read.json` | Bucket policy cho `<img src>` đọc trực tiếp (chỉ 3 prefix media) |
-| `devops/s3/cors.json` | CORS cho browser POST presigned form từ origin của admin |
+| File                                       | Dùng để                                                                                                           |
+| ------------------------------------------ | ----------------------------------------------------------------------------------------------------------------- |
+| `devops/s3/iam-policy.json`                | Policy gắn cho IAM user/role của app: `PutObject` + `ListBucket` (giới hạn prefix) + `DeleteObject` trên 3 prefix |
+| `devops/s3/bucket-policy-public-read.json` | Bucket policy cho `<img src>` đọc trực tiếp (chỉ 3 prefix media)                                                  |
+| `devops/s3/cors.json`                      | CORS cho browser POST presigned form từ origin của admin                                                          |
 
 Thay placeholder:
 
@@ -107,14 +107,14 @@ curl -s -i -X OPTIONS "$S3_ENDPOINT/$S3_BUCKET/products/general/probe.webp" \
 
 ## 5. Bảng chẩn đoán nhanh
 
-| Triệu chứng | Nguyên nhân thường gặp |
-| --- | --- |
-| Presign trả 403/`AccessDenied` | IAM thiếu `s3:PutObject`, sai bucket trong ARN, hoặc `S3_ENDPOINT` khác bucket thật |
-| Upload xong nhưng browser báo CORS | `cors.json` chưa áp hoặc thiếu origin (scheme + port phải khớp tuyệt đối) |
-| Ảnh `<img>` trắng/403 | Bucket private, chưa áp bucket policy public-read (mục 3) hoặc Block Public Access còn bật |
-| `media.listObjects` 403 | Thiếu `s3:ListBucket`, hoặc prefix condition không khớp prefix client gửi |
-| `media.deleteObject` 403 | Thiếu `s3:DeleteObject` trên đúng prefix |
-| List trả rỗng dù có ảnh | Bucket thật khác `S3_BUCKET`, hoặc `forcePathStyle` + endpoint sai host |
+| Triệu chứng                        | Nguyên nhân thường gặp                                                                     |
+| ---------------------------------- | ------------------------------------------------------------------------------------------ |
+| Presign trả 403/`AccessDenied`     | IAM thiếu `s3:PutObject`, sai bucket trong ARN, hoặc `S3_ENDPOINT` khác bucket thật        |
+| Upload xong nhưng browser báo CORS | `cors.json` chưa áp hoặc thiếu origin (scheme + port phải khớp tuyệt đối)                  |
+| Ảnh `<img>` trắng/403              | Bucket private, chưa áp bucket policy public-read (mục 3) hoặc Block Public Access còn bật |
+| `media.listObjects` 403            | Thiếu `s3:ListBucket`, hoặc prefix condition không khớp prefix client gửi                  |
+| `media.deleteObject` 403           | Thiếu `s3:DeleteObject` trên đúng prefix                                                   |
+| List trả rỗng dù có ảnh            | Bucket thật khác `S3_BUCKET`, hoặc `forcePathStyle` + endpoint sai host                    |
 
 ## 6. Việc còn lại
 
@@ -130,15 +130,15 @@ curl -s -i -X OPTIONS "$S3_ENDPOINT/$S3_BUCKET/products/general/probe.webp" \
 Chạy bằng script Node + `@aws-sdk/client-s3` (không có `aws` CLI trong máy), cùng cấu hình client với
 app (`forcePathStyle: true`), đọc `S3_*` từ `.env`. Không in credential, không in signed URL.
 
-| # | Kiểm | Kết quả |
-| --- | --- | --- |
-| 1 | `ListObjectsV2` prefix `products/` | **PASS** — HTTP 200, 5 object |
-| 2 | `ListObjectsV2` prefix `collections/` | **PASS** — HTTP 200, 0 object |
-| 3 | `ListObjectsV2` prefix `banners/` | **PASS** — HTTP 200, 0 object |
-| 4 | `PutObject` + `DeleteObject` trên cả 3 prefix | **PASS** — ghi rồi xoá, không lỗi |
-| 5 | Public read over HTTPS, không credential (cả 3 prefix) | **PASS** — HTTP 200 → `<img src={fileUrl}>` chạy được |
-| 6 | CORS preflight `OPTIONS` | **PASS** — HTTP 200, `access-control-allow-origin: *` |
-| 7 | Prefix **ngoài** 3 prefix phải bị từ chối | **FAIL (đúng thiết kế IAM, nhưng không áp được)** |
+| #   | Kiểm                                                   | Kết quả                                               |
+| --- | ------------------------------------------------------ | ----------------------------------------------------- |
+| 1   | `ListObjectsV2` prefix `products/`                     | **PASS** — HTTP 200, 5 object                         |
+| 2   | `ListObjectsV2` prefix `collections/`                  | **PASS** — HTTP 200, 0 object                         |
+| 3   | `ListObjectsV2` prefix `banners/`                      | **PASS** — HTTP 200, 0 object                         |
+| 4   | `PutObject` + `DeleteObject` trên cả 3 prefix          | **PASS** — ghi rồi xoá, không lỗi                     |
+| 5   | Public read over HTTPS, không credential (cả 3 prefix) | **PASS** — HTTP 200 → `<img src={fileUrl}>` chạy được |
+| 6   | CORS preflight `OPTIONS`                               | **PASS** — HTTP 200, `access-control-allow-origin: *` |
+| 7   | Prefix **ngoài** 3 prefix phải bị từ chối              | **FAIL (đúng thiết kế IAM, nhưng không áp được)**     |
 
 ### 8.1 Phát hiện: IAM không giới hạn prefix
 
