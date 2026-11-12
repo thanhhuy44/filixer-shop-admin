@@ -31,6 +31,7 @@
 | **Phase 11**  | Production Hardening, Performance Gate & Launch Readiness | 3           | QC, Frontend, Backend                   | `[x] completed (2026-11-06) (3/3 completed)`                 |
 | **Phase 12**  | Storefront Public API (Contract-First oRPC 1.15.0)        | 7           | Backend, QC, DevOps                     | `[x] completed (2026-11-03)`                                 |
 | **Phase 13**  | Shared Image Select & Product Gallery Rework              | 5           | Backend, Frontend, Designer, QC, DevOps | `[~] in progress (4/5; release waits on user)`               |
+| **Phase 14**  | Full SSR Data Loading (route loader prefetch)             | 1           | Frontend, QC                            | `[ ] not started`                                            |
 
 ---
 
@@ -2109,3 +2110,24 @@
   - The reference check compares URL **strings**; compare parsed **keys** to survive a legacy/CDN base.
   - Production env still misses `VNPAY_TMN_CODE` / `VNPAY_HASH_SECRET` / `VNPAY_URL` and `STOREFRONT_API_KEY`.
   - Orphan-image sweep for uploads abandoned mid-form (phase 2); banner `entityId` still not passed.
+
+---
+
+## Phase 14: Full SSR Data Loading (route loader prefetch) [NOT STARTED]
+
+### [ ] TASK-14.1: Prefetch every route query in its loader so pages render server-side
+
+- **Owner**: Frontend & QC
+- **Size**: L (mechanical, but touches every screen)
+- **Dependencies**: none — independent of the Image Select work
+- **Files**: every `src/routes/_authed.admin*.tsx` that renders a query
+- **Description**: Audit on 2026-11-12 found **0 of 19** admin route files with a `loader` or any `ensureQueryData` / `prefetchQuery` (checked by grepping `loader:` and the prefetch helpers across `src/routes/_authed.admin*.tsx`). Consequence: every screen ships its skeleton in the SSR HTML and only fetches data after hydration — the page is not really server-rendered, which is what the user observed on `_authed.admin.products`.
+  Add a `loader` to each route that calls `queryClient.ensureQueryData(...)` for the queries that route renders, using the same options factory from the feature's `query.ts`. Where the query input comes from `validateSearch` (`?q`, `?page`, filters), wire `loaderDeps` so the loader re-runs when the URL changes. Keep `useQuery` in the component: it reads the cache the loader filled, so hydration does not refetch.
+- **Acceptance Criteria**:
+  - The server-rendered HTML of each admin route contains real rows/labels, not only skeleton markup.
+  - URL-driven queries rerun on search-param change and do not double-fetch on first hydration.
+  - Mutation invalidation still works — the cache keys are unchanged, only pre-filled.
+  - Route files stay thin: no domain logic, query options still owned by each feature's `query.ts`.
+  - If a query deliberately stays client-only (auth-dependent or interactive), the route says so in a comment; silence is not allowed.
+- **Gate**: `bun run verify` (Exit 0), plus an SSR test that renders at least the products list with `renderToString` and asserts real data appears in the markup, plus a manual `curl` of a built server showing rows in the HTML.
+- **Verification Evidence**: _pending_
