@@ -16,6 +16,7 @@ import { resolveGuardState } from "@/features/shell/guard-state";
 import type { StaffRole } from "@/features/shell/nav";
 import { readStaffStubRole } from "@/features/shell/staff-stub";
 import { LocaleProvider, useLocale } from "@/i18n/context";
+import { readLocalePreference } from "@/i18n/locale-preference";
 import { prefetchRouteQuery } from "@/lib/route-prefetch";
 import { orpc } from "@/orpc/client";
 import { getRolePermissions } from "@/orpc/rbac";
@@ -110,7 +111,7 @@ const AuthedContent = (): ReactNode => {
 };
 
 const AuthedLayout = (): ReactNode => (
-  <LocaleProvider>
+  <LocaleProvider initialLocale={readLocalePreference()}>
     <AuthedContent />
   </LocaleProvider>
 );

@@ -10,6 +10,7 @@ import { TanStackRouterDevtoolsPanel } from "@tanstack/react-router-devtools";
 import { clientEnv } from "@/env/client.ts";
 
 import TanStackQueryDevtools from "../components/devtools";
+import { readLocalePreference } from "../i18n/locale-preference";
 import appCss from "../styles.css?url";
 
 interface MyRouterContext {
@@ -42,7 +43,7 @@ export const Route = createRootRouteWithContext<MyRouterContext>()({
 
 function RootDocument({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="en">
+    <html lang={readLocalePreference()}>
       <head>
         <HeadContent />
       </head>
