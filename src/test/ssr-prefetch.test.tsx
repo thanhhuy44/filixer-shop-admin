@@ -26,13 +26,16 @@ vi.mock("@/orpc/client", () => {
     {
       id: "0b1c2d3e-4f50-4172-8394-a5b6c7d8e9f0",
       title: "Tai nghe Bluetooth Pro",
+      slug: "tai-nghe-bluetooth-pro",
       sku: "TNB-PRO-01",
       status: "active",
       inventory: 42,
-      priceMin: "199000.00",
-      priceMax: "249000.00",
+      priceMin: 199000,
+      priceMax: 249000,
       category: "Âm thanh",
       updatedAt: "2026-11-05T03:45:12.000Z",
+      createdAt: "2026-10-21T08:12:00.000Z",
+      variantsCount: 2,
       thumbnailUrl: null,
     },
   ];
