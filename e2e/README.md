@@ -34,6 +34,22 @@ The spec asserts the RPC trace (`200 staff/me`, `200 collections/listCollections
 `200 collections/previewCollectionRule`) and that no `401` appears — a page can
 look right from cache, an RPC trace cannot.
 
+## `mobile-overflow.spec.ts` — TASK-15.6 mobile layout guard
+
+Regression guard for the product editor at 390x844: it asserts
+`scrollWidth === clientWidth`, that every box the QC sweep measured stays inside
+the viewport, and that the variant matrix scrolls in its own container. A second
+case pins the 1440x900 two-column layout (65/35, sidebar beside the main column)
+so the mobile fix cannot flatten the desktop one.
+
+It needs real rows in the matrix, so it shares the `real-data.spec.ts` fixture
+and gate:
+
+```bash
+E2E_REAL_DATA=1 DATABASE_URL=postgres://postgres:qcpass@127.0.0.1:55432/shop_admin \
+  bunx playwright test e2e/mobile-overflow.spec.ts
+```
+
 ## `backend-error.spec.ts` — outage card and retry
 
 A dead database is **not** enough to reach this state: `auth.api.getSession` fails

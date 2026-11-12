@@ -190,7 +190,14 @@ export const ProductEditor = ({
   return (
     <div data-testid="product-editor" className="flex flex-col gap-4 pb-20">
       <div className="grid gap-4 md:grid-cols-[65%_1fr]">
-        <div className="flex flex-col gap-4">
+        {/*
+         * `min-w-0` on both columns: a grid item's automatic minimum size is its
+         * min-content, so the variant table (7 nowrap columns) kept the column
+         * at 464px inside a 358px track and scrolled the whole page sideways at
+         * 390px (TASK-15.6). With it, the column takes the track width and the
+         * table scrolls inside its own container.
+         */}
+        <div className="flex min-w-0 flex-col gap-4">
           <GeneralSection
             title={draft.title}
             handle={draft.handle}
