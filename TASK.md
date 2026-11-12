@@ -2287,16 +2287,19 @@
   - An existing duplicate-email path still returns `409 CONFLICT` (verified today).
 - **Gate**: `bun run verify` (Exit 0) + a unit test for the "at least one identifier" rule.
 
-### [ ] TASK-15.10: Confirm server-side owner-only guard for payment gateway settings (QC BUG-05, needs BA)
+### [ ] TASK-15.10: Enforce owner-only server-side guard for payment gateway settings (QC BUG-05, decided by BA)
 
 - **Owner**: Backend & BA
 - **Severity**: Low (security review — behaviour may be intended)
 - **Procedure**: `updatePaymentMethod` (`src/orpc/router/payments.ts:176`)
 - **Repro**: the procedure is guarded only by `requireModule("settings")`, which admits `owner` **and** `manager`. Meanwhile `ROLE_PERMISSIONS.manager` grants `settings:partial` (not `settings:write`) and `canManageStoreFinancials()` (owner-only) exists in `src/orpc/rbac.ts:96` but is not used by any server procedure. A manager can therefore change payment-gateway configuration (the same surface that stores credentials).
-- **Expected**: BA confirms whether payment configuration is owner-only. If yes, gate the write procedures (payment config, gateway credentials) with `canManageStoreFinancials`; if managers are allowed, document it explicitly in the RBAC table so the intent is not ambiguous.
+- **Decision (BA, 2026-11-12)**: payment configuration is **owner-only** — it is store-financial data, a stricter surface than general settings, so a manager must not touch it even though `ROLE_PERMISSIONS.manager` grants `settings:partial`.
+- **Expected**: gate the write procedures (payment config, gateway credentials) with `canManageStoreFinancials` on the server; a non-owner gets `403 FORBIDDEN` and nothing is written. The UI also disables the payment form and its Save button for non-owners so the rejection is not the first feedback the user sees.
 - **Acceptance Criteria**:
   - The decision is recorded next to `ROLE_PERMISSIONS` (comment or BRD link).
-  - If owner-only: a `manager` calling `updatePaymentMethod` gets `403 FORBIDDEN`, and the rule is covered by a test; `settings:partial` keeps managing non-financial settings.
+  - A `manager` calling `updatePaymentMethod` gets `403 FORBIDDEN` and the DB row is unchanged; covered by a test.
+  - `settings:partial` keeps working for non-financial settings (store name, timezone, etc.).
+  - The payment settings form and Save button are disabled for roles other than `owner` (FE half, may ship as its own PR).
 - **Gate**: `bun run verify` (Exit 0) + RBAC test for the confirmed rule.
 
 ### [ ] TASK-15.11: Pages without an `h1` (QC BUG-06)
