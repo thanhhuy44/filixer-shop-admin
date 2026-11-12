@@ -56,3 +56,10 @@ if (!runtimeWindow.ResizeObserver) {
     },
   });
 }
+
+// cmdk scrolls its selected item into view on every selection change; jsdom
+// has no layout engine and does not implement it, so the call throws before a
+// single command-palette test can assert anything.
+if (typeof Element.prototype.scrollIntoView !== "function") {
+  Element.prototype.scrollIntoView = () => {};
+}
