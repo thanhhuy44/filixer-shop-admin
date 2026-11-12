@@ -55,9 +55,10 @@ export const emptyCustomerDraft = (): CustomerDraft => ({
 
 /**
  * A customer with no name, no email and no phone is a row nobody can find
- * again, so the form asks for at least one way to reach them. The procedure
- * itself accepts an empty record (it is also used by imports), which is why
- * this rule lives here rather than in the schema.
+ * again, so the form asks for at least one way to reach them. The server
+ * enforces the same rule (`CreateCustomerInputSchema.superRefine`, TASK-15.9);
+ * it stays here too so the user gets the message before a round trip instead of
+ * reading it as a `400` from the RPC.
  */
 export const validateCustomerDraft = (
   draft: CustomerDraft,

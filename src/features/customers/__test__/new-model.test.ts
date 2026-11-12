@@ -11,8 +11,8 @@ import {
 
 describe("customer new model", () => {
   it("asks for at least one way to reach the customer", () => {
-    // An empty record is a row nobody can find again; the procedure accepts it
-    // (imports use it), so the form carries this rule.
+    // An empty record is a row nobody can find again. The server rejects it too
+    // (TASK-15.9); this client rule is the instant-feedback copy of that.
     expect(validateCustomerDraft(emptyCustomerDraft()).contact).toBe(
       "customers.error_need_contact",
     );

@@ -240,10 +240,13 @@ export const createCustomer = requireCustomerDirectory
         const [insertedCustomer] = await tx
           .insert(customers)
           .values({
-            firstName: input.firstName ?? null,
-            lastName: input.lastName ?? null,
-            email: input.email ? input.email.trim() : null,
-            phone: input.phone ? input.phone.trim() : null,
+            // The schema already trims, so a blank optional field must land as
+            // NULL rather than "" — an empty string is a value no query can
+            // tell apart from a real one (TASK-15.9).
+            firstName: input.firstName || null,
+            lastName: input.lastName || null,
+            email: input.email || null,
+            phone: input.phone || null,
             tags: input.tags ?? [],
           })
           .returning();
@@ -254,8 +257,10 @@ export const createCustomer = requireCustomerDirectory
             .insert(customerAddresses)
             .values({
               customerId: insertedCustomer.id,
-              firstName: input.address.firstName ?? input.firstName ?? null,
-              lastName: input.address.lastName ?? input.lastName ?? null,
+              // `||` not `??`: the schema trims, so an explicitly blank value
+              // falls back to the customer's name instead of storing "".
+              firstName: input.address.firstName || input.firstName || null,
+              lastName: input.address.lastName || input.lastName || null,
               company: input.address.company ?? null,
               addressLine1: input.address.addressLine1,
               addressLine2: input.address.addressLine2 ?? null,
