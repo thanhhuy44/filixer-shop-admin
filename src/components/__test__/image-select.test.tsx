@@ -333,6 +333,28 @@ describe("ImageSelect field", () => {
 });
 
 describe("ImageSelect picker", () => {
+  it("returns focus to the trigger after Escape (TASK-15.13)", async () => {
+    renderField();
+
+    const trigger = screen.getByTestId("image-select-trigger");
+
+    await userEvent.click(trigger);
+    expect(await screen.findByTestId("image-picker")).toBeInTheDocument();
+
+    await userEvent.keyboard("{Escape}");
+
+    await waitFor(() => {
+      expect(screen.queryByTestId("image-picker")).not.toBeInTheDocument();
+    });
+    await waitFor(() => {
+      expect(document.activeElement).toBe(trigger);
+    });
+
+    // Let any deferred focus job from the closing dialog run inside this test,
+    // so it cannot steal focus in the next one (ids repeat across test roots).
+    await new Promise((resolve) => setTimeout(resolve, 50));
+  });
+
   it("applies the picked image once, on confirm", async () => {
     libraryState.items = [item("hero.webp"), item("banner.webp")];
     const { onChange } = renderField();

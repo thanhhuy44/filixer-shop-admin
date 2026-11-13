@@ -2375,7 +2375,7 @@ Rules that keep the bands honest:
   - Gate measured in this worktree: `bun run verify` **exit 0** — `prettier --check` clean, `eslint` 0 errors (1 pre-existing warning in `src/features/orders/__test__/model.test.ts`), `tsc --noEmit` clean, `vite build` ok, `scan-secrets` PASSED, `vitest run` **136 files / 1362 passed / 101 skipped / 0 failed**.
   - `TASK-15.12` flipped `[x]` in this PR; no shared UI primitive changed.
 
-### [ ] TASK-15.13: Modal dialogs do not trap focus and do not restore it (QC BUG-08)
+### [x] TASK-15.13: Modal dialogs do not trap focus and do not restore it (QC BUG-08) [COMPLETED 2026-11-13]
 
 - **Owner**: Frontend
 - **Severity**: Medium (keyboard / screen-reader accessibility)
@@ -2393,6 +2393,14 @@ Rules that keep the bands honest:
   - `Esc` (and Cancel/Close) returns focus to the trigger; for the image picker that is `image-multi-add` / `image-select-trigger`.
   - Unit or e2e coverage for the trap + restore on at least the image picker.
 - **Gate**: `bun run verify` (Exit 0) + a Playwright check asserting focus stays inside `[role="dialog"]` for 20 tabs and returns to the trigger after `Esc`.
+- **Verification Evidence (2026-11-13, FE Dev)**:
+  - Root cause of the leak: Base UI 1.9.0 traps with visually hidden focus guards, and a guard moves focus back on the **next animation frame**. A fast Tab (key repeat, automation — the way the bug was measured) steps past the guard to `body` and then the sidebar before that frame runs. That is why the same three dialogs all leaked, and why the delete confirm leaked too even though its restore worked.
+  - Fix (trap): new `useModalInert` hook in `src/components/ui/use-modal-inert.ts`, used by `DialogContent` and `AlertDialogContent`. It (1) marks every top-level node outside the dialog's own portal as `inert` (ref-counted per element, so stacked dialogs layer: the picker's delete confirm inerts the picker behind it and restoring only un-inerts when the last dialog closes; elements already `inert` are left alone), and (2) adds a capture-phase `Tab` handler that wraps focus at the first/last focusable element synchronously, before the browser can move it. Only the topmost dialog (`[role=dialog]`/`[role=alertdialog]` last in DOM order) listens. The shared `Dialog`/`AlertDialog` API is unchanged, no `modal` prop was added, and Sheet was not touched.
+  - Root cause of the lost restore: the picker's custom `FocusOnMount` focused the search input during the mount commit, so Base UI recorded the **input** as the previously focused element; on close that node was gone and focus fell back to `body`. Fix: `ImageSelectDialog` takes the trigger's DOM id (`image-multi-add`'s `id={addId}`, `image-select-trigger`'s `id={triggerId}`) and passes `finalFocus={() => document.getElementById(triggerId)}`, so the return target is explicit instead of inferred. `FocusOnMount` is kept (the input still receives focus on open).
+  - Sweep `e2e/dialog-focus.spec.ts` (opt-in `E2E_REAL_DATA=1`, throwaway Postgres + `seed-real-data.sql`, Playwright in `mcr.microsoft.com/playwright:v1.62.0`): **4/4 passed**. For each of the four surfaces — multi picker, single picker, invite dialog, delete confirm — the test presses **Tab ×20 and Shift+Tab ×20 with no delay** and asserts the active element stays inside the dialog every time, then closes with `Esc` and asserts focus returns to `image-multi-add` / `image-select-trigger` / the invite button / `batch-delete`; the multi picker is also closed with Cancel and restores to `image-multi-add`. Delete confirm keeps its existing restore behaviour.
+  - Unit: `image-select.test.tsx` + `image-multi-select.test.tsx` each get a restore test (open → `Esc` → trigger is `document.activeElement`); the pre-existing "focuses the search box when the picker opens" test still passes (50 tests in the two files).
+  - Gate measured in this worktree: `bun run verify` **exit 0** — `prettier --check` clean, `eslint` 0 errors (1 pre-existing warning in `src/features/orders/__test__/model.test.ts`), `tsc --noEmit` clean, `vite build` ok, `scan-secrets` PASSED, `vitest run` **137 files / 1388 passed / 101 skipped / 0 failed**.
+  - `TASK-15.13` flipped `[x]` in this PR. No DB, schema or deploy change.
 - **Not a bug (verified, no ticket)**: double-submit is blocked — the discount Save disables while the mutation is pending and two rapid clicks produce exactly **1** request. Failure states behave correctly — a 500 shows "Thay đổi bị từ chối. Chưa có gì được lưu — thử lại." and keeps the form; an aborted connection (net::ERR_CONNECTION_FAILED) shows the same error, re-enables Save and the retry succeeds.
 
 ### [x] TASK-15.14: Customer write paths still accept whitespace-only and untrimmed values (QC BUG-09) [COMPLETED 2026-11-13]

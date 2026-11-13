@@ -79,7 +79,8 @@ interface UploadRow {
  * The popup is portalled and mounts after the dialog's own effect has run, so
  * focusing from the dialog component finds a null ref. This tiny child lives
  * inside the panel: its effect runs on the commit that actually attaches the
- * input, and nowhere else.
+ * input, and nowhere else. (`initialFocus` on the popup instead moved the
+ * capture of the trigger, which broke focus restore on close — TASK-15.13.)
  */
 const FocusOnMount = ({
   target,
@@ -146,6 +147,12 @@ const InfiniteSentinel = ({
 interface ImageSelectDialogCommonProps {
   readonly open: boolean;
   readonly onOpenChange: (open: boolean) => void;
+  /**
+   * DOM id of the button that opens the picker. A controlled dialog has no
+   * `Dialog.Trigger`, so Base UI cannot know where to return focus; this is
+   * what `finalFocus` restores to on Esc/Cancel/Close (TASK-15.13).
+   */
+  readonly triggerId?: string;
   readonly scope: PresignScope;
   readonly entityId?: string;
   /** `undefined` while storage is unknown or unconfigured — uploads stay off. */
@@ -190,6 +197,7 @@ export const ImageSelectDialog = (props: ImageSelectDialogProps): ReactNode => {
   const {
     open,
     onOpenChange,
+    triggerId,
     scope,
     upload,
     storageConfigured,
@@ -438,6 +446,11 @@ export const ImageSelectDialog = (props: ImageSelectDialogProps): ReactNode => {
       <Dialog open={open} onOpenChange={onOpenChange}>
         <DialogContent
           data-testid="image-picker"
+          finalFocus={
+            triggerId === undefined
+              ? undefined
+              : () => document.getElementById(triggerId)
+          }
           className="flex h-[85vh] max-h-[85vh] flex-col gap-0 p-0 sm:h-[640px] sm:max-w-[720px] max-sm:top-0 max-sm:left-0 max-sm:h-dvh max-sm:max-h-none max-sm:w-screen max-sm:max-w-none max-sm:translate-x-0 max-sm:translate-y-0 max-sm:rounded-none"
         >
           <DialogHeader className="shrink-0 border-b border-border px-4 py-3">

@@ -276,6 +276,32 @@ describe("MultiImageField", () => {
 });
 
 describe("MultiImageField picker", () => {
+  it("returns focus to the add button after Escape (TASK-15.13)", async () => {
+    const add = screen.queryByTestId("image-multi-add");
+
+    renderField([]);
+
+    const trigger = screen.getByTestId("image-multi-add");
+
+    expect(add).toBeNull();
+
+    await userEvent.click(trigger);
+    expect(await screen.findByTestId("image-picker")).toBeInTheDocument();
+
+    await userEvent.keyboard("{Escape}");
+
+    await waitFor(() => {
+      expect(screen.queryByTestId("image-picker")).not.toBeInTheDocument();
+    });
+    await waitFor(() => {
+      expect(document.activeElement).toBe(trigger);
+    });
+
+    // Let any deferred focus job from the closing dialog run inside this test,
+    // so it cannot steal focus in the next one (ids repeat across test roots).
+    await new Promise((resolve) => setTimeout(resolve, 50));
+  });
+
   it("numbers the selection and confirms the whole ordered list", async () => {
     libraryState.items = [item("a.webp"), item("b.webp")];
     const { onChange } = renderField([]);
