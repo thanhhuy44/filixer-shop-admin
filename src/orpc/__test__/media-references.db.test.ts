@@ -23,10 +23,12 @@ const testUrl = getTestDatabaseUrl();
  * Fixture (created and removed inside the test, all ids random):
  *   - product P + product_media row with `...-cover%2Ewebp`
  *   - product_media row with `products%2F<P>%2F...`
+ *   - campaign_banner mobile column holding a bare encoded key
+ *     (`products/<P>/...-cover%2Ewebp`, no scheme) — TASK-15.2a
  *   - product_media decoys: different key, key only in the query string, and
  *     a `.webp.bak` filename
  *   - collection with the same key under an old CDN base
- *   - campaign_banner with desktop canonical + mobile `%2E`
+ *   - campaign_banner with desktop canonical + mobile bare `%2E` (no scheme)
  *
  * Skipped unless `QC_TEST_DATABASE_URL` is set (`bun run test:db`); never points
  * at `shop_admin` because `getTestDatabaseUrl` fails closed.
@@ -48,6 +50,10 @@ describe.skipIf(!testUrl)("media reference lookup (real PostgreSQL)", () => {
     const canonicalUrl = `https://s3.example.com/filixer-media/${key}`;
     const encodedDotUrl = `https://cdn.example.com/assets/products/${productId}/${fileId}-cover%2Ewebp`;
     const encodedSlashUrl = `https://cdn.example.com/assets/products%2F${productId}%2F${fileId}-cover.webp`;
+    // TASK-15.2a: bare key, percent-encoded, no scheme — the shape that parsed
+    // to `null` and escaped the guard before the decode pass. Stored in the
+    // banner's mobile column, whose canonical spelling is `canonicalUrl` only.
+    const bareEncodedUrl = `products/${productId}/${fileId}-cover%2Ewebp`;
     const legacyBaseUrl = `https://old-cdn.example.net/media/${key}`;
     const decoyKey = `products/${decoyProductId}/${crypto.randomUUID()}-other.webp`;
     const decoyUrl = `https://cdn.example.com/assets/${decoyKey}`;
@@ -103,7 +109,7 @@ describe.skipIf(!testUrl)("media reference lookup (real PostgreSQL)", () => {
         `INSERT INTO campaign_banners
            (id, title, desktop_image_url, mobile_image_url, target_url, placement)
          VALUES ($1, 'Media DB Test Banner', $2, $3, '/sale', 'home_hero')`,
-        [bannerId, canonicalUrl, encodedDotUrl],
+        [bannerId, canonicalUrl, bareEncodedUrl],
       );
 
       // A Pool, like production `db`: `collectMediaReferences` runs its three

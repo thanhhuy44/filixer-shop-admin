@@ -249,6 +249,32 @@ export const parseMediaKeyFromUrl = (
 };
 
 /**
+ * Single decode pass, matching what `parseMediaKeyFromUrl` does to a delete URL.
+ *
+ * A malformed escape (`%2`, `%zz`) is **not** guessed at: returning `null` keeps
+ * the row unmatched, and the guard then refuses the delete on the other side.
+ */
+const decodeUriOrNull = (value: string): string | null => {
+  try {
+    return decodeURIComponent(value);
+  } catch {
+    return null;
+  }
+};
+
+/**
+ * The strict key inside a bare value, with or without a leading slash. Returns
+ * the original spelling, so a stored key is matched exactly as it is written.
+ */
+const strictBareKey = (value: string): string | null => {
+  if (isStrictMediaKey(value)) return value;
+
+  const withoutLeadingSlash = value.replace(/^\/+/, "");
+
+  return isStrictMediaKey(withoutLeadingSlash) ? withoutLeadingSlash : null;
+};
+
+/**
  * Extracts the media key from a URL as stored in the database, ignoring its
  * base.
  *
@@ -268,11 +294,26 @@ export const mediaKeyFromStoredUrl = (rawUrl: string): string | null => {
   // as `/products/...`; both are still the same object and must be blocked.
   const bareCandidate = candidate.split(/[?#]/)[0] ?? "";
 
-  if (isStrictMediaKey(bareCandidate)) return bareCandidate;
+  const rawKey = strictBareKey(bareCandidate);
 
-  const withoutLeadingSlash = bareCandidate.replace(/^\/+/, "");
+  if (rawKey) return rawKey;
 
-  if (isStrictMediaKey(withoutLeadingSlash)) return withoutLeadingSlash;
+  /**
+   * A row can also store the bare key **percent-encoded** and without a scheme
+   * (`products/<id>/<uuid>-photo%2Ewebp`, `products%2F<id>%2F...`). The strict
+   * pattern refuses `%`, so before TASK-15.2a this parsed to `null`, the row did
+   * not match the parsed delete key, and the 409 guard let the delete through
+   * while the image was still in use. Decode once — the same single pass
+   * `parseMediaKeyFromUrl` applies to the delete URL — so both sides compare the
+   * same key.
+   */
+  const decoded = decodeUriOrNull(bareCandidate);
+
+  if (decoded !== null) {
+    const decodedKey = strictBareKey(decoded);
+
+    if (decodedKey) return decodedKey;
+  }
 
   let parsed: URL;
 
@@ -286,15 +327,14 @@ export const mediaKeyFromStoredUrl = (rawUrl: string): string | null => {
     return null;
   }
 
-  let decoded: string;
+  const decodedPathname = decodeUriOrNull(parsed.pathname);
 
-  try {
-    decoded = decodeURIComponent(parsed.pathname);
-  } catch {
-    return null;
-  }
+  if (decodedPathname === null) return null;
 
-  const segments = decoded.split("/").filter((segment) => segment.length > 0);
+  const segments = decodedPathname
+    .split("/")
+    .filter((segment) => segment.length > 0);
+
   const folderIndex = segments.findIndex(
     (segment) => mediaScopeForFolder(segment) !== null,
   );

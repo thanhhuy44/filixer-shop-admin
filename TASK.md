@@ -2189,7 +2189,7 @@ Rules that keep the bands honest:
   - `imageUrlSql` in inventory router uses safe parameterized expressions with no raw table string interpolations.
 - **Gate**: `bun run verify` (Exit 0) + `bun run test:db` (unaccent tests pass on real Postgres scratch DB).
 
-### [ ] TASK-15.2: Media reference-check hardening, 409 conflict detail & orphan cleanup
+### [~] TASK-15.2: Media reference-check hardening, 409 conflict detail & orphan cleanup
 
 - **Owner**: Backend & Frontend
 - **Size**: M (1 slot)
@@ -2206,6 +2206,14 @@ Rules that keep the bands honest:
   - S3 key comparison handles custom endpoint/CDN domains without false negative reference checks.
   - Sweep script correctly identifies unreferenced objects on dry-run without deleting active files.
 - **Gate**: `bun run verify` (Exit 0) + unit test covering key parsing variations and conflict formatting.
+- **Verification Evidence (2026-11-13, BE Dev — part 1 / TASK-15.2a only)**:
+  - Gap: a stored value that is a **bare key, percent-encoded, without a scheme** (`products/<id>/<uuid>-photo%2Ewebp`, and the fully encoded `products%2F<id>%2F...`) failed `MEDIA_KEY_PATTERN` because of the `%`, so `mediaKeyFromStoredUrl` returned `null`, the row never matched the parsed delete key, and the 409 guard let the delete through while the image was still attached. Reproduced by removing the decode pass: the DB test drops from 4 references to 3.
+  - Fix (`src/orpc/media-storage.ts`): `mediaKeyFromStoredUrl` now runs one decode pass (`decodeUriOrNull`, the same single pass `parseMediaKeyFromUrl` applies to the delete URL) over the bare candidate before the strict shape check, keeping the raw candidate first so canonical/raw/parsed-key matches behave exactly as in #192. A malformed escape (`%2`, `%zz`) decodes to `null` and stays unmatched; a double-encoded `%252E` is a different object key and also stays unmatched, so the decode cannot invent a key across a traversal (`%2E%2E` after the folder still fails the shape).
+  - No behaviour change for the delete URL itself: the caller must still send a full URL inside the configured bucket, so a bare encoded value remains `BAD_REQUEST` (pinned in the new unit test).
+  - Key comparison vs custom endpoint/CDN stays false-negative-free: base is ignored (path-style, virtual-host, custom port + path prefix, legacy proxy) and the decoded folder segment is recognised (`%70roducts` → `products`).
+  - Tests: `src/orpc/__test__/media-hardening.test.ts` (created — 24 tests: 10 spellings that must parse to the same key, 5 that must stay unmatched, 5 CDN/custom-endpoint regressions, and 4 delete-planner cases proving `deleteObject` is never called and the 409 names the entity); `src/orpc/__test__/media-references.db.test.ts` now stores the bare encoded key in `campaign_banners.mobile_image_url` and still finds all 4 references against real PostgreSQL (3 without the fix). Existing `media.test.ts` (86) untouched and green.
+  - Gate measured in the worktree from `origin/dev` `0698bc5`: `prettier --check` clean, `eslint` 0 errors, `tsc --noEmit` clean, `vite build` ok, `scan-secrets` PASSED, `vitest run` all green; `test:db` (media-references) 1/1 against a scratch Postgres.
+  - **Not done here (bands 3/4)**: part 2 (409 `entityType` payload + dialog formatting) and part 3 (`scripts/sweep-orphan-media.ts`); the umbrella task therefore stays `[~]`.
 
 ### [ ] TASK-15.3: UI Polish: Dynamic DragOverlay dimensions & Focus restoration
 
