@@ -491,6 +491,7 @@ export const MultiImageField = ({
         key={`${scope}-${open ? "open" : "closed"}`}
         open={open}
         onOpenChange={setOpen}
+        triggerId={addId}
         multiple
         scope={scope}
         entityId={entityId}

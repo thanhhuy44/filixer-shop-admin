@@ -314,6 +314,7 @@ const SingleImageField = ({
         key={`${scope}-${open ? "open" : "closed"}`}
         open={open}
         onOpenChange={setOpen}
+        triggerId={triggerId}
         scope={scope}
         entityId={entityId}
         value={value}
