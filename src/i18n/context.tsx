@@ -4,6 +4,7 @@ import type { ReactNode } from "react";
 import { translate } from "./dictionaries";
 import { DEFAULT_LOCALE } from "./locale";
 import type { Locale } from "./locale";
+import { writeLocalePreference } from "./locale-preference";
 
 /**
  * Locale state + `t()` for the admin shell. One provider at the `_authed`
@@ -34,6 +35,9 @@ export const LocaleProvider = ({
 
   const setLocale = (next: Locale): void => {
     setLocaleState(next);
+    // Persist first: a reload must come back in the chosen language, and the
+    // document attribute keeps assistive tech in sync without a navigation.
+    writeLocalePreference(next);
     document.documentElement.lang = next;
   };
 
