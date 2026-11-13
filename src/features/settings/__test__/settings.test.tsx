@@ -275,6 +275,18 @@ describe("SettingsPage", () => {
     expect(screen.getByTestId("staff-table")).toBeInTheDocument();
   });
 
+  it("keeps the six-tab strip inside its parent and scrollable (TASK-15.12)", () => {
+    renderPage();
+
+    const list = screen.getByRole("tablist");
+
+    // jsdom does not lay out, so the measurable part here is the wiring: the
+    // strip is capped at its parent, scrolls inside itself and starts at the
+    // first tab (centered overflow would put the first tabs out of reach).
+    expect(list).toHaveClass("max-w-full", "justify-start", "overflow-x-auto");
+    expect(within(list).getAllByRole("tab")).toHaveLength(6);
+  });
+
   it("offers the payment form read-only to a manager (TASK-15.10)", () => {
     renderPage({
       role: "manager",
