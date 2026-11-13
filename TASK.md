@@ -2153,23 +2153,22 @@
 
 #### Slot plan (owner: Chief, set 2026-11-12)
 
-Each scheduler slot (11:00 / 17:00 / 23:00 UTC+7) closes **one band of work**, not the whole phase. Work in flight at a slot boundary finishes first; a new slot never opens a task while the previous band is still in gate. One task per person per slot.
+Each scheduler slot closes **one band of work**, not the whole phase. Work in flight at a slot boundary finishes first; a new slot never opens a task while the previous band is still in gate. One task per person per slot. Band order is fixed here; the clock times come from the schedule configuration.
 
-| Slot (UTC+7)     | FE Dev                                       | BE Dev                                       | QC                           |
-| ---------------- | -------------------------------------------- | -------------------------------------------- | ---------------------------- |
-| 2026-11-12 23:00 | 15.7 + 15.8 (lang/locale)                    | 15.14 in gate (#212)                         | gate #212                    |
-| 2026-11-13 11:00 | 15.11 (`h1` on 7 routes)                     | 15.10 (payment owner-only)                   | gate 15.11 + 15.10           |
-| 2026-11-13 17:00 | 15.12 (Settings tabs 390px)                  | 15.2a (bare-key guard + 409 `entityType`)    | gate 15.12 + 15.2a           |
-| 2026-11-13 23:00 | 15.13 (dialog focus trap)                    | 15.2c (`sweep-orphan-media` script, dry-run) | gate 15.13 + 15.2c           |
-| 2026-11-14 11:00 | 15.2b (render `entityType` in the 409 panel) | —                                            | gate 15.2b                   |
-| 2026-11-14 17:00 | 15.3 (DragOverlay + focus after delete)      | —                                            | 15.4 (mobile touch e2e spec) |
-| 2026-11-14 23:00 | —                                            | —                                            | 15.4 sweep @390, close 15.5  |
-| 2026-11-15 11:00 | —                                            | —                                            | DevOps: 16.1 env audit       |
+| Band | FE Dev                                       | BE Dev                                    | QC                           |
+| ---- | -------------------------------------------- | ----------------------------------------- | ---------------------------- |
+| 1    | 15.11 (`h1` on 7 routes)                     | 15.10 (payment config owner-only)         | gate 15.11 + 15.10           |
+| 2    | 15.12 (Settings tabs 390px)                  | 15.2a (bare-key guard + 409 `entityType`) | gate 15.12 + 15.2a           |
+| 3    | 15.13 (dialog focus trap)                    | 15.2c (`sweep-orphan-media`, dry-run)     | gate 15.13 + 15.2c           |
+| 4    | 15.2b (render `entityType` in the 409 panel) | —                                         | gate 15.2b                   |
+| 5    | 15.3 (DragOverlay + focus after delete)      | —                                         | 15.4 (mobile touch e2e spec) |
+| 6    | —                                            | —                                         | 15.4 sweep @390, close 15.5  |
+| 7    | —                                            | —                                         | DevOps: 16.1 env audit       |
 
 Rules that keep the bands honest:
 
-- A task leaves `[~]` only when its PR is merged **and** the flag flips in the same PR (this file drifted twice already: TASK-13.4 and TASK-15.1/15.6/15.9).
-- If a slot's task is not finished, the next slot finishes it — it does not start the following band.
+- A task leaves `[~]` only when its PR is merged **and** the flag flips in the same PR (this file drifted three times: TASK-13.4, TASK-15.1/15.6/15.9 and TASK-15.7/15.8/15.14).
+- If a band's task is not finished, the next slot finishes it — it does not start the following band.
 - `TASK-15.5` is the umbrella; it closes when 15.2a/b/c, 15.3, 15.4 and 15.6–15.14 are all merged.
 - `TASK-13.5` (release, #188) and `TASK-16.2` stay blocked on the user; the scheduler never picks them up.
 
@@ -2270,7 +2269,7 @@ Rules that keep the bands honest:
 - **Gate**: `bun run verify` (Exit 0) + a Playwright check that asserts `scrollWidth === clientWidth` on `/admin/products/$id` at 390x844.
 - **Evidence (QC, 2026-11-12)**: build production + scratch DB, owner session; measured with `document.documentElement.scrollWidth` and `getBoundingClientRect()` on the widest elements.
 
-### [~] TASK-15.7: Document language is hard-coded to `en` (QC BUG-02) [FE Dev]
+### [x] TASK-15.7: Document language is hard-coded to `en` (QC BUG-02) [COMPLETED 2026-11-13]
 
 - **Owner**: Frontend
 - **Severity**: Medium (accessibility / SEO)
@@ -2283,7 +2282,7 @@ Rules that keep the bands honest:
   - A test asserts the rendered document language for the default locale.
 - **Gate**: `bun run verify` (Exit 0) + a test asserting the server-rendered `lang` attribute.
 
-### [~] TASK-15.8: Language choice resets on reload and full navigation (QC BUG-03) [FE Dev]
+### [x] TASK-15.8: Language choice resets on reload and full navigation (QC BUG-03) [COMPLETED 2026-11-13]
 
 - **Owner**: Frontend
 - **Severity**: Medium
@@ -2368,7 +2367,7 @@ Rules that keep the bands honest:
 - **Gate**: `bun run verify` (Exit 0) + a Playwright check asserting focus stays inside `[role="dialog"]` for 20 tabs and returns to the trigger after `Esc`.
 - **Not a bug (verified, no ticket)**: double-submit is blocked — the discount Save disables while the mutation is pending and two rapid clicks produce exactly **1** request. Failure states behave correctly — a 500 shows "Thay đổi bị từ chối. Chưa có gì được lưu — thử lại." and keeps the form; an aborted connection (net::ERR_CONNECTION_FAILED) shows the same error, re-enables Save and the retry succeeds.
 
-### [~] TASK-15.14: Customer write paths still accept whitespace-only and untrimmed values (QC BUG-09) [PR #212]
+### [x] TASK-15.14: Customer write paths still accept whitespace-only and untrimmed values (QC BUG-09) [COMPLETED 2026-11-13]
 
 - **Owner**: Backend
 - **Severity**: Low (data quality; same family as TASK-15.9, reported while fixing it)
