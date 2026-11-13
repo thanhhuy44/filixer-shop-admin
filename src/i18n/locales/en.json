@@ -189,6 +189,7 @@
     "payment_ipn": "IPN URL",
     "payment_ipn_copy": "Copy",
     "payment_secret_note": "The hash secret stays in the server environment and is never stored here.",
+    "payment_owner_only": "Payment configuration is store-financial data — only the owner can change it. You can read it here, but not save changes.",
     "delete_title": "Delete this row?",
     "delete_body_rate": "The shipping rate is removed from the zone. Orders already priced keep their fee.",
     "delete_body_tax": "The tax rate stops applying to new orders. Past orders keep the tax they were charged.",

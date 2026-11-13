@@ -5,7 +5,11 @@ import { z } from "zod";
 import { db } from "@/db/index.ts";
 import { paymentMethods } from "@/db/schema.ts";
 import { serverEnv } from "@/env/server.ts";
-import { requireModule } from "@/orpc/procedure.ts";
+import {
+  requireModule,
+  requireStoreFinancialsWrite,
+} from "@/orpc/procedure.ts";
+import { canManageStoreFinancials } from "@/orpc/rbac.ts";
 import {
   PaymentMethodOutputSchema,
   PaymentProviderSchema,
@@ -103,13 +107,16 @@ export const sanitizeSettingsJson = (
 
 export const listPaymentMethods = requireModule("settings")
   .output(z.array(PaymentMethodOutputSchema))
-  .handler(async () => {
+  .handler(async ({ context }) => {
     let existing = await db.query.paymentMethods.findMany({
       orderBy: [asc(paymentMethods.provider)],
     });
 
-    // Lazily bootstrap default providers if table is empty
-    if (existing.length === 0) {
+    // Lazily bootstrap default providers if table is empty. Seeding writes to
+    // the payment table, so it is limited to a role that may change payment
+    // configuration at all (TASK-15.10): a manager reading settings must not
+    // cause a row to appear.
+    if (existing.length === 0 && canManageStoreFinancials(context.staff.role)) {
       await db
         .insert(paymentMethods)
         .values(DEFAULT_METHODS)
@@ -137,12 +144,14 @@ export const listPaymentMethods = requireModule("settings")
 export const getPaymentConfig = requireModule("settings")
   .input(z.object({ provider: PaymentProviderSchema }))
   .output(PaymentMethodOutputSchema)
-  .handler(async ({ input }) => {
+  .handler(async ({ input, context }) => {
     let method = await db.query.paymentMethods.findFirst({
       where: (table) => eq(table.provider, input.provider),
     });
 
-    if (!method) {
+    // Same rule as the list bootstrap: filling in a missing default is a write,
+    // so only a role allowed to change payment configuration may trigger it.
+    if (!method && canManageStoreFinancials(context.staff.role)) {
       const def = DEFAULT_METHODS.find((m) => m.provider === input.provider);
       if (def) {
         const inserted = await db
@@ -173,7 +182,14 @@ export const getPaymentConfig = requireModule("settings")
     };
   });
 
-export const updatePaymentMethod = requireModule("settings")
+/**
+ * Owner-only (BA, 2026-11-12; TASK-15.10). This procedure writes the
+ * payment-method row that carries gateway configuration, and it accepts the
+ * `settingsJson` surface where credentials live. A manager keeps read access to
+ * the same data through `listMethods`/`getConfig`, but must not change it — so
+ * the guard is `requireStoreFinancialsWrite`, not `requireModule("settings")`.
+ */
+export const updatePaymentMethod = requireStoreFinancialsWrite
   .input(UpdatePaymentMethodInputSchema)
   .output(PaymentMethodOutputSchema)
   .handler(async ({ input }) => {

@@ -34,6 +34,8 @@ export interface PaymentProvidersProps {
   readonly methods: readonly PaymentMethodOutput[];
   readonly t: (key: string) => string;
   readonly saving?: boolean;
+  /** Owner-only surface (TASK-15.10): a non-owner sees the values, edits none. */
+  readonly readOnly?: boolean;
   readonly error?: string | null;
   readonly onUpdate: (
     provider: PaymentProvider,
@@ -56,10 +58,20 @@ export const PaymentProviders = ({
   methods,
   t,
   saving = false,
+  readOnly = false,
   error = null,
   onUpdate,
 }: PaymentProvidersProps): ReactNode => (
   <div className="flex flex-col gap-4" data-testid="payments-tab">
+    {readOnly ? (
+      <p
+        data-testid="payments-readonly-note"
+        className="rounded-md border border-border/60 bg-muted/40 p-3 text-xs text-fg-secondary"
+      >
+        {t("settings.payment_owner_only")}
+      </p>
+    ) : null}
+
     {error ? (
       <p
         role="alert"
@@ -80,6 +92,7 @@ export const PaymentProviders = ({
           method={method}
           t={t}
           saving={saving}
+          readOnly={readOnly}
           onUpdate={onUpdate}
         />
       ) : null;
@@ -91,11 +104,13 @@ const ProviderCard = ({
   method,
   t,
   saving,
+  readOnly,
   onUpdate,
 }: {
   readonly method: PaymentMethodOutput;
   readonly t: (key: string) => string;
   readonly saving: boolean;
+  readonly readOnly: boolean;
   readonly onUpdate: PaymentProvidersProps["onUpdate"];
 }): ReactNode => {
   const [title, setTitle] = useState(method.title);
@@ -154,6 +169,7 @@ const ProviderCard = ({
         <label className="flex h-11 items-center gap-2 text-sm text-foreground">
           <Checkbox
             checked={method.isEnabled}
+            disabled={readOnly}
             data-testid={`payment-enabled-${method.provider}`}
             onCheckedChange={(checked) =>
               onUpdate(method.provider, { isEnabled: checked === true })
@@ -172,6 +188,7 @@ const ProviderCard = ({
             id={`title-${method.provider}`}
             data-testid={`payment-title-${method.provider}`}
             value={title}
+            disabled={readOnly}
             maxLength={100}
             className="h-11"
             onChange={(event) => setTitle(event.target.value)}
@@ -186,6 +203,7 @@ const ProviderCard = ({
             id={`description-${method.provider}`}
             data-testid={`payment-description-${method.provider}`}
             value={description}
+            disabled={readOnly}
             maxLength={500}
             onChange={(event) => setDescription(event.target.value)}
           />
@@ -201,6 +219,7 @@ const ProviderCard = ({
                 id="bank-name"
                 data-testid="payment-bank-name"
                 value={bankName}
+                disabled={readOnly}
                 className="h-11"
                 onChange={(event) => setBankName(event.target.value)}
               />
@@ -213,6 +232,7 @@ const ProviderCard = ({
                 id="bank-account"
                 data-testid="payment-account-number"
                 value={accountNumber}
+                disabled={readOnly}
                 className="h-11 font-mono"
                 onChange={(event) => setAccountNumber(event.target.value)}
               />
@@ -225,6 +245,7 @@ const ProviderCard = ({
                 id="bank-holder"
                 data-testid="payment-account-name"
                 value={accountName}
+                disabled={readOnly}
                 className="h-11 uppercase"
                 onChange={(event) => setAccountName(event.target.value)}
               />
@@ -242,6 +263,7 @@ const ProviderCard = ({
                 id="vnpay-tmn"
                 data-testid="payment-tmn-code"
                 value={tmnCode}
+                disabled={readOnly}
                 className="h-11 font-mono"
                 onChange={(event) => setTmnCode(event.target.value)}
               />
@@ -250,6 +272,7 @@ const ProviderCard = ({
             <label className="flex h-11 items-center gap-2 text-sm text-foreground">
               <Checkbox
                 checked={isSandbox}
+                disabled={readOnly}
                 data-testid="payment-sandbox"
                 onCheckedChange={(checked) => setIsSandbox(checked === true)}
               />
@@ -289,7 +312,7 @@ const ProviderCard = ({
           <Button
             className="h-11"
             data-testid={`payment-save-${method.provider}`}
-            disabled={saving || title.trim() === ""}
+            disabled={saving || readOnly || title.trim() === ""}
             onClick={() =>
               onUpdate(method.provider, {
                 title: title.trim(),
