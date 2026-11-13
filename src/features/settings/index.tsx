@@ -190,7 +190,15 @@ export const SettingsPage = ({
         value={search.tab}
         onValueChange={(value) => onTabChange(value as SettingsSearch["tab"])}
       >
-        <TabsList>
+        {/*
+         * TASK-15.12: six tabs are wider than 390px (measured 405px), which made
+         * the whole page scroll sideways. The strip is capped at its parent and
+         * scrolls inside itself; `justify-start` keeps the first tab reachable —
+         * with `justify-center` the overflow is split to both sides and the first
+         * tabs cannot be scrolled back into view. At desktop the list keeps its
+         * `w-fit` width, so nothing changes there.
+         */}
+        <TabsList className="max-w-full justify-start overflow-x-auto">
           {SETTINGS_TABS.map((value) => (
             <TabsTrigger key={value} value={value}>
               {t(SETTINGS_TAB_KEYS[value])}

@@ -2348,7 +2348,7 @@ Rules that keep the bands honest:
   - Gate measured on the rebased head in `/tmp/fe-15-11` (bun 1.4.4): `bun run verify` **exit 0** — `prettier --check` clean, `eslint` 0 errors (1 pre-existing warning in `src/features/orders/__test__/model.test.ts`), `tsc --noEmit` clean, `vite build` ok, `scan-secrets` PASSED (284 files), `vitest run` **136 files / 1361 passed / 101 skipped / 0 failed**; sweep re-run after rebase 4/4.
   - `TASK-15.11` flipped `[x]` in this PR; `TASK-15.10` `[x]` from #217 is retained in `TASK.md`.
 
-### [ ] TASK-15.12: Settings tab strip overflows at 390px (QC BUG-07)
+### [x] TASK-15.12: Settings tab strip overflows at 390px (QC BUG-07) [COMPLETED 2026-11-13]
 
 - **Owner**: Frontend
 - **Severity**: Low
@@ -2359,6 +2359,13 @@ Rules that keep the bands honest:
   - `scrollWidth === clientWidth` on `/admin/settings` at 390x844.
   - All settings tabs remain reachable by touch and keyboard.
 - **Gate**: `bun run verify` (Exit 0) + sweep assertion for `/admin/settings` at 390x844.
+- **Verification Evidence (2026-11-13, FE Dev)**:
+  - Fix: the settings `TabsList` now caps itself at its parent (`max-w-full`) and scrolls inside itself (`overflow-x-auto`), starting at the first tab (`justify-start`). Centered overflow would push the first tabs out of reach; with `justify-start` they stay scrollable. The shared `TabsList` primitive is untouched, and at desktop the strip keeps its `w-fit` width, so the 1440 layout is unchanged.
+  - Root cause: the strip is `inline-flex w-fit` and the six triggers are `whitespace-nowrap`, so at 390px the 405px content stretched the document instead of being clipped by a container.
+  - Sweep `e2e/settings-tabs.spec.ts` (opt-in `E2E_REAL_DATA=1`, throwaway Postgres + `seed-real-data.sql`, Playwright in `mcr.microsoft.com/playwright:v1.62.0`): **3/3 passed**. `vi` and `en` at 390×844 assert document `scrollWidth === clientWidth === 390` (was 405 vs 390), the strip is ≤390 and overflows internally (`scrollWidth > clientWidth`), `scrollLeft` can reach the end, all six tabs activate on click, and `ArrowRight` walks tabs 1→6 with the last one inside the viewport. 1440×900 asserts the page fits and the strip does not overflow (`w-fit`, unchanged).
+  - Unit: `settings.test.tsx` pins the strip wiring (`max-w-full`/`justify-start`/`overflow-x-auto`) and that all six tabs are rendered. A jsdom keyboard test was dropped: Base UI's roving tabindex needs layout, so the keyboard AC is proven in the browser sweep instead.
+  - Gate measured in this worktree: `bun run verify` **exit 0** — `prettier --check` clean, `eslint` 0 errors (1 pre-existing warning in `src/features/orders/__test__/model.test.ts`), `tsc --noEmit` clean, `vite build` ok, `scan-secrets` PASSED, `vitest run` **136 files / 1362 passed / 101 skipped / 0 failed**.
+  - `TASK-15.12` flipped `[x]` in this PR; no shared UI primitive changed.
 
 ### [ ] TASK-15.13: Modal dialogs do not trap focus and do not restore it (QC BUG-08)
 
