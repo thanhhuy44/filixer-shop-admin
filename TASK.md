@@ -2308,7 +2308,7 @@ Rules that keep the bands honest:
   - An existing duplicate-email path still returns `409 CONFLICT` (verified today).
 - **Gate**: `bun run verify` (Exit 0) + a unit test for the "at least one identifier" rule.
 
-### [ ] TASK-15.10: Enforce owner-only server-side guard for payment gateway settings (QC BUG-05, decided by BA)
+### [x] TASK-15.10: Enforce owner-only server-side guard for payment gateway settings (QC BUG-05, decided by BA) [COMPLETED 2026-11-13]
 
 - **Owner**: Backend & BA
 - **Severity**: Low (security review — behaviour may be intended)
@@ -2322,6 +2322,12 @@ Rules that keep the bands honest:
   - `settings:partial` keeps working for non-financial settings (store name, timezone, etc.).
   - The payment settings form and Save button are disabled for roles other than `owner` (FE half, may ship as its own PR).
 - **Gate**: `bun run verify` (Exit 0) + RBAC test for the confirmed rule.
+- **Verification Evidence (2026-11-13, BE Dev)**:
+  - Server: `updatePaymentMethod` now runs on `requireStoreFinancialsWrite` (`src/orpc/procedure.ts`), which calls `canManageStoreFinancials(context.staff.role)`; the manager rejection is `FORBIDDEN` before the handler, so nothing is written. `listMethods`/`getConfig` stay on `requireModule("settings")`, and their lazy default-provider seeding is now owner-only too (reading must not create a row).
+  - `settings:partial` unchanged: every other `settings` procedure (shipping, tax) keeps `requireModule("settings")`; a manager still writes a shipping zone in the db test.
+  - FE: `PaymentProviders` takes a `readOnly` prop derived from the same predicate (`canManageStoreFinancials(useStaff().role)`); every input, the enabled switch, the sandbox switch and the Save button are disabled for a non-owner, with an explanatory note (`settings.payment_owner_only`, vi + en). The IPN copy button stays usable.
+  - Tests: `src/orpc/__test__/payment-procedures.test.ts` (manager/fulfillment/marketing rejected, no `db.insert`; manager read does not seed), `src/orpc/__test__/payment-rbac.db.test.ts` (real PostgreSQL: owner writes, manager gets 403 with the row byte-identical, manager reads, manager still renames a shipping zone, unauthenticated call still 401), `payment-providers.test.tsx` + `settings.test.tsx` (read-only wiring).
+  - Gate measured in the worktree: `prettier --check` clean, `eslint` 0 errors (1 pre-existing warning in `src/features/orders/__test__/model.test.ts`), `tsc --noEmit` clean, `vite build` ok, `scan-secrets` PASSED (284 files), `vitest run` 1351 passed / 2 failed only in `src/test/timezone.test.ts` (`spawnSync bun ENOENT` — bun is not installed in this container), db suite 5/5 passed against a throwaway Postgres (`QC_TEST_DATABASE_URL`).
 
 ### [ ] TASK-15.11: Pages without an `h1` (QC BUG-06)
 

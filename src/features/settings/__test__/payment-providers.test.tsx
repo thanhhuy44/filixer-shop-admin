@@ -42,10 +42,17 @@ const METHODS: readonly PaymentMethodOutput[] = [
   },
 ];
 
-const setup = () => {
+const setup = (readOnly = false) => {
   const onUpdate = vi.fn();
 
-  render(<PaymentProviders methods={METHODS} t={t} onUpdate={onUpdate} />);
+  render(
+    <PaymentProviders
+      methods={METHODS}
+      t={t}
+      readOnly={readOnly}
+      onUpdate={onUpdate}
+    />,
+  );
 
   return { onUpdate };
 };
@@ -114,5 +121,57 @@ describe("PaymentProviders", () => {
       description: null,
       settingsJson: { tmnCode: "FILIXER01", isSandbox: true },
     });
+  });
+
+  it("disables every control and the save button for a non-owner", async () => {
+    const { onUpdate } = setup(true);
+
+    // TASK-15.10: the server rejects a non-owner write with FORBIDDEN, and the
+    // form must not be the first place they learn that.
+    expect(screen.getByTestId("payments-readonly-note")).toHaveTextContent(
+      "settings.payment_owner_only",
+    );
+
+    // Native controls carry `disabled`; Base UI's Checkbox renders a span with
+    // `aria-disabled` (the matcher only knows real form elements), so it is
+    // asserted the way a screen reader reads it.
+    for (const testId of [
+      "payment-title-cod",
+      "payment-description-vnpay",
+      "payment-bank-name",
+      "payment-account-number",
+      "payment-account-name",
+      "payment-tmn-code",
+      "payment-save-cod",
+      "payment-save-bank_transfer",
+      "payment-save-vnpay",
+    ]) {
+      expect(screen.getByTestId(testId)).toBeDisabled();
+    }
+
+    for (const testId of [
+      "payment-enabled-cod",
+      "payment-enabled-bank_transfer",
+      "payment-enabled-vnpay",
+      "payment-sandbox",
+    ]) {
+      expect(screen.getByTestId(testId)).toHaveAttribute(
+        "aria-disabled",
+        "true",
+      );
+    }
+
+    await userEvent.click(screen.getByTestId("payment-save-bank_transfer"));
+    await userEvent.click(screen.getByTestId("payment-enabled-bank_transfer"));
+
+    expect(onUpdate).not.toHaveBeenCalled();
+  });
+
+  it("keeps the IPN copy button usable in read-only mode", async () => {
+    // Copying the IPN path does not write anything, so a non-owner may still
+    // take it away to configure the gateway dashboard.
+    setup(true);
+
+    expect(screen.getByTestId("payment-ipn-copy")).toBeEnabled();
   });
 });

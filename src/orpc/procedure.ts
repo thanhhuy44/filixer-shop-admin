@@ -9,6 +9,7 @@ import {
   canAccessCustomerDirectory,
   canAccessModule,
   canManageOrders,
+  canManageStoreFinancials,
   canMutateCatalog,
   canMutateInventory,
   canViewFinancials,
@@ -217,6 +218,27 @@ export const requireFinancialView = staffProcedure.use(
     if (!canViewFinancials(context.staff.role)) {
       throw new ORPCError("FORBIDDEN", {
         message: `Role '${context.staff.role}' is not authorized to view store financials`,
+      });
+    }
+
+    return next({ context });
+  },
+);
+
+/**
+ * Owner-only write access to store-financial configuration — payment methods
+ * and gateway credentials, per BA's decision of 2026-11-12 (TASK-15.10).
+ *
+ * Deliberately stricter than `requireModule("settings")`: a manager may read
+ * settings (`settings:partial`) but must not change the surface that holds
+ * payment credentials. Viewing stays on `requireFinancialView` so a manager can
+ * still see how the store is configured.
+ */
+export const requireStoreFinancialsWrite = staffProcedure.use(
+  async ({ context, next }) => {
+    if (!canManageStoreFinancials(context.staff.role)) {
+      throw new ORPCError("FORBIDDEN", {
+        message: `Role '${context.staff.role}' is not authorized to change store financial settings`,
       });
     }
 

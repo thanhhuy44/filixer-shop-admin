@@ -12,8 +12,10 @@ import {
   EmptyTitle,
 } from "@/components/ui/empty";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { useStaff } from "@/features/shell/context";
 import { useLocale } from "@/i18n/context";
 import { orpc } from "@/orpc/client";
+import { canManageStoreFinancials } from "@/orpc/rbac";
 import type { PaymentProvider } from "@/orpc/schema/payment";
 
 import { InviteDialog } from "./components/invite-dialog";
@@ -64,6 +66,13 @@ export const SettingsPage = ({
 }: SettingsPageProps): ReactNode => {
   const { t, locale } = useLocale();
   const queryClient = useQueryClient();
+  /**
+   * The server makes payment configuration owner-only (`canManageStoreFinancials`,
+   * TASK-15.10). The same predicate is imported here rather than a new permission
+   * string, so the form cannot drift from the guard that rejects the write.
+   */
+  const staff = useStaff();
+  const canManagePaymentConfig = canManageStoreFinancials(staff.role);
   const {
     members,
     sortKey,
@@ -249,6 +258,7 @@ export const SettingsPage = ({
           <PaymentProviders
             methods={methods.data ?? []}
             t={t}
+            readOnly={!canManagePaymentConfig}
             saving={updateMethod.isPending}
             error={
               updateMethod.error

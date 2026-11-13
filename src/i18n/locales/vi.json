@@ -189,6 +189,7 @@
     "payment_ipn": "URL IPN",
     "payment_ipn_copy": "Sao chép",
     "payment_secret_note": "Hash secret chỉ nằm trong biến môi trường của server, không lưu ở đây.",
+    "payment_owner_only": "Cấu hình thanh toán là dữ liệu tài chính của cửa hàng — chỉ chủ cửa hàng được sửa. Bạn xem được nhưng không lưu được thay đổi.",
     "delete_title": "Xoá dòng này?",
     "delete_body_rate": "Biểu phí bị xoá khỏi khu vực. Đơn đã tính tiền giữ nguyên cước cũ.",
     "delete_body_tax": "Thuế suất không áp dụng cho đơn mới. Đơn cũ giữ nguyên thuế đã thu.",
