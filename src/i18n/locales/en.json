@@ -84,6 +84,7 @@
     "retrying": "Retrying…"
   },
   "settings": {
+    "title": "Settings",
     "tab_general": "General",
     "tab_locations": "Locations",
     "tab_shipping": "Shipping",
@@ -205,6 +206,8 @@
     }
   },
   "products": {
+    "title": "Products",
+    "new_title": "New product",
     "search_label": "Search products",
     "search_placeholder": "Search title or SKU…",
     "category": "Category",
@@ -297,6 +300,7 @@
     "stock_location_hint": "Stock you type here is written to the inventory ledger as received. Leave a row at 0 to start it empty."
   },
   "collections": {
+    "new_title": "New collection",
     "title": "Collections",
     "subtitle": "Group products to shape storefront navigation and promotion targeting.",
     "search_placeholder": "Search by title or slug",

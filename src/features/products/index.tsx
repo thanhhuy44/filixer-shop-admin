@@ -65,6 +65,17 @@ export const ProductsPage = ({
 
   return (
     <section className="flex flex-col gap-4" data-testid="products-page">
+      {/*
+       * The page heading is an `h1` (TASK-15.11): it was a plain section with
+       * only a filter bar, so the document had no top-level heading and a screen
+       * reader announced the table with no page name.
+       */}
+      <header className="flex flex-col gap-1">
+        <h1 className="text-lg font-semibold text-foreground">
+          {t("products.title")}
+        </h1>
+      </header>
+
       <FilterBar
         query={query}
         status={status}

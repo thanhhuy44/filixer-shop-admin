@@ -84,6 +84,7 @@
     "retrying": "Đang thử lại…"
   },
   "settings": {
+    "title": "Cài đặt",
     "tab_general": "Chung",
     "tab_locations": "Địa điểm",
     "tab_shipping": "Vận chuyển",
@@ -205,6 +206,8 @@
     }
   },
   "products": {
+    "title": "Sản phẩm",
+    "new_title": "Thêm sản phẩm",
     "search_label": "Tìm sản phẩm",
     "search_placeholder": "Tìm theo tên hoặc SKU…",
     "category": "Danh mục",
@@ -297,6 +300,7 @@
     "stock_location_hint": "Tồn kho nhập ở đây được ghi vào sổ kho với lý do nhập hàng. Để 0 nếu chưa có hàng."
   },
   "collections": {
+    "new_title": "Thêm danh mục",
     "title": "Danh mục sản phẩm",
     "subtitle": "Nhóm sản phẩm để định hình điều hướng cửa hàng và nhắm khuyến mãi.",
     "search_placeholder": "Tìm theo tên hoặc đường dẫn",

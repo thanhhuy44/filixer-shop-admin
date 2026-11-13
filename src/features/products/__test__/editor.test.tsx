@@ -408,11 +408,13 @@ describe("ProductEditor", () => {
    * The editor uses `useBlocker` for the dirty-state guard, so it must render
    * inside a router; a single root route is enough for these assertions.
    */
-  const renderEditor = async (): Promise<void> => {
+  const renderEditor = async (
+    props: Partial<Parameters<typeof ProductEditor>[0]> = {},
+  ): Promise<void> => {
     const rootRoute = createRootRoute({
       component: () => (
         <LocaleProvider>
-          <ProductEditor categories={["Apparel"]} />
+          <ProductEditor categories={["Apparel"]} {...props} />
         </LocaleProvider>
       ),
     });
@@ -425,6 +427,27 @@ describe("ProductEditor", () => {
     await router.load();
     render(<RouterProvider router={router} />);
   };
+
+  it("names the create screen with exactly one h1 (TASK-15.11)", async () => {
+    await renderEditor();
+
+    const headings = screen.getAllByRole("heading", { level: 1 });
+
+    expect(headings).toHaveLength(1);
+    expect(headings[0]).toHaveTextContent(label("products.new_title"));
+  });
+
+  it("names the edit screen after the product it opened (TASK-15.11)", async () => {
+    await renderEditor({
+      productId: "50000000-0000-4000-a000-000000000501",
+      initial: { title: "Áo thun cotton" },
+    });
+
+    const headings = screen.getAllByRole("heading", { level: 1 });
+
+    expect(headings).toHaveLength(1);
+    expect(headings[0]).toHaveTextContent("Áo thun cotton");
+  });
 
   it("puts the uploaded image into the product, not just the bucket (BUG-4)", async () => {
     const storedUrl = "https://cdn.example/uploaded.webp";

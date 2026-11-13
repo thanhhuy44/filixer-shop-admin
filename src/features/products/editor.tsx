@@ -189,6 +189,22 @@ export const ProductEditor = ({
 
   return (
     <div data-testid="product-editor" className="flex flex-col gap-4 pb-20">
+      {/*
+       * One `h1` for both screens this component serves (TASK-15.11): the create
+       * screen names itself, the edit screen shows the product it edits. It reads
+       * the value the editor was seeded with, not the live draft, so the heading
+       * does not rewrite itself on every keystroke.
+       */}
+      <header className="flex flex-col gap-1">
+        <h1 className="text-lg font-semibold text-foreground">
+          {productId === undefined
+            ? t("products.new_title")
+            : initial?.title?.trim()
+              ? initial.title
+              : t("products.title")}
+        </h1>
+      </header>
+
       <div className="grid gap-4 md:grid-cols-[65%_1fr]">
         {/*
          * `min-w-0` on both columns: a grid item's automatic minimum size is its
