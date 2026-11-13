@@ -110,6 +110,21 @@ export const CollectionEditor = ({
 
   return (
     <div className="flex flex-col gap-4 pb-24" data-testid="collection-editor">
+      {/*
+       * One `h1` naming the screen (TASK-15.11). The edit screen uses the saved
+       * title, so the heading stays stable while the operator edits the name
+       * field and still says which collection is open.
+       */}
+      <header className="flex flex-col gap-1">
+        <h1 className="text-xl font-semibold text-foreground">
+          {isNew
+            ? t("collections.new_title")
+            : saved.title.trim()
+              ? saved.title
+              : t("collections.title")}
+        </h1>
+      </header>
+
       <div className="grid gap-4 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
         <div className="flex flex-col gap-4">
           <Card>

@@ -301,6 +301,15 @@ describe("SettingsPage", () => {
     expect(screen.getByTestId("payment-title-vnpay")).toBeEnabled();
   });
 
+  it("names the screen with exactly one h1 (TASK-15.11)", () => {
+    renderPage();
+
+    const headings = screen.getAllByRole("heading", { level: 1 });
+
+    expect(headings).toHaveLength(1);
+    expect(headings[0]).toHaveTextContent(label("settings.title"));
+  });
+
   it("adds an invited member through the dialog", async () => {
     renderPage();
 

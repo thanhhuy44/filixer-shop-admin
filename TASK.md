@@ -2329,7 +2329,7 @@ Rules that keep the bands honest:
   - Tests: `src/orpc/__test__/payment-procedures.test.ts` (manager/fulfillment/marketing rejected, no `db.insert`; manager read does not seed), `src/orpc/__test__/payment-rbac.db.test.ts` (real PostgreSQL: owner writes, manager gets 403 with the row byte-identical, manager reads, manager still renames a shipping zone, unauthenticated call still 401), `payment-providers.test.tsx` + `settings.test.tsx` (read-only wiring).
   - Gate measured in the worktree: `prettier --check` clean, `eslint` 0 errors (1 pre-existing warning in `src/features/orders/__test__/model.test.ts`), `tsc --noEmit` clean, `vite build` ok, `scan-secrets` PASSED (284 files), `vitest run` 1351 passed / 2 failed only in `src/test/timezone.test.ts` (`spawnSync bun ENOENT` — bun is not installed in this container), db suite 5/5 passed against a throwaway Postgres (`QC_TEST_DATABASE_URL`).
 
-### [ ] TASK-15.11: Pages without an `h1` (QC BUG-06)
+### [x] TASK-15.11: Pages without an `h1` (QC BUG-06) [COMPLETED 2026-11-13]
 
 - **Owner**: Frontend
 - **Severity**: Low (accessibility)

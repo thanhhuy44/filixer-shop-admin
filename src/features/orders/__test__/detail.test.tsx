@@ -113,6 +113,15 @@ const renderDetail = (
 ) => render(renderPage(overrides, page));
 
 describe("OrderDetailPage", () => {
+  it("names the screen with exactly one h1 (TASK-15.11)", () => {
+    renderDetail();
+
+    const headings = screen.getAllByRole("heading", { level: 1 });
+
+    expect(headings).toHaveLength(1);
+    expect(headings[0]).toHaveTextContent("#1001");
+  });
+
   it("shows the three statuses as three separate badges", () => {
     renderDetail();
 

@@ -179,6 +179,13 @@ export const SettingsPage = ({
 
   return (
     <section className="flex flex-col gap-4" data-testid="settings-page">
+      {/* The page had only tab labels; nothing named the screen (TASK-15.11). */}
+      <header className="flex flex-col gap-1">
+        <h1 className="text-lg font-semibold text-foreground">
+          {t("settings.title")}
+        </h1>
+      </header>
+
       <Tabs
         value={search.tab}
         onValueChange={(value) => onTabChange(value as SettingsSearch["tab"])}
