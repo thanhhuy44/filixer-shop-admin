@@ -2340,6 +2340,13 @@ Rules that keep the bands honest:
   - All 19 admin routes have exactly one visible `h1` in both locales.
   - Existing visual style is preserved (the heading may be styled down, but must remain an `h1`).
 - **Gate**: `bun run verify` (Exit 0) + a sweep assertion `h1 === 1` per route.
+- **Verification Evidence (2026-11-13, FE Dev)**:
+  - Screens fixed: `/admin/products` (+ `?q=…`), `/admin/products/new`, `/admin/products/$id`, `/admin/collections/new`, `/admin/collections/$id`, `/admin/settings` now render a real `h1` (products title / "New product" / saved product title / "New collection" / saved collection title / "Settings"); new copy keys `products.title`, `products.new_title`, `collections.new_title`, `settings.title` exist in both `vi` and `en`. The other 14 admin routes already had an `h1`; style is unchanged (the heading is styled down, not restyled).
+  - Sweep: `e2e/headings.spec.ts` counts `h1` in the live DOM with the same visibility filter as QC (`rect > 0`, not `display:none`/`visibility:hidden`) on a throwaway Postgres + `e2e/fixtures/seed-real-data.sql`; **4/4 passed** for 17 routes × `vi`/`en` × 1440×900 / 390×844, on the rebased head (after #217). It waits for `domcontentloaded`: the heading is in the SSR document, while a fixture thumbnail from `picsum.photos` stalls `load` when that host is unreachable; the count is unaffected.
+  - 2 detail routes outside the fixture: `orders/$id` unit test renders the real `OrderDetailPage` with a row (`h1 === "#1001"`); `discounts/$id` is pinned only through `DiscountEditorForm` in **`mode="create"`**, and QC independently probed **`mode="edit"`** (exactly one `h1`, `discounts.edit_title`). The AC holds, but the edit-mode minute is QC's probe, not an FE test.
+  - Tests added: `products.test.tsx` (list), `products/__test__/editor.test.tsx` (create + edit), `collections/__test__/editor.test.tsx` (create + edit), `settings.test.tsx`, `discounts/__test__/editor-form.test.tsx` (create), `orders/__test__/detail.test.tsx` — each asserts exactly one heading level 1.
+  - Gate measured on the rebased head in `/tmp/fe-15-11` (bun 1.4.4): `bun run verify` **exit 0** — `prettier --check` clean, `eslint` 0 errors (1 pre-existing warning in `src/features/orders/__test__/model.test.ts`), `tsc --noEmit` clean, `vite build` ok, `scan-secrets` PASSED (284 files), `vitest run` **136 files / 1361 passed / 101 skipped / 0 failed**; sweep re-run after rebase 4/4.
+  - `TASK-15.11` flipped `[x]` in this PR; `TASK-15.10` `[x]` from #217 is retained in `TASK.md`.
 
 ### [ ] TASK-15.12: Settings tab strip overflows at 390px (QC BUG-07)
 
