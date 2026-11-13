@@ -1162,7 +1162,9 @@
       "in_use_body": "Remove the image from the places below, then try again.",
       "forbidden": "You do not have permission to delete this image.",
       "failed": "Could not delete the image. Try again.",
-      "success": "Image deleted from storage."
+      "success": "Image deleted from storage.",
+      "slot_desktop": "desktop",
+      "slot_mobile": "mobile"
     },
     "upload": {
       "file_too_large": "Image is larger than 10MB",
@@ -1188,6 +1190,11 @@
       "dropped": "Image placed at position {position}",
       "cancelled": "Drag cancelled, order unchanged",
       "is_primary": "This image is the primary one"
+    },
+    "entity": {
+      "product": "Product",
+      "collection": "Collection",
+      "banner": "Banner"
     }
   }
 }

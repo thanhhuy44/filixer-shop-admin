@@ -2189,7 +2189,7 @@ Rules that keep the bands honest:
   - `imageUrlSql` in inventory router uses safe parameterized expressions with no raw table string interpolations.
 - **Gate**: `bun run verify` (Exit 0) + `bun run test:db` (unaccent tests pass on real Postgres scratch DB).
 
-### [~] TASK-15.2: Media reference-check hardening, 409 conflict detail & orphan cleanup
+### [x] TASK-15.2: Media reference-check hardening, 409 conflict detail & orphan cleanup [COMPLETED 2026-11-13]
 
 - **Owner**: Backend & Frontend
 - **Size**: M (1 slot)
@@ -2213,7 +2213,7 @@ Rules that keep the bands honest:
   - Key comparison vs custom endpoint/CDN stays false-negative-free: base is ignored (path-style, virtual-host, custom port + path prefix, legacy proxy) and the decoded folder segment is recognised (`%70roducts` → `products`).
   - Tests: `src/orpc/__test__/media-hardening.test.ts` (created — 24 tests: 10 spellings that must parse to the same key, 5 that must stay unmatched, 5 CDN/custom-endpoint regressions, and 4 delete-planner cases proving `deleteObject` is never called and the 409 names the entity); `src/orpc/__test__/media-references.db.test.ts` now stores the bare encoded key in `campaign_banners.mobile_image_url` and still finds all 4 references against real PostgreSQL (3 without the fix). Existing `media.test.ts` (86) untouched and green.
   - Gate measured in the worktree from `origin/dev` `0698bc5`: `prettier --check` clean, `eslint` 0 errors, `tsc --noEmit` clean, `vite build` ok, `scan-secrets` PASSED, `vitest run` all green; `test:db` (media-references) 1/1 against a scratch Postgres.
-  - **Not done here (bands 3/4)**: part 2 (409 `entityType` payload + dialog formatting) and part 3 (`scripts/sweep-orphan-media.ts`); the umbrella task therefore stays `[~]`.
+  - **Not done in part 1 (bands 3/4)**: part 2 (409 `entityType` payload + dialog formatting) and part 3 (`scripts/sweep-orphan-media.ts`); they shipped later as TASK-15.2b (part 2) and TASK-15.2c (part 3).
 
 - **Verification Evidence (2026-11-13, BE Dev — part 3 / TASK-15.2c only)**:
   - Script: `scripts/sweep-orphan-media.ts` (`bun run media:sweep`). Defaults to **dry-run**; `--execute` is required before any `DeleteObject`. Flags: `--execute` / `--dry-run`, `--age-days=<n>` (default 7), `--prefix=products|collections|banners` (normalised, anything else refused), `--limit=<n>` (hard stop so a wrong bucket costs one page), `--json`, `--help`. Unknown flags are rejected, never ignored.
@@ -2222,7 +2222,16 @@ Rules that keep the bands honest:
   - Tests: `src/orpc/__test__/media-sweep.test.ts` (18) — orphan >7d deleted, orphan <7d kept, exactly-at-threshold kept, referenced kept via canonical / bare `%2E` / `%2F` / legacy-CDN spellings, `unknown_age`, `outside_scope`, prefix + limit forwarding, pagination across two pages, dry-run never calls `deleteObject`, execute deletes exactly the dry-run subset, one failed delete does not stop the rest, and the CLI parser (default dry-run, `--execute`, `--dry-run`, prefix validation, positive age/limit, unknown flag, `--help`). `src/orpc/__test__/media-sweep.db.test.ts` (1, real PostgreSQL) — seeds the three tables (encoded collection, legacy-base banner, `NULL` mobile), asserts the loader returns every spelling and the planner protects all three while offering only the true orphan.
   - CLI probe against a stub S3 endpoint (signed `ListObjectsV2`/`DeleteObject`, no real bucket): bucket of 4 objects → dry-run `scanned 4, orphan 1, kept outside_scope=1 referenced=1 too_recent=1`, **zero** DELETE requests; `--execute` on the same listing produced exactly **one** DELETE, for the orphan key and nothing else; `--prefix=private/` exits 1 with the allowed folders; `--help` exits 0; `--json` prints the full plan. Stub server, temp files and probe rows removed afterwards.
   - Gate in the worktree from `origin/dev` `d0c5a35`: `bun run verify` **exit 0** — prettier clean, eslint 0 errors, `tsc --noEmit` clean, `vite build` ok, `scan-secrets` PASSED, **138 files / 1404 tests passed** (21 db files skipped without `QC_TEST_DATABASE_URL`); `bun run test:db` **22 files / 108 tests passed** against a scratch Postgres.
-  - **Not done here (band 4)**: part 2 (409 `entityType` payload + dialog formatting). `TASK-15.2` therefore stays `[~]`.
+  - **Not done in part 3 (band 4)**: part 2 (409 `entityType` payload + dialog formatting), closed in TASK-15.2b.
+
+- **Verification Evidence (2026-11-13, FE Dev — part 2 / TASK-15.2b, closes the umbrella)**:
+  - The payload already carried the kind: `MediaReference` has `type` (`product | collection | banner`), `table`, `field`, `id` and `label`, and the 409 body is `data.usage` (`src/orpc/media-delete.ts:55`). The client mapping never dropped it — `MediaUsageReference.type` is required and `isUsageReference` rejects an entry without a string `type` — so **no server logic was rebuilt** and the wire contract is unchanged.
+  - UI (`src/components/media/image-select-dialog.tsx`, `image-delete-in-use`): each row is now `{localized kind} {label}` (kind in the medium weight, label secondary) plus `(desktop)`/`(mobile)` for the two banner columns. Two entities with the same title are distinguishable by kind instead of looking like duplicates; the raw enum is never printed. Rows carry `data-testid="image-delete-usage"` so a test can pin each one.
+  - i18n: `media.entity.product|collection|banner` and `media.delete.slot_desktop|slot_mobile` in **vi + en** (`Sản phẩm`/`Danh mục`/`Banner`, `máy tính`/`điện thoại`); `locales.test.ts` parity is green.
+  - Grep confirms `image-select-dialog.tsx` is the **only** place that renders `deleteFailure.usage` — no other site leaked the label-only rendering.
+  - Tests (`src/components/__test__/image-select.test.tsx`): the product case now asserts `Product · <title>` and that the physical table name is not shown; the banner case asserts both slots (`desktop`/`mobile`); a new case feeds the **same title** as `product`, `collection` and `banner` and asserts three rows, each naming its kind, so a duplicate title cannot be conflated.
+  - Gate in this worktree from `origin/dev` `5c8491c`: `prettier --check` clean, `eslint` 0 errors (1 pre-existing warning in `src/features/orders/__test__/model.test.ts`), `tsc --noEmit` clean, `vite build` ok, `scan-secrets` PASSED, `vitest run` **138 files / 1407 passed / 102 skipped / 0 failed**.
+  - Umbrella closed: part 1 (TASK-15.2a, #219) + part 3 (TASK-15.2c, #221) are already on `dev`; this PR ships part 2 and flips `TASK-15.2` to `[x]`.
 
 ### [ ] TASK-15.3: UI Polish: Dynamic DragOverlay dimensions & Focus restoration
 

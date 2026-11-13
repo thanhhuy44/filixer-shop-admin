@@ -1,6 +1,12 @@
 import { useState } from "react";
 
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import {
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -611,7 +617,7 @@ describe("ImageSelect picker", () => {
           table: "product_media",
           field: "url",
           id: "p1",
-          label: "Sản phẩm · Áo thun basic",
+          label: "Áo thun basic",
         },
       ],
     };
@@ -621,9 +627,14 @@ describe("ImageSelect picker", () => {
     await userEvent.click(screen.getByTestId("image-select-trigger"));
     await userEvent.click(screen.getByTestId("image-picker-tile-delete-0"));
 
-    expect(screen.getByTestId("image-delete-in-use")).toHaveTextContent(
-      "Sản phẩm · Áo thun basic",
-    );
+    // TASK-15.2b: the kind comes from `type`, the title from `label`.
+    const rows = within(
+      screen.getByTestId("image-delete-in-use"),
+    ).getAllByTestId("image-delete-usage");
+
+    expect(rows).toHaveLength(1);
+    expect(rows[0]).toHaveTextContent(/Product\s*Áo thun basic/);
+    expect(rows[0]).not.toHaveTextContent("product_media");
     expect(
       screen.queryByTestId("image-delete-confirm"),
     ).not.toBeInTheDocument();
@@ -641,14 +652,14 @@ describe("ImageSelect picker", () => {
           table: "campaign_banners",
           field: "desktop_image_url",
           id: "b1",
-          label: "Banner · Trang chủ",
+          label: "Trang chủ",
         },
         {
           type: "banner",
           table: "campaign_banners",
           field: "mobile_image_url",
           id: "b1",
-          label: "Banner · Trang chủ",
+          label: "Trang chủ",
         },
       ],
     };
@@ -659,9 +670,59 @@ describe("ImageSelect picker", () => {
     await userEvent.click(screen.getByTestId("image-picker-tile-delete-0"));
 
     const block = screen.getByTestId("image-delete-in-use");
+    const rows = within(block).getAllByTestId("image-delete-usage");
 
-    expect(block).toHaveTextContent("Banner · Trang chủ (desktop)");
-    expect(block).toHaveTextContent("Banner · Trang chủ (mobile)");
+    expect(rows).toHaveLength(2);
+    expect(rows[0]).toHaveTextContent(/Banner\s*Trang chủ\s*\(desktop\)/);
+    expect(rows[1]).toHaveTextContent(/Banner\s*Trang chủ\s*\(mobile\)/);
+  });
+
+  it("keeps identical titles apart by naming all three entity kinds (TASK-15.2b)", async () => {
+    const target = item("hero.webp");
+    const label = "Bộ sưu tập hè";
+
+    libraryState.items = [target];
+    libraryState.deleteFailure = {
+      kind: "in_use",
+      usage: [
+        {
+          type: "product",
+          table: "product_media",
+          field: "url",
+          id: "p1",
+          label,
+        },
+        {
+          type: "collection",
+          table: "collections",
+          field: "image_url",
+          id: "c1",
+          label,
+        },
+        {
+          type: "banner",
+          table: "campaign_banners",
+          field: "desktop_image_url",
+          id: "b1",
+          label,
+        },
+      ],
+    };
+
+    renderField({}, target.url);
+
+    await userEvent.click(screen.getByTestId("image-select-trigger"));
+    await userEvent.click(screen.getByTestId("image-picker-tile-delete-0"));
+
+    const block = screen.getByTestId("image-delete-in-use");
+    const rows = within(block).getAllByTestId("image-delete-usage");
+
+    expect(rows).toHaveLength(3);
+    expect(rows[0]).toHaveTextContent(new RegExp(`Product\\s*${label}`));
+    expect(rows[1]).toHaveTextContent(new RegExp(`Collection\\s*${label}`));
+    expect(rows[2]).toHaveTextContent(
+      new RegExp(`Banner\\s*${label}\\s*\\(desktop\\)`),
+    );
   });
 
   it("uploads a valid file, marks the row done and selects the URL", async () => {

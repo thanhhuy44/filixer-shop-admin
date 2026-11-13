@@ -1162,7 +1162,9 @@
       "in_use_body": "Gỡ ảnh khỏi các nơi dưới đây rồi thử lại.",
       "forbidden": "Bạn không có quyền xoá ảnh này.",
       "failed": "Không xoá được ảnh. Thử lại.",
-      "success": "Đã xoá ảnh khỏi kho lưu trữ."
+      "success": "Đã xoá ảnh khỏi kho lưu trữ.",
+      "slot_desktop": "máy tính",
+      "slot_mobile": "điện thoại"
     },
     "upload": {
       "file_too_large": "Ảnh vượt quá 10MB",
@@ -1188,6 +1190,11 @@
       "dropped": "Đã đặt ảnh vào vị trí {position}",
       "cancelled": "Đã huỷ kéo, thứ tự giữ nguyên",
       "is_primary": "Ảnh này là ảnh chính"
+    },
+    "entity": {
+      "product": "Sản phẩm",
+      "collection": "Danh mục",
+      "banner": "Banner"
     }
   }
 }

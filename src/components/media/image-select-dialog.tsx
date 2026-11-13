@@ -38,6 +38,7 @@ import {
 import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useMediaLibrary } from "@/hooks/use-media-library";
+import type { MediaUsageReference } from "@/hooks/use-media-library";
 import type { PresignScope } from "@/hooks/use-media-upload";
 import { useLocale } from "@/i18n/context";
 import {
@@ -65,6 +66,24 @@ import type { ImageLibraryItem } from "./image-library-grid";
  * Deletes are the only destructive action, always behind a confirm, and a 409
  * keeps the image and names the records that still point at it.
  */
+
+/**
+ * TASK-15.2b: the 409 payload carries `type` (product/collection/banner) next to
+ * the label. Two entities can share a title, so the panel names the kind with
+ * localized copy (never the raw enum) and, for banners, which slot the image is
+ * used in.
+ */
+const ENTITY_LABEL_KEY: Readonly<Record<MediaUsageReference["type"], string>> =
+  {
+    product: "media.entity.product",
+    collection: "media.entity.collection",
+    banner: "media.entity.banner",
+  };
+
+const SLOT_LABEL_KEY: Readonly<Record<string, string | undefined>> = {
+  desktop_image_url: "media.delete.slot_desktop",
+  mobile_image_url: "media.delete.slot_mobile",
+};
 
 interface UploadRow {
   readonly id: string;
@@ -835,19 +854,29 @@ export const ImageSelectDialog = (props: ImageSelectDialogProps): ReactNode => {
                 {t("media.delete.in_use_body")}
               </p>
               <ul className="mt-2 flex flex-col gap-1">
-                {deleteFailure.usage.map((reference) => (
-                  <li
-                    key={`${reference.table}-${reference.field}-${reference.id}`}
-                    className="text-xs"
-                  >
-                    {reference.label}
-                    {reference.field === "desktop_image_url"
-                      ? " (desktop)"
-                      : reference.field === "mobile_image_url"
-                        ? " (mobile)"
-                        : null}
-                  </li>
-                ))}
+                {deleteFailure.usage.map((reference) => {
+                  const slotKey = SLOT_LABEL_KEY[reference.field];
+
+                  return (
+                    <li
+                      key={`${reference.table}-${reference.field}-${reference.id}`}
+                      className="flex flex-wrap items-baseline gap-1 text-xs"
+                      data-testid="image-delete-usage"
+                    >
+                      <span className="font-medium text-foreground">
+                        {t(ENTITY_LABEL_KEY[reference.type])}
+                      </span>
+                      <span className="break-all text-fg-secondary">
+                        {reference.label}
+                      </span>
+                      {slotKey === undefined ? null : (
+                        <span className="text-fg-secondary">
+                          ({t(slotKey)})
+                        </span>
+                      )}
+                    </li>
+                  );
+                })}
               </ul>
             </div>
           ) : null}
