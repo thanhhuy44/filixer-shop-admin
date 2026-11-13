@@ -13,6 +13,7 @@ import {
   updateCustomer,
 } from "@/orpc/router/customers.ts";
 import {
+  CreateCustomerAddressInputSchema,
   CreateCustomerInputSchema,
   ListCustomersInputSchema,
   UpdateCustomerInputSchema,
@@ -466,5 +467,77 @@ describe("createCustomer requires at least one identifier (TASK-15.9)", () => {
 
     transactionSpy.mockRestore();
     insertSpy.mockRestore();
+  });
+});
+
+describe("customer write paths trim at the schema boundary (TASK-15.14)", () => {
+  // `.min(1)` alone counts "   " as a three-character value, so a blank street
+  // line used to be accepted and padded values were stored verbatim.
+  it.each([
+    [
+      "a whitespace-only street line",
+      { addressLine1: "   ", city: "HCM" },
+      ["addressLine1"],
+    ],
+    [
+      "a whitespace-only city",
+      { addressLine1: "1 Lê Lợi", city: "  " },
+      ["city"],
+    ],
+  ])("rejects %s", (_label, payload, expectedPath) => {
+    const parsed = CreateCustomerAddressInputSchema.safeParse(payload);
+
+    expect(parsed.success).toBe(false);
+    if (parsed.success) return;
+    expect(parsed.error.issues[0].path).toEqual(expectedPath);
+  });
+
+  it("trims every address field and defaults the country", () => {
+    const parsed = CreateCustomerAddressInputSchema.parse({
+      firstName: "  An  ",
+      lastName: "  Nguyễn  ",
+      company: "  Filixer  ",
+      addressLine1: "  123 Lê Lợi  ",
+      addressLine2: "  Tầng 2  ",
+      city: "  HCM  ",
+      province: "  ",
+      postalCode: "  70000  ",
+      phone: "  0901234567  ",
+    });
+
+    expect(parsed).toMatchObject({
+      firstName: "An",
+      lastName: "Nguyễn",
+      company: "Filixer",
+      addressLine1: "123 Lê Lợi",
+      addressLine2: "Tầng 2",
+      city: "HCM",
+      province: "",
+      country: "VN",
+      postalCode: "70000",
+      phone: "0901234567",
+    });
+  });
+
+  it("trims update identifiers but leaves the last-identifier rule to the handler", () => {
+    const id = "70000000-0000-4000-a000-000000000001";
+
+    const parsed = UpdateCustomerInputSchema.parse({
+      id,
+      firstName: "  Nguyễn  ",
+      email: "  an@example.com  ",
+      phone: "  0901234567  ",
+    });
+    expect(parsed).toMatchObject({
+      firstName: "Nguyễn",
+      email: "an@example.com",
+      phone: "0901234567",
+    });
+
+    // Deliberately accepted here: whether clearing a name is legal depends on
+    // the stored row, so `updateCustomer` decides after loading the customer.
+    expect(
+      UpdateCustomerInputSchema.parse({ id, firstName: "   " }).firstName,
+    ).toBe("");
   });
 });
