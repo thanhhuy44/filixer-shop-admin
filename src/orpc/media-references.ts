@@ -188,6 +188,38 @@ export const drizzleMediaReferenceQueries =
   createDrizzleMediaReferenceQueries(db);
 
 /**
+ * The whole reference set, for the orphan sweep (TASK-15.2c).
+ *
+ * The sweep asks "what is *not* referenced" once for the whole bucket, so the
+ * per-lookup queries above would mean one sequential scan per object. This reads
+ * the four URL columns in one pass and returns the stored spellings untouched:
+ * `media-sweep.ts` parses them with `mediaKeyFromStoredUrl`, the same function
+ * the 409 guard uses, so the sweep cannot consider referenced what the delete
+ * path considers in use.
+ */
+export const createDrizzleReferencedUrlLoader =
+  (database: MediaReferenceDatabase) => async (): Promise<string[]> => {
+    const [productRows, collectionRows, bannerRows] = await Promise.all([
+      database.select({ url: productMedia.url }).from(productMedia),
+      database.select({ url: collections.imageUrl }).from(collections),
+      database
+        .select({
+          desktop: campaignBanners.desktopImageUrl,
+          mobile: campaignBanners.mobileImageUrl,
+        })
+        .from(campaignBanners),
+    ]);
+
+    return [
+      ...productRows.map((row) => row.url),
+      ...collectionRows.map((row) => row.url),
+      ...bannerRows.flatMap((row) => [row.desktop, row.mobile]),
+    ].filter((url): url is string => Boolean(url));
+  };
+
+export const loadReferencedMediaUrls = createDrizzleReferencedUrlLoader(db);
+
+/**
  * Deduplicates one or more reference lists by `table:field:id`, keeping the
  * first-seen order. A delete checks more than one spelling of the same URL
  * (canonical + raw), so the merged result must not list a record twice.
