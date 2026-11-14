@@ -71,9 +71,17 @@ const Page = (): ReactNode => {
 };
 
 export const Route = createFileRoute("/_authed/admin/products_/new")({
-  // The initial-stock picker is part of the form, so the warehouse list has to
-  // be in the first HTML too: a disabled picker that fills in after hydration is
-  // the same half-rendered page this task removes.
+  /**
+   * Server data: only the warehouse list. The initial-stock picker is part of
+   * the form, so it has to be in the first HTML too — a disabled picker that
+   * fills in after hydration is the same half-rendered page this task removes.
+   *
+   * Everything else on this screen is deliberately **client-only** (TASK-15.4
+   * check): the draft (title, SKU, options, variants, image order) starts empty
+   * in component state, and there is no `products.get` to prefetch because the
+   * product does not exist yet. No extra loader belongs here; adding one would
+   * only duplicate what the editor owns.
+   */
   loader: ({ context }) =>
     prefetchRouteQuery(context.queryClient, inventoryLocationsQueryOptions()),
   component: Page,
