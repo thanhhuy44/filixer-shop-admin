@@ -2155,17 +2155,17 @@
 
 Each scheduler slot closes **one band of work**, not the whole phase. Work in flight at a slot boundary finishes first; a new slot never opens a task while the previous band is still in gate. One task per person per slot. Band order is fixed here; the clock times come from the schedule configuration.
 
-| Band | FE Dev                                       | BE Dev                                    | QC                              |
-| ---- | -------------------------------------------- | ----------------------------------------- | ------------------------------- |
-| 1    | 15.11 (`h1` on 7 routes)                     | 15.10 (payment config owner-only)         | gate 15.11 + 15.10              |
-| 2    | 15.12 (Settings tabs 390px)                  | 15.2a (bare-key guard + 409 `entityType`) | gate 15.12 + 15.2a              |
-| 3    | 15.13 (dialog focus trap)                    | 15.2c (`sweep-orphan-media`, dry-run)     | gate 15.13 + 15.2c              |
-| 4    | 15.2b (render `entityType` in the 409 panel) | —                                         | gate 15.2b                      |
-| 5    | 15.3 (DragOverlay + focus after delete)      | —                                         | 15.4 (mobile touch e2e spec)    |
-| 6    | —                                            | —                                         | 15.4 sweep @390, close 15.5     |
-| 7    | —                                            | —                                         | DevOps: 16.1 env audit          |
-| 8    | 15.16 (target-picker timeout)                | —                                         | 15.15 (opt-in specs)            |
-| 9    | —                                            | —                                         | re-run opt-in suite, close 15.5 |
+| Band | FE Dev                                       | BE Dev                                    | QC                                      |
+| ---- | -------------------------------------------- | ----------------------------------------- | --------------------------------------- |
+| 1    | 15.11 (`h1` on 7 routes)                     | 15.10 (payment config owner-only)         | gate 15.11 + 15.10                      |
+| 2    | 15.12 (Settings tabs 390px)                  | 15.2a (bare-key guard + 409 `entityType`) | gate 15.12 + 15.2a                      |
+| 3    | 15.13 (dialog focus trap)                    | 15.2c (`sweep-orphan-media`, dry-run)     | gate 15.13 + 15.2c                      |
+| 4    | 15.2b (render `entityType` in the 409 panel) | —                                         | gate 15.2b                              |
+| 5    | 15.3 (DragOverlay + focus after delete)      | —                                         | 15.4 (mobile touch e2e spec)            |
+| 6    | —                                            | —                                         | 15.4 sweep @390, close 15.5             |
+| 7    | 15.16 (target-picker timeout)                | —                                         | 15.15 (opt-in specs)                    |
+| 8    | —                                            | —                                         | re-run opt-in suite, close 15.5         |
+| 9    | —                                            | —                                         | DevOps: 16.1 env audit (after Phase 15) |
 
 Rules that keep the bands honest:
 
@@ -2173,7 +2173,7 @@ Rules that keep the bands honest:
 - If a band's task is not finished, the next slot finishes it — it does not start the following band.
 - `TASK-15.5` is the umbrella; it closes when 15.2a/b/c, 15.3, 15.4 and 15.6–15.14 are all merged.
 - `TASK-13.5` (release, #188) and `TASK-16.2` stay blocked on the user; the scheduler never picks them up.
-- Bands 8–9 were added 2026-11-14 for the two blockers filed during the band 6 re-verify: `15.16` fixes the flaky unit test, `15.15` repairs the opt-in specs against the SSR-prefetch architecture; band 9 closes `TASK-15.5` once the opt-in suite is green.
+- Bands 7–9 were reordered 2026-11-14 after the band 6 re-verify filed two blockers: band 7 fixes them (`15.16` flaky unit test, `15.15` opt-in specs against the SSR-prefetch architecture), band 8 re-runs the opt-in suite and closes `TASK-15.5`, and band 9 runs the `TASK-16.1` env audit only once Phase 15 is complete (its declared dependency).
 
 ### [x] TASK-15.1: Backend search unaccent & SQL safety hardening [COMPLETED 2026-11-12]
 
@@ -2490,7 +2490,7 @@ Rules that keep the bands honest:
 
 ### [ ] TASK-15.16: Flaky unit test — `target-picker` `findByText` under full-suite load
 
-- **Owner**: Frontend (test flake, filed by QC; band 8)
+- **Owner**: Frontend (test flake, filed by QC; band 7)
 - **Severity**: Low (test flake; `bun run verify` is not reliably green)
 - **File**: `src/features/discounts/__test__/target-picker.test.tsx:79`
 - **Repro** (2026-11-14, `dev` `79c020a`): `bun run verify` failed once with `TestingLibraryElementError: Unable to find an element with the text: Mùa hè` (assertion took ~2 s, `findByText` default timeout 1 s) while 156 test files ran across 4 workers. The same file passes 3/3 in isolation, and a full `vitest run` rerun passed 1411 tests.
