@@ -33,7 +33,7 @@
 | **Phase 13**  | Shared Image Select & Product Gallery Rework              | 5           | Backend, Frontend, Designer, QC, DevOps | `[~] in progress (4/5; release waits on user)`                          |
 | **Phase 14**  | Full SSR Data Loading (route loader prefetch)             | 1           | Frontend, QC                            | `[x] completed (2026-11-12) (1/1 completed)`                            |
 | **Phase 15**  | Quality Hardening, Edge-Case Safety & Bug Backlog         | 17          | Backend, Frontend, QC, BA               | `[x] completed (2026-11-14) (16/17; TASK-15.17 filed as Low follow-up)` |
-| **Phase 16**  | Production Readiness, Migration & Launch Verification     | 2           | DevOps, Chief, User                     | `[ ] not started`                                                       |
+| **Phase 16**  | Production Readiness, Migration & Launch Verification     | 2           | DevOps, Chief, User                     | `[~] in progress (1/2; TASK-16.1 blocked: 4 env keys missing)`          |
 
 ---
 
@@ -2537,11 +2537,11 @@ Rules that keep the bands honest:
   - No `waitForTimeout`, no dataset-specific skip, and the two behaviours the spec exists for stay asserted.
 - **Gate**: `bun run verify` (Exit 0) + `e2e/inventory.spec.ts` green with `E2E_REAL_DATA=1` and `--workers=1` on both datasets.
 
-## Phase 16: Production Readiness, Migration & Launch Verification [NOT STARTED]
+## Phase 16: Production Readiness, Migration & Launch Verification [IN PROGRESS 2026-11-14]
 
 > **Working agreement (2026-11-12)**: Production release is controlled exclusively by the User merging PR #188.
 
-### [ ] TASK-16.1: Production Environment & Secret Configuration Audit
+### [~] TASK-16.1: Production Environment & Secret Configuration Audit
 
 - **Owner**: DevOps
 - **Size**: S (1 slot)
@@ -2557,6 +2557,20 @@ Rules that keep the bands honest:
   - DevOps checklist confirms 100% required production env keys set on Coolify without crash-loop risks.
   - Storage connectivity and bucket permissions (`s3:ListBucket`, `s3:PutObject`, `s3:DeleteObject`) verified on live bucket.
 - **Gate**: Pre-deploy env checklist sign-off in `devops/coolify-deploy.md`.
+- **Status 2026-11-14 (band 9, DevOps)**: `[~]` — audit chạy thật trên Coolify 4.7.5 / app `shop-admin`
+  (`38domklpfqz7uvz1raveqvxk`, `running:healthy`, restart 0). Deliverable đã có:
+  `devops/coolify-deploy.md` (checklist + evidence) và `.env.example` parity (`NIXPACKS_NODE_VERSION`).
+  - **PASS**: 4 boot-critical (đo `BETTER_AUTH_SECRET len>=32=true`, `BETTER_AUTH_URL` = `https://shop-admin.filixer.uk`),
+    5 key `S3_*` + quyền bucket thật đo bằng probe `_env-audit/` (`ListBucket`, `PutObject`, `HeadObject`,
+    `DeleteObject` đều PASS, object probe đã xoá — HEAD lại 404).
+  - **BLOCKED**: thiếu `VNPAY_TMN_CODE`, `VNPAY_HASH_SECRET`, `VNPAY_URL`, `STOREFRONT_API_KEY`.
+    Production đo được: `POST /api/rpc/storefront/catalog/list` → 401 "Storefront API key is not configured
+    on server" (route sống, không phải 405), và `assertVnpayEnv()` sẽ ném lỗi ở IPN thanh toán.
+    ⇒ AC "100% required keys" chưa đạt.
+  - **Ghi chú buildpack**: app dùng `railpack`, nên `NIXPACKS_NODE_VERSION=22` là no-op; node 22 đến từ
+    `engines.node >=22.12.0` (đo trong container: v22.23.4). Muốn pin cứng thì thêm `RAILPACK_NODE_VERSION=22`.
+  - **Điều kiện lật `[x]`**: user thêm 4 key ở trên (STOREFRONT_API_KEY ≥32 ký tự) + deploy lại + chạy lại
+    §4 trong `devops/coolify-deploy.md`. Sau đó `TASK-16.2` mới có thể smoke test storefront.
 
 ### [ ] TASK-16.2: Master Release Execution, Database Migration & Live Smoke Test
 
