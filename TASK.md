@@ -2298,7 +2298,7 @@ Rules that keep the bands honest:
     - The opt-in flow specs (`customers`, `discounts`, `orders`, `inventory`, `menu-actions`) still fail on assertions made immediately after `fill()`/navigation (URL/dialog unchanged) — the known pre-hydration race, not the app behaviour (filed as TASK-15.15).
     - One full `bun run verify` run failed on a flaky unit test (`target-picker.test.tsx` `findByText("Mùa hè")`, 1 s default timeout under 4-worker load); the single file passes 3/3 and a full `vitest run` rerun passed 1411 tests (filed as TASK-15.16).
 
-### [ ] TASK-15.5: QC Audit Backlog Remediation
+### [x] TASK-15.5: QC Audit Backlog Remediation [COMPLETED 2026-11-14]
 
 - **Owner**: Frontend & QC
 - **Size**: M (1 slot)
@@ -2310,6 +2310,18 @@ Rules that keep the bands honest:
   - TASK-15.6 … TASK-15.12 are closed and re-verified by QC on `dev`.
   - The remaining sweep areas (dialogs, focus trap, double-submit, failure states) are either fixed or filed as new tasks.
 - **Gate**: `bun run verify` (Exit 0) + full Playwright test suite passes.
+
+- **Verification Evidence (2026-11-14, QC — band 8, `dev` `b40f6e4`)**:
+  - **15.6–15.12 re-verified on `dev`, not trusted from their flags** (band 6, 2026-11-14): the specs behind them are green in the run below, and the behaviour was probed independently — 15.9 `createCustomer` with `{}`, whitespace-only names and `email: ""` → `400` with a field and **no row** (only-email still creates, duplicate email still `409`); 15.14 names trimmed (`"  Nguyễn  "` → `Nguyễn`), address trim, `addressLine1`/`city` whitespace-only → `400` on both paths with the row unchanged; 15.10 a manager calling `updatePaymentMethod` → `403` with the row hash unchanged (manager read 200, owner 200).
+  - **Both band 6 blockers landed in band 7**: `TASK-15.15` (opt-in specs vs SSR prefetch) merged as `b40f6e4`, `TASK-15.16` (`target-picker` flake) merged as `50a49c9`.
+  - **Gate re-run on this head**: `bun run verify` **exit 0** — 138 files / **1411 passed** / 102 skipped; `bun run test:db` **exit 0** — 22 files / **108 tests** against a scratch PostgreSQL 16 (`QC_TEST_DATABASE_URL`).
+  - **Full Playwright suite**, Docker `mcr.microsoft.com/playwright:v1.62.0-noble`, scratch PostgreSQL 16 rebuilt with the agreed recipe (`db:migrate` → sign-up `qc-review@filixer.test` + `probe-menu@filixer.test` → `e2e/fixtures/seed-real-data.sql` → `e2e/fixtures/seed-menu-actions.sql` → three `product_media` rows for product `…501`): `E2E_REAL_DATA=1 … npx playwright test --workers=1` → **63 passed / 11 skipped, exit 0 (5.2m)** over 16 spec files. Per file: smoke 13, customers 11, orders 8, phase-3-shots 5, media 5, discounts 5, mobile-gallery 4, headings 4, dialog-focus 4, settings-tabs 3, locale-persistence 3, inventory 3, mobile-overflow 2, menu-actions 2, real-data 1, backend-error 1. The 12 audit opt-in specs are **50** of those — the same 50 the `TASK-15.15` PR recorded, so the two runs agree.
+  - **The 11 skips are opt-in gates, not failures**: each is declared by its own flag (`E2E_BACKEND_ERROR` 1, `E2E_MEDIA` 4, `E2E_FIXTURE`/`E2E_STAFF_STUB` 6); none is a `fixme` left behind by this work.
+  - **Failure states under injection**: `E2E_BACKEND_ERROR=1` → `e2e/backend-error.spec.ts` **1/1 pass** — an outage after auth shows the `backend-error` card (not `auth-required`), no flash of an empty shell, and Retry really issues a second `staff/me` probe.
+  - **Double submit**: a rapid second Save on the discount editor (forced second click while the first mutation is in flight) produced **one** `discounts/create` request and **one** row in Postgres; `discount-save` is already `disabled` after the first click.
+  - **Remaining sweep area filed as a follow-up, not fixed here**: `TASK-15.17` — `e2e/inventory.spec.ts` compares the grid with an API call at `limit: 50` while the UI defaults to `pageSize: 20`, so a dataset that also ran `bun run db:seed` fails `expected 40 / received 20`. The product is right; the spec compares two page sizes. Filing it satisfies the "fixed or filed" clause.
+  - **Acceptance criteria**: 15.6–15.12 closed and re-verified on `dev`; dialogs and the focus trap fixed in `TASK-15.13`; double submit and failure states verified above; the one remaining test-only gap filed as `TASK-15.17`.
+  - No application code was changed by this task.
 
 ### [x] TASK-15.6: Mobile overflow on the product editor at 390px (QC BUG-01) [COMPLETED 2026-11-12]
 
