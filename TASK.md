@@ -14,26 +14,26 @@
 
 ## Summary Overview
 
-| Phase         | Description                                               | Tasks Count | Owners Involved                         | Status                                                                  |
-| ------------- | --------------------------------------------------------- | ----------- | --------------------------------------- | ----------------------------------------------------------------------- |
-| **Phase 0.5** | UI/UX Design System & Vector Wireframe Blueprint          | 2           | Designer                                | `[x] completed (2026-10-29)`                                            |
-| **Phase 0**   | Engineering Foundation, Git Strategy & Baseline Gate      | 7           | Backend, DevOps, QC                     | `[x] completed (2026-10-29)`                                            |
-| **Phase 1**   | Store Setup, Staff RBAC & Layout Shell                    | 6           | Backend, Frontend, Designer             | `[x] completed (2026-10-29)`                                            |
-| **Phase 2**   | Catalog Management (Products, Options, Variants, Media)   | 6           | Backend, Frontend, Designer, QC         | `[x] completed (2026-11-03) (6/6 completed)`                            |
-| **Phase 3**   | Collections & Smart Categorization                        | 3           | Backend, Frontend, QC, Designer         | `[x] completed (2026-10-30)`                                            |
-| **Phase 4**   | Multi-Location Inventory & Stock Adjustments              | 4           | Backend, Frontend, QC                   | `[x] completed (2026-10-31)`                                            |
-| **Phase 5**   | Customers & Address Book Management                       | 3           | Backend, Frontend, QC                   | `[x] completed (2026-11-01)`                                            |
-| **Phase 6**   | Discounts & Vouchers Engine                               | 5           | Backend, Frontend, QC, Designer         | `[x] completed (2026-11-05) (5/5 completed)`                            |
-| **Phase 7**   | Orders & Fulfillment State Machine                        | 5           | Backend, Frontend, QC, BA               | `[x] completed (2026-11-02)`                                            |
-| **Phase 8**   | Shipping Zones, Regional Tax & Payment Gateways           | 3           | Backend, Frontend, QC                   | `[x] completed (2026-11-02)`                                            |
-| **Phase 9**   | Marketing Campaigns & Promotional Banners                 | 9           | Backend, Frontend, Designer, QC         | `[x] completed (8/8 delivered; TASK-9.5 handed to the user)`            |
-| **Phase 10**  | Store Dashboard Analytics & Administrative Audit Trail    | 5           | Backend, Frontend, QC                   | `[x] completed (2026-11-05) (5/5 completed)`                            |
-| **Phase 11**  | Production Hardening, Performance Gate & Launch Readiness | 3           | QC, Frontend, Backend                   | `[x] completed (2026-11-06) (3/3 completed)`                            |
-| **Phase 12**  | Storefront Public API (Contract-First oRPC 1.15.0)        | 7           | Backend, QC, DevOps                     | `[x] completed (2026-11-03)`                                            |
-| **Phase 13**  | Shared Image Select & Product Gallery Rework              | 5           | Backend, Frontend, Designer, QC, DevOps | `[~] in progress (4/5; release waits on user)`                          |
-| **Phase 14**  | Full SSR Data Loading (route loader prefetch)             | 1           | Frontend, QC                            | `[x] completed (2026-11-12) (1/1 completed)`                            |
-| **Phase 15**  | Quality Hardening, Edge-Case Safety & Bug Backlog         | 17          | Backend, Frontend, QC, BA               | `[x] completed (2026-11-14) (16/17; TASK-15.17 filed as Low follow-up)` |
-| **Phase 16**  | Production Readiness, Migration & Launch Verification     | 2           | DevOps, Chief, User                     | `[~] in progress (1/2; TASK-16.1 blocked: 4 env keys missing)`          |
+| Phase         | Description                                               | Tasks Count | Owners Involved                         | Status                                                         |
+| ------------- | --------------------------------------------------------- | ----------- | --------------------------------------- | -------------------------------------------------------------- |
+| **Phase 0.5** | UI/UX Design System & Vector Wireframe Blueprint          | 2           | Designer                                | `[x] completed (2026-10-29)`                                   |
+| **Phase 0**   | Engineering Foundation, Git Strategy & Baseline Gate      | 7           | Backend, DevOps, QC                     | `[x] completed (2026-10-29)`                                   |
+| **Phase 1**   | Store Setup, Staff RBAC & Layout Shell                    | 6           | Backend, Frontend, Designer             | `[x] completed (2026-10-29)`                                   |
+| **Phase 2**   | Catalog Management (Products, Options, Variants, Media)   | 6           | Backend, Frontend, Designer, QC         | `[x] completed (2026-11-03) (6/6 completed)`                   |
+| **Phase 3**   | Collections & Smart Categorization                        | 3           | Backend, Frontend, QC, Designer         | `[x] completed (2026-10-30)`                                   |
+| **Phase 4**   | Multi-Location Inventory & Stock Adjustments              | 4           | Backend, Frontend, QC                   | `[x] completed (2026-10-31)`                                   |
+| **Phase 5**   | Customers & Address Book Management                       | 3           | Backend, Frontend, QC                   | `[x] completed (2026-11-01)`                                   |
+| **Phase 6**   | Discounts & Vouchers Engine                               | 5           | Backend, Frontend, QC, Designer         | `[x] completed (2026-11-05) (5/5 completed)`                   |
+| **Phase 7**   | Orders & Fulfillment State Machine                        | 5           | Backend, Frontend, QC, BA               | `[x] completed (2026-11-02)`                                   |
+| **Phase 8**   | Shipping Zones, Regional Tax & Payment Gateways           | 3           | Backend, Frontend, QC                   | `[x] completed (2026-11-02)`                                   |
+| **Phase 9**   | Marketing Campaigns & Promotional Banners                 | 9           | Backend, Frontend, Designer, QC         | `[x] completed (8/8 delivered; TASK-9.5 handed to the user)`   |
+| **Phase 10**  | Store Dashboard Analytics & Administrative Audit Trail    | 5           | Backend, Frontend, QC                   | `[x] completed (2026-11-05) (5/5 completed)`                   |
+| **Phase 11**  | Production Hardening, Performance Gate & Launch Readiness | 3           | QC, Frontend, Backend                   | `[x] completed (2026-11-06) (3/3 completed)`                   |
+| **Phase 12**  | Storefront Public API (Contract-First oRPC 1.15.0)        | 7           | Backend, QC, DevOps                     | `[x] completed (2026-11-03)`                                   |
+| **Phase 13**  | Shared Image Select & Product Gallery Rework              | 5           | Backend, Frontend, Designer, QC, DevOps | `[~] in progress (4/5; release waits on user)`                 |
+| **Phase 14**  | Full SSR Data Loading (route loader prefetch)             | 1           | Frontend, QC                            | `[x] completed (2026-11-12) (1/1 completed)`                   |
+| **Phase 15**  | Quality Hardening, Edge-Case Safety & Bug Backlog         | 17          | Backend, Frontend, QC, BA               | `[x] completed (2026-11-14) (17/17; TASK-15.17 closed)`        |
+| **Phase 16**  | Production Readiness, Migration & Launch Verification     | 2           | DevOps, Chief, User                     | `[~] in progress (1/2; TASK-16.1 blocked: 4 env keys missing)` |
 
 ---
 
@@ -2524,7 +2524,7 @@ Rules that keep the bands honest:
   - Gate: **5 consecutive** `bun run verify` runs on this worktree — **all exit 0**, each `138 files / 1411 passed / 102 skipped / 0 failed`, plus a sixth run after this `TASK.md` flip (also exit 0) — logs kept locally as `/tmp/verify-1516-1..6.log`. The earlier flake needed several full runs to reproduce, so five green runs is the evidence this task asks for.
   - No source change, no test skipped and no other file touched; `TASK-15.16` flipped `[x]` in this PR.
 
-### [ ] TASK-15.17: Opt-in `inventory` spec assumes a dataset smaller than the UI page size
+### [x] TASK-15.17: Opt-in `inventory` spec assumes a dataset smaller than the UI page size [COMPLETED 2026-11-14]
 
 - **Owner**: QC
 - **Severity**: Low (the spec couples to the dataset; `bun run verify` is unaffected because the spec is opt-in)
@@ -2536,6 +2536,14 @@ Rules that keep the bands honest:
   - Green on both datasets: fixture-only (`seed-real-data.sql`) and fixture + `bun run db:seed`.
   - No `waitForTimeout`, no dataset-specific skip, and the two behaviours the spec exists for stay asserted.
 - **Gate**: `bun run verify` (Exit 0) + `e2e/inventory.spec.ts` green with `E2E_REAL_DATA=1` and `--workers=1` on both datasets.
+- **Verification Evidence (2026-11-14, QC — rescue run on `fix/15-17-inventory-spec`; the first two bullets are the Dev one shot fix, re-measured here)**:
+  - The spec no longer asks for a wider window than the grid renders: `PAGE_SIZE` is imported from the URL contract (`INVENTORY_SEARCH_DEFAULTS.pageSize`, `src/features/inventory/schema.ts:53`) and one `listLevels()` helper sends every comparison as page 1 + `limit: PAGE_SIZE` + the same server-side filter, so a future default change cannot quietly reintroduce the mismatch.
+  - The `low`/`out` counts now come from **filtered** API calls instead of filtering page 1 of an unfiltered 50-row slice (that derivation was wrong on any dataset larger than one page); the adjustment test reads the same page window, so `targetIndex` indexes the row the grid actually shows; the footer `inventory-total` is asserted against the API's `total` as an independent filter/count check; the leftover `waitForTimeout(800)` is replaced by a real URL + empty-state assertion. No `skip`, no dataset-specific branch, no relaxed assertion.
+  - Finished from the abandoned worktree: the adjustment test now locates its row by **content** (`sku` + location) instead of by index — the grid sorts by `updatedAt desc`, so after an adjustment the row jumps to the top and an index points elsewhere. It also snapshots the row's real `quantity` from Postgres before mutating and restores it in `finally`; the half-finished version only stored the value (never restored it) and stored the derived `available` number instead of `quantity`. Without the restore a seeded dataset drifts, because `resetStock` only knows the four rows `seed-real-data.sql` ships.
+  - Measured with `E2E_REAL_DATA=1 --workers=1` in `mcr.microsoft.com/playwright:v1.62.0-noble` against a scratch PostgreSQL 16, server warm: **fixture-only (4 stock rows) 3/3 passed**; **fixture + `bun run db:seed` (40 stock rows) 3/3 passed**, run twice on the same database. The whole `inventory_levels` snapshot (`sku|location|quantity`, 40 rows) is **identical before and after each run**, so the restore returns the dataset to its starting numbers.
+  - Negative control: the pre-fix spec (from `origin/dev`) on that same seeded dataset fails exactly `expect(locator).toHaveCount(expected) failed — Expected: 40 / Received: 20` (**1 of 3 failed**), so the assertion this task changed is the one that was wrong.
+  - Both behaviours the file exists for stay asserted: in-place refresh (+3 reached the row, zero main-frame navigations) and the refused `-5` (`/không đủ tồn kho/` in the dialog that stays open).
+  - Gate: `bun run verify` **EXIT 0** — 138 files / **1411 passed** / 102 skipped; `prettier --check` clean, `eslint` clean on the spec, `tsc --noEmit` clean.
 
 ## Phase 16: Production Readiness, Migration & Launch Verification [IN PROGRESS 2026-11-14]
 
