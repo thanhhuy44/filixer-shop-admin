@@ -1,4 +1,4 @@
-import type { Page } from "@playwright/test";
+import type { Locator, Page } from "@playwright/test";
 import { expect, test } from "@playwright/test";
 import { Client } from "pg";
 
@@ -213,6 +213,7 @@ test("an adjustment refreshes the grid in place and a refused one explains itsel
 }) => {
   const sql = new Client({ connectionString: DATABASE_URL });
   await sql.connect();
+  const restore: { sku: string; locationName: string; quantity: number }[] = [];
 
   try {
     await signIn(page);
@@ -242,14 +243,38 @@ test("an adjustment refreshes the grid in place and a refused one explains itsel
     const before = lastNumber(cells);
     const navigationsBefore = navigations;
 
-    const quantityOfRow = async (): Promise<number> => {
-      const target = page
+    // The grid is ordered by `updatedAt desc`, so the adjusted row jumps to the
+    // top and an index would point at a different row afterwards. Locate this
+    // row by its content instead, and put its quantity back in `finally` so a
+    // second run starts from the same numbers (the seeded dataset has rows
+    // outside `SEEDED_STOCK`, which `resetStock` cannot restore).
+    const rowOfTarget = (): Locator =>
+      page
         .locator('[data-testid="inventory-table"] tbody tr')
         .filter({ hasText: sku })
         .filter({ hasText: locationName })
         .first();
-      return lastNumber(await target.locator("td").allInnerTexts());
-    };
+
+    const quantityOfRow = async (): Promise<number> =>
+      lastNumber(await rowOfTarget().locator("td").allInnerTexts());
+
+    // Capture the row's real quantity, not the derived number the grid shows
+    // (`available = quantity - committed`), so `finally` can put back exactly
+    // what this test takes.
+    const started = await sql.query<{ quantity: number }>(
+      `select quantity from inventory_levels
+        where variant_id = (select id from product_variants where sku = $1)
+          and location_id = (select id from locations where name = $2)`,
+      [sku, locationName],
+    );
+    expect(started.rows, "the target row exists in the database").toHaveLength(
+      1,
+    );
+    restore.push({
+      sku,
+      locationName,
+      quantity: started.rows[0].quantity,
+    });
 
     await row.locator("button").last().click();
     await page
@@ -293,6 +318,20 @@ test("an adjustment refreshes the grid in place and a refused one explains itsel
     await expect(retry).toContainText(/không đủ tồn kho/i);
     await expect(retry).toBeVisible();
   } finally {
+    // `resetStock` only knows the four rows `seed-real-data.sql` ships, and the
+    // grid sorts by `updatedAt desc`, so on a seeded dataset this test can land
+    // on a row of its own — which the refused path then leaves at 1. Put every
+    // row this run touched back so the next run starts from the dataset's
+    // numbers instead of drifting downwards.
+    for (const target of restore) {
+      await sql.query(
+        `update inventory_levels set quantity = $3
+          where variant_id = (select id from product_variants where sku = $1)
+            and location_id = (select id from locations where name = $2)`,
+        [target.sku, target.locationName, target.quantity],
+      );
+    }
+
     await sql.end();
   }
 });
