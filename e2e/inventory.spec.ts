@@ -2,13 +2,19 @@ import type { Page } from "@playwright/test";
 import { expect, test } from "@playwright/test";
 import { Client } from "pg";
 
+import { INVENTORY_SEARCH_DEFAULTS } from "../src/features/inventory/schema";
+
 /**
  * Phase 4 inventory proof — opt-in, gated on `E2E_REAL_DATA=1` plus a reachable
  * `DATABASE_URL`, exactly like `e2e/real-data.spec.ts`.
  *
- * The dataset comes from `e2e/fixtures/seed-real-data.sql`: two locations and
- * four stock rows (two variants x two locations, one of them low), so the
- * assertions are about fixed numbers instead of "some rows exist".
+ * The fixture-only dataset comes from `e2e/fixtures/seed-real-data.sql`: two
+ * locations and four stock rows (two variants x two locations, one of them
+ * low). A larger dataset (`bun run db:seed`, more rows than one page) must pass
+ * too, so the grid is compared with the API **at the page window the grid
+ * renders** — `INVENTORY_SEARCH_DEFAULTS.pageSize` — never a wider `limit`: a
+ * `limit: 50` call compared two different page sizes and failed
+ * `expected 40 / received 20` on the seeded dataset (TASK-15.17).
  *
  * Two things here can only be proven end to end: the grid refreshes **in place**
  * after a mutation (no reload), and a rejected adjustment tells the user why
@@ -19,6 +25,14 @@ import { Client } from "pg";
 const DATABASE_URL = process.env.DATABASE_URL;
 const EMAIL = process.env.E2E_EMAIL ?? "qc-review@filixer.test";
 const PASSWORD = process.env.E2E_PASSWORD ?? "QcReview-2026!";
+
+/**
+ * The grid's first page holds `INVENTORY_SEARCH_DEFAULTS.pageSize` rows, so the
+ * API comparison must ask for the same window. Taken from the URL contract
+ * instead of a literal here: a page-size default change must not silently turn
+ * this spec into the same wrong comparison again.
+ */
+const PAGE_SIZE = INVENTORY_SEARCH_DEFAULTS.pageSize;
 
 test.skip(
   process.env.E2E_REAL_DATA !== "1" || !DATABASE_URL,
@@ -71,6 +85,29 @@ const resetStock = async (): Promise<void> => {
 test.beforeEach(async () => {
   await resetStock();
 });
+
+interface InventoryListPayload {
+  items: { available: number }[];
+  total: number;
+}
+
+/**
+ * Ask the API exactly what the grid asks for: page 1 at the default page size,
+ * with the same server-side filters. The response's `total` is the count of
+ * every matching row, while `items` is the page the grid is showing.
+ */
+const listLevels = async (
+  page: Page,
+  input: { stockStatus?: "all" | "low" | "out" | "in" } = {},
+): Promise<InventoryListPayload> => {
+  const response = await page.request.post("/api/rpc/inventory/listLevels", {
+    data: { json: { page: 1, limit: PAGE_SIZE, ...input } },
+  });
+  expect(response.ok()).toBe(true);
+
+  const payload = (await response.json()) as { json: InventoryListPayload };
+  return payload.json;
+};
 
 const signIn = async (page: Page): Promise<void> => {
   await page.goto("/sign-in");
@@ -140,30 +177,34 @@ test("inventory overview renders what the API returned and filters server-side",
   // Compare the grid to the server's own answer instead of to hard-coded
   // numbers: the point of the screen is that it renders the database, so a
   // neighbour suite mutating stock must not turn this into a red herring.
-  const response = await page.request.post("/api/rpc/inventory/listLevels", {
-    data: { json: { page: 1, limit: 50 } },
-  });
-  const payload = (await response.json()) as {
-    json: { items: { available: number }[] };
-  };
-  const fromApi = payload.json.items.map((item) => item.available);
+  // Same page window as the grid (default `pageSize`); a wider `limit` here
+  // compared two different page sizes (TASK-15.17).
+  const firstPage = await listLevels(page);
+  const fromApi = firstPage.items.map((item) => item.available);
 
   const rows = page.locator('[data-testid="inventory-table"] tbody tr');
   await expect(rows).toHaveCount(fromApi.length);
   expect(await quantities(page)).toEqual(fromApi);
 
-  const low = fromApi.filter((available) => available > 0 && available <= 5);
+  // The footer counts every row matching the filter, not just the page window,
+  // so it is an independent check that the API and the grid share filters.
+  await expect(page.getByTestId("inventory-total")).toHaveText(
+    new RegExp(`:\\s*${firstPage.total}$`),
+  );
+
+  const low = await listLevels(page, { stockStatus: "low" });
   await page.getByText("Sắp hết hàng", { exact: true }).first().click();
   await expect(page).toHaveURL(/stockStatus=low/);
-  await expect(rows).toHaveCount(low.length);
+  await expect(rows).toHaveCount(low.items.length);
 
+  const out = await listLevels(page, { stockStatus: "out" });
   await page.getByText("Hết hàng", { exact: true }).first().click();
   await expect(page).toHaveURL(/stockStatus=out/);
-  await expect(rows).toHaveCount(fromApi.filter((a) => a <= 0).length);
+  await expect(rows).toHaveCount(out.items.length);
 
   // A search that matches nothing must show the empty state, not an empty grid.
   await gotoAdmin(page, "/admin/inventory?q=zzz-no-such-sku");
-  await page.waitForTimeout(800);
+  await expect(page).toHaveURL(/q=zzz-no-such-sku/);
   await expect(page.getByTestId("inventory-empty")).toBeVisible();
 });
 
@@ -185,14 +226,11 @@ test("an adjustment refreshes the grid in place and a refused one explains itsel
 
     // --- the happy path: +3 must show up without a reload -------------------
     // Pick a row with real stock: a refused -5 only reaches the server if the
-    // dialog's own check (result >= 0) passes first.
-    const listing = await page.request.post("/api/rpc/inventory/listLevels", {
-      data: { json: { page: 1, limit: 50 } },
-    });
-    const { json } = (await listing.json()) as {
-      json: { items: { available: number }[] };
-    };
-    const targetIndex = json.items.findIndex((item) => item.available >= 5);
+    // dialog's own check (result >= 0) passes first. Read the same page window
+    // the grid shows, so `targetIndex` indexes the rendered row, not a wider
+    // API page (TASK-15.17).
+    const listing = await listLevels(page);
+    const targetIndex = listing.items.findIndex((item) => item.available >= 5);
     expect(targetIndex).toBeGreaterThanOrEqual(0);
 
     const row = page
