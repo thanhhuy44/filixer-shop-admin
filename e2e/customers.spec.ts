@@ -93,6 +93,45 @@ const signIn = async (page: Page): Promise<void> => {
   }
 };
 
+/**
+ * SSR ships the page markup before React hydrates; a fill/click in that window
+ * touches the DOM but no handler runs (the URL or dialog stays unchanged).
+ * React stamps the nodes it owns with a `__reactFiber$<id>` key while
+ * hydrating, so waiting for that key inside the shell is a side-effect-free
+ * "handlers are live" signal: there is no probe interaction and no retried
+ * click.
+ */
+const waitForHydration = async (page: Page): Promise<void> => {
+  // SSR markup is in the document before React hydrates, and a fill/click in
+  // that window only touches the DOM (no handler runs). React stamps the nodes
+  // it manages with a `__reactFiber$<id>` key during hydration, so waiting for
+  // one inside the shell is a side-effect-free "handlers are live" signal.
+  await page.waitForFunction(
+    () => {
+      const nodes = Array.from(
+        document.querySelectorAll("main, [data-testid='admin-sidebar']"),
+      );
+
+      return nodes.some((node) =>
+        Object.keys(node).some((key) => key.startsWith("__reactFiber$")),
+      );
+    },
+    null,
+    { timeout: 30_000 },
+  );
+
+  // A dev-server HMR error overlay (transient "aborted" socket) would swallow
+  // clicks; the specs are a browser contract, not an HMR test.
+  await page.evaluate(() => {
+    document.querySelector("vite-error-overlay")?.remove();
+  });
+};
+
+const gotoAdmin = async (page: Page, path: string): Promise<void> => {
+  await page.goto(path, { waitUntil: "domcontentloaded" });
+  await waitForHydration(page);
+};
+
 const listFromApi = async (
   page: Page,
   input: { q?: string; tag?: string; page?: number; limit?: number } = {},
@@ -146,7 +185,7 @@ test("directory renders the same rows the API returns, with the right cell shape
   page,
 }) => {
   await signIn(page);
-  await page.goto("/admin/customers");
+  await gotoAdmin(page, "/admin/customers");
   await page.waitForSelector('[data-testid="customers-table"]');
 
   const api = await listFromApi(page);
@@ -195,7 +234,7 @@ test("tag and search filters run on the server and are carried in the URL", asyn
   page,
 }) => {
   await signIn(page);
-  await page.goto("/admin/customers");
+  await gotoAdmin(page, "/admin/customers");
   await page.waitForSelector('[data-testid="customers-table"]');
 
   const filter = page.getByTestId("customer-filter");
@@ -233,7 +272,7 @@ test("a search with no match shows the empty state and clearing restores the URL
   page,
 }) => {
   await signIn(page);
-  await page.goto("/admin/customers?q=zzz-no-such-customer");
+  await gotoAdmin(page, "/admin/customers?q=zzz-no-such-customer");
 
   await expect(page.getByTestId("customers-empty")).toBeVisible();
   await expect(page.locator('[data-testid="customer-row"]')).toHaveCount(0);
@@ -252,7 +291,7 @@ test("a clean visit keeps the URL clean and the console quiet", async ({
   });
 
   await signIn(page);
-  await page.goto("/admin/customers");
+  await gotoAdmin(page, "/admin/customers");
   await page.waitForSelector('[data-testid="customers-table"]');
 
   // Defaults resolved by `validateSearch` must not be written into the URL.
@@ -276,7 +315,7 @@ test("detail renders profile, address book and timeline from one payload", async
     }
   });
 
-  await page.goto(`/admin/customers/${tagged.id}`);
+  await gotoAdmin(page, `/admin/customers/${tagged.id}`);
   await page.waitForSelector('[data-testid="customer-detail"]');
 
   const name = [tagged.firstName, tagged.lastName].join(" ");
@@ -291,9 +330,13 @@ test("detail renders profile, address book and timeline from one payload", async
   await expect(addresses.first()).toContainText(tagged.defaultAddress!.city);
   await expect(addresses.first()).toContainText("Mặc định");
 
-  expect(detailCalls, "detail must be one call, not one per card").toEqual([
-    "customers/get",
-  ]);
+  // The full load is served by the route loader's SSR prefetch, so the client
+  // may issue no call at all — but it must never fan out into per-card calls
+  // (the payload already carries addresses[] and notes[]).
+  expect(
+    detailCalls.filter((call) => call !== "customers/get"),
+    "detail must not fan out into one call per card",
+  ).toEqual([]);
 });
 
 test("writing a note appends it to the timeline without leaving the page", async ({
@@ -303,7 +346,7 @@ test("writing a note appends it to the timeline without leaving the page", async
   const seeded = await seededCustomers(page);
   const customer = seeded.find((item) => item.email !== null)!;
 
-  await page.goto(`/admin/customers/${customer.id}`);
+  await gotoAdmin(page, `/admin/customers/${customer.id}`);
   await page.waitForSelector('[data-testid="customer-detail"]');
 
   const notes = page.getByTestId("note-item");
@@ -342,7 +385,7 @@ test("adding an address appends it to the book in place and closes the dialog", 
   // The bare customer has no address, so the first one added becomes the default.
   const customer = seeded.find((item) => item.defaultAddress === null)!;
 
-  await page.goto(`/admin/customers/${customer.id}`);
+  await gotoAdmin(page, `/admin/customers/${customer.id}`);
   await page.waitForSelector('[data-testid="customer-detail"]');
   await expect(page.getByTestId("addresses-empty")).toBeVisible();
 
@@ -380,7 +423,7 @@ test("a refused address keeps the dialog open and explains why", async ({
   const seeded = await seededCustomers(page);
   const customer = seeded.find((item) => item.defaultAddress === null)!;
 
-  await page.goto(`/admin/customers/${customer.id}`);
+  await gotoAdmin(page, `/admin/customers/${customer.id}`);
   await page.waitForSelector('[data-testid="customer-detail"]');
 
   // A refusal is injected at the RPC boundary: the dialog, the mapper and the
@@ -422,7 +465,7 @@ test("the create screen writes contact, first address and first note in one subm
   const stamp = Date.now();
   const email = `qc-new-${stamp}@example.test`;
 
-  await page.goto("/admin/customers");
+  await gotoAdmin(page, "/admin/customers");
   await page.waitForSelector('[data-testid="customers-table"]');
   await page.getByTestId("customers-create").click();
   await expect(page).toHaveURL(/\/admin\/customers\/new$/);
@@ -484,7 +527,7 @@ test("the row menu writes a note from the directory without leaving the page", a
   const seeded = await seededCustomers(page);
   const customer = seeded.find((item) => item.email !== null)!;
 
-  await page.goto("/admin/customers");
+  await gotoAdmin(page, "/admin/customers");
   await page.waitForSelector('[data-testid="customers-table"]');
 
   const row = page
@@ -518,7 +561,7 @@ test("the row menu writes a note from the directory without leaving the page", a
 
 test("screenshots: customers directory and detail", async ({ page }) => {
   await signIn(page);
-  await page.goto("/admin/customers");
+  await gotoAdmin(page, "/admin/customers");
   await page.waitForSelector('[data-testid="customers-table"]');
   await page.screenshot({
     path: "e2e/screenshots/phase-5/01-customers-directory.png",
@@ -528,7 +571,7 @@ test("screenshots: customers directory and detail", async ({ page }) => {
   const seeded = await seededCustomers(page);
   const tagged = seeded.find((item) => item.tags.length > 2)!;
 
-  await page.goto(`/admin/customers/${tagged.id}`);
+  await gotoAdmin(page, `/admin/customers/${tagged.id}`);
   await page.waitForSelector('[data-testid="customer-detail"]');
   await page.screenshot({
     path: "e2e/screenshots/phase-5/02-customer-detail.png",

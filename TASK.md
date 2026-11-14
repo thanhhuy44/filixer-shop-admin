@@ -2473,7 +2473,7 @@ Rules that keep the bands honest:
 
 ---
 
-### [ ] TASK-15.15: Opt-in Playwright specs are stale/flaky against the SSR-prefetch architecture
+### [x] TASK-15.15: Opt-in Playwright specs are stale/flaky against the SSR-prefetch architecture [COMPLETED 2026-11-14]
 
 - **Owner**: QC
 - **Severity**: Low (test contract, not product behaviour)
@@ -2487,6 +2487,13 @@ Rules that keep the bands honest:
   - The five flow specs wait for hydration before interacting (open/close a dialog or assert a handler-driven effect), and pass sequentially on a clean fixture.
   - All opt-in specs pass in one `--workers=1` run against a freshly seeded database.
 - **Gate**: `bun run verify` (Exit 0) + the opt-in suite green.
+- **Verification Evidence (2026-11-14, QC)**:
+  - `real-data.spec.ts`: a full `goto` now asserts the **SSR-prefetched render** (list rows visible) and no longer demands a client `collections/listCollections`; the client RPC is proven on a **client-side navigation** (fresh `/admin`, click the sidebar link, then assert the RPC appeared after that point). The smart-editor assertions (`getCollection`, `previewCollectionRule`) are proven the same way, by opening the row from the list instead of a full load.
+  - Hydration: the five flow specs route every admin navigation through `gotoAdmin`, which waits for a React-managed node (`__reactFiber$…` on the shell) — a side-effect-free "handlers are live" signal — and dismisses a transient Vite HMR overlay so it cannot swallow clicks. No assertion was weakened: the same rows/dialogs/URLs are checked, just after hydration.
+  - Stale expectations updated to the current product: the discounts list accepts the empty state (a fresh fixture has no discounts); the scoped-discount test now proves the target picker is available and that saving a scoped discount with no targets is refused by the validator (`discount-scope-error`) with no row written; `orders/create` gets a shipping zone + flat rate in the fixture (it refuses a destination with no rate, `no_rate`); the menu-archive test resets the shared product to `active` first; the discount instant test pins the browser to `Asia/Ho_Chi_Minh`, the zone the `datetime-local` conversion assumes.
+  - `orders`/`customers` detail specs assert no per-card fan-out (the payload still carries the cards) instead of a client `…/get` that the SSR prefetch no longer issues.
+  - Full opt-in suite, one `--workers=1` run on a freshly migrated + seeded PostgreSQL 16 (12 spec files): **50 passed, exit 0**.
+  - `bun run verify` exit 0 (see PR).
 
 ### [x] TASK-15.16: Flaky unit test — `target-picker` `findByText` under full-suite load [COMPLETED 2026-11-14]
 
@@ -2504,6 +2511,19 @@ Rules that keep the bands honest:
   - Fix (`src/features/discounts/__test__/target-picker.test.tsx`): one `FIND_OPTIONS = { timeout: 5_000 }` is applied to **all four** async `findBy*` calls in the file (the collections row, both checkbox clicks, the product row), so every interaction in this concrete test has the same headroom instead of only fixing the one line QC saw. No `skip`, no retry loop, no swallowed rejection: the assertions are unchanged (row text, product count, checkbox → `onChange`) and still fail on a wrong or missing row.
   - Gate: **5 consecutive** `bun run verify` runs on this worktree — **all exit 0**, each `138 files / 1411 passed / 102 skipped / 0 failed`, plus a sixth run after this `TASK.md` flip (also exit 0) — logs kept locally as `/tmp/verify-1516-1..6.log`. The earlier flake needed several full runs to reproduce, so five green runs is the evidence this task asks for.
   - No source change, no test skipped and no other file touched; `TASK-15.16` flipped `[x]` in this PR.
+
+### [ ] TASK-15.17: Opt-in `inventory` spec assumes a dataset smaller than the UI page size
+
+- **Owner**: QC
+- **Severity**: Low (the spec couples to the dataset; `bun run verify` is unaffected because the spec is opt-in)
+- **File**: `e2e/inventory.spec.ts` (the `limit: 50` query and the row-count assertions around it)
+- **Repro** (2026-11-14, `dev` `50a49c9`, filed during the PR #230 review): the spec asks `inventory.list` for `limit: 50` and then asserts the grid row count equals that payload length, but the UI defaults to `pageSize: 20` (`src/features/inventory/schema.ts:53`). On the fixture-only dataset used by the suite (4 stock rows) both sides are under 20, so it passes; on a dataset that also ran `bun run db:seed` (more than 20 levels) the grid renders 20 rows while the API returns 40 — measured `expected 40 / received 20`. Nothing in the product is wrong: the spec compares two different page sizes.
+- **Expected**: the spec proves the in-place refresh and the rejected adjustment without depending on how many rows the dataset happens to hold.
+- **Acceptance Criteria**:
+  - The expectation matches the page size the grid actually renders (derive it from the effective `pageSize`, or issue the API call with the same `limit` the UI uses).
+  - Green on both datasets: fixture-only (`seed-real-data.sql`) and fixture + `bun run db:seed`.
+  - No `waitForTimeout`, no dataset-specific skip, and the two behaviours the spec exists for stay asserted.
+- **Gate**: `bun run verify` (Exit 0) + `e2e/inventory.spec.ts` green with `E2E_REAL_DATA=1` and `--workers=1` on both datasets.
 
 ## Phase 16: Production Readiness, Migration & Launch Verification [NOT STARTED]
 

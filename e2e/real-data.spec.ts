@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import type { Page } from "@playwright/test";
 
 /**
  * Real-data proof — opt-in, gated on `E2E_REAL_DATA=1` plus a reachable
@@ -26,6 +27,32 @@ test.skip(
   "opt-in: needs E2E_REAL_DATA=1 and a reachable DATABASE_URL",
 );
 
+const waitForHydration = async (page: Page): Promise<void> => {
+  // SSR markup is in the document before React hydrates, and a fill/click in
+  // that window only touches the DOM (no handler runs). React stamps the nodes
+  // it manages with a `__reactFiber$<id>` key during hydration, so waiting for
+  // one inside the shell is a side-effect-free "handlers are live" signal.
+  await page.waitForFunction(
+    () => {
+      const nodes = Array.from(
+        document.querySelectorAll("main, [data-testid='admin-sidebar']"),
+      );
+
+      return nodes.some((node) =>
+        Object.keys(node).some((key) => key.startsWith("__reactFiber$")),
+      );
+    },
+    null,
+    { timeout: 30_000 },
+  );
+
+  // A dev-server HMR error overlay (transient "aborted" socket) would swallow
+  // clicks; the specs are a browser contract, not an HMR test.
+  await page.evaluate(() => {
+    document.querySelector("vite-error-overlay")?.remove();
+  });
+};
+
 test("sign-in reaches the real data layer and renders database rows", async ({
   page,
 }) => {
@@ -49,34 +76,63 @@ test("sign-in reaches the real data layer and renders database rows", async ({
   await page.getByTestId("sign-in-submit").click();
   await expect(page).toHaveURL(/\/admin$/);
 
-  // 2. Collections list is served by the database, not by an empty fallback.
-  await page.goto("/admin/collections");
+  // 2. A full page load is served by the route loader's SSR prefetch: the rows
+  //    are in the document before any client RPC can run (Phase 14). Assert the
+  //    render here, not the trace.
+  await page.goto("/admin/collections", { waitUntil: "domcontentloaded" });
   await expect(page.getByTestId("collections-page")).toBeVisible();
   const rows = page.locator("[data-testid^='collection-row-']");
   await expect(rows.first()).toBeVisible();
   expect(await rows.count()).toBeGreaterThan(0);
 
   expect(rpc).toContain("200 staff/me");
-  expect(
-    rpc.some((call) => call.startsWith("200 collections/listCollections")),
-  ).toBe(true);
-
   // No auth failure anywhere: with the header-forwarding fix this is the line
   // that regresses first if the RPC context stops receiving request headers.
   expect(rpc.filter((call) => call.startsWith("401"))).toEqual([]);
 
-  // 3. The smart editor asks the database to count matches for its rules.
-  await page.goto(`/admin/collections/${SMART_ID}`);
+  // 3. Client-side navigation runs the loader in the browser, so the RPC trace
+  //    is the proof that the database answered (and not a cached render). The
+  //    dashboard is loaded fresh first: otherwise the list query from step 2 is
+  //    still in the client cache and `ensureQueryData` would not call the RPC.
+  await page.goto("/admin", { waitUntil: "domcontentloaded" });
+  await waitForHydration(page);
+  const beforeClientNav = rpc.length;
+
+  await page.getByTestId("nav-item-collections").click();
+  await expect(page.getByTestId("collections-page")).toBeVisible();
+  await expect(rows.first()).toBeVisible();
+
+  const clientNavCalls = rpc.slice(beforeClientNav);
+  expect(
+    clientNavCalls.some((call) =>
+      call.startsWith("200 collections/listCollections"),
+    ),
+  ).toBe(true);
+  expect(rpc.filter((call) => call.startsWith("401"))).toEqual([]);
+
+  // 4. The smart editor asks the database to count matches for its rules. That
+  //    RPC only fires on a client-side entry, so a full load no longer proves
+  //    it — open it from the list instead.
+  const detailStart = rpc.length;
+  await page
+    .locator(`[data-testid="collection-row-${SMART_ID}"] button`)
+    .first()
+    .click();
+
   const preview = page.getByTestId("rule-preview");
   await expect(preview).toBeVisible();
   await expect(preview).toContainText(/\d/);
 
+  const detailCalls = rpc.slice(detailStart);
   expect(
-    rpc.some((call) => call.startsWith("200 collections/getCollection")),
+    detailCalls.some((call) =>
+      call.startsWith("200 collections/getCollection"),
+    ),
   ).toBe(true);
   expect(
-    rpc.some((call) =>
+    detailCalls.some((call) =>
       call.startsWith("200 collections/previewCollectionRule"),
     ),
   ).toBe(true);
+  expect(rpc.filter((call) => call.startsWith("401"))).toEqual([]);
 });
