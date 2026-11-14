@@ -2257,7 +2257,7 @@ Rules that keep the bands honest:
   - Gate measured in this worktree from `origin/dev` `7e195d1`: `prettier --check` clean, `eslint` 0 errors (1 pre-existing warning in `src/features/orders/__test__/model.test.ts`), `tsc --noEmit` clean, `vite build` ok, `scan-secrets` PASSED, `vitest run` **138 files / 1411 passed / 102 skipped / 0 failed**; `image-multi-select.test.tsx` 21/21.
   - `TASK-15.3` flipped `[x]` in this PR.
 
-### [~] TASK-15.4: Mobile Responsiveness (390px) & Touch Gestures e2e
+### [x] TASK-15.4: Mobile Responsiveness (390px) & Touch Gestures e2e [COMPLETED 2026-11-14]
 
 - **Owner**: Frontend & QC
 - **Size**: M (1 slot)
@@ -2274,12 +2274,13 @@ Rules that keep the bands honest:
   - 19 routes load cleanly at 390x844 viewport with 0 horizontal scrollbar.
   - Playwright mobile e2e spec passes consistently.
 - **Gate**: `bun run verify` (Exit 0) + `npx playwright test e2e/mobile-gallery.spec.ts` passes (`playwright.config.ts` defines a single `chromium` project, so the spec sets its own mobile viewport — do not add a project name that does not exist).
-- **Verification Evidence (2026-11-14, QC — partial, TASK-15.3 dependency still open)**:
-  - `e2e/mobile-gallery.spec.ts` (new, mobile viewport 390×844, `hasTouch`, `isMobile`, own viewport — no extra Playwright project): **3 passed + 1 `test.fixme`** on `migrate`d PostgreSQL 16 + `seed-real-data.sql` + product media rows.
+- **Verification Evidence (2026-11-14, QC)**:
+  - `e2e/mobile-gallery.spec.ts` (new, mobile viewport 390×844, `hasTouch`, `isMobile`, own viewport — no extra Playwright project): **4 passed** on `migrate`d PostgreSQL 16 + `seed-real-data.sql` + 3 `product_media` rows for the fixture product.
   - Responsive audit: **19 admin routes** (17 list/form + `orders/$id` + `discounts/$id`) at 390×844 — `document.documentElement.scrollWidth === clientWidth === 390` on **all 19**; no interactive control clipped outside the viewport (controls inside a horizontally scrollable strip are excluded on purpose, e.g. the settings tab strip). Zero deviations, nothing needed fixing.
+  - Long-press touch reorder: real CDP touch events on the drag handle (touch hold past the 250ms `@dnd-kit/react` activation delay, then a drag onto the last tile) reorder the gallery for real — `[a,b,c] → [b,c,a]` — with **0 `pointercancel`** during the sequence (pinned in the test). No app code was changed: the behaviour was already correct.
+  - Two things the first version of the spec got wrong, fixed here: (1) it dragged before React hydrated (`toHaveCount(3)` matches the SSR markup, so dnd-kit had no listener yet) — `openGallery` now opens/closes the picker once as a reliable hydration probe; (2) it asserted `scrollY` did not change, which conflicts with `dnd-kit`'s autoscroll while a tile is held near the viewport edge — that assertion is gone, and "native scroll is not hijacked" is covered by its own swipe test.
   - Dialog: the media picker at 390×844 stays inside the viewport (x ≥ -1, right edge ≤ 391, height ≤ 844) and Cancel closes it.
-  - Real touch input: a CDP touch swipe over the gallery **scrolls the page and does not reorder** the tiles (native scroll is not hijacked outside a drag).
-  - **Open (why `[~]`, not `[x]`)**: the long-press touch reorder could not be proven in headless Chromium. A CDP touch sequence on the drag handle is cancelled by the browser (`pointercancel` right after `pointerdown`, before the 250ms delay can arm), and a synthetic `PointerEvent` with `pointerType: "touch"` never arms a sensor (no pointerdown listener reachable on the tile or handle). A plain mouse drag on the same handle does reorder in a manual run, so this is a harness limitation rather than proof of breakage — but also not proof the AC holds. The spec carries it as `test.fixme` naming the reason; it needs a real device or a headed browser run, after TASK-15.3 lands.
+  - Native scroll: a quick CDP touch swipe over the gallery **scrolls the page and does not reorder** the tiles.
   - Client-only route documentation: `products_.new` now states what the loader prefetches (warehouse list) and what is deliberately client-only (the whole create draft); `campaigns` already carried that comment for `campaigns.get`.
   - Gate: `bun run verify` exit 0 (prettier/eslint/tsc/build/scan-secrets, unit suite) — see PR.
 

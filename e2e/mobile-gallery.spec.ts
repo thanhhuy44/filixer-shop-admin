@@ -4,21 +4,22 @@ import type { Locator, Page } from "@playwright/test";
 /**
  * TASK-15.4 — mobile (390×844) gallery gestures and the 390px responsive audit.
  *
- * Scope note (QC, 2026-11-14): the long-press touch reorder uses
- * `@dnd-kit/react`'s default PointerSensor (`delay: 250ms`, tolerance 5). In
- * headless Chromium a CDP touch sequence on the handle is cancelled by the
- * browser (`pointercancel` immediately after `pointerdown`, before the drag
- * can arm) and a synthetic `PointerEvent` with `pointerType: "touch"` does not
- * reach a sensor listener on the tile or handle either, so the delayed touch
- * activation cannot be exercised from this harness. What this spec does prove:
+ * The gallery's touch path is `@dnd-kit/react`'s default PointerSensor: a touch
+ * drag starts after a 250ms hold with 5px tolerance, which is what lets a quick
+ * swipe still scroll the page. The drag is dispatched as real CDP touch events
+ * (not `page.mouse`), because that is the only way to exercise the touch
+ * activation constraint.
  *
- *   - the sortable pipeline reorders tiles at 390px and commits the order;
- *   - a real CDP touch swipe still scrolls the page and does not reorder;
- *   - all 19 admin routes fit 390px with no overflow and no clipped controls;
- *   - the media picker stays inside the viewport at 390px.
+ * Two things this spec has to respect, both learned the hard way:
  *
- * The long-press reorder itself needs a real device or a headed browser run;
- * it is tracked as an open item on TASK-15.4 rather than claimed here.
+ *   1. Wait for hydration before touching the gallery. `toHaveCount(3)` matches
+ *      the SSR markup, so a drag in that window hits no dnd-kit listener and
+ *      does nothing. `openGallery` opens/closes the picker once as a reliable
+ *      "handlers are live" probe.
+ *   2. Do not assert the document scroll position during a reorder. `dnd-kit`
+ *      autoscrolls while a tile is held near the viewport edge, so `scrollY`
+ *      legitimately changes; "native scroll is not hijacked" is covered by the
+ *      separate swipe test below instead.
  *
  * Opt-in on the same fixture as `real-data.spec.ts`. `playwright.config.ts` has
  * one `chromium` project, so the spec sets its own mobile viewport.
@@ -68,6 +69,29 @@ const centreOf = async (
   return { x: box.x + box.width / 2, y: box.y + box.height / 2 };
 };
 
+/**
+ * SSR renders the tiles before React hydrates, so `toHaveCount(3)` alone does
+ * not mean the dnd-kit listener exists. Opening the picker once is a reliable
+ * "handlers are live" probe: the first click can land pre-hydration (focus
+ * only), so retry until the dialog exists, then close it again.
+ */
+const waitForHydration = async (page: Page): Promise<void> => {
+  const add = page.getByTestId("image-multi-add");
+  await add.scrollIntoViewIfNeeded();
+
+  for (let attempt = 0; attempt < 8; attempt += 1) {
+    if ((await page.getByTestId("image-picker").count()) > 0) break;
+    await add.click({ force: true }).catch(() => undefined);
+    await page.waitForTimeout(400);
+  }
+
+  await expect(page.getByTestId("image-picker")).toBeVisible({
+    timeout: 20_000,
+  });
+  await page.keyboard.press("Escape");
+  await expect(page.getByTestId("image-picker")).toHaveCount(0);
+};
+
 const openGallery = async (page: Page): Promise<void> => {
   await page.goto(`/admin/products/${PRODUCT_ID}`, {
     waitUntil: "domcontentloaded",
@@ -76,22 +100,16 @@ const openGallery = async (page: Page): Promise<void> => {
     3,
     { timeout: 30_000 },
   );
+  await waitForHydration(page);
 };
 
 /**
- * Open item: the long-press touch reorder itself.
- *
- * `test.fixme` is deliberate — the interaction is implemented (`@dnd-kit/react`
- * default PointerSensor, 250ms delay / 5px tolerance) but cannot be driven from
- * this harness: a CDP touch sequence on the handle is cancelled by headless
- * Chromium (`pointercancel` immediately after `pointerdown`), and a synthetic
- * `PointerEvent` with `pointerType: "touch"` never arms a sensor (no pointerdown
- * listener is reachable on the tile or handle). A plain mouse drag on the same
- * handle reorders correctly in a manual run, so this is a harness limitation,
- * not evidence that touch is broken — but it is also not proof that it works.
- * Needs a real device or a headed browser before TASK-15.4 can claim the AC.
+ * The real touch path: hold the drag handle past the 250ms activation delay with
+ * CDP touch events, drag over the last tile, and let the sortable commit.
+ * dnd-kit autoscrolls while the tile is held, so the document may scroll here —
+ * that is expected and asserted separately by the swipe test below.
  */
-test.fixme("long-press touch drag reorders the gallery at 390px", async ({
+test("long-press touch drag reorders the gallery at 390px", async ({
   context,
   page,
 }) => {
@@ -101,12 +119,24 @@ test.fixme("long-press touch drag reorders the gallery at 390px", async ({
   await signIn(page);
   await openGallery(page);
 
+  await page.evaluate(() => {
+    (window as unknown as { __qcPointerCancel: number }).__qcPointerCancel = 0;
+    document.addEventListener(
+      "pointercancel",
+      () => {
+        (
+          window as unknown as { __qcPointerCancel: number }
+        ).__qcPointerCancel += 1;
+      },
+      true,
+    );
+  });
+
   const before = await tileSources(page);
   const handle = page.getByTestId("image-multi-drag-0");
   await handle.scrollIntoViewIfNeeded();
   const from = await centreOf(handle);
   const to = await centreOf(page.getByTestId("image-multi-tile-2"));
-  const scrollBefore = await page.evaluate(() => window.scrollY);
 
   const client = await context.newCDPSession(page);
   const point = (x: number, y: number) => [{ x, y, id: 1 }];
@@ -115,6 +145,7 @@ test.fixme("long-press touch drag reorders the gallery at 390px", async ({
     type: "touchStart",
     touchPoints: point(from.x, from.y),
   });
+  // Past the 250ms long-press window, with no moves that reset the delay.
   await page.waitForTimeout(450);
   for (let step = 1; step <= 12; step += 1) {
     await client.send("Input.dispatchTouchEvent", {
@@ -135,7 +166,18 @@ test.fixme("long-press touch drag reorders the gallery at 390px", async ({
   await expect
     .poll(async () => (await tileSources(page))[0], { timeout: 15_000 })
     .toBe(before[1]);
-  expect(await page.evaluate(() => window.scrollY)).toBe(scrollBefore);
+
+  const after = await tileSources(page);
+  console.log(
+    `[touch-reorder] before=${JSON.stringify(before)} after=${JSON.stringify(after)}`,
+  );
+  expect(after).toEqual([before[1], before[2], before[0]]);
+
+  const cancelled = await page.evaluate(
+    () =>
+      (window as unknown as { __qcPointerCancel: number }).__qcPointerCancel,
+  );
+  expect(cancelled, "pointercancel must not abort the touch drag").toBe(0);
 });
 
 test("a quick touch swipe scrolls the page and does not reorder the gallery", async ({
