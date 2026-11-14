@@ -14,26 +14,26 @@
 
 ## Summary Overview
 
-| Phase         | Description                                               | Tasks Count | Owners Involved                         | Status                                                       |
-| ------------- | --------------------------------------------------------- | ----------- | --------------------------------------- | ------------------------------------------------------------ |
-| **Phase 0.5** | UI/UX Design System & Vector Wireframe Blueprint          | 2           | Designer                                | `[x] completed (2026-10-29)`                                 |
-| **Phase 0**   | Engineering Foundation, Git Strategy & Baseline Gate      | 7           | Backend, DevOps, QC                     | `[x] completed (2026-10-29)`                                 |
-| **Phase 1**   | Store Setup, Staff RBAC & Layout Shell                    | 6           | Backend, Frontend, Designer             | `[x] completed (2026-10-29)`                                 |
-| **Phase 2**   | Catalog Management (Products, Options, Variants, Media)   | 6           | Backend, Frontend, Designer, QC         | `[x] completed (2026-11-03) (6/6 completed)`                 |
-| **Phase 3**   | Collections & Smart Categorization                        | 3           | Backend, Frontend, QC, Designer         | `[x] completed (2026-10-30)`                                 |
-| **Phase 4**   | Multi-Location Inventory & Stock Adjustments              | 4           | Backend, Frontend, QC                   | `[x] completed (2026-10-31)`                                 |
-| **Phase 5**   | Customers & Address Book Management                       | 3           | Backend, Frontend, QC                   | `[x] completed (2026-11-01)`                                 |
-| **Phase 6**   | Discounts & Vouchers Engine                               | 5           | Backend, Frontend, QC, Designer         | `[x] completed (2026-11-05) (5/5 completed)`                 |
-| **Phase 7**   | Orders & Fulfillment State Machine                        | 5           | Backend, Frontend, QC, BA               | `[x] completed (2026-11-02)`                                 |
-| **Phase 8**   | Shipping Zones, Regional Tax & Payment Gateways           | 3           | Backend, Frontend, QC                   | `[x] completed (2026-11-02)`                                 |
-| **Phase 9**   | Marketing Campaigns & Promotional Banners                 | 9           | Backend, Frontend, Designer, QC         | `[x] completed (8/8 delivered; TASK-9.5 handed to the user)` |
-| **Phase 10**  | Store Dashboard Analytics & Administrative Audit Trail    | 5           | Backend, Frontend, QC                   | `[x] completed (2026-11-05) (5/5 completed)`                 |
-| **Phase 11**  | Production Hardening, Performance Gate & Launch Readiness | 3           | QC, Frontend, Backend                   | `[x] completed (2026-11-06) (3/3 completed)`                 |
-| **Phase 12**  | Storefront Public API (Contract-First oRPC 1.15.0)        | 7           | Backend, QC, DevOps                     | `[x] completed (2026-11-03)`                                 |
-| **Phase 13**  | Shared Image Select & Product Gallery Rework              | 5           | Backend, Frontend, Designer, QC, DevOps | `[~] in progress (4/5; release waits on user)`               |
-| **Phase 14**  | Full SSR Data Loading (route loader prefetch)             | 1           | Frontend, QC                            | `[x] completed (2026-11-12) (1/1 completed)`                 |
-| **Phase 15**  | Quality Hardening, Edge-Case Safety & Bug Backlog         | 17          | Backend, Frontend, QC, BA               | `[x] completed (2026-11-14) (17/17; TASK-15.17 closed)`      |
-| **Phase 16**  | Production Readiness, Migration & Launch Verification     | 2           | DevOps, Chief, User                     | `[ ] not started`                                            |
+| Phase         | Description                                               | Tasks Count | Owners Involved                         | Status                                                         |
+| ------------- | --------------------------------------------------------- | ----------- | --------------------------------------- | -------------------------------------------------------------- |
+| **Phase 0.5** | UI/UX Design System & Vector Wireframe Blueprint          | 2           | Designer                                | `[x] completed (2026-10-29)`                                   |
+| **Phase 0**   | Engineering Foundation, Git Strategy & Baseline Gate      | 7           | Backend, DevOps, QC                     | `[x] completed (2026-10-29)`                                   |
+| **Phase 1**   | Store Setup, Staff RBAC & Layout Shell                    | 6           | Backend, Frontend, Designer             | `[x] completed (2026-10-29)`                                   |
+| **Phase 2**   | Catalog Management (Products, Options, Variants, Media)   | 6           | Backend, Frontend, Designer, QC         | `[x] completed (2026-11-03) (6/6 completed)`                   |
+| **Phase 3**   | Collections & Smart Categorization                        | 3           | Backend, Frontend, QC, Designer         | `[x] completed (2026-10-30)`                                   |
+| **Phase 4**   | Multi-Location Inventory & Stock Adjustments              | 4           | Backend, Frontend, QC                   | `[x] completed (2026-10-31)`                                   |
+| **Phase 5**   | Customers & Address Book Management                       | 3           | Backend, Frontend, QC                   | `[x] completed (2026-11-01)`                                   |
+| **Phase 6**   | Discounts & Vouchers Engine                               | 5           | Backend, Frontend, QC, Designer         | `[x] completed (2026-11-05) (5/5 completed)`                   |
+| **Phase 7**   | Orders & Fulfillment State Machine                        | 5           | Backend, Frontend, QC, BA               | `[x] completed (2026-11-02)`                                   |
+| **Phase 8**   | Shipping Zones, Regional Tax & Payment Gateways           | 3           | Backend, Frontend, QC                   | `[x] completed (2026-11-02)`                                   |
+| **Phase 9**   | Marketing Campaigns & Promotional Banners                 | 9           | Backend, Frontend, Designer, QC         | `[x] completed (8/8 delivered; TASK-9.5 handed to the user)`   |
+| **Phase 10**  | Store Dashboard Analytics & Administrative Audit Trail    | 5           | Backend, Frontend, QC                   | `[x] completed (2026-11-05) (5/5 completed)`                   |
+| **Phase 11**  | Production Hardening, Performance Gate & Launch Readiness | 3           | QC, Frontend, Backend                   | `[x] completed (2026-11-06) (3/3 completed)`                   |
+| **Phase 12**  | Storefront Public API (Contract-First oRPC 1.15.0)        | 7           | Backend, QC, DevOps                     | `[x] completed (2026-11-03)`                                   |
+| **Phase 13**  | Shared Image Select & Product Gallery Rework              | 5           | Backend, Frontend, Designer, QC, DevOps | `[~] in progress (4/5; release waits on user)`                 |
+| **Phase 14**  | Full SSR Data Loading (route loader prefetch)             | 1           | Frontend, QC                            | `[x] completed (2026-11-12) (1/1 completed)`                   |
+| **Phase 15**  | Quality Hardening, Edge-Case Safety & Bug Backlog         | 17          | Backend, Frontend, QC, BA               | `[x] completed (2026-11-14) (17/17; TASK-15.17 closed)`        |
+| **Phase 16**  | Production Readiness, Migration & Launch Verification     | 2           | DevOps, Chief, User                     | `[~] in progress (1/2; TASK-16.1 blocked: 4 env keys missing)` |
 
 ---
 
@@ -2544,11 +2544,11 @@ Rules that keep the bands honest:
   - Both behaviours the file exists for stay asserted: in-place refresh (+3 reached the row, zero main-frame navigations) and the refused `-5` (`/không đủ tồn kho/` in the dialog that stays open).
   - Gate: `bun run verify` **EXIT 0** — 138 files / 1411 passed / 102 skipped; prettier clean, eslint 0 errors (1 pre-existing `orders` warning), `tsc --noEmit` clean, build ok, `scan-secrets` PASSED on 285 files.
 
-## Phase 16: Production Readiness, Migration & Launch Verification [NOT STARTED]
+## Phase 16: Production Readiness, Migration & Launch Verification [IN PROGRESS 2026-11-14]
 
 > **Working agreement (2026-11-12)**: Production release is controlled exclusively by the User merging PR #188.
 
-### [ ] TASK-16.1: Production Environment & Secret Configuration Audit
+### [~] TASK-16.1: Production Environment & Secret Configuration Audit
 
 - **Owner**: DevOps
 - **Size**: S (1 slot)
@@ -2564,6 +2564,20 @@ Rules that keep the bands honest:
   - DevOps checklist confirms 100% required production env keys set on Coolify without crash-loop risks.
   - Storage connectivity and bucket permissions (`s3:ListBucket`, `s3:PutObject`, `s3:DeleteObject`) verified on live bucket.
 - **Gate**: Pre-deploy env checklist sign-off in `devops/coolify-deploy.md`.
+- **Status 2026-11-14 (band 9, DevOps)**: `[~]` — audit chạy thật trên Coolify 4.7.5 / app `shop-admin`
+  (`38domklpfqz7uvz1raveqvxk`, `running:healthy`, restart 0). Deliverable đã có:
+  `devops/coolify-deploy.md` (checklist + evidence) và `.env.example` parity (`NIXPACKS_NODE_VERSION`).
+  - **PASS**: 4 boot-critical (đo `BETTER_AUTH_SECRET len>=32=true`, `BETTER_AUTH_URL` = `https://shop-admin.filixer.uk`),
+    5 key `S3_*` + quyền bucket thật đo bằng probe `_env-audit/` (`ListBucket`, `PutObject`, `HeadObject`,
+    `DeleteObject` đều PASS, object probe đã xoá — HEAD lại 404).
+  - **BLOCKED**: thiếu `VNPAY_TMN_CODE`, `VNPAY_HASH_SECRET`, `VNPAY_URL`, `STOREFRONT_API_KEY`.
+    Production đo được: `POST /api/rpc/storefront/catalog/list` → 401 "Storefront API key is not configured
+    on server" (route sống, không phải 405), và `assertVnpayEnv()` sẽ ném lỗi ở IPN thanh toán.
+    ⇒ AC "100% required keys" chưa đạt.
+  - **Ghi chú buildpack**: app dùng `railpack`, nên `NIXPACKS_NODE_VERSION=22` là no-op; node 22 đến từ
+    `engines.node >=22.12.0` (đo trong container: v22.23.4). Muốn pin cứng thì thêm `RAILPACK_NODE_VERSION=22`.
+  - **Điều kiện lật `[x]`**: user thêm 4 key ở trên (STOREFRONT_API_KEY ≥32 ký tự) + deploy lại + chạy lại
+    §4 trong `devops/coolify-deploy.md`. Sau đó `TASK-16.2` mới có thể smoke test storefront.
 
 ### [ ] TASK-16.2: Master Release Execution, Database Migration & Live Smoke Test
 
