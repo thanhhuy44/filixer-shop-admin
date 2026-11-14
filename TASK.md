@@ -2512,6 +2512,19 @@ Rules that keep the bands honest:
   - Gate: **5 consecutive** `bun run verify` runs on this worktree — **all exit 0**, each `138 files / 1411 passed / 102 skipped / 0 failed`, plus a sixth run after this `TASK.md` flip (also exit 0) — logs kept locally as `/tmp/verify-1516-1..6.log`. The earlier flake needed several full runs to reproduce, so five green runs is the evidence this task asks for.
   - No source change, no test skipped and no other file touched; `TASK-15.16` flipped `[x]` in this PR.
 
+### [ ] TASK-15.17: Opt-in `inventory` spec assumes a dataset smaller than the UI page size
+
+- **Owner**: QC
+- **Severity**: Low (the spec couples to the dataset; `bun run verify` is unaffected because the spec is opt-in)
+- **File**: `e2e/inventory.spec.ts` (the `limit: 50` query and the row-count assertions around it)
+- **Repro** (2026-11-14, `dev` `50a49c9`, filed during the PR #230 review): the spec asks `inventory.list` for `limit: 50` and then asserts the grid row count equals that payload length, but the UI defaults to `pageSize: 20` (`src/features/inventory/schema.ts:53`). On the fixture-only dataset used by the suite (4 stock rows) both sides are under 20, so it passes; on a dataset that also ran `bun run db:seed` (more than 20 levels) the grid renders 20 rows while the API returns 40 — measured `expected 40 / received 20`. Nothing in the product is wrong: the spec compares two different page sizes.
+- **Expected**: the spec proves the in-place refresh and the rejected adjustment without depending on how many rows the dataset happens to hold.
+- **Acceptance Criteria**:
+  - The expectation matches the page size the grid actually renders (derive it from the effective `pageSize`, or issue the API call with the same `limit` the UI uses).
+  - Green on both datasets: fixture-only (`seed-real-data.sql`) and fixture + `bun run db:seed`.
+  - No `waitForTimeout`, no dataset-specific skip, and the two behaviours the spec exists for stay asserted.
+- **Gate**: `bun run verify` (Exit 0) + `e2e/inventory.spec.ts` green with `E2E_REAL_DATA=1` and `--workers=1` on both datasets.
+
 ## Phase 16: Production Readiness, Migration & Launch Verification [NOT STARTED]
 
 > **Working agreement (2026-11-12)**: Production release is controlled exclusively by the User merging PR #188.

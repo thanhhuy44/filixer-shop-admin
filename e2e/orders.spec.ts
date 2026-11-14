@@ -14,7 +14,8 @@ import { Client } from "pg";
  *  - `itemCount` is `sum(quantity)`: one line with quantity 2 reads "2 món",
  *    two lines (1 + 2) read "3 món" — a `count(*)` could never produce both.
  *  - the three status axes stay three separate badges.
- *  - the detail screen costs exactly one `orders/get` (no N+1).
+ *  - the detail screen makes at most one `orders/get` and never fans out
+ *    per card (SSR prefetch can answer it with none, which is fine).
  */
 const DATABASE_URL = process.env.DATABASE_URL;
 const EMAIL = process.env.E2E_EMAIL ?? "qc-review@filixer.test";
@@ -71,10 +72,11 @@ const signIn = async (page: Page): Promise<void> => {
 
 /**
  * SSR ships the page markup before React hydrates; a fill/click in that window
- * touches the DOM but no handler runs (the URL or dialog stays unchanged). Open
- * and close the command palette once: it exists only in client state, so the
- * dialog appearing proves the handlers are live. The click is retried because
- * the first one can itself land before hydration.
+ * touches the DOM but no handler runs (the URL or dialog stays unchanged).
+ * React stamps the nodes it owns with a `__reactFiber$<id>` key while
+ * hydrating, so waiting for that key inside the shell is a side-effect-free
+ * "handlers are live" signal: there is no probe interaction and no retried
+ * click.
  */
 const waitForHydration = async (page: Page): Promise<void> => {
   // SSR markup is in the document before React hydrates, and a fill/click in

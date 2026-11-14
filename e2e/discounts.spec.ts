@@ -48,10 +48,11 @@ const signIn = async (page: Page): Promise<void> => {
 
 /**
  * SSR ships the page markup before React hydrates; a fill/click in that window
- * touches the DOM but no handler runs (the URL or dialog stays unchanged). Open
- * and close the command palette once: it exists only in client state, so the
- * dialog appearing proves the handlers are live. The click is retried because
- * the first one can itself land before hydration.
+ * touches the DOM but no handler runs (the URL or dialog stays unchanged).
+ * React stamps the nodes it owns with a `__reactFiber$<id>` key while
+ * hydrating, so waiting for that key inside the shell is a side-effect-free
+ * "handlers are live" signal: there is no probe interaction and no retried
+ * click.
  */
 const waitForHydration = async (page: Page): Promise<void> => {
   // SSR markup is in the document before React hydrates, and a fill/click in
