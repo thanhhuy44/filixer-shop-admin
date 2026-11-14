@@ -48,6 +48,14 @@ vi.mock("@/orpc/client", () => ({
   },
 }));
 
+/**
+ * TASK-15.16: rows come from TanStack Query through `useDeferredValue`, so a
+ * deferred commit can land after Testing Library's 1 s default when four
+ * workers saturate the CPU (QC saw ~2 s). Five seconds is headroom for that
+ * contention — the assertions themselves are unchanged.
+ */
+const FIND_OPTIONS = { timeout: 5_000 } as const;
+
 const t = (key: string): string => key;
 
 const renderPicker = (
@@ -79,7 +87,9 @@ describe("TargetPicker", () => {
   it("lists the collections the procedure returns", async () => {
     renderPicker();
 
-    expect(await screen.findByText("Mùa hè")).toBeInTheDocument();
+    expect(
+      await screen.findByText("Mùa hè", {}, FIND_OPTIONS),
+    ).toBeInTheDocument();
     expect(screen.getByText("Đồ gia dụng")).toBeInTheDocument();
     expect(screen.getByText("4 discounts.picker_products")).toBeInTheDocument();
   });
@@ -87,7 +97,9 @@ describe("TargetPicker", () => {
   it("adds a ticked row to the selection", async () => {
     const { onChange } = renderPicker();
 
-    await userEvent.click(await screen.findByLabelText("Mùa hè"));
+    await userEvent.click(
+      await screen.findByLabelText("Mùa hè", {}, FIND_OPTIONS),
+    );
 
     expect(onChange).toHaveBeenCalledWith(["col-1"]);
   });
@@ -95,7 +107,9 @@ describe("TargetPicker", () => {
   it("removes an already selected row", async () => {
     const { onChange } = renderPicker({ selected: ["col-1"] });
 
-    await userEvent.click(await screen.findByLabelText("Mùa hè"));
+    await userEvent.click(
+      await screen.findByLabelText("Mùa hè", {}, FIND_OPTIONS),
+    );
 
     expect(onChange).toHaveBeenCalledWith([]);
   });
@@ -108,7 +122,9 @@ describe("TargetPicker", () => {
         "discounts.picker_selected: 1",
       );
     });
-    expect(await screen.findByText("Áo thun")).toBeInTheDocument();
+    expect(
+      await screen.findByText("Áo thun", {}, FIND_OPTIONS),
+    ).toBeInTheDocument();
     expect(screen.getByText("AT-001")).toBeInTheDocument();
   });
 });

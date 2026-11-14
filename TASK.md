@@ -2495,7 +2495,7 @@ Rules that keep the bands honest:
   - Full opt-in suite, one `--workers=1` run on a freshly migrated + seeded PostgreSQL 16 (12 spec files): **50 passed, exit 0**.
   - `bun run verify` exit 0 (see PR).
 
-### [ ] TASK-15.16: Flaky unit test — `target-picker` `findByText` under full-suite load
+### [x] TASK-15.16: Flaky unit test — `target-picker` `findByText` under full-suite load [COMPLETED 2026-11-14]
 
 - **Owner**: Frontend (test flake, filed by QC; band 7)
 - **Severity**: Low (test flake; `bun run verify` is not reliably green)
@@ -2506,6 +2506,11 @@ Rules that keep the bands honest:
   - The test keeps proving the same thing (procedure rows rendered).
   - 5 consecutive full `vitest run` executions are green.
 - **Gate**: `bun run verify` (Exit 0) ×5 consecutive runs.
+- **Verification Evidence (2026-11-14, FE Dev)**:
+  - Root cause: nothing in `TargetPicker` is timed — rows arrive from TanStack Query and are published through `useDeferredValue` — so the failure was the assertion's **budget**, not the component. Testing Library's `findBy*` defaults to 1 s, and on a 4-worker run that already saturates the CPU the deferred commit took ~2 s, so the row was correct but late.
+  - Fix (`src/features/discounts/__test__/target-picker.test.tsx`): one `FIND_OPTIONS = { timeout: 5_000 }` is applied to **all four** async `findBy*` calls in the file (the collections row, both checkbox clicks, the product row), so every interaction in this concrete test has the same headroom instead of only fixing the one line QC saw. No `skip`, no retry loop, no swallowed rejection: the assertions are unchanged (row text, product count, checkbox → `onChange`) and still fail on a wrong or missing row.
+  - Gate: **5 consecutive** `bun run verify` runs on this worktree — **all exit 0**, each `138 files / 1411 passed / 102 skipped / 0 failed`, plus a sixth run after this `TASK.md` flip (also exit 0) — logs kept locally as `/tmp/verify-1516-1..6.log`. The earlier flake needed several full runs to reproduce, so five green runs is the evidence this task asks for.
+  - No source change, no test skipped and no other file touched; `TASK-15.16` flipped `[x]` in this PR.
 
 ## Phase 16: Production Readiness, Migration & Launch Verification [NOT STARTED]
 
