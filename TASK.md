@@ -2257,7 +2257,7 @@ Rules that keep the bands honest:
   - Gate measured in this worktree from `origin/dev` `7e195d1`: `prettier --check` clean, `eslint` 0 errors (1 pre-existing warning in `src/features/orders/__test__/model.test.ts`), `tsc --noEmit` clean, `vite build` ok, `scan-secrets` PASSED, `vitest run` **138 files / 1411 passed / 102 skipped / 0 failed**; `image-multi-select.test.tsx` 21/21.
   - `TASK-15.3` flipped `[x]` in this PR.
 
-### [ ] TASK-15.4: Mobile Responsiveness (390px) & Touch Gestures e2e
+### [~] TASK-15.4: Mobile Responsiveness (390px) & Touch Gestures e2e
 
 - **Owner**: Frontend & QC
 - **Size**: M (1 slot)
@@ -2274,6 +2274,14 @@ Rules that keep the bands honest:
   - 19 routes load cleanly at 390x844 viewport with 0 horizontal scrollbar.
   - Playwright mobile e2e spec passes consistently.
 - **Gate**: `bun run verify` (Exit 0) + `npx playwright test e2e/mobile-gallery.spec.ts` passes (`playwright.config.ts` defines a single `chromium` project, so the spec sets its own mobile viewport — do not add a project name that does not exist).
+- **Verification Evidence (2026-11-14, QC — partial, TASK-15.3 dependency still open)**:
+  - `e2e/mobile-gallery.spec.ts` (new, mobile viewport 390×844, `hasTouch`, `isMobile`, own viewport — no extra Playwright project): **3 passed + 1 `test.fixme`** on `migrate`d PostgreSQL 16 + `seed-real-data.sql` + product media rows.
+  - Responsive audit: **19 admin routes** (17 list/form + `orders/$id` + `discounts/$id`) at 390×844 — `document.documentElement.scrollWidth === clientWidth === 390` on **all 19**; no interactive control clipped outside the viewport (controls inside a horizontally scrollable strip are excluded on purpose, e.g. the settings tab strip). Zero deviations, nothing needed fixing.
+  - Dialog: the media picker at 390×844 stays inside the viewport (x ≥ -1, right edge ≤ 391, height ≤ 844) and Cancel closes it.
+  - Real touch input: a CDP touch swipe over the gallery **scrolls the page and does not reorder** the tiles (native scroll is not hijacked outside a drag).
+  - **Open (why `[~]`, not `[x]`)**: the long-press touch reorder could not be proven in headless Chromium. A CDP touch sequence on the drag handle is cancelled by the browser (`pointercancel` right after `pointerdown`, before the 250ms delay can arm), and a synthetic `PointerEvent` with `pointerType: "touch"` never arms a sensor (no pointerdown listener reachable on the tile or handle). A plain mouse drag on the same handle does reorder in a manual run, so this is a harness limitation rather than proof of breakage — but also not proof the AC holds. The spec carries it as `test.fixme` naming the reason; it needs a real device or a headed browser run, after TASK-15.3 lands.
+  - Client-only route documentation: `products_.new` now states what the loader prefetches (warehouse list) and what is deliberately client-only (the whole create draft); `campaigns` already carried that comment for `campaigns.get`.
+  - Gate: `bun run verify` exit 0 (prettier/eslint/tsc/build/scan-secrets, unit suite) — see PR.
 
 ### [ ] TASK-15.5: QC Audit Backlog Remediation
 
