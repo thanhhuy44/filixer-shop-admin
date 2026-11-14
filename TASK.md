@@ -2284,6 +2284,17 @@ Rules that keep the bands honest:
   - Client-only route documentation: `products_.new` now states what the loader prefetches (warehouse list) and what is deliberately client-only (the whole create draft); `campaigns` already carried that comment for `campaigns.get`.
   - Gate: `bun run verify` exit 0 (prettier/eslint/tsc/build/scan-secrets, unit suite) — see PR.
 
+- **Verification Evidence (2026-11-14, QC — re-verify pass, umbrella stays open)**:
+  - Re-verified on `dev` `79c020a` with a real PostgreSQL 16 + `seed-real-data.sql`, default `bun run e2e` and the audit-relevant opt-in specs.
+  - **PASS**: default Playwright suite **15 passed / 59 skipped, exit 0**.
+  - **PASS** (opt-in, individually, warm server): `headings` 4/4 (15.11), `mobile-overflow` 2/2 (15.6), `mobile-gallery` 4/4 (15.4/15.6 audit + touch), `settings-tabs` 3/3 (15.12), `dialog-focus` 4/4 (15.13), `locale-persistence` 3/3 (15.7/15.8) — 20 of 21 tests green.
+  - **PASS** (HTTP probes against the real DB): `createCustomer` `{}` / whitespace-only / `email:""` → `400 BAD_REQUEST` with a field issue and no row; only-email payload → `201/200` created; duplicate email → `409`; `updateCustomer` padding trimmed on write (`"  Nguyễn  "` → `Nguyễn`); clearing the last identifier → `400` and the row unchanged; `addCustomerAddress` trims (`"  123 Lê Lợi  "` → `123 Lê Lợi`); whitespace-only `addressLine1`/`city` → `400` with both field paths and no row (15.9/15.14).
+  - **PASS** (HTTP probes): manager `payments/updateMethod` → `403 FORBIDDEN` and the `payment_methods` row hash unchanged; manager `listMethods` → `200`; owner update → `200` (15.10).
+  - **FAIL — blockers filed, so the umbrella is NOT closed**:
+    - `e2e/real-data.spec.ts` expects a client RPC `200 collections/listCollections` after `page.goto("/admin/collections")`; with the SSR loader prefetch shipped in Phase 14 the list is rendered from the server-prefetched query, so that client call never fires — the assertion is stale (filed as TASK-15.15).
+    - The opt-in flow specs (`customers`, `discounts`, `orders`, `inventory`, `menu-actions`) still fail on assertions made immediately after `fill()`/navigation (URL/dialog unchanged) — the known pre-hydration race, not the app behaviour (filed as TASK-15.15).
+    - One full `bun run verify` run failed on a flaky unit test (`target-picker.test.tsx` `findByText("Mùa hè")`, 1 s default timeout under 4-worker load); the single file passes 3/3 and a full `vitest run` rerun passed 1411 tests (filed as TASK-15.16).
+
 ### [ ] TASK-15.5: QC Audit Backlog Remediation
 
 - **Owner**: Frontend & QC
@@ -2458,6 +2469,33 @@ Rules that keep the bands honest:
 - **Gate**: `bun run verify` (Exit 0) + `bun run test:db` (new DB tests green) + QC re-runs the 4 baseline repros above against the PR head and gets the expected results.
 
 ---
+
+### [ ] TASK-15.15: Opt-in Playwright specs are stale/flaky against the SSR-prefetch architecture
+
+- **Owner**: QC
+- **Severity**: Low (test contract, not product behaviour)
+- **Files**: `e2e/real-data.spec.ts`, `e2e/customers.spec.ts`, `e2e/discounts.spec.ts`, `e2e/orders.spec.ts`, `e2e/inventory.spec.ts`, `e2e/menu-actions.spec.ts`
+- **Repro** (2026-11-14, QC on `dev` `79c020a`, fresh Postgres 16 + `seed-real-data.sql`, warm dev server, `E2E_REAL_DATA=1`, Playwright `v1.62.0`):
+  - `real-data.spec.ts` → fails `expect(rpc).toContain("200 collections/listCollections")`: after the Phase 14 SSR loader prefetch, `/admin/collections` renders from the server-prefetched query and the client never issues that RPC. The rows assertion passes; only the trace expectation is stale.
+  - `customers` / `discounts` / `orders` / `inventory` / `menu-actions` → assertions made immediately after `fill()` or `goto()` fail with the URL/dialog unchanged (e.g. `toHaveURL(/tag=VIP/)` stayed `/admin/customers`), i.e. the input was filled before React hydrated. The default suite is unaffected (15 passed / 59 skipped).
+- **Expected**: each opt-in spec passes on a fresh fixture in this harness, using the hydration-wait pattern already adopted by the newer specs (`headings`, `settings-tabs`, `dialog-focus`, `mobile-gallery`).
+- **Acceptance Criteria**:
+  - `real-data.spec.ts` asserts the SSR-prefetched render (row visible) and proves client RPC on a **client-side navigation**, not on a full `goto`.
+  - The five flow specs wait for hydration before interacting (open/close a dialog or assert a handler-driven effect), and pass sequentially on a clean fixture.
+  - All opt-in specs pass in one `--workers=1` run against a freshly seeded database.
+- **Gate**: `bun run verify` (Exit 0) + the opt-in suite green.
+
+### [ ] TASK-15.16: Flaky unit test — `target-picker` `findByText` under full-suite load
+
+- **Owner**: QC
+- **Severity**: Low (test flake; `bun run verify` is not reliably green)
+- **File**: `src/features/discounts/__test__/target-picker.test.tsx:79`
+- **Repro** (2026-11-14, `dev` `79c020a`): `bun run verify` failed once with `TestingLibraryElementError: Unable to find an element with the text: Mùa hè` (assertion took ~2 s, `findByText` default timeout 1 s) while 156 test files ran across 4 workers. The same file passes 3/3 in isolation, and a full `vitest run` rerun passed 1411 tests.
+- **Expected**: the test does not depend on wall-clock headroom under parallel load — give the async query a realistic timeout or assert with `findBy`/`waitFor` plus an explicit timeout, then assert content.
+- **Acceptance Criteria**:
+  - The test keeps proving the same thing (procedure rows rendered).
+  - 5 consecutive full `vitest run` executions are green.
+- **Gate**: `bun run verify` (Exit 0) ×5 consecutive runs.
 
 ## Phase 16: Production Readiness, Migration & Launch Verification [NOT STARTED]
 
