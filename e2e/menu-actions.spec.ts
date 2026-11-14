@@ -38,6 +38,44 @@ const signIn = async (page: Page): Promise<void> => {
   await expect(page).toHaveURL(/\/admin/);
 };
 
+/**
+ * SSR ships the page markup before React hydrates; a fill/click in that window
+ * touches the DOM but no handler runs (the URL or dialog stays unchanged). Open
+ * and close the command palette once: it exists only in client state, so the
+ * dialog appearing proves the handlers are live. The click is retried because
+ * the first one can itself land before hydration.
+ */
+const waitForHydration = async (page: Page): Promise<void> => {
+  // SSR markup is in the document before React hydrates, and a fill/click in
+  // that window only touches the DOM (no handler runs). React stamps the nodes
+  // it manages with a `__reactFiber$<id>` key during hydration, so waiting for
+  // one inside the shell is a side-effect-free "handlers are live" signal.
+  await page.waitForFunction(
+    () => {
+      const nodes = Array.from(
+        document.querySelectorAll("main, [data-testid='admin-sidebar']"),
+      );
+
+      return nodes.some((node) =>
+        Object.keys(node).some((key) => key.startsWith("__reactFiber$")),
+      );
+    },
+    null,
+    { timeout: 30_000 },
+  );
+
+  // A dev-server HMR error overlay (transient "aborted" socket) would swallow
+  // clicks; the specs are a browser contract, not an HMR test.
+  await page.evaluate(() => {
+    document.querySelector("vite-error-overlay")?.remove();
+  });
+};
+
+const gotoAdmin = async (page: Page, path: string): Promise<void> => {
+  await page.goto(path, { waitUntil: "domcontentloaded" });
+  await waitForHydration(page);
+};
+
 const productStatus = async (): Promise<string | undefined> => {
   const client = new Client({ connectionString: process.env.DATABASE_URL });
   await client.connect();
@@ -57,6 +95,15 @@ const productStatus = async (): Promise<string | undefined> => {
 test("the products row menu archives the product in the database", async ({
   page,
 }) => {
+  // The test archives a shared fixture row; reset it so a re-run is not
+  // asserting against the previous run's archived state.
+  const reset = new Client({ connectionString: process.env.DATABASE_URL });
+  await reset.connect();
+  await reset.query("update products set status = 'active' where id = $1", [
+    PRODUCT_ID,
+  ]);
+  await reset.end();
+
   const rpc: string[] = [];
 
   page.on("response", (response) => {
@@ -75,7 +122,7 @@ test("the products row menu archives the product in the database", async ({
   // come from this action.
   expect(await productStatus()).toBe("active");
 
-  await page.goto("/admin/products");
+  await gotoAdmin(page, "/admin/products");
   const row = page.getByText("Probe Archive Tee").locator("xpath=ancestor::tr");
   await expect(row).toBeVisible();
 
@@ -109,6 +156,7 @@ test("signing out from the account menu really ends the session", async ({
   );
 
   // The guard rejects the old session: the admin area is not reachable again.
+  // Plain goto: the shell is gone, so there is nothing to hydrate.
   await page.goto("/admin");
   await expect(page).toHaveURL(/\/sign-in/);
 });

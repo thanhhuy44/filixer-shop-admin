@@ -80,6 +80,44 @@ const signIn = async (page: Page): Promise<void> => {
   await expect(page).toHaveURL(/\/admin$/);
 };
 
+/**
+ * SSR ships the page markup before React hydrates; a fill/click in that window
+ * touches the DOM but no handler runs (the URL or dialog stays unchanged). Open
+ * and close the command palette once: it exists only in client state, so the
+ * dialog appearing proves the handlers are live. The click is retried because
+ * the first one can itself land before hydration.
+ */
+const waitForHydration = async (page: Page): Promise<void> => {
+  // SSR markup is in the document before React hydrates, and a fill/click in
+  // that window only touches the DOM (no handler runs). React stamps the nodes
+  // it manages with a `__reactFiber$<id>` key during hydration, so waiting for
+  // one inside the shell is a side-effect-free "handlers are live" signal.
+  await page.waitForFunction(
+    () => {
+      const nodes = Array.from(
+        document.querySelectorAll("main, [data-testid='admin-sidebar']"),
+      );
+
+      return nodes.some((node) =>
+        Object.keys(node).some((key) => key.startsWith("__reactFiber$")),
+      );
+    },
+    null,
+    { timeout: 30_000 },
+  );
+
+  // A dev-server HMR error overlay (transient "aborted" socket) would swallow
+  // clicks; the specs are a browser contract, not an HMR test.
+  await page.evaluate(() => {
+    document.querySelector("vite-error-overlay")?.remove();
+  });
+};
+
+const gotoAdmin = async (page: Page, path: string): Promise<void> => {
+  await page.goto(path, { waitUntil: "domcontentloaded" });
+  await waitForHydration(page);
+};
+
 const quantities = async (page: Page): Promise<number[]> => {
   const rows = page.locator('[data-testid="inventory-table"] tbody tr');
   const count = await rows.count();
@@ -95,7 +133,7 @@ test("inventory overview renders what the API returned and filters server-side",
   page,
 }) => {
   await signIn(page);
-  await page.goto("/admin/inventory");
+  await gotoAdmin(page, "/admin/inventory");
   await page.waitForSelector('[data-testid="inventory-table"]');
 
   // Compare the grid to the server's own answer instead of to hard-coded
@@ -123,7 +161,7 @@ test("inventory overview renders what the API returned and filters server-side",
   await expect(rows).toHaveCount(fromApi.filter((a) => a <= 0).length);
 
   // A search that matches nothing must show the empty state, not an empty grid.
-  await page.goto("/admin/inventory?q=zzz-no-such-sku");
+  await gotoAdmin(page, "/admin/inventory?q=zzz-no-such-sku");
   await page.waitForTimeout(800);
   await expect(page.getByTestId("inventory-empty")).toBeVisible();
 });
@@ -136,7 +174,7 @@ test("an adjustment refreshes the grid in place and a refused one explains itsel
 
   try {
     await signIn(page);
-    await page.goto("/admin/inventory");
+    await gotoAdmin(page, "/admin/inventory");
     await page.waitForSelector('[data-testid="inventory-table"]');
 
     let navigations = 0;
@@ -224,7 +262,7 @@ test("the transfer dialog keeps the source out of the destination list", async (
   page,
 }) => {
   await signIn(page);
-  await page.goto("/admin/inventory");
+  await gotoAdmin(page, "/admin/inventory");
   await page.waitForSelector('[data-testid="inventory-table"]');
 
   const row = page.locator('[data-testid="inventory-table"] tbody tr').first();

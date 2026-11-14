@@ -125,3 +125,19 @@ FROM (VALUES
    '45 Hàng Bài', 'Hà Nội')
 ) AS seeded(id, customer_id, address_line1, city)
 WHERE NOT EXISTS (SELECT 1 FROM customer_addresses a WHERE a.id = seeded.id::uuid);
+
+-- Shipping: order creation refuses a destination with no rate ("no_rate"), so
+-- the opt-in order specs need one zone + one flat rate to place their orders.
+INSERT INTO shipping_zones (name, countries)
+SELECT 'Việt Nam (QC fixture)', ARRAY['VN']::text[]
+WHERE NOT EXISTS (
+  SELECT 1 FROM shipping_zones WHERE name = 'Việt Nam (QC fixture)'
+);
+
+INSERT INTO shipping_rates (zone_id, name, type, price)
+SELECT zone.id, 'Phí vận chuyển tiêu chuẩn', 'flat', 30000
+FROM shipping_zones zone
+WHERE zone.name = 'Việt Nam (QC fixture)'
+  AND NOT EXISTS (
+    SELECT 1 FROM shipping_rates rate WHERE rate.zone_id = zone.id
+  );

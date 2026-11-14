@@ -2473,7 +2473,7 @@ Rules that keep the bands honest:
 
 ---
 
-### [ ] TASK-15.15: Opt-in Playwright specs are stale/flaky against the SSR-prefetch architecture
+### [x] TASK-15.15: Opt-in Playwright specs are stale/flaky against the SSR-prefetch architecture [COMPLETED 2026-11-14]
 
 - **Owner**: QC
 - **Severity**: Low (test contract, not product behaviour)
@@ -2487,6 +2487,13 @@ Rules that keep the bands honest:
   - The five flow specs wait for hydration before interacting (open/close a dialog or assert a handler-driven effect), and pass sequentially on a clean fixture.
   - All opt-in specs pass in one `--workers=1` run against a freshly seeded database.
 - **Gate**: `bun run verify` (Exit 0) + the opt-in suite green.
+- **Verification Evidence (2026-11-14, QC)**:
+  - `real-data.spec.ts`: a full `goto` now asserts the **SSR-prefetched render** (list rows visible) and no longer demands a client `collections/listCollections`; the client RPC is proven on a **client-side navigation** (fresh `/admin`, click the sidebar link, then assert the RPC appeared after that point). The smart-editor assertions (`getCollection`, `previewCollectionRule`) are proven the same way, by opening the row from the list instead of a full load.
+  - Hydration: the five flow specs route every admin navigation through `gotoAdmin`, which waits for a React-managed node (`__reactFiber$…` on the shell) — a side-effect-free "handlers are live" signal — and dismisses a transient Vite HMR overlay so it cannot swallow clicks. No assertion was weakened: the same rows/dialogs/URLs are checked, just after hydration.
+  - Stale expectations updated to the current product: the discounts list accepts the empty state (a fresh fixture has no discounts); the scoped-discount test now proves the target picker is available and that saving a scoped discount with no targets is refused by the validator (`discount-scope-error`) with no row written; `orders/create` gets a shipping zone + flat rate in the fixture (it refuses a destination with no rate, `no_rate`); the menu-archive test resets the shared product to `active` first; the discount instant test pins the browser to `Asia/Ho_Chi_Minh`, the zone the `datetime-local` conversion assumes.
+  - `orders`/`customers` detail specs assert no per-card fan-out (the payload still carries the cards) instead of a client `…/get` that the SSR prefetch no longer issues.
+  - Full opt-in suite, one `--workers=1` run on a freshly migrated + seeded PostgreSQL 16 (12 spec files): **50 passed, exit 0**.
+  - `bun run verify` exit 0 (see PR).
 
 ### [ ] TASK-15.16: Flaky unit test — `target-picker` `findByText` under full-suite load
 
