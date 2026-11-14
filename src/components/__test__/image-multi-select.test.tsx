@@ -13,7 +13,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { LocaleProvider } from "@/i18n/context";
 
 import { ImageLibraryGrid } from "../media/image-library-grid";
-import { MultiImageField } from "../media/image-multi-select";
+import { MultiImageField, tileBounds } from "../media/image-multi-select";
 import type { ImageSelectMultipleProps } from "../media/image-select-types";
 
 /**
@@ -272,6 +272,49 @@ describe("MultiImageField", () => {
       "S3_BUCKET",
     );
     expect(screen.getByTestId("image-multi-tile-0")).toBeInTheDocument();
+  });
+});
+
+describe("MultiImageField focus restoration (TASK-15.3)", () => {
+  it("moves focus to the tile that slid into the removed slot", async () => {
+    renderField([url("a.webp"), url("b.webp"), url("c.webp")]);
+
+    await userEvent.click(screen.getByTestId("image-multi-remove-1"));
+
+    await waitFor(() => {
+      expect(screen.getByTestId("image-multi-drag-1")).toHaveFocus();
+    });
+  });
+
+  it("falls back to the add button when the last tile is removed", async () => {
+    renderField([url("a.webp")]);
+
+    await userEvent.click(screen.getByTestId("image-multi-remove-0"));
+
+    await waitFor(() => {
+      expect(screen.getByTestId("image-multi-add")).toHaveFocus();
+    });
+  });
+});
+
+describe("tileBounds (TASK-15.3)", () => {
+  it("returns the measured size of a laid-out tile", () => {
+    const element = document.createElement("div");
+
+    element.getBoundingClientRect = () =>
+      ({ width: 180, height: 135 }) as DOMRect;
+
+    expect(tileBounds(element)).toEqual({ width: 180, height: 135 });
+  });
+
+  it("returns null when there is nothing to measure", () => {
+    expect(tileBounds(null)).toBeNull();
+
+    const element = document.createElement("div");
+
+    element.getBoundingClientRect = () => ({ width: 0, height: 0 }) as DOMRect;
+
+    expect(tileBounds(element)).toBeNull();
   });
 });
 

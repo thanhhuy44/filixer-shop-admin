@@ -39,6 +39,22 @@ import type { ImageSelectMultipleProps } from "./image-select-types";
 const MAX_IMAGES = 20;
 const UNDO_TIMEOUT_MS = 7000;
 
+/**
+ * TASK-15.3: the drag overlay is measured from the tile that is being dragged
+ * on drag start, instead of a hardcoded `w-24`. `null` means there is no layout
+ * to measure (jsdom, or a tile that has not painted yet); the caller then keeps
+ * the responsive fallback width.
+ */
+export const tileBounds = (
+  element: Element | null,
+): { readonly width: number; readonly height: number } | null => {
+  if (!(element instanceof HTMLElement)) return null;
+
+  const { width, height } = element.getBoundingClientRect();
+
+  return width > 0 && height > 0 ? { width, height } : null;
+};
+
 const fileName = (url: string): string =>
   mediaDisplayName(url.split("?")[0]?.split("/").pop() ?? "");
 
@@ -198,7 +214,13 @@ export const MultiImageField = ({
   const [removed, setRemoved] = useState<RemovedImage | null>(null);
   const [failedUrls, setFailedUrls] = useState<readonly string[]>([]);
   const [dragging, setDragging] = useState(false);
+  const [overlayBounds, setOverlayBounds] = useState<{
+    readonly width: number;
+    readonly height: number;
+  } | null>(null);
   const [announcement, setAnnouncement] = useState("");
+  // Where focus should land once the removed tile is gone (-1 = the add button).
+  const pendingFocusRef = useRef<number | null>(null);
   const undoTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const { upload, storageConfigured, missingStorageKeys } = useMediaUpload(
@@ -237,10 +259,30 @@ export const MultiImageField = ({
     setAnnouncement(t("media.multi.is_primary"));
   };
 
+  useEffect(() => {
+    const target = pendingFocusRef.current;
+
+    if (target === null) return;
+
+    pendingFocusRef.current = null;
+
+    const element =
+      target < 0
+        ? document.getElementById(addId)
+        : document.querySelector<HTMLElement>(
+            `[data-testid="image-multi-drag-${target}"]`,
+          );
+
+    element?.focus();
+  }, [value, addId]);
+
   const removeAt = (index: number): void => {
     const url = value[index];
+    const next = value.filter((_, itemIndex) => itemIndex !== index);
 
-    onChange(value.filter((_, itemIndex) => itemIndex !== index));
+    pendingFocusRef.current =
+      next.length === 0 ? -1 : Math.min(index, next.length - 1);
+    onChange(next);
     clearUndoTimer();
     setRemoved({ url, index });
     undoTimerRef.current = setTimeout(() => {
@@ -316,6 +358,13 @@ export const MultiImageField = ({
           const source = event.operation.source;
 
           if (isSortable(source)) {
+            setOverlayBounds(
+              tileBounds(
+                document.querySelector(
+                  `[data-testid="image-multi-tile-${source.initialIndex}"]`,
+                ),
+              ),
+            );
             setAnnouncement(
               t("media.multi.dragging").replace(
                 "{index}",
@@ -416,7 +465,18 @@ export const MultiImageField = ({
 
         <DragOverlay>
           {(source) => (
-            <div className="aspect-square w-24 scale-[1.03] overflow-hidden rounded-lg shadow-xl ring-2 ring-accent">
+            <div
+              data-testid="image-multi-overlay"
+              className={cn(
+                "scale-[1.03] overflow-hidden rounded-lg shadow-xl ring-2 ring-accent",
+                overlayBounds === null && "aspect-square w-24",
+              )}
+              style={
+                overlayBounds === null
+                  ? undefined
+                  : { width: overlayBounds.width, height: overlayBounds.height }
+              }
+            >
               <img
                 src={String(source.id)}
                 alt=""
