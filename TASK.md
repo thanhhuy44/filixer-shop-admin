@@ -2233,7 +2233,7 @@ Rules that keep the bands honest:
   - Gate in this worktree from `origin/dev` `5c8491c`: `prettier --check` clean, `eslint` 0 errors (1 pre-existing warning in `src/features/orders/__test__/model.test.ts`), `tsc --noEmit` clean, `vite build` ok, `scan-secrets` PASSED, `vitest run` **138 files / 1407 passed / 102 skipped / 0 failed**.
   - Umbrella closed: part 1 (TASK-15.2a, #219) + part 3 (TASK-15.2c, #221) are already on `dev`; this PR ships part 2 and flips `TASK-15.2` to `[x]`.
 
-### [ ] TASK-15.3: UI Polish: Dynamic DragOverlay dimensions & Focus restoration
+### [x] TASK-15.3: UI Polish: Dynamic DragOverlay dimensions & Focus restoration [COMPLETED 2026-11-14]
 
 - **Owner**: Frontend
 - **Size**: M (1 slot)
@@ -2249,6 +2249,13 @@ Rules that keep the bands honest:
   - DragOverlay preview matches tile aspect ratio and width during drag interactions.
   - Keyboard users retain focus on the previous/next image tile after removing a tile via ✕.
 - **Gate**: `bun run verify` (Exit 0) + `src/components/__test__/image-multi-select.test.tsx` passing.
+- **Verification Evidence (2026-11-14, FE Dev)**:
+  - DragOverlay: the overlay no longer hardcodes `w-24`. On `onDragStart` the field measures the dragged tile (`[data-testid="image-multi-tile-<index>"]`) with `tileBounds` (`getBoundingClientRect`, positive width/height only) and passes that width/height to the overlay `style`; the 1.03 scale and square aspect stay as the design had them. `null` (no layout, e.g. jsdom) keeps the previous responsive fallback, so the overlay never collapses. Measured in a real browser on the product editor with 3 tiles (probe, temp DB): tile `175.6 × 175.6` → overlay `180.9 × 180.9` = exactly the 1.03 scale, instead of the old fixed 96px.
+  - Focus restoration: `removeAt` records where focus should go before it calls `onChange` (`-1` when the last tile is removed), and a post-commit effect moves focus there: the tile that slid into the removed slot's drag handle (`image-multi-drag-<index>`, clamped to the new last index) or the add dropzone (`image-multi-add`) when nothing is left. Removing a tile therefore never drops focus to `document.body`; keyboard users continue from the neighbouring tile. Unit tests cover both the remaining-tiles and last-tile cases (asserted with `toHaveFocus`); the browser probe on the same 3-tile product showed `image-multi-drag-1` → `image-multi-drag-0` → `image-multi-add` as tiles were removed.
+  - Empty/loading states audited, no change needed: the multi field's empty state is the dashed `image-multi-empty` tile, the picker reuses `Skeleton` / `Empty` / `InlineAlert`, and both components style with the theme tokens (`bg-surface`, `text-fg-secondary`, `border-border`). The only literal colours (`bg-black/25`, `text-white` in `image-select.tsx`) are the hover scrim drawn _over a photo_, which is correct in both themes — no light/dark drift found, so `image-select.tsx` is unchanged.
+  - Files: `src/components/media/image-multi-select.tsx` + `src/components/__test__/image-multi-select.test.tsx` (4 new tests: 2 focus, 2 `tileBounds`). Scope stayed inside the task's file list.
+  - Gate measured in this worktree from `origin/dev` `7e195d1`: `prettier --check` clean, `eslint` 0 errors (1 pre-existing warning in `src/features/orders/__test__/model.test.ts`), `tsc --noEmit` clean, `vite build` ok, `scan-secrets` PASSED, `vitest run` **138 files / 1411 passed / 102 skipped / 0 failed**; `image-multi-select.test.tsx` 21/21.
+  - `TASK-15.3` flipped `[x]` in this PR.
 
 ### [ ] TASK-15.4: Mobile Responsiveness (390px) & Touch Gestures e2e
 
