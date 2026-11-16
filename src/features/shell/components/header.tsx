@@ -112,7 +112,12 @@ export const Header = ({
       />
       <Separator
         orientation="vertical"
-        className="hidden h-6 md:block"
+        // Only the mobile hamburger needs a divider: on desktop there is no
+        // trigger on its left, so `md:block` left a stray 1px line floating at
+        // the top-left of the content area. `data-vertical:self-stretch` also
+        // pinned the 24px line to the top border, and `self-center` cannot beat
+        // that variant — auto block margins do (they win over align-self).
+        className="my-auto h-6 md:hidden"
         aria-hidden="true"
       />
 
