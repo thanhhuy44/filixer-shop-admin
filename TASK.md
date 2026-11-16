@@ -32,7 +32,7 @@
 | **Phase 12**  | Storefront Public API (Contract-First oRPC 1.15.0)        | 7           | Backend, QC, DevOps                     | `[x] completed (2026-11-03)`                                   |
 | **Phase 13**  | Shared Image Select & Product Gallery Rework              | 5           | Backend, Frontend, Designer, QC, DevOps | `[~] in progress (4/5; release waits on user)`                 |
 | **Phase 14**  | Full SSR Data Loading (route loader prefetch)             | 1           | Frontend, QC                            | `[x] completed (2026-11-12) (1/1 completed)`                   |
-| **Phase 15**  | Quality Hardening, Edge-Case Safety & Bug Backlog         | 17          | Backend, Frontend, QC, BA               | `[x] completed (2026-11-14) (17/17; TASK-15.17 closed)`        |
+| **Phase 15**  | Quality Hardening, Edge-Case Safety & Bug Backlog         | 18          | Backend, Frontend, QC, BA               | `[x] completed (2026-11-16) (18/18; TASK-15.18 header fix)`    |
 | **Phase 16**  | Production Readiness, Migration & Launch Verification     | 2           | DevOps, Chief, User                     | `[~] in progress (1/2; TASK-16.1 blocked: 4 env keys missing)` |
 
 ---
@@ -2146,7 +2146,7 @@
 
 ---
 
-## Phase 15: Quality Hardening, Edge-Case Safety & Bug Backlog [COMPLETED 2026-11-14]
+## Phase 15: Quality Hardening, Edge-Case Safety & Bug Backlog [COMPLETED 2026-11-16]
 
 > **Working agreement (2026-11-12)**: Each task is sized for a single automated scheduler slot (11:00 / 17:00 / 23:00 UTC+7).
 > Tasks are executed strictly sequentially. Each task must have a verifiable CLI/evidence gate before merge.
@@ -2544,6 +2544,26 @@ Rules that keep the bands honest:
   - Negative control: the pre-fix spec (from `origin/dev`) on that same seeded dataset fails exactly `expect(locator).toHaveCount(expected) failed — Expected: 40 / Received: 20` (**1 of 3 failed**), so the assertion this task changed is the one that was wrong.
   - Both behaviours the file exists for stay asserted: in-place refresh (+3 reached the row, zero main-frame navigations) and the refused `-5` (`/không đủ tồn kho/` in the dialog that stays open).
   - Gate: `bun run verify` **EXIT 0** — 138 files / **1411 passed** / 102 skipped; `prettier --check` clean, `eslint` clean on the spec, `tsc --noEmit` clean.
+
+### [x] TASK-15.18: Stray vertical divider in the admin header [COMPLETED 2026-11-16]
+
+- **Owner**: Frontend (fixed by Dev one shot)
+- **Severity**: Low (cosmetic, but visible on every admin screen)
+- **Route**: all admin routes — `src/features/shell/components/header.tsx:113`
+- **Repro** (2026-11-16, user report "có 1 đường dọc đang nằm lệch, không biết border hay divider thừa"): at 1440x900, the header draws a 1×24px `bg-border` line at `x=268, y=0` — 12px inside the content column with nothing on its left, hanging from the header's top border. It is the `Separator` that exists to divide the mobile hamburger from the breadcrumb trail, rendered with `hidden h-6 md:block`: shown exactly where `SidebarTrigger` is hidden (`md:hidden`). Below `md` the line was hidden, so mobile had no divider at all, and on desktop it was a stray tick.
+- **Expected**: the divider appears only beside the hamburger (below `md`), 24px tall and vertically centred in the 56px header; desktop draws none, matching spec §3.2 (Left: mobile toggle + breadcrumb trail, no divider) and `01-layout-shell.svg` (breadcrumbs start at the sidebar border + padding).
+- **Acceptance Criteria**:
+  - At 1440x900 the header renders no `[data-slot="separator"]` (computed `display: none`).
+  - At 390x844 the divider is 1×24px, lies between the trigger and the breadcrumb trail, and its centre is within 1px of the header's centre.
+- **Gate**: `bun run verify` (Exit 0) + `e2e/header-divider.spec.ts` green under `bun run e2e:stubbed`.
+- **Verification Evidence (2026-11-16, Dev one shot, branch `fix/header-stray-divider`)**:
+  - Fix: `className="hidden h-6 md:block"` → `"my-auto h-6 md:hidden"`. The breakpoint now matches the trigger it divides, and auto block margins replace the primitive's `data-vertical:self-stretch` (which pinned the 24px line to the top border; `self-center` cannot override that variant, auto margins do).
+  - Measured in Chromium (Playwright 1.62.0, deviceScaleFactor 2) against the dev server: **desktop** `display: none`, breadcrumbs start at `x=268`; **mobile** box `{x:48, y:16, w:1, h:24}` inside a 56px header — centred, between trigger (`right=40`) and trail (`left=57`). Before the fix the same probe measured `{x:268, y:0, w:1, h:24}` on desktop and no divider on mobile.
+  - Guard: new `e2e/header-divider.spec.ts` (2 cases, geometry in the live DOM). **2/2 passed** on the fix; **2/2 failed** on the pre-fix class (`Expected: hidden / Received: visible` on desktop, `Expected: visible / Received: hidden` on mobile), so the spec pins the bug rather than the implementation.
+  - Gate: `bun run verify` **EXIT 0** — 138 files / 1411 passed / 102 skipped (the new guard is Playwright, so the Vitest count is unchanged); `prettier --check` clean, `eslint` clean (only the known pre-existing `orders/__test__/model.test.ts:439` `no-shadow` warning), `tsc --noEmit` clean, build ok, `scan-secrets` PASSED.
+
+> **Working agreement (2026-11-12)**: Each task is sized for a single automated scheduler slot (11:00 / 17:00 / 23:00 UTC+7).
+> Tasks are executed strictly sequentially. Each task must have a verifiable CLI/evidence gate before merge.
 
 ## Phase 16: Production Readiness, Migration & Launch Verification [IN PROGRESS 2026-11-14]
 
