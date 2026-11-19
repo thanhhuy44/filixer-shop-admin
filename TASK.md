@@ -2562,9 +2562,6 @@ Rules that keep the bands honest:
   - Guard: new `e2e/header-divider.spec.ts` (2 cases, geometry in the live DOM). **2/2 passed** on the fix; **2/2 failed** on the pre-fix class (`Expected: hidden / Received: visible` on desktop, `Expected: visible / Received: hidden` on mobile), so the spec pins the bug rather than the implementation.
   - Gate: `bun run verify` **EXIT 0** — 138 files / 1411 passed / 102 skipped (the new guard is Playwright, so the Vitest count is unchanged); `prettier --check` clean, `eslint` clean (only the known pre-existing `orders/__test__/model.test.ts:439` `no-shadow` warning), `tsc --noEmit` clean, build ok, `scan-secrets` PASSED.
 
-> **Working agreement (2026-11-12)**: Each task is sized for a single automated scheduler slot (11:00 / 17:00 / 23:00 UTC+7).
-> Tasks are executed strictly sequentially. Each task must have a verifiable CLI/evidence gate before merge.
-
 ## Phase 16: Production Readiness, Migration & Launch Verification [IN PROGRESS 2026-11-14]
 
 > **Working agreement (2026-11-12)**: Production release is controlled exclusively by the User merging PR #188.
