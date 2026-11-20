@@ -10,12 +10,11 @@ import type { BrowserContext, Page } from "@playwright/test";
  * cannot see.
  *
  * Opt-in on the same fixture as `real-data.spec.ts`, because most of these
- * routes only render their heading once the row they load exists.
- * `/admin/orders/$orderId` and `/admin/discounts/$discountId` are not swept: the
- * fixture ships no order and no discount row, so those two screens render their
- * empty state. Their `h1` is pinned by `orders/__test__/detail.test.tsx` and
- * `discounts/__test__/editor-form.test.tsx` instead, which render the real
- * components with a row.
+ * routes only render their heading once the row they load exists. That used to
+ * exclude `/admin/orders/$orderId` and `/admin/discounts/$discountId` — the
+ * fixture shipped no order and no discount, so both screens were only ever
+ * checked in their empty state (TASK-15.20). The fixture now ships one of each,
+ * so every one of the 19 admin routes is swept with real data.
  */
 
 const EMAIL = process.env.E2E_EMAIL ?? "qc-review@filixer.test";
@@ -26,6 +25,10 @@ const COLLECTION_ID =
   process.env.E2E_COLLECTION_ID ?? "50000000-0000-4000-a000-000000000602";
 const CUSTOMER_ID =
   process.env.E2E_CUSTOMER_ID ?? "70000000-0000-4000-a000-000000000701";
+const ORDER_ID =
+  process.env.E2E_ORDER_ID ?? "72000000-0000-4000-a000-000000000701";
+const DISCOUNT_ID =
+  process.env.E2E_DISCOUNT_ID ?? "74000000-0000-4000-a000-000000000701";
 const LOCALE_COOKIE = "shop_locale";
 
 test.skip(
@@ -46,8 +49,10 @@ const ROUTES: readonly { readonly path: string; readonly screen: string }[] = [
   { path: `/admin/customers/${CUSTOMER_ID}`, screen: "customer detail" },
   { path: "/admin/inventory", screen: "inventory" },
   { path: "/admin/orders", screen: "orders list" },
+  { path: `/admin/orders/${ORDER_ID}`, screen: "order detail" },
   { path: "/admin/discounts", screen: "discounts list" },
   { path: "/admin/discounts/new", screen: "new discount" },
+  { path: `/admin/discounts/${DISCOUNT_ID}`, screen: "discount editor" },
   { path: "/admin/campaigns", screen: "campaigns" },
   { path: "/admin/audit-logs", screen: "audit log" },
   { path: "/admin/settings", screen: "settings" },

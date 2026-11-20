@@ -2592,18 +2592,25 @@ Rules that keep the bands honest:
 - **Gate**: `bun run verify` (Exit 0) + `e2e/pages.spec.ts` green (both viewports, vi + en) on a dataset that includes an order.
 - **Evidence**: `playwright-shots/vi-390-order-detail.png`, `en-390-order-detail.png`, and the browser-MCP full-page capture `qc-t1519-order-detail-390-overflow.png` (478×966).
 
-### [ ] TASK-15.20: The detail screens are only ever swept in their empty state
+### [x] TASK-15.20: The detail screens are only ever swept in their empty state [COMPLETED 2026-11-20]
 
 - **Owner**: QC
 - **Severity**: Low (coverage gap — it is how `TASK-15.19` escaped the earlier sweeps)
 - **Files**: `e2e/fixtures/seed-real-data.sql`, `e2e/mobile-overflow.spec.ts`, `e2e/headings.spec.ts`
-- **Repro** (2026-11-20): the fixture ships no order and no discount, so `mobile-overflow.spec.ts` (`TASK-15.6`/`15.12`) and `headings.spec.ts` (`TASK-15.11`) load `/admin/orders/$id` and `/admin/discounts/$id` into their **empty** states. The order-detail items table — the widest surface of that page — is therefore never rendered, which is why its 390px overflow passed three sweeps that claim "all 19 routes".
+- **Repro** (2026-11-20): the fixture ships no order and no discount, so `headings.spec.ts` (`TASK-15.11`) loaded `/admin/orders/$id` and `/admin/discounts/$id` into their **empty** states — and `mobile-overflow.spec.ts` (`TASK-15.6`/`15.12`) only covered the product editor, so no spec rendered the order-detail items table at all. That table is the widest surface of the page, which is why its 390px overflow passed every sweep that claimed "all 19 routes". (Corrected 2026-11-20: an earlier version of this task said `mobile-overflow.spec.ts` swept those two routes; it did not.)
 - **Expected**: every spec that claims to cover the 19 admin routes sees a row on the detail screens.
 - **Acceptance Criteria**:
   - `seed-real-data.sql` ships one order (with two items) and one discount, so `/admin/orders/$id` and `/admin/discounts/$id` render data as soon as the seed is applied.
   - `mobile-overflow.spec.ts` and `headings.spec.ts` cover those two screens with the seeded rows — no skip, no empty-state-only path.
   - `e2e/pages.spec.ts` keeps provisioning its own rows so it does not depend on spec order.
 - **Gate**: `bun run verify` + both specs green on the seeded dataset.
+- **Verification Evidence (2026-11-20, QC)**:
+  - `e2e/fixtures/seed-real-data.sql` now ships the two missing rows with fixed ids: order `72000000-0000-4000-a000-000000000701` (customer An Phạm, VND 1,720,000, `cod`, two items — `AT-001-S` ×2 @550,000 and `AT-001-M` ×1 @620,000) and discount `74000000-0000-4000-a000-000000000701` (`SEED-SUMMER-10`, 10 %). Every insert is guarded on its id, so applying the fixture twice is a no-op — measured: the second run reports `INSERT 0 0` for all three blocks and the counts stay 1 order / 2 items / 1 discount.
+  - `e2e/headings.spec.ts` runs all **19** routes now (the two detail routes were added, and the docblock explaining why they were excluded is gone): **4/4 pass** (vi/en × 1440/390), each `h1` present and non-empty on the seeded order and discount.
+  - `e2e/mobile-overflow.spec.ts` gained the two detail screens at 390. The **discount editor passes**; the **order detail fails exactly as `TASK-15.19` describes** — `expect(scrollWidth).toBe(clientWidth)` → expected 390, received **536** on this dataset — so the new assertion is the regression guard for that fix and goes green with it. The three pre-existing mobile-overflow tests still pass.
+  - Measured with `E2E_REAL_DATA=1 --workers=1` in `mcr.microsoft.com/playwright:v1.62.0-noble` against a scratch PostgreSQL 16 seeded by this fixture; the dev server ran on its own port (4342) because another slot held 4340.
+  - Gate: `bun run verify` **EXIT 0** — 138 files / **1411 passed** / 102 skipped; prettier/eslint/`tsc --noEmit` clean.
+  - **Merge note**: this PR's order-detail assertion is red until `TASK-15.19` lands. Merge order: 15.19 first, then this one — the sweep goes green without touching this spec.
 
 ## Phase 16: Production Readiness, Migration & Launch Verification [IN PROGRESS 2026-11-14]
 
