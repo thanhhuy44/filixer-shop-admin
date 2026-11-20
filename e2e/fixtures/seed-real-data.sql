@@ -141,3 +141,49 @@ WHERE zone.name = 'Việt Nam (QC fixture)'
   AND NOT EXISTS (
     SELECT 1 FROM shipping_rates rate WHERE rate.zone_id = zone.id
   );
+
+-- ---------------------------------------------------------------------------
+-- Detail screens need a row to render (`TASK-15.20`)
+--
+-- `/admin/orders/$id` and `/admin/discounts/$id` only build their real layout
+-- once the row exists; without one they show an empty state, so a 390px sweep
+-- can pass while the widest table of the order screen is never rendered at all.
+-- One order with two items and one discount close that hole. Ids are fixed so a
+-- spec can deep-link into them, and each insert is guarded on its id so applying
+-- the fixture twice is a no-op.
+-- ---------------------------------------------------------------------------
+INSERT INTO orders (id, customer_id, customer_name, customer_phone,
+                    customer_email, currency, subtotal_price, total_price,
+                    payment_method, shipping_address, notes)
+SELECT '72000000-0000-4000-a000-000000000701'::uuid,
+       '70000000-0000-4000-a000-000000000701'::uuid,
+       'An Phạm', '0901234567', 'an.pham@example.test', 'VND',
+       1720000, 1720000, 'cod',
+       '12 Nguyễn Huệ, Quận 1, TP. Hồ Chí Minh',
+       'Đơn mẫu của fixture: hai dòng hàng để trang chi tiết render bảng items.'
+WHERE NOT EXISTS (
+  SELECT 1 FROM orders WHERE id = '72000000-0000-4000-a000-000000000701'::uuid
+);
+
+INSERT INTO order_items (id, order_id, variant_id, product_title, variant_title,
+                         sku, quantity, unit_price)
+SELECT seeded.id::uuid, '72000000-0000-4000-a000-000000000701'::uuid,
+       variants.id, 'Áo thun Cotton', seeded.variant_title, seeded.sku,
+       seeded.quantity, seeded.unit_price
+FROM (VALUES
+  ('73000000-0000-4000-a000-000000000701', 'S', 'AT-001-S', 2, 550000::numeric),
+  ('73000000-0000-4000-a000-000000000702', 'M', 'AT-001-M', 1, 620000::numeric)
+) AS seeded(id, variant_title, sku, quantity, unit_price)
+JOIN product_variants variants ON variants.sku = seeded.sku
+WHERE NOT EXISTS (
+  SELECT 1 FROM order_items WHERE id = seeded.id::uuid
+);
+
+INSERT INTO discounts (id, title, code, type, value, start_date, end_date,
+                       is_active)
+SELECT '74000000-0000-4000-a000-000000000701'::uuid, 'Giảm giá mùa hè',
+       'SEED-SUMMER-10', 'percentage', 10,
+       now() - interval '1 day', now() + interval '30 days', true
+WHERE NOT EXISTS (
+  SELECT 1 FROM discounts WHERE id = '74000000-0000-4000-a000-000000000701'::uuid
+);

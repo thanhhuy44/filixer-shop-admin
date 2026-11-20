@@ -2,18 +2,23 @@ import { expect, test } from "@playwright/test";
 import type { Page } from "@playwright/test";
 
 /**
- * TASK-15.6 — the product editor must not scroll horizontally at 390px.
+ * TASK-15.6 / TASK-15.12 / TASK-15.20 — nothing may scroll horizontally at
+ * 390px, on the screens whose widest boxes only exist once a row is loaded.
  *
  * Opt-in like `real-data.spec.ts`: the overflow only exists when the variant
- * matrix renders real rows, so this needs the same database fixture. The
- * layout numbers are read from the live box model — a class-name assertion would
- * pass while the page still scrolled.
+ * matrix, the order items table or a saved discount renders real data, so this
+ * needs the same database fixture. The layout numbers are read from the live box
+ * model — a class-name assertion would pass while the page still scrolled.
  */
 
 const EMAIL = process.env.E2E_EMAIL ?? "qc-review@filixer.test";
 const PASSWORD = process.env.E2E_PASSWORD ?? "QcReview-2026!";
 const PRODUCT_ID =
   process.env.E2E_PRODUCT_ID ?? "50000000-0000-4000-a000-000000000501";
+const ORDER_ID =
+  process.env.E2E_ORDER_ID ?? "72000000-0000-4000-a000-000000000701";
+const DISCOUNT_ID =
+  process.env.E2E_DISCOUNT_ID ?? "74000000-0000-4000-a000-000000000701";
 
 test.skip(
   process.env.E2E_REAL_DATA !== "1",
@@ -96,6 +101,60 @@ test("no horizontal page scroll on the product editor at 390x844", async ({
   expect(containerMetrics.scrollWidth).toBeGreaterThan(
     containerMetrics.clientWidth,
   );
+});
+
+/**
+ * The order screen's widest surface is the items table, and the fixture used to
+ * ship no order at all, so this route was only ever measured in its empty state
+ * — which is how its 390px overflow reached three "all 19 routes" sweeps
+ * (TASK-15.20, defect filed as TASK-15.19).
+ */
+test("no horizontal page scroll on the order detail at 390x844", async ({
+  page,
+}) => {
+  await signIn(page);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto(`/admin/orders/${ORDER_ID}`);
+  await expect(page.getByTestId("order-detail")).toBeVisible();
+  // The row really has items: an empty state would prove nothing about the table.
+  await expect(page.locator('[data-testid="order-detail"] table')).toHaveCount(
+    1,
+  );
+
+  const { scrollWidth, clientWidth } = await docWidths(page);
+  expect(scrollWidth).toBe(clientWidth);
+
+  // The table is allowed to be wider than the phone — inside its own card.
+  const wrapper = await page.evaluate(() => {
+    const table = document.querySelector('[data-testid="order-detail"] table');
+    const scroller = table?.closest(".overflow-x-auto");
+
+    if (!scroller) return null;
+
+    const rect = scroller.getBoundingClientRect();
+
+    return { right: rect.right, left: rect.left };
+  });
+
+  expect(wrapper).not.toBeNull();
+  expect(wrapper!.left).toBeGreaterThanOrEqual(-1);
+  expect(wrapper!.right).toBeLessThanOrEqual(clientWidth + 1);
+});
+
+/**
+ * Same contract for the discount editor: the editorial form only renders once a
+ * discount row exists.
+ */
+test("no horizontal page scroll on the discount editor at 390x844", async ({
+  page,
+}) => {
+  await signIn(page);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto(`/admin/discounts/${DISCOUNT_ID}`);
+  await expect(page.getByTestId("discount-editor")).toBeVisible();
+
+  const { scrollWidth, clientWidth } = await docWidths(page);
+  expect(scrollWidth).toBe(clientWidth);
 });
 
 test("desktop two-column layout is unchanged at 1440x900", async ({ page }) => {
