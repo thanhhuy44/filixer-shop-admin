@@ -2562,6 +2562,46 @@ Rules that keep the bands honest:
   - Guard: new `e2e/header-divider.spec.ts` (2 cases, geometry in the live DOM). **2/2 passed** on the fix; **2/2 failed** on the pre-fix class (`Expected: hidden / Received: visible` on desktop, `Expected: visible / Received: hidden` on mobile), so the spec pins the bug rather than the implementation.
   - Gate: `bun run verify` **EXIT 0** — 138 files / 1411 passed / 102 skipped (the new guard is Playwright, so the Vitest count is unchanged); `prettier --check` clean, `eslint` clean (only the known pre-existing `orders/__test__/model.test.ts:439` `no-shadow` warning), `tsc --noEmit` clean, build ok, `scan-secrets` PASSED.
 
+## Pre-release QA Sweep — Per-page E2E [IN PROGRESS 2026-11-20]
+
+> Release gate set by the user on 2026-11-20: nothing is released and the team does not move on to the next project until every admin page has been QA'd end to end and every defect found is fixed and re-verified. Task numbers continue Phase 15 (`TASK-15.19`, `15.20`) because these are the findings of that sweep; they live in their own section so the completed Phase 15 block is not rewritten.
+
+- **Sweep evidence (2026-11-20, QC, `dev` `176c883`)**: `e2e/pages.spec.ts` loads all **19 admin routes** at **1440×900 and 390×844 in vi and en** (76 page loads) against a scratch PostgreSQL 16 seeded by `e2e/fixtures/seed-real-data.sql` + `bun run db:seed` (7 products, 3 collections, 3 customers, 40 stock rows), plus one discount and one order that the seeds do not ship (the spec provisions those and removes them again). Every load is checked for: not bounced to `/sign-in`, no `auth-required`/`backend-error` card, exactly one visible non-empty `h1`, the route's key surface mounted, `scrollWidth === clientWidth`, no loading surface still up after 15 s, no console error / `pageerror` / failed request, and the page's own interaction (list → create → `/new`, the four inventory stock tabs, the six settings tabs, the orders search).
+  - Result: **74 of 76 loads pass**; **2 fail**, both `/admin/orders/$orderId` at 390 (vi `scrollWidth 479`, en `486`, against 390) — filed as `TASK-15.19`. Every other route holds at both viewports and both locales. Screenshots: `playwright-shots/{vi,en}-{1440,390}-<route>.png` (76 files), plus a browser-MCP capture of the failing screen.
+  - One console message was **not** counted as a page defect: React's dev-build "tree hydrated but some attributes … didn't match" on the product and discount editors. It only appears inside the full 76-load sweep — a targeted probe over the same list → editor sequences (six attempts, with and without `fullPage` screenshots) never reproduced it, and the production bundle never runs that warning. It is allowlisted in the spec with that reasoning written next to it, so it stays visible when someone picks it up.
+
+### [ ] TASK-15.19: Order detail overflows horizontally at 390px (QC sweep)
+
+- **Owner**: Frontend
+- **Severity**: High (unusable on a phone — content is cut off; the release gate is "every page complete")
+- **Route**: `/admin/orders/$orderId`
+- **Repro** (2026-11-20, `dev` `176c883`; PostgreSQL 16 + `seed-real-data.sql` + `db:seed`; the fixture ships **no order**, so create one first — `e2e/pages.spec.ts` provisions it):
+  1. Sign in as owner and open any order that has items at 390×844.
+  2. `document.documentElement.scrollWidth` is **478–486px** against a 390px viewport: the page scrolls horizontally and the right edge of every card is cut off.
+  3. Widest boxes measured: `div.flex.flex-col.gap-4.lg:col-span-2` **438px**, the "Mặt hàng" card **438px**, its header title **406px**, and the table wrapper `div.relative.w-full.overflow-x-auto` **406px** — the wrapper's `overflow-x-auto` never becomes the scroller because the grid item above it is sized to the table's min-content.
+- **Expected**: no page-level horizontal scroll at 390 (`scrollWidth === clientWidth`); the items table scrolls inside its card (or its columns wrap), and the header actions stay inside the viewport.
+- **Acceptance Criteria**:
+  - `/admin/orders/$id` at 390×844 reports `scrollWidth === clientWidth` (±1px) with an order that has items.
+  - The items table stays readable: horizontal scrolling happens inside the card, not on the page.
+  - No regression at 1440×900.
+  - `e2e/pages.spec.ts` order-detail case passes at 390 in vi and en.
+- **Suspected cause** (a hint for the fixer, not a prescription): the grid item is missing `min-w-0`, so `min-width: auto` sizes it to the table's min-content and the inner `overflow-x-auto` cannot shrink.
+- **Gate**: `bun run verify` (Exit 0) + `e2e/pages.spec.ts` green (both viewports, vi + en) on a dataset that includes an order.
+- **Evidence**: `playwright-shots/vi-390-order-detail.png`, `en-390-order-detail.png`, and the browser-MCP full-page capture `qc-t1519-order-detail-390-overflow.png` (478×966).
+
+### [ ] TASK-15.20: The detail screens are only ever swept in their empty state
+
+- **Owner**: QC
+- **Severity**: Low (coverage gap — it is how `TASK-15.19` escaped the earlier sweeps)
+- **Files**: `e2e/fixtures/seed-real-data.sql`, `e2e/mobile-overflow.spec.ts`, `e2e/headings.spec.ts`
+- **Repro** (2026-11-20): the fixture ships no order and no discount, so `mobile-overflow.spec.ts` (`TASK-15.6`/`15.12`) and `headings.spec.ts` (`TASK-15.11`) load `/admin/orders/$id` and `/admin/discounts/$id` into their **empty** states. The order-detail items table — the widest surface of that page — is therefore never rendered, which is why its 390px overflow passed three sweeps that claim "all 19 routes".
+- **Expected**: every spec that claims to cover the 19 admin routes sees a row on the detail screens.
+- **Acceptance Criteria**:
+  - `seed-real-data.sql` ships one order (with two items) and one discount, so `/admin/orders/$id` and `/admin/discounts/$id` render data as soon as the seed is applied.
+  - `mobile-overflow.spec.ts` and `headings.spec.ts` cover those two screens with the seeded rows — no skip, no empty-state-only path.
+  - `e2e/pages.spec.ts` keeps provisioning its own rows so it does not depend on spec order.
+- **Gate**: `bun run verify` + both specs green on the seeded dataset.
+
 ## Phase 16: Production Readiness, Migration & Launch Verification [IN PROGRESS 2026-11-14]
 
 > **Working agreement (2026-11-12)**: Production release is controlled exclusively by the User merging PR #188.
