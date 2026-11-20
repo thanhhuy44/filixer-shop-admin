@@ -2573,7 +2573,7 @@ Rules that keep the bands honest:
   - Result: **74 of 76 loads pass**; **2 fail**, both `/admin/orders/$orderId` at 390 (vi `scrollWidth 479`, en `486`, against 390) — filed as `TASK-15.19`. Every other route holds at both viewports and both locales. Screenshots: `playwright-shots/{vi,en}-{1440,390}-<route>.png` (76 files), plus a browser-MCP capture of the failing screen.
   - One console message was **not** counted as a page defect: React's dev-build "tree hydrated but some attributes … didn't match" on the product and discount editors. It only appears inside the full 76-load sweep — a targeted probe over the same list → editor sequences (six attempts, with and without `fullPage` screenshots) never reproduced it, and the production bundle never runs that warning. It is allowlisted in the spec with that reasoning written next to it, so it stays visible when someone picks it up.
 
-### [ ] TASK-15.19: Order detail overflows horizontally at 390px (QC sweep)
+### [x] TASK-15.19: Order detail overflows horizontally at 390px (QC sweep) [COMPLETED 2026-11-20]
 
 - **Owner**: Frontend
 - **Severity**: High (unusable on a phone — content is cut off; the release gate is "every page complete")
@@ -2591,6 +2591,14 @@ Rules that keep the bands honest:
 - **Suspected cause** (a hint for the fixer, not a prescription): the grid item is missing `min-w-0`, so `min-width: auto` sizes it to the table's min-content and the inner `overflow-x-auto` cannot shrink.
 - **Gate**: `bun run verify` (Exit 0) + `e2e/pages.spec.ts` green (both viewports, vi + en) on a dataset that includes an order.
 - **Evidence**: `playwright-shots/vi-390-order-detail.png`, `en-390-order-detail.png`, and the browser-MCP full-page capture `qc-t1519-order-detail-390-overflow.png` (478×966).
+- **Verification Evidence (2026-11-20, FE Dev, branch `fix/fe-15-19`)**:
+  - Root cause confirmed on a scratch PostgreSQL 16 (`seed-real-data.sql` + `db:seed`) with a real 2-item order: the grid item `div.flex.flex-col.gap-4.lg:col-span-2` kept the default `min-width: auto`, so it sized to the items table's min-content — **524.8px** at a 390px viewport — and the page reported `document.documentElement.scrollWidth 565` vs `clientWidth 390`. The table wrapper did have `overflow-x: auto`, but it was already 492.8px wide inside that oversized column, so it could never become the scroller.
+  - Fix (one class in `src/features/orders/detail.tsx`): `flex flex-col gap-4 lg:col-span-2` → `flex min-w-0 flex-col gap-4 lg:col-span-2`. No change to the `Table` primitive or the card.
+  - Measured after, 390×844 with the order open: document `scrollWidth === clientWidth === 390` in vi and en; the column and both cards are **310px** (the page content width); the table wrapper is **278px** with `scrollWidth 493` (vi) / **503** (en), so the table scrolls inside the card (a probe set `scrollLeft` to 120); the header actions end at **x=339** (< 390) and the h1 at **x=229**.
+  - At 1440×900: document `1440/1440`, the grid stays `352px 352px 352px`, the items column is **720px** and the table fits (wrapper `688/688`), so the desktop layout is unchanged.
+  - Unit guard: `detail.test.tsx` now asserts the items column carries `min-w-0` (jsdom cannot measure layout, so the 390px geometry guard stays in `e2e/pages.spec.ts`).
+  - Gate: `e2e/pages.spec.ts` **4/4 passed (2.5m, 76 page loads)** on the same dataset — order detail holds at 1440 and 390 in vi and en. `bun run verify` **EXIT 0** — 138 files / **1412 passed** / 102 skipped; prettier/eslint/`tsc`/build/`scan-secrets` clean (the +1 over 1411 is the new unit guard).
+  - Screenshots: `playwright-shots/fe-1519-order-detail-390-vi.png` (390×1017), `-390-en.png` (390×985), `-1440-vi.png` (1440×900).
 
 ### [ ] TASK-15.20: The detail screens are only ever swept in their empty state
 

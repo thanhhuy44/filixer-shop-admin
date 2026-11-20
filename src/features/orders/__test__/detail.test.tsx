@@ -361,4 +361,19 @@ describe("OrderDetailPage", () => {
 
     expect(onOpenRefund).toHaveBeenCalledTimes(1);
   });
+
+  it("lets the items column shrink so the table scrolls inside the card", () => {
+    const { container } = renderDetail();
+
+    // jsdom has no layout engine, so the 390px geometry is guarded by
+    // `e2e/pages.spec.ts`. This pins the one class that geometry depends on:
+    // with the default `min-width: auto` the grid item sizes to the items
+    // table's min-content (~493px) and drags the whole page past 390
+    // (TASK-15.19).
+    const grid = container.querySelector(
+      'main[data-testid="order-detail"] > div.grid',
+    );
+
+    expect(grid?.firstElementChild?.className).toContain("min-w-0");
+  });
 });

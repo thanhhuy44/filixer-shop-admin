@@ -233,7 +233,7 @@ export const OrderDetailPage = ({
       </header>
 
       <div className="grid gap-4 lg:grid-cols-3">
-        <div className="flex flex-col gap-4 lg:col-span-2">
+        <div className="flex min-w-0 flex-col gap-4 lg:col-span-2">
           <Card>
             <CardHeader>
               <CardTitle>{t("orders.section_items")}</CardTitle>
