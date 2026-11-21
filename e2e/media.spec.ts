@@ -176,6 +176,30 @@ const signIn = async (page: Page): Promise<void> => {
 
 const picker = (page: Page): Locator => page.getByTestId("image-picker");
 
+/**
+ * TASK-15.15 pattern, applied here after the full-suite re-run: the picker
+ * trigger is in the SSR markup long before React hydrates, so a click in that
+ * window touches the DOM without opening anything. Waiting for React's
+ * `__reactFiber$<id>` key inside the shell is a side-effect-free "handlers are
+ * live" signal — measured: without it all five picker tests fail on
+ * `image-picker` / `banner-add`, with it they pass.
+ */
+const waitForHydration = async (page: Page): Promise<void> => {
+  await page.waitForFunction(
+    () => {
+      const nodes = Array.from(
+        document.querySelectorAll("main, [data-testid='admin-sidebar']"),
+      );
+
+      return nodes.some((node) =>
+        Object.keys(node).some((key) => key.startsWith("__reactFiber$")),
+      );
+    },
+    null,
+    { timeout: 30_000 },
+  );
+};
+
 const openPicker = async (page: Page, trigger: Locator): Promise<void> => {
   await trigger.click();
   await expect(picker(page)).toBeVisible();
@@ -282,6 +306,7 @@ test("collection cover: pick existing, remove, block delete with 409", async ({
   await signIn(page);
 
   await page.goto(`/admin/collections/${MANUAL_COLLECTION}`);
+  await waitForHydration(page);
   const field = page.getByTestId("collection-image");
   const trigger = field.getByTestId("image-select-trigger");
 
@@ -308,6 +333,7 @@ test("banner desktop/mobile: pick both, remove, block delete with 409", async ({
   await signIn(page);
 
   await page.goto("/admin/campaigns");
+  await waitForHydration(page);
   await page.getByRole("tab", { name: "Banner" }).click();
   await page.getByTestId("banner-add").first().click();
   await expect(page.getByTestId("banner-dialog")).toBeVisible();
@@ -346,6 +372,7 @@ test("collection upload: live FileList queues and applies the image", async ({
   await signIn(page);
 
   await page.goto(`/admin/collections/${MANUAL_COLLECTION}`);
+  await waitForHydration(page);
   const field = page.getByTestId("collection-image");
 
   await openPicker(page, field.getByTestId("image-select-trigger"));
@@ -360,6 +387,7 @@ test("banner upload: live FileList queues and applies the image", async ({
   await signIn(page);
 
   await page.goto("/admin/campaigns");
+  await waitForHydration(page);
   await page.getByRole("tab", { name: "Banner" }).click();
   await page.getByTestId("banner-add").first().click();
   await expect(page.getByTestId("banner-dialog")).toBeVisible();
@@ -389,6 +417,7 @@ test("product gallery: pick two, move-to-front, remove + undo, positions on save
   expect(reset.ok()).toBeTruthy();
 
   await page.goto(`/admin/products/${productId}`);
+  await waitForHydration(page);
 
   const field = page.getByTestId("image-multi-select");
   await expect(field).toBeVisible();
