@@ -1,12 +1,18 @@
 # E2E harness
 
-Default runs need no database: `bun run e2e` (real guard) and `bun run e2e:stubbed`
-(dev staff stub) both pass with an unreachable `DATABASE_URL`, because the app is
-supposed to show an honest guard state instead of a blank page.
+Default runs need no database: `bun run e2e` passes with an unreachable
+`DATABASE_URL`, because the app is supposed to show an honest guard state
+instead of a blank page.
 
-Two runs are **opt-in** because they need something the default environment does
-not have. They are skipped unless their flag is set, so they can never make the
-default suite depend on a database.
+The **dev staff stub is not a supported e2e mode** (`TASK-15.21`): it lives in
+the browser bundle, while `/admin/*` without a session answers `307 → /sign-in`
+from the server route guard, so the shell never renders and `bun run e2e:stubbed`
+cannot produce its screenshots. Specs that need the shell sign in as the seeded
+owner instead (`E2E_REAL_DATA=1` + a reachable `DATABASE_URL`).
+
+Every run below is **opt-in** for the same reason: it needs something the
+default environment does not have. Each is skipped unless its flag is set, so it
+can never make the default suite depend on a database.
 
 ## `real-data.spec.ts` — the full stack, real database
 
@@ -84,3 +90,23 @@ existing image, upload, remove/undo, and the `409 MEDIA_IN_USE` path. The two
 upload cases are the regression guard for the live-`FileList` bug (clearing
 `input.value` before copying `files` empties the list; a mocked FileList in a
 unit test cannot reproduce it).
+
+## `header-divider.spec.ts` and `phase-3-shots.spec.ts` — shell + review shots
+
+Both need a rendered admin shell, so both sign in as the seeded owner
+(`TASK-15.21`; the old browser-only staff stub cannot get past the server
+guard) and run on the same scratch database as `real-data.spec.ts`:
+
+```bash
+E2E_REAL_DATA=1 DATABASE_URL=postgres://postgres:qcpass@127.0.0.1:55432/shop_admin \
+  bunx playwright test e2e/header-divider.spec.ts e2e/phase-3-shots.spec.ts
+```
+
+`header-divider` asserts the header geometry (the separator belongs to the
+mobile hamburger, and it is centred in the 56px bar). `phase-3-shots` writes the
+three collection review images into `e2e/screenshots/phase-3/` from the seeded
+records — `Hàng mới về` (smart, one rule) and `Bộ sưu tập Thu Đông` (manual).
+Two former shots are retired in that file with the reason written next to them:
+the "honest error state" (it documented a broken `DATABASE_URL`; guard states are
+`smoke.spec.ts`) and the marketing read-only shot (needs a seeded marketing staff
+row; role gating is covered by the RBAC unit tests and TASK-15.10's 403 test).

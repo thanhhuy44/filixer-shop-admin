@@ -2590,7 +2590,7 @@ Rules that keep the bands honest:
   - **Dataset hygiene matters**: a first full pass ran on a database already touched by `E2E_MEDIA`/`E2E_REAL_DATA` specs and produced 7 failures that were not product defects (the media spec's gallery test had removed one of product 501's three media rows, so `mobile-gallery` saw 2 tiles). Re-run on a clean database: 0 failures. Treat the groups as separate pipelines.
   - **Not caused by 15.19/15.20, filed as `TASK-15.21`**: the staff-stub group (`E2E_STAFF_STUB=owner`) cannot render the shell at all, because `GET /admin/*` without a session now answers **307 → /sign-in** from the route guard while the stub only applies client-side. This is pre-existing (the spec dates from #49) and covers screenshot/header-divider specs, not product behaviour.
 
-### [ ] TASK-15.21: Staff-stub e2e specs cannot run — `/admin` redirects on the server
+### [x] TASK-15.21: Staff-stub e2e specs cannot run — `/admin` redirects on the server [COMPLETED 2026-11-21]
 
 - **Owner**: QC
 - **Severity**: Low (test infrastructure; no product impact, but 6 tests are unrunnable)
@@ -2601,6 +2601,15 @@ Rules that keep the bands honest:
   - `E2E_STAFF_STUB=owner` run renders the admin shell without a session (or the specs are removed with a note in `e2e/README.md`).
   - The four phase-3 owner shots and the two header-divider tests either pass or are explicitly retired — no silent skip.
 - **Gate**: `bun run verify` + the affected specs green (or removed with the replacement coverage named).
+- **Verification Evidence (2026-11-21, QC, branch `qc/15-21-stub`)**:
+  - **Decision (a) with a documented (c) for the two shots that cannot work**: every affected spec now signs in as the seeded owner like the other opt-in specs. No server-side stub was added — the app change would be bigger than the problem, and a stub would weaken the auth path the suite exercises.
+  - `e2e/header-divider.spec.ts`: the `E2E_STAFF_STUB` skip is gone, replaced by the opt-in `E2E_REAL_DATA=1` + `DATABASE_URL` gate, and both tests sign in first. **2/2 pass** on the seeded database (desktop: no separator when the hamburger is hidden; mobile: 1×24px separator between the trigger and the breadcrumb trail, centred in the 56px bar).
+  - `e2e/phase-3-shots.spec.ts`: the curated `page.route` fixtures and the stub dependency are gone — after the Phase 14 prefetch a client intercept can never decide what the screenshot shows anyway. The three shots now run against the seeded records and assert real content: **3/3 pass** — `collections-list.png` (both seeded collections), `collection-editor-smart.png` (`Hàng mới về` with its `price > 500000` rule and a live `rule-preview` count), `collection-editor-manual-picker.png` (`Bộ sưu tập Thu Đông` + product picker showing `Áo thun Cotton`). Images now land in `e2e/screenshots/phase-3/`; the retired `phase-3-stubbed/` set and the orphaned `collections-real-error-state.png` are deleted.
+  - **Retired on purpose, written in the spec**: the "honest error state" shot (it documented the unreachable Coolify `DATABASE_URL`; the three guard states live in `e2e/smoke.spec.ts`) and the marketing read-only shot (it needs a marketing-role session; role gating is covered by the RBAC unit tests and `TASK-15.10`'s server `403` test). So 3 of the 4 owner shots run, 1 owner shot and 1 marketing shot are retired with named replacement coverage — no silent skip.
+  - `src/features/shell/staff-stub.ts` **stays**: `src/routes/_authed.tsx` still calls `readStaffStubRole()`, so deleting it is not part of this task. What changed is that no spec depends on it any more.
+  - Residual (out of this task's AC, noted so it does not surprise anyone): `package.json`'s `bun run e2e:stubbed` and `smoke.spec.ts`'s stub screenshot mode still rely on the same dead stub path; they are screenshot modes, not gates, and would need either a seeded session or retirement if anyone wants them back. `e2e/README.md` now says the stub is not a supported e2e mode and documents how to run the converted specs.
+  - Gate: `bun run verify` **EXIT 0** — 138 files / **1412 passed** / 102 skipped; prettier/eslint/`tsc --noEmit` clean. Both specs measured with `E2E_REAL_DATA=1 --workers=1` in `mcr.microsoft.com/playwright:v1.62.0-noble` on a scratch PostgreSQL 16 (`seed-real-data.sql` + `db:seed`).
+  - No application code changed.
 
 ### [x] TASK-15.19: Order detail overflows horizontally at 390px (QC sweep) [COMPLETED 2026-11-20]
 
