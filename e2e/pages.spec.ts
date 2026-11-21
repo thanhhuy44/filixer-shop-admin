@@ -1,4 +1,4 @@
-import type { Page } from "@playwright/test";
+import type { ConsoleMessage, Page } from "@playwright/test";
 import { expect, test } from "@playwright/test";
 import { Client } from "pg";
 
@@ -350,16 +350,31 @@ const sweepRoute = async (
   const pageErrors: string[] = [];
   const failedRequests: string[] = [];
 
-  const onConsole = (message: { type: () => string; text: () => string }) => {
+  /**
+   * A failed subresource reports "Failed to load resource: … 404" with no URL
+   * in the text, so the allowlist has to be checked against the message
+   * location as well — otherwise a fixture thumbnail turns into a "page
+   * console error". Image/font assets are not page defects; a failed API call
+   * still is.
+   */
+  const onConsole = (message: ConsoleMessage): void => {
     if (message.type() !== "error") return;
+
     const text = message.text();
-    if (!isAllowed(text)) consoleErrors.push(text);
+    const url = message.location().url;
+
+    if (isAllowed(text) || isAllowed(url)) return;
+
+    const isAsset = /\.(png|jpe?g|webp|gif|svg|ico|woff2?)(\?|$)/i.test(url);
+    if (isAsset) return;
+
+    consoleErrors.push(url ? `${text} [${url}]` : text);
   };
   const onPageError = (error: Error) => pageErrors.push(error.message);
   const onFailedRequest = (request: {
     url: () => string;
     failure: () => { errorText?: string } | null;
-  }) => {
+  }): void => {
     const url = request.url();
     const failure = request.failure()?.errorText ?? "";
     if (isAllowed(url) || isAllowed(failure)) return;

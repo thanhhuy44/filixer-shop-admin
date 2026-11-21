@@ -2582,6 +2582,26 @@ Rules that keep the bands honest:
   - **The defect is closed end to end**: the `mobile-overflow` order-detail assertion that failed at `expected 390 / received 536` on the same dataset before the fix now passes; measured again in a real browser on `dev` at 390×844 — document `scrollWidth === clientWidth === 390`, the three cards are **310px**, the items table wrapper is **278px** with `scrollWidth 493` and `scrollLeft` reaching **120** (the table scrolls inside its card, not the page), and the grid item carries `min-w-0`. Screenshot: `playwright-shots/band11-order-detail-390-fixed.png`.
   - Remaining release blocker is not code: `TASK-16.1` stays `[~]` until the four Coolify keys (`VNPAY_TMN_CODE`, `VNPAY_HASH_SECRET`, `VNPAY_URL`, `STOREFRONT_API_KEY`) are set and the app redeployed.
 
+- **Full-suite verification (2026-11-21, QC, `dev` `89dbbd3`)** — the last gate before release, run per flag group on a fresh PostgreSQL 16 (`db:migrate` → 2 users → `seed-real-data.sql` → `seed-menu-actions.sql` → `db:seed` → 3 `product_media` rows for product 501):
+  - default `bun run e2e`: **15 passed / 67 skipped**, 43 s.
+  - `E2E_REAL_DATA=1 --workers=1` (whole suite, clean database): **69 passed / 13 skipped, 0 failed**, 6.8 m. The 13 skips are each declared by their own flag (`E2E_BACKEND_ERROR` 1, `E2E_STAFF_STUB` 2 header-divider, `E2E_MEDIA` 5, `E2E_FIXTURE` 5).
+  - `E2E_BACKEND_ERROR=1`: **1/1 passed**; `E2E_MEDIA=1`: **5/5 passed** after the fix below; `E2E_FIXTURE=1`: **1 passed / 4 skipped**.
+  - Two spec defects surfaced and are fixed in the same PR (no application code touched): **(1)** every `E2E_MEDIA=1` test failed waiting for `image-picker` / `banner-add` because the spec clicked SSR markup before React hydrated — adding the `TASK-15.15` hydration signal made **5/5** pass (probe: without it the picker never opens, with it 7.5 s green); **(2)** `pages.spec.ts` reported `Failed to load resource: … 404` as a page console error, but that message carries no URL — the filter now checks `message.location().url` and ignores failed image/font assets while still reporting failed API calls.
+  - **Dataset hygiene matters**: a first full pass ran on a database already touched by `E2E_MEDIA`/`E2E_REAL_DATA` specs and produced 7 failures that were not product defects (the media spec's gallery test had removed one of product 501's three media rows, so `mobile-gallery` saw 2 tiles). Re-run on a clean database: 0 failures. Treat the groups as separate pipelines.
+  - **Not caused by 15.19/15.20, filed as `TASK-15.21`**: the staff-stub group (`E2E_STAFF_STUB=owner`) cannot render the shell at all, because `GET /admin/*` without a session now answers **307 → /sign-in** from the route guard while the stub only applies client-side. This is pre-existing (the spec dates from #49) and covers screenshot/header-divider specs, not product behaviour.
+
+### [ ] TASK-15.21: Staff-stub e2e specs cannot run — `/admin` redirects on the server
+
+- **Owner**: QC
+- **Severity**: Low (test infrastructure; no product impact, but 6 tests are unrunnable)
+- **Files**: `e2e/header-divider.spec.ts`, `e2e/phase-3-shots.spec.ts`, `src/features/shell/staff-stub.ts`
+- **Repro** (2026-11-21, `dev` `89dbbd3`): start the dev server with `VITE_STAFF_STUB=owner` (or run Playwright with `E2E_STAFF_STUB=owner`) and request `/admin/collections` with no session cookie → **307 → `/sign-in`**, so `collections-table` / `collection-editor` never render and the four phase-3 owner shots fail at `toBeVisible`. `header-divider.spec.ts` skips its two tests for the same reason (`E2E_STAFF_STUB !== "owner"` can never be satisfied usefully).
+- **Expected**: a decision either way — (a) give the stub specs a real session (sign in as the seeded owner and drop the stub requirement), or (b) add a server-side stub behind `import.meta.env.DEV` + the env flag so the guard renders the shell, or (c) retire those specs and say what replaces their coverage.
+- **Acceptance Criteria**:
+  - `E2E_STAFF_STUB=owner` run renders the admin shell without a session (or the specs are removed with a note in `e2e/README.md`).
+  - The four phase-3 owner shots and the two header-divider tests either pass or are explicitly retired — no silent skip.
+- **Gate**: `bun run verify` + the affected specs green (or removed with the replacement coverage named).
+
 ### [x] TASK-15.19: Order detail overflows horizontally at 390px (QC sweep) [COMPLETED 2026-11-20]
 
 - **Owner**: Frontend
