@@ -14,14 +14,28 @@ import { expect, test } from "@playwright/test";
  * This asserts geometry in the live DOM — a class-name assertion would not see
  * a line that is 1px wide but visually hangs from the wrong edge.
  *
- * Needs the dev staff stub (`bun run e2e:stubbed`), because the shell only
- * renders with a role and the default run has no database.
+ * Runs on a real owner session against the seeded database (TASK-15.21): the
+ * old dev staff stub was browser-only while `/admin/*` answers 307 → /sign-in
+ * from the server route guard, so it could never render the shell for this
+ * spec. Signing in like every other opt-in spec also means the header is
+ * exercised with a real staff row and real permissions.
  */
 
 test.skip(
-  process.env.E2E_STAFF_STUB !== "owner",
-  "opt-in: needs the dev staff stub (bun run e2e:stubbed) to render the shell",
+  process.env.E2E_REAL_DATA !== "1" || !process.env.DATABASE_URL,
+  "opt-in: needs E2E_REAL_DATA=1 and a reachable DATABASE_URL",
 );
+
+const EMAIL = process.env.E2E_EMAIL ?? "qc-review@filixer.test";
+const PASSWORD = process.env.E2E_PASSWORD ?? "QcReview-2026!";
+
+const signIn = async (page: Page): Promise<void> => {
+  await page.goto("/sign-in");
+  await page.getByTestId("sign-in-email").fill(EMAIL);
+  await page.getByTestId("sign-in-password").fill(PASSWORD);
+  await page.getByTestId("sign-in-submit").click();
+  await expect(page).toHaveURL(/\/admin$/);
+};
 
 const boxOf = async (
   page: Page,
@@ -48,6 +62,7 @@ test("desktop header draws no divider where the hamburger is hidden", async ({
   page,
 }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
+  await signIn(page);
   await page.goto("/admin");
 
   await expect(page.getByTestId("header-menu-trigger")).toBeHidden();
@@ -60,6 +75,7 @@ test("mobile divider sits between the trigger and the breadcrumbs, centred", asy
   page,
 }) => {
   await page.setViewportSize({ width: 390, height: 844 });
+  await signIn(page);
   await page.goto("/admin");
 
   const trigger = page.getByTestId("header-menu-trigger");
