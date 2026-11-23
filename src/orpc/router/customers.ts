@@ -1,5 +1,5 @@
 import { ORPCError } from "@orpc/server";
-import { and, count, desc, eq, ilike, or, sql } from "drizzle-orm";
+import { and, count, desc, eq, or, sql } from "drizzle-orm";
 
 import { db } from "@/db/index.ts";
 import { customerAddresses, customerNotes, customers } from "@/db/schema.ts";
@@ -9,14 +9,17 @@ import {
   AddCustomerAddressInputSchema,
   AddCustomerNoteInputSchema,
   CreateCustomerInputSchema,
+  CUSTOMER_IDENTIFIER_REQUIRED_MESSAGE,
   CustomerAddressSchema,
   CustomerDetailSchema,
   CustomerNoteItemSchema,
   GetCustomerDetailInputSchema,
+  hasCustomerIdentifier,
   ListCustomersInputSchema,
   ListCustomersOutputSchema,
   UpdateCustomerInputSchema,
 } from "@/orpc/schema/customer.ts";
+import { unaccentIlike } from "@/orpc/search.ts";
 
 export const escapeLikePattern = (str: string): string =>
   str.replace(/[%_\\]/g, "\\$&");
@@ -34,11 +37,14 @@ export const listCustomers = requireCustomerDirectory
       const pattern = `%${escapeLikePattern(q.trim())}%`;
       conditions.push(
         or(
-          ilike(customers.firstName, pattern),
-          ilike(customers.lastName, pattern),
-          ilike(customers.email, pattern),
-          ilike(customers.phone, pattern),
-          sql`concat(${customers.firstName}, ' ', ${customers.lastName}) ILIKE ${pattern}`,
+          unaccentIlike(customers.firstName, pattern),
+          unaccentIlike(customers.lastName, pattern),
+          unaccentIlike(customers.email, pattern),
+          unaccentIlike(customers.phone, pattern),
+          unaccentIlike(
+            sql`concat(${customers.firstName}, ' ', ${customers.lastName})`,
+            pattern,
+          ),
         )!,
       );
     }
@@ -236,10 +242,13 @@ export const createCustomer = requireCustomerDirectory
         const [insertedCustomer] = await tx
           .insert(customers)
           .values({
-            firstName: input.firstName ?? null,
-            lastName: input.lastName ?? null,
-            email: input.email ? input.email.trim() : null,
-            phone: input.phone ? input.phone.trim() : null,
+            // The schema already trims, so a blank optional field must land as
+            // NULL rather than "" — an empty string is a value no query can
+            // tell apart from a real one (TASK-15.9).
+            firstName: input.firstName || null,
+            lastName: input.lastName || null,
+            email: input.email || null,
+            phone: input.phone || null,
             tags: input.tags ?? [],
           })
           .returning();
@@ -250,16 +259,18 @@ export const createCustomer = requireCustomerDirectory
             .insert(customerAddresses)
             .values({
               customerId: insertedCustomer.id,
-              firstName: input.address.firstName ?? input.firstName ?? null,
-              lastName: input.address.lastName ?? input.lastName ?? null,
-              company: input.address.company ?? null,
+              // `||` not `??`: the schema trims, so an explicitly blank value
+              // falls back to the customer's name instead of storing "".
+              firstName: input.address.firstName || input.firstName || null,
+              lastName: input.address.lastName || input.lastName || null,
+              company: input.address.company || null,
               addressLine1: input.address.addressLine1,
-              addressLine2: input.address.addressLine2 ?? null,
+              addressLine2: input.address.addressLine2 || null,
               city: input.address.city,
-              province: input.address.province ?? null,
+              province: input.address.province || null,
               country: input.address.country,
-              postalCode: input.address.postalCode ?? null,
-              phone: input.address.phone ?? input.phone ?? null,
+              postalCode: input.address.postalCode || null,
+              phone: input.address.phone || input.phone || null,
               isDefault: true,
             })
             .returning();
@@ -350,27 +361,35 @@ export const updateCustomer = requireCustomerDirectory
         });
       }
 
+      // Merge before writing, then decide: clearing a name is legitimate while
+      // the customer still has an email or a phone, and becomes the last
+      // identifier gone once nothing is left. That question needs the stored
+      // row, which is why the rule lives here and not in the schema
+      // (TASK-15.14). The schema trims, so "" lands as NULL.
+      const next = {
+        firstName:
+          input.firstName !== undefined
+            ? input.firstName || null
+            : existing.firstName,
+        lastName:
+          input.lastName !== undefined
+            ? input.lastName || null
+            : existing.lastName,
+        email: input.email !== undefined ? input.email || null : existing.email,
+        phone: input.phone !== undefined ? input.phone || null : existing.phone,
+      };
+
+      if (!hasCustomerIdentifier(next)) {
+        throw new ORPCError("BAD_REQUEST", {
+          message: CUSTOMER_IDENTIFIER_REQUIRED_MESSAGE,
+          data: { field: "firstName" },
+        });
+      }
+
       await db
         .update(customers)
         .set({
-          firstName:
-            input.firstName !== undefined
-              ? input.firstName
-              : existing.firstName,
-          lastName:
-            input.lastName !== undefined ? input.lastName : existing.lastName,
-          email:
-            input.email !== undefined
-              ? input.email
-                ? input.email.trim()
-                : null
-              : existing.email,
-          phone:
-            input.phone !== undefined
-              ? input.phone
-                ? input.phone.trim()
-                : null
-              : existing.phone,
+          ...next,
           tags: input.tags !== undefined ? input.tags : existing.tags,
           updatedAt: new Date(),
         })
@@ -494,16 +513,18 @@ export const addCustomerAddress = requireCustomerDirectory
         .insert(customerAddresses)
         .values({
           customerId: input.customerId,
-          firstName: input.firstName ?? null,
-          lastName: input.lastName ?? null,
-          company: input.company ?? null,
+          // Schema trims; `||` turns a blank optional field into NULL instead
+          // of storing an empty string (TASK-15.14).
+          firstName: input.firstName || null,
+          lastName: input.lastName || null,
+          company: input.company || null,
           addressLine1: input.addressLine1,
-          addressLine2: input.addressLine2 ?? null,
+          addressLine2: input.addressLine2 || null,
           city: input.city,
-          province: input.province ?? null,
+          province: input.province || null,
           country: input.country,
-          postalCode: input.postalCode ?? null,
-          phone: input.phone ?? null,
+          postalCode: input.postalCode || null,
+          phone: input.phone || null,
           isDefault: input.isDefault,
         })
         .returning();

@@ -174,10 +174,9 @@ export const toEditorDraft = (
   images: product.media
     .slice()
     .sort((a, b) => a.position - b.position)
-    .map((media, index) => ({
+    .map((media) => ({
       id: media.id,
       url: media.url,
-      primary: index === 0,
     })),
 });
 

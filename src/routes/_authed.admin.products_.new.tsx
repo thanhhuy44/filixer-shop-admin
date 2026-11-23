@@ -3,13 +3,14 @@ import type { ReactNode } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 
+import { inventoryLocationsQueryOptions } from "@/features/inventory/query";
 import { toCreateProductInput } from "@/features/products/adapters";
 import { ProductEditor } from "@/features/products/editor";
 import type {
   EditorDraft,
   StockLocationOption,
 } from "@/features/products/editor";
-import { useMediaUpload } from "@/hooks/use-media-upload";
+import { prefetchRouteQuery } from "@/lib/route-prefetch";
 import { orpc } from "@/orpc/client";
 
 /**
@@ -25,7 +26,7 @@ const Page = (): ReactNode => {
   // The initial-stock picker needs real warehouses. Inactive ones are filtered
   // out here because the procedure refuses them (`unknown_location`), so offering
   // one would only produce a rejected save.
-  const locations = useQuery(orpc.inventory.listLocations.queryOptions());
+  const locations = useQuery(inventoryLocationsQueryOptions());
   const stockLocations: readonly StockLocationOption[] = (locations.data ?? [])
     .filter((location) => location.isActive)
     .map((location) => ({ id: location.id, name: location.name }));
@@ -44,11 +45,6 @@ const Page = (): ReactNode => {
     }),
   );
 
-  // Undefined while the storage status loads and when the server is missing an
-  // S3_* variable: the uploader then disables the control and says why, instead
-  // of letting the operator fill in the whole form for a 500 on submit (BUG-1).
-  const { upload } = useMediaUpload();
-
   const save = (draft: EditorDraft): void => {
     // Same fallback the picker shows, so the warehouse on screen is the one the
     // stock lands in.
@@ -63,7 +59,6 @@ const Page = (): ReactNode => {
   return (
     <ProductEditor
       stockLocations={stockLocations}
-      onUpload={upload}
       onSave={save}
       onDiscard={() =>
         void navigate({
@@ -76,5 +71,18 @@ const Page = (): ReactNode => {
 };
 
 export const Route = createFileRoute("/_authed/admin/products_/new")({
+  /**
+   * Server data: only the warehouse list. The initial-stock picker is part of
+   * the form, so it has to be in the first HTML too — a disabled picker that
+   * fills in after hydration is the same half-rendered page this task removes.
+   *
+   * Everything else on this screen is deliberately **client-only** (TASK-15.4
+   * check): the draft (title, SKU, options, variants, image order) starts empty
+   * in component state, and there is no `products.get` to prefetch because the
+   * product does not exist yet. No extra loader belongs here; adding one would
+   * only duplicate what the editor owns.
+   */
+  loader: ({ context }) =>
+    prefetchRouteQuery(context.queryClient, inventoryLocationsQueryOptions()),
   component: Page,
 });

@@ -20,6 +20,15 @@ export interface MediaUploadHandle {
 
 export type PresignScope = "product" | "collection" | "banner";
 
+export interface UseMediaUploadOptions {
+  /**
+   * Owning record id. When present the upload lands in
+   * `<folder>/<entityId>/…`; when absent the presign falls back to `general`
+   * (collection/banner) or `productId` (product), exactly as before.
+   */
+  readonly entityId?: string;
+}
+
 /**
  * One source of truth for "may this screen upload an image right now?".
  *
@@ -30,11 +39,13 @@ export type PresignScope = "product" | "collection" | "banner";
  */
 export const useMediaUpload = (
   scope: PresignScope = "product",
+  options: UseMediaUploadOptions = {},
 ): MediaUploadHandle => {
   const status = useQuery(orpc.media.getStorageStatus.queryOptions());
 
   const configured = status.data?.configured;
   const missingStorageKeys = status.data?.missing ?? [];
+  const entityId = options.entityId;
 
   const presign = async (input: PresignRequest): Promise<PresignedPost> =>
     client.media.generateMediaPresignedUrl({
@@ -43,6 +54,7 @@ export const useMediaUpload = (
         "image/jpeg" | "image/png" | "image/webp",
       sizeBytes: input.sizeBytes,
       scope,
+      ...(entityId ? { entityId } : {}),
     });
 
   const upload = (file: File): Promise<string> =>

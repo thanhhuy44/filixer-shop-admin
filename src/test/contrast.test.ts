@@ -116,6 +116,16 @@ const PAIRS: readonly Pair[] = [
     background: "--surface",
     min: TEXT_MIN,
   },
+  // Debt 29: secondary labels (table headers, meta under a title) sit on raised
+  // cards, not on the page surface. The pair above only proves the page case,
+  // and `surface-raised` is a step darker in light / lighter in dark, so the two
+  // ratios are not the same number.
+  {
+    label: "fg-secondary / surface-raised",
+    foreground: "--text-secondary",
+    background: "--surface-raised",
+    min: TEXT_MIN,
+  },
   {
     label: "muted-foreground / surface",
     foreground: "--muted-foreground",
@@ -186,6 +196,11 @@ describe.each(themes)("token contrast — $name theme", ({ tokens }) => {
   });
 
   it("keeps every text pair at or above 4.5 and every UI pair at or above 3", () => {
+    // The assertions below are per theme, not per pair: an emptied PAIRS leaves
+    // this loop with nothing to check and the suite green. Deleting a pair must
+    // not be a way to pass.
+    expect(PAIRS.length).toBeGreaterThan(0);
+
     const failures = PAIRS.flatMap((pair) => {
       const value = ratio(
         resolve(tokens, pair.foreground),

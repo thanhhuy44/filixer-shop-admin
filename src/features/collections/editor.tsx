@@ -220,6 +220,7 @@ export const CollectionEditorRoute = ({
         saved={saved}
         errors={errors}
         canWrite={canWrite}
+        collectionId={detail?.id}
         isNew={mode === "create"}
         isSaving={create.isPending || update.isPending}
         previewCount={preview.data?.count ?? null}

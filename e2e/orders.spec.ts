@@ -14,7 +14,8 @@ import { Client } from "pg";
  *  - `itemCount` is `sum(quantity)`: one line with quantity 2 reads "2 món",
  *    two lines (1 + 2) read "3 món" — a `count(*)` could never produce both.
  *  - the three status axes stay three separate badges.
- *  - the detail screen costs exactly one `orders/get` (no N+1).
+ *  - the detail screen makes at most one `orders/get` and never fans out
+ *    per card (SSR prefetch can answer it with none, which is fine).
  */
 const DATABASE_URL = process.env.DATABASE_URL;
 const EMAIL = process.env.E2E_EMAIL ?? "qc-review@filixer.test";
@@ -67,6 +68,45 @@ const signIn = async (page: Page): Promise<void> => {
       if (attempt === 2) throw error;
     }
   }
+};
+
+/**
+ * SSR ships the page markup before React hydrates; a fill/click in that window
+ * touches the DOM but no handler runs (the URL or dialog stays unchanged).
+ * React stamps the nodes it owns with a `__reactFiber$<id>` key while
+ * hydrating, so waiting for that key inside the shell is a side-effect-free
+ * "handlers are live" signal: there is no probe interaction and no retried
+ * click.
+ */
+const waitForHydration = async (page: Page): Promise<void> => {
+  // SSR markup is in the document before React hydrates, and a fill/click in
+  // that window only touches the DOM (no handler runs). React stamps the nodes
+  // it manages with a `__reactFiber$<id>` key during hydration, so waiting for
+  // one inside the shell is a side-effect-free "handlers are live" signal.
+  await page.waitForFunction(
+    () => {
+      const nodes = Array.from(
+        document.querySelectorAll("main, [data-testid='admin-sidebar']"),
+      );
+
+      return nodes.some((node) =>
+        Object.keys(node).some((key) => key.startsWith("__reactFiber$")),
+      );
+    },
+    null,
+    { timeout: 30_000 },
+  );
+
+  // A dev-server HMR error overlay (transient "aborted" socket) would swallow
+  // clicks; the specs are a browser contract, not an HMR test.
+  await page.evaluate(() => {
+    document.querySelector("vite-error-overlay")?.remove();
+  });
+};
+
+const gotoAdmin = async (page: Page, path: string): Promise<void> => {
+  await page.goto(path, { waitUntil: "domcontentloaded" });
+  await waitForHydration(page);
 };
 
 const fixture = async (): Promise<Fixture> =>
@@ -132,7 +172,7 @@ test("list reads itemCount as total quantity and keeps the axes apart", async ({
   expect(marked.status()).toBe(200);
 
   await signIn(page);
-  await page.goto("/admin/orders");
+  await gotoAdmin(page, "/admin/orders");
   await expect(page.getByTestId("orders-table")).toBeVisible({
     timeout: 20_000,
   });
@@ -185,7 +225,7 @@ test("the financial filter narrows the list to paid orders", async ({
   });
 
   await signIn(page);
-  await page.goto("/admin/orders?financialStatus=paid");
+  await gotoAdmin(page, "/admin/orders?financialStatus=paid");
   await expect(page.getByTestId("orders-table")).toBeVisible({
     timeout: 20_000,
   });
@@ -218,7 +258,7 @@ test("detail renders the snapshot from a single orders/get", async ({
   });
 
   await signIn(page);
-  await page.goto(`/admin/orders/${order.id}`);
+  await gotoAdmin(page, `/admin/orders/${order.id}`);
   await expect(page.getByTestId("order-detail")).toBeVisible({
     timeout: 20_000,
   });
@@ -230,8 +270,17 @@ test("detail renders the snapshot from a single orders/get", async ({
   );
   await expect(page.getByTestId("order-total")).toBeVisible();
 
+  // The full load is served by the route loader's SSR prefetch, so the client
+  // may issue no `orders/get`; what must never happen is a per-card fan-out
+  // (snapshot rows come from the one payload, not from the current catalog).
   const detailCalls = calls.filter((call) => call.startsWith("orders/get"));
-  expect(detailCalls, "exactly one orders/get").toHaveLength(1);
+  expect(detailCalls.length, "at most one orders/get").toBeLessThanOrEqual(1);
+  expect(
+    calls.filter(
+      (call) => call.includes("orders/") && !call.startsWith("orders/get"),
+    ),
+    "detail must not fan out into one call per card",
+  ).toEqual([]);
 });
 
 /**
@@ -302,7 +351,7 @@ test("fulfilling moves the order to fulfilled and records one shipment", async (
   expect(after.fulfillments[0].trackingNumber).toBe("QC-E2E-1");
 
   await signIn(page);
-  await page.goto(`/admin/orders/${order.id}`);
+  await gotoAdmin(page, `/admin/orders/${order.id}`);
   await expect(page.getByTestId("order-detail")).toBeVisible({
     timeout: 20_000,
   });
@@ -338,7 +387,7 @@ test("cancelling a paid order refunds it and the badges say so", async ({
   expect(after.financialStatus).toBe("refunded");
 
   await signIn(page);
-  await page.goto(`/admin/orders/${order.id}`);
+  await gotoAdmin(page, `/admin/orders/${order.id}`);
   await expect(page.getByTestId("order-detail")).toBeVisible({
     timeout: 20_000,
   });
@@ -384,7 +433,7 @@ test("a partial refund leaves the order partially refunded", async ({
   expect(refundedTotal).toBeLessThan(total);
 
   await signIn(page);
-  await page.goto(`/admin/orders/${order.id}`);
+  await gotoAdmin(page, `/admin/orders/${order.id}`);
   await expect(page.getByTestId("order-detail")).toBeVisible({
     timeout: 20_000,
   });
@@ -442,7 +491,7 @@ test("an order can only be archived once it is fulfilled and paid", async ({
   expect(after.status).toBe("archived");
 
   await signIn(page);
-  await page.goto(`/admin/orders/${order.id}`);
+  await gotoAdmin(page, `/admin/orders/${order.id}`);
   await expect(page.getByTestId("order-detail")).toBeVisible({
     timeout: 20_000,
   });
@@ -470,7 +519,7 @@ test("cancelling a paid order through the dialog refunds it in full", async ({
   });
 
   await signIn(page);
-  await page.goto(`/admin/orders/${order.id}`);
+  await gotoAdmin(page, `/admin/orders/${order.id}`);
   await expect(page.getByTestId("order-detail")).toBeVisible({
     timeout: 20_000,
   });

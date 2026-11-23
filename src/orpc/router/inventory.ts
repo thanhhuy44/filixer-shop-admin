@@ -1,5 +1,5 @@
 import { ORPCError } from "@orpc/server";
-import { and, count, desc, eq, ilike, or, sql } from "drizzle-orm";
+import { and, asc, count, desc, eq, isNull, or, sql } from "drizzle-orm";
 
 import { db } from "@/db/index.ts";
 import {
@@ -26,6 +26,37 @@ import {
   TransferStockInputSchema,
   TransferStockOutputSchema,
 } from "@/orpc/schema/inventory.ts";
+import { unaccentIlike } from "@/orpc/search.ts";
+
+export type InventoryQueryDatabase = Omit<typeof db, "$client">;
+
+/**
+ * One image per inventory row: the variant's own media first, then a
+ * product-level image (`variant_id IS NULL`). Built with the query builder
+ * instead of a raw `sql` fragment interpolating table objects, so every column
+ * keeps its own alias and the statement stays parameterized (TASK-15.1; same
+ * bug class as #199).
+ */
+export const buildInventoryImageUrlSubquery = (
+  database: InventoryQueryDatabase = db,
+) =>
+  database
+    .select({ url: productMedia.url })
+    .from(productMedia)
+    .where(
+      or(
+        eq(productMedia.variantId, productVariants.id),
+        and(
+          eq(productMedia.productId, products.id),
+          isNull(productMedia.variantId),
+        ),
+      ),
+    )
+    .orderBy(
+      sql`CASE WHEN ${productMedia.variantId} = ${productVariants.id} THEN 0 ELSE 1 END`,
+      asc(productMedia.position),
+    )
+    .limit(1);
 
 export const escapeLikePattern = (str: string): string =>
   str.replace(/[%_\\]/g, "\\$&");
@@ -101,10 +132,10 @@ export const listLevels = requireModule("inventory")
       const pattern = `%${escapeLikePattern(q.trim())}%`;
       conditions.push(
         or(
-          ilike(products.title, pattern),
-          ilike(productVariants.title, pattern),
-          ilike(productVariants.sku, pattern),
-          ilike(productVariants.barcode, pattern),
+          unaccentIlike(products.title, pattern),
+          unaccentIlike(productVariants.title, pattern),
+          unaccentIlike(productVariants.sku, pattern),
+          unaccentIlike(productVariants.barcode, pattern),
         )!,
       );
     }
@@ -138,16 +169,9 @@ export const listLevels = requireModule("inventory")
     const total = Number(totalRecord.total);
     const totalPages = Math.ceil(total / limit) || 1;
 
-    const imageUrlSql = sql<string | null>`(
-      SELECT ${productMedia.url}
-      FROM ${productMedia}
-      WHERE ${productMedia.variantId} = ${productVariants.id}
-         OR (${productMedia.productId} = ${products.id} AND ${productMedia.variantId} IS NULL)
-      ORDER BY
-        CASE WHEN ${productMedia.variantId} = ${productVariants.id} THEN 0 ELSE 1 END,
-        ${productMedia.position} ASC
-      LIMIT 1
-    )`;
+    const imageUrlSql = sql<
+      string | null
+    >`(${buildInventoryImageUrlSubquery()})`;
 
     const rows = await db
       .select({

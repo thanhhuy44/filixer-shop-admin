@@ -12,8 +12,10 @@ import {
   EmptyTitle,
 } from "@/components/ui/empty";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { useStaff } from "@/features/shell/context";
 import { useLocale } from "@/i18n/context";
 import { orpc } from "@/orpc/client";
+import { canManageStoreFinancials } from "@/orpc/rbac";
 import type { PaymentProvider } from "@/orpc/schema/payment";
 
 import { InviteDialog } from "./components/invite-dialog";
@@ -64,6 +66,13 @@ export const SettingsPage = ({
 }: SettingsPageProps): ReactNode => {
   const { t, locale } = useLocale();
   const queryClient = useQueryClient();
+  /**
+   * The server makes payment configuration owner-only (`canManageStoreFinancials`,
+   * TASK-15.10). The same predicate is imported here rather than a new permission
+   * string, so the form cannot drift from the guard that rejects the write.
+   */
+  const staff = useStaff();
+  const canManagePaymentConfig = canManageStoreFinancials(staff.role);
   const {
     members,
     sortKey,
@@ -170,11 +179,26 @@ export const SettingsPage = ({
 
   return (
     <section className="flex flex-col gap-4" data-testid="settings-page">
+      {/* The page had only tab labels; nothing named the screen (TASK-15.11). */}
+      <header className="flex flex-col gap-1">
+        <h1 className="text-lg font-semibold text-foreground">
+          {t("settings.title")}
+        </h1>
+      </header>
+
       <Tabs
         value={search.tab}
         onValueChange={(value) => onTabChange(value as SettingsSearch["tab"])}
       >
-        <TabsList>
+        {/*
+         * TASK-15.12: six tabs are wider than 390px (measured 405px), which made
+         * the whole page scroll sideways. The strip is capped at its parent and
+         * scrolls inside itself; `justify-start` keeps the first tab reachable —
+         * with `justify-center` the overflow is split to both sides and the first
+         * tabs cannot be scrolled back into view. At desktop the list keeps its
+         * `w-fit` width, so nothing changes there.
+         */}
+        <TabsList className="max-w-full justify-start overflow-x-auto">
           {SETTINGS_TABS.map((value) => (
             <TabsTrigger key={value} value={value}>
               {t(SETTINGS_TAB_KEYS[value])}
@@ -249,6 +273,7 @@ export const SettingsPage = ({
           <PaymentProviders
             methods={methods.data ?? []}
             t={t}
+            readOnly={!canManagePaymentConfig}
             saving={updateMethod.isPending}
             error={
               updateMethod.error

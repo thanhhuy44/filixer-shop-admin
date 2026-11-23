@@ -16,6 +16,7 @@ import {
 } from "@/features/discounts/schema";
 import { BackendErrorCard } from "@/features/shell/components/backend-error-card";
 import { useLocale } from "@/i18n/context";
+import { prefetchRouteQuery } from "@/lib/route-prefetch";
 
 /**
  * `/admin/discounts` — Screen 15 (spec §4.15). Thin: URL contract in
@@ -96,5 +97,10 @@ export const Route = createFileRoute("/_authed/admin/discounts")({
   search: {
     middlewares: [stripSearchParams(DISCOUNT_SEARCH_DEFAULTS)],
   },
+  // The factory reads every filter plus the page window, so the search is the
+  // dependency as a whole.
+  loaderDeps: ({ search }) => search,
+  loader: ({ context, deps }) =>
+    prefetchRouteQuery(context.queryClient, discountsListQueryOptions(deps)),
   component: Page,
 });

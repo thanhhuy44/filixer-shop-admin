@@ -14,22 +14,26 @@
 
 ## Summary Overview
 
-| Phase         | Description                                               | Tasks Count | Owners Involved                 | Status                                                       |
-| ------------- | --------------------------------------------------------- | ----------- | ------------------------------- | ------------------------------------------------------------ |
-| **Phase 0.5** | UI/UX Design System & Vector Wireframe Blueprint          | 2           | Designer                        | `[x] completed (2026-10-29)`                                 |
-| **Phase 0**   | Engineering Foundation, Git Strategy & Baseline Gate      | 7           | Backend, DevOps, QC             | `[x] completed (2026-10-29)`                                 |
-| **Phase 1**   | Store Setup, Staff RBAC & Layout Shell                    | 6           | Backend, Frontend, Designer     | `[x] completed (2026-10-29)`                                 |
-| **Phase 2**   | Catalog Management (Products, Options, Variants, Media)   | 6           | Backend, Frontend, Designer, QC | `[x] completed (2026-11-03) (6/6 completed)`                 |
-| **Phase 3**   | Collections & Smart Categorization                        | 3           | Backend, Frontend, QC, Designer | `[x] completed (2026-10-30)`                                 |
-| **Phase 4**   | Multi-Location Inventory & Stock Adjustments              | 4           | Backend, Frontend, QC           | `[x] completed (2026-10-31)`                                 |
-| **Phase 5**   | Customers & Address Book Management                       | 3           | Backend, Frontend, QC           | `[x] completed (2026-11-01)`                                 |
-| **Phase 6**   | Discounts & Vouchers Engine                               | 5           | Backend, Frontend, QC, Designer | `[x] completed (2026-11-05) (5/5 completed)`                 |
-| **Phase 7**   | Orders & Fulfillment State Machine                        | 5           | Backend, Frontend, QC, BA       | `[x] completed (2026-11-02)`                                 |
-| **Phase 8**   | Shipping Zones, Regional Tax & Payment Gateways           | 3           | Backend, Frontend, QC           | `[x] completed (2026-11-02)`                                 |
-| **Phase 9**   | Marketing Campaigns & Promotional Banners                 | 9           | Backend, Frontend, Designer, QC | `[x] completed (8/8 delivered; TASK-9.5 handed to the user)` |
-| **Phase 10**  | Store Dashboard Analytics & Administrative Audit Trail    | 5           | Backend, Frontend, QC           | `[x] completed (2026-11-05) (5/5 completed)`                 |
-| **Phase 11**  | Production Hardening, Performance Gate & Launch Readiness | 3           | QC, Frontend, Backend           | `[x] completed (2026-11-06) (3/3 completed)`                 |
-| **Phase 12**  | Storefront Public API (Contract-First oRPC 1.15.0)        | 7           | Backend, QC, DevOps             | `[x] completed (2026-11-03)`                                 |
+| Phase         | Description                                               | Tasks Count | Owners Involved                         | Status                                                         |
+| ------------- | --------------------------------------------------------- | ----------- | --------------------------------------- | -------------------------------------------------------------- |
+| **Phase 0.5** | UI/UX Design System & Vector Wireframe Blueprint          | 2           | Designer                                | `[x] completed (2026-10-29)`                                   |
+| **Phase 0**   | Engineering Foundation, Git Strategy & Baseline Gate      | 7           | Backend, DevOps, QC                     | `[x] completed (2026-10-29)`                                   |
+| **Phase 1**   | Store Setup, Staff RBAC & Layout Shell                    | 6           | Backend, Frontend, Designer             | `[x] completed (2026-10-29)`                                   |
+| **Phase 2**   | Catalog Management (Products, Options, Variants, Media)   | 6           | Backend, Frontend, Designer, QC         | `[x] completed (2026-11-03) (6/6 completed)`                   |
+| **Phase 3**   | Collections & Smart Categorization                        | 3           | Backend, Frontend, QC, Designer         | `[x] completed (2026-10-30)`                                   |
+| **Phase 4**   | Multi-Location Inventory & Stock Adjustments              | 4           | Backend, Frontend, QC                   | `[x] completed (2026-10-31)`                                   |
+| **Phase 5**   | Customers & Address Book Management                       | 3           | Backend, Frontend, QC                   | `[x] completed (2026-11-01)`                                   |
+| **Phase 6**   | Discounts & Vouchers Engine                               | 5           | Backend, Frontend, QC, Designer         | `[x] completed (2026-11-05) (5/5 completed)`                   |
+| **Phase 7**   | Orders & Fulfillment State Machine                        | 5           | Backend, Frontend, QC, BA               | `[x] completed (2026-11-02)`                                   |
+| **Phase 8**   | Shipping Zones, Regional Tax & Payment Gateways           | 3           | Backend, Frontend, QC                   | `[x] completed (2026-11-02)`                                   |
+| **Phase 9**   | Marketing Campaigns & Promotional Banners                 | 9           | Backend, Frontend, Designer, QC         | `[x] completed (8/8 delivered; TASK-9.5 handed to the user)`   |
+| **Phase 10**  | Store Dashboard Analytics & Administrative Audit Trail    | 5           | Backend, Frontend, QC                   | `[x] completed (2026-11-05) (5/5 completed)`                   |
+| **Phase 11**  | Production Hardening, Performance Gate & Launch Readiness | 3           | QC, Frontend, Backend                   | `[x] completed (2026-11-06) (3/3 completed)`                   |
+| **Phase 12**  | Storefront Public API (Contract-First oRPC 1.15.0)        | 7           | Backend, QC, DevOps                     | `[x] completed (2026-11-03)`                                   |
+| **Phase 13**  | Shared Image Select & Product Gallery Rework              | 5           | Backend, Frontend, Designer, QC, DevOps | `[~] in progress (4/5; release waits on user)`                 |
+| **Phase 14**  | Full SSR Data Loading (route loader prefetch)             | 1           | Frontend, QC                            | `[x] completed (2026-11-12) (1/1 completed)`                   |
+| **Phase 15**  | Quality Hardening, Edge-Case Safety & Bug Backlog         | 18          | Backend, Frontend, QC, BA               | `[x] completed (2026-11-16) (18/18; TASK-15.18 header fix)`    |
+| **Phase 16**  | Production Readiness, Migration & Launch Verification     | 2           | DevOps, Chief, User                     | `[~] in progress (1/2; TASK-16.1 blocked: 4 env keys missing)` |
 
 ---
 
@@ -2016,3 +2020,692 @@
   - 8 placeholder image URLs verified via `web_fetch` (direct: image/jpeg).
   - Seed catalog tests pass (128 lines unit test, 127 lines DB test).
   - Gate: `bunx tsc --noEmit` (Exit 0), `bun run verify` (Exit 0, 85 passed + 8 skipped (93 files) / 768 passed + 42 skipped), `bun run ui:gate` (Exit 0, 56 passed + 2 skipped (58 files) / 452 passed + 6 skipped), `bun run test:db` (Exit 0, 42 passed across 8 test files).
+
+---
+
+## Phase 13: Shared Image Select & Product Gallery Rework [4/5 — TASK-13.5 waits on the user]
+
+> **Working agreement (2026-11-11)**: only the user merges into `master`. The team opens PRs into `dev` and leaves release PRs for the user.
+> **Storage constraint**: the object-storage key is full-bucket (DevOps verified with real credentials: `ListBucket` / `PutObject` / `DeleteObject` all succeed outside the three prefixes). Prefix scoping and delete authorisation therefore live **only** in app code — there is no IAM safety net.
+
+### [x] TASK-13.1: Media library server — list + delete with strict key guard [COMPLETED 2026-11-11]
+
+- **Owner**: Backend
+- **Size**: M
+- **Dependencies**: None
+- **Files**:
+  - Create: `src/orpc/media-storage.ts`, `src/orpc/media-references.ts`, `src/orpc/schema/media.ts`, `src/orpc/__test__/media.test.ts`
+  - Modify: `src/orpc/router/media.ts`, `src/hooks/use-media-upload.ts`
+- **Description**: `media.listObjects` (prefix built server-side from the scope, `NextContinuationToken`, limit ≤ 200) and `media.deleteObject` (URL → key, validated absolutely before any S3 call). Reference check across the four real columns — `product_media.url`, `collections.image_url`, `campaign_banners.desktop_image_url`, `campaign_banners.mobile_image_url`. Note `products` has **no** `image` column; the one at `schema.ts:187` belongs to `user`. Delete RBAC mirrors upload: `canMutateCatalog` for catalog scopes, `canAccessModule(role,"campaigns")` for banners.
+- **Acceptance Criteria**:
+  - Malformed keys are rejected before the S3 client is touched; `DeleteObjectCommand` has exactly one call site and is fed only by a parsed key.
+  - A referenced URL returns `409 MEDIA_IN_USE` with `usage[]`.
+  - The 4-role × 3-scope RBAC matrix is covered by tests.
+- **Gate**: `bun run verify` (Exit 0) + real-bucket verification by DevOps.
+- **Verification Evidence (2026-11-11)**:
+  - PR #185 squashed as `3cab996`.
+  - QC found a data-loss blocker at review: query-string/fragment variants (`?v=2`, `#x`, trailing space, upper-case host, `%2E`, encoded entity) bypassed the reference check and deleted a referenced object. Fixed in `b316429` by checking **both** the canonical URL (`buildMediaUrl(parsed.key, config)`) and the raw URL, with 6 regression variants; QC re-ran the probes and mutation-tested the guard (removing either side turns tests red).
+
+### [x] TASK-13.2: ImageSelect field + library dialog, wired into collection & banner [COMPLETED 2026-11-11]
+
+- **Owner**: Frontend & Designer
+- **Size**: L
+- **Dependencies**: TASK-13.1
+- **Files**:
+  - Create: `src/components/media/image-select.tsx`, `src/components/media/image-select-dialog.tsx`, `src/components/media/image-library-grid.tsx`, `src/hooks/use-media-library.ts`
+  - Modify: `src/features/collections/editor-form.tsx`, `src/features/campaigns/components/banner-dialog.tsx`, `src/i18n/locales/{vi,en}.json`
+- **Description**: A controlled field (`value`, `onChange`, `onBlur`, `name`, `readOnly`, `disabled`, `disabledReason`, `error`) that drops into react-hook-form like any input, plus a picker that reuses `useMediaUpload` + `compressImageFile` instead of re-implementing upload.
+- **Acceptance Criteria**:
+  - Remove detaches only and never deletes from the bucket.
+  - Deleting from the library requires confirmation and surfaces `409` with the places in use.
+  - Missing storage keeps the picker readable but blocks writes (fail-open to view, fail-closed to write).
+- **Gate**: `bun run verify` (Exit 0) and `tsc --noEmit` (Exit 0) on the PR head.
+- **Verification Evidence (2026-11-11)**: PR #186 squashed as `507d29a`. QC verified on the exact head `094e946` (ancestry of `3cab996` confirmed, `tsc` 0, new guards mutation-tested) after rejecting an earlier head whose `tsc` could not be reproduced from the PR itself.
+
+### [x] TASK-13.3: Upload no-op — live `FileList` reset [COMPLETED 2026-11-11]
+
+- **Owner**: Frontend & QC
+- **Size**: S
+- **Dependencies**: TASK-13.2
+- **Files**:
+  - Modify: `src/components/media/image-select-dialog.tsx`
+  - Create: `e2e/media.spec.ts` (opt-in `E2E_MEDIA=1`)
+- **Description**: `onChange` read `event.target.files` and then set `event.target.value = ""`. `FileList` is live, so the spread inside `handleFiles` saw zero files: no presign request, no upload, nothing on screen. Fixed by snapshotting the array before resetting; the handler now takes `readonly File[]`.
+- **Acceptance Criteria**: Selecting a file uploads it and selects it; a regression test uses a genuinely live `FileList`; e2e covers upload on collection and banner.
+- **Gate**: `bun run verify` (Exit 0) + e2e green twice in a row on the same scratch DB.
+- **Verification Evidence (2026-11-11)**: PR #187 squashed as `537bb4e`; QC confirmed 2/2 upload cases green on the PR head before merge.
+
+### [x] TASK-13.4: Multi-image gallery, merged popup, dnd-kit grid [COMPLETED 2026-11-12]
+
+- **Owner**: Frontend, Designer & QC
+- **Size**: L
+- **Dependencies**: TASK-13.1, TASK-13.2
+- **Files**:
+  - Create: `src/components/media/image-multi-select.tsx`, `src/components/media/image-select-types.ts`, `src/components/__test__/image-multi-select.test.tsx`
+  - Modify: `src/components/media/image-select-dialog.tsx`, `src/components/media/image-select.tsx`, `src/features/products/editor.tsx` + both product routes, i18n
+  - Delete: `src/components/media/media-uploader.tsx` and its test (superseded)
+- **Description**: Replace the old gallery with `ImageSelect multiple`. One merged popup, no tabs: a single `flex justify-between` row with the search input on the left and one Upload button on the right; the image list below loads infinitely on scroll (`IntersectionObserver`, with the manual button kept as the keyboard fallback). Tiles carry only **★ top-left** (move-to-front; index 0 is primary) and **✕ top-right** (detach only, never deletes from the bucket), with the drag grip bottom-right. Ordering uses `@dnd-kit/react@0.5.3` + `@dnd-kit/helpers` (`DragDropProvider`, `useSortable`, `move()`), not the legacy `@dnd-kit/core`. Multi-file upload appends every URL in order and reports files skipped past `max = 20`.
+- **Acceptance Criteria**:
+  - `position` = array index on create and edit; the first image is the primary; no separate `primary` flag anywhere.
+  - Multi-file upload selects every uploaded image unless the cap is hit.
+  - Pointer drag, keyboard reorder (Space/→/Space) and Esc-cancel work; mobile reorders by long-pressing the grip.
+  - No behaviour is lost from the deleted uploader: BUG-4 (URL reaches the form), primary promotion on removal, upload failure + retry, blob-URL revocation.
+- **Gate**: `bun run verify` (Exit 0), `tsc --noEmit` (Exit 0), e2e gallery green twice on the same scratch DB.
+- **Verification Evidence (2026-11-12)**: PR #190 squashed as `7cc428a` after QC signed head `7ab3865`. The gallery e2e passed 5/5 twice in a row on the same scratch DB (the keyboard step needs a 500 ms settle after a pointer drag — dnd-kit's `KeyboardSensor` will not start before the drag feedback finishes), `tsc` 0, full unit 1315+ pass. The merged `dev` tree was re-verified afterwards (verify + `test:db` + e2e). Non-blocking follow-ups kept for Phase 15: `DragOverlay` hard-codes `w-24` instead of measuring `source.shape`, and the mobile long-press path has no e2e.
+
+### [ ] TASK-13.5: Release `dev` → `master` and deploy [BLOCKED ON USER]
+
+- **Owner**: Chief (opens PR) / **user (merges)**
+- **Size**: M
+- **Dependencies**: TASK-13.1 … TASK-13.4
+- **Files**: none (release only)
+- **Description**: PR #188 carries `dev` → `master` and stays open for the user; nobody on the team merges into `master`. The first attempt showed `dirty` because `master` holds the squashed release `#111` (`4d31a98`) parallel to `dev`'s own history. PR #189 merged `master` into `dev` with `-X ours` (tree identical to `dev`, `git diff` empty), so the release PR now shows only the real delta (28 files at the time of writing).
+- **Acceptance Criteria**:
+  - The release PR is `CLEAN/MERGEABLE` and is merged **by the user**.
+  - After merge: `bun run db:migrate` against the production `DATABASE_URL`, then deploy `shop-admin` on Coolify manually (webhook auto-deploy is off because the repo uses a deploy key).
+- **Gate**: production app answers `HTTP 200` after deploy and migrations report nothing pending.
+- **Post-release follow-ups**:
+  - Open the PR for the QC e2e spec (`qc/media-e2e` @ `ace5cf5`) and rebase the S3 IAM/CORS docs PR #184.
+  - `media.delete.success` is never shown; no focus move after a delete.
+  - The `409` panel prints only `label`, so two identically named records are indistinguishable — add the record type.
+  - `buildMediaUrl` returning `null` silently falls back to a raw-only reference check; it should throw.
+  - The reference check compares URL **strings**; compare parsed **keys** to survive a legacy/CDN base.
+  - Production env still misses `VNPAY_TMN_CODE` / `VNPAY_HASH_SECRET` / `VNPAY_URL` and `STOREFRONT_API_KEY`.
+  - Orphan-image sweep for uploads abandoned mid-form (phase 2); banner `entityId` still not passed.
+
+---
+
+## Phase 14: Full SSR Data Loading (route loader prefetch) [COMPLETED 2026-11-12]
+
+### [x] TASK-14.1: Prefetch every route query in its loader so pages render server-side [COMPLETED 2026-11-12]
+
+- **Owner**: Frontend & QC
+- **Size**: L (mechanical, but touches every screen)
+- **Dependencies**: none — independent of the Image Select work
+- **Files**: every `src/routes/_authed.admin*.tsx` that renders a query
+- **Description**: Audit on 2026-11-12 found **0 of 19** admin route files with a `loader` or any `ensureQueryData` / `prefetchQuery` (checked by grepping `loader:` and the prefetch helpers across `src/routes/_authed.admin*.tsx`). Consequence: every screen ships its skeleton in the SSR HTML and only fetches data after hydration — the page is not really server-rendered, which is what the user observed on `_authed.admin.products`.
+  Add a `loader` to each route that calls `queryClient.ensureQueryData(...)` for the queries that route renders, using the same options factory from the feature's `query.ts`. Where the query input comes from `validateSearch` (`?q`, `?page`, filters), wire `loaderDeps` so the loader re-runs when the URL changes. Keep `useQuery` in the component: it reads the cache the loader filled, so hydration does not refetch.
+- **Acceptance Criteria**:
+  - The server-rendered HTML of each admin route contains real rows/labels, not only skeleton markup.
+  - URL-driven queries rerun on search-param change and do not double-fetch on first hydration.
+  - Mutation invalidation still works — the cache keys are unchanged, only pre-filled.
+  - Route files stay thin: no domain logic, query options still owned by each feature's `query.ts`.
+  - If a query deliberately stays client-only (auth-dependent or interactive), the route says so in a comment; silence is not allowed.
+- **Gate**: `bun run verify` (Exit 0), plus an SSR test that renders at least the products list with `renderToString` and asserts real data appears in the markup, plus a manual `curl` of a built server showing rows in the HTML.
+- **Verification Evidence (2026-11-12)**:
+  - **The blocker that made the prefetch worthless was the guard, not the routes.** `src/routes/_authed.tsx` decided sign-in/forbidden/content from `useQuery(staff.me)`, and plain `useQuery` does not run on the server, so the SSR HTML was `ShellSkeleton` and the `<Outlet />` never rendered. The layout now prefetches `staff.me` in its loader (best effort: a missing session still falls through to the guard's `auth-required`, not the router error boundary). Verified against a built server: `/admin/products` now returns the shell **and** the page.
+  - **Route loaders** — 16 of the 19 `_authed.admin*.tsx` files that render a query got `loaderDeps` + `loader` calling `context.queryClient.ensureQueryData(<feature factory>)`; the three form routes (`collections_.new`, `customers_.new`, `discounts_.new`) render no query and need none. Detail routes (`$collectionId`, `$customerId`, `$discountId`, `$orderId`, `$productId`) prefetch from `params`, so they re-run on navigation without a dependency.
+  - **URL state** — list routes pass their whole `search` through `loaderDeps`, so a filter/page change re-runs the loader; a repeat visit is served from the cache (no double fetch: the cache arrives filled from SSR and is fresh for `staleTime: 30s`).
+  - **Client-only queries, in code comments**: `campaigns.get` (its `enabled` flag is the dialog target, i.e. local state) and `campaignBanners` (only on `?tab=banners`, because `ensureQueryData` ignores `enabled` — prefetching it unconditionally would fetch what the component deliberately does not ask for).
+  - **`src/lib/route-prefetch.ts`** — one shared `prefetchRouteQuery`: awaits `ensureQueryData` (so the first HTML has the data instead of a streamed skeleton) and swallows a failure, because each screen already owns its error/forbidden state; letting the error escape would replace `BackendErrorCard`/`ForbiddenCard` with the router's error boundary.
+  - **Query ownership** — new factories in the feature `query.ts` instead of inline inputs: `productDetailQueryOptions`, `collectionDetailQueryOptions`, `discountDetailQueryOptions`, `inventoryLocationsQueryOptions` (the last one is now reused by the inventory grid, `products_.new` and `orders_.$orderId`).
+  - **Tests** — `src/lib/__test__/route-prefetch.test.ts` (3: fills the cache, swallows failure while caching the error, does not refetch a fresh entry) and `src/test/ssr-prefetch.test.tsx` (2: the products route **loader** fills the exact key `productsListQueryOptions` reads, then `renderToString` contains the row title/SKU; a second loader run returns the same cache object instead of fetching again).
+  - **Gate** — `bun` is not on `PATH` in this workspace, so `bun run verify` was run command for command with the local binaries: `prettier --check .` → clean, `eslint` → 0 errors (1 pre-existing `no-shadow` warning in `src/features/orders/__test__/model.test.ts`), `vite build` → success, `node scripts/scan-secrets.mjs` → PASSED (284 files), `vitest run` → 134 files / 1320 tests passed; the only failure is `src/test/timezone.test.ts`, which spawns `bun` (`spawnSync bun ENOENT`), i.e. the same missing binary, not a code failure. `tsc --noEmit` → clean.
+  - **`curl` against the built server** (`node .output/server/index.mjs`, real Neon DB, signed-in owner, 2026-11-12): `/admin/products` → 200 with a real `<td>` (image, `ao dau inter miami`, `S-M-M-DO-S`) in the HTML; `/admin/products/1407be59-…` → 200 with `value="ao dau inter miami"` in the title input; all 10 list routes → 200 with their `data-testid="…-page"` and no error boundary; the 3 form routes and the 4 detail routes with a fake id → 200 (no crash). `loaderDeps` proven on the wire: `?status=draft` renders the row, `?status=active` does not.
+  - **Found during verification, not fixed (out of scope, FE bug report)**: `products.listProducts` answers **500 INTERNAL_SERVER_ERROR** whenever `q` is non-empty — reproducible with a direct RPC call (`POST /api/rpc/products/listProducts`, body `{"json":{"page":1,"limit":50,"status":"all","q":"ao"}}`) while `q: ""` returns the row, and the equivalent raw SQL (title `ILIKE` OR the variant-SKU `EXISTS`) runs fine in Postgres. Consequence: `?q=` on the products screen renders the error/empty state even though the loader now runs server-side. Handed to the bug backlog for Backend.
+
+---
+
+## Phase 15: Quality Hardening, Edge-Case Safety & Bug Backlog [COMPLETED 2026-11-16]
+
+> **Working agreement (2026-11-12)**: Each task is sized for a single automated scheduler slot (11:00 / 17:00 / 23:00 UTC+7).
+> Tasks are executed strictly sequentially. Each task must have a verifiable CLI/evidence gate before merge.
+
+#### Slot plan (owner: Chief, set 2026-11-12)
+
+Each scheduler slot closes **one band of work**, not the whole phase. Work in flight at a slot boundary finishes first; a new slot never opens a task while the previous band is still in gate. One task per person per slot. Band order is fixed here; the clock times come from the schedule configuration.
+
+| Band | FE Dev                                       | BE Dev                                    | QC                                                    |
+| ---- | -------------------------------------------- | ----------------------------------------- | ----------------------------------------------------- |
+| 1    | 15.11 (`h1` on 7 routes)                     | 15.10 (payment config owner-only)         | gate 15.11 + 15.10                                    |
+| 2    | 15.12 (Settings tabs 390px)                  | 15.2a (bare-key guard + 409 `entityType`) | gate 15.12 + 15.2a                                    |
+| 3    | 15.13 (dialog focus trap)                    | 15.2c (`sweep-orphan-media`, dry-run)     | gate 15.13 + 15.2c                                    |
+| 4    | 15.2b (render `entityType` in the 409 panel) | —                                         | gate 15.2b                                            |
+| 5    | 15.3 (DragOverlay + focus after delete)      | —                                         | 15.4 (mobile touch e2e spec)                          |
+| 6    | —                                            | —                                         | 15.4 sweep @390, close 15.5                           |
+| 7    | 15.16 (target-picker timeout)                | —                                         | 15.15 (opt-in specs)                                  |
+| 8    | —                                            | —                                         | re-run opt-in suite, close 15.5                       |
+| 9    | —                                            | —                                         | DevOps: 16.1 env audit (after Phase 15)               |
+| 10   | 15.19 (order detail @390 overflow)           | —                                         | 15.20 (detail screens swept with data)                |
+| 11   | —                                            | —                                         | re-run `pages.spec.ts` + full gate, release readiness |
+
+Rules that keep the bands honest:
+
+- A task leaves `[~]` only when its PR is merged **and** the flag flips in the same PR (this file drifted three times: TASK-13.4, TASK-15.1/15.6/15.9 and TASK-15.7/15.8/15.14).
+- If a band's task is not finished, the next slot finishes it — it does not start the following band.
+- `TASK-15.5` is the umbrella; it closes when 15.2a/b/c, 15.3, 15.4 and 15.6–15.14 are all merged.
+- `TASK-13.5` (release, #188) and `TASK-16.2` stay blocked on the user; the scheduler never picks them up.
+- Bands 7–9 were reordered 2026-11-14 after the band 6 re-verify filed two blockers: band 7 fixes them (`15.16` flaky unit test, `15.15` opt-in specs against the SSR-prefetch architecture), band 8 re-runs the opt-in suite and closes `TASK-15.5`, and band 9 runs the `TASK-16.1` env audit only once Phase 15 is complete (its declared dependency).
+- Bands 10–11 are the pre-release QA gate requested on 2026-11-20: band 10 fixes the one defect the per-page sweep found (`15.19`) and closes its coverage gap (`15.20`); band 11 re-runs `e2e/pages.spec.ts` plus the full gate. The release PR (`#188`) merges only after band 11 is green and `TASK-16.1` is `[x]`.
+
+### [x] TASK-15.1: Backend search unaccent & SQL safety hardening [COMPLETED 2026-11-12]
+
+- **Owner**: Backend
+- **Size**: M (1 slot)
+- **Dependencies**: none
+- **Files**:
+  - Modify: `src/orpc/router/products.ts`, `src/orpc/router/inventory.ts`, `src/orpc/router/collections.ts`, `src/orpc/router/customers.ts`, `src/orpc/router/orders.ts`
+  - Create: `src/orpc/__test__/search-unaccent.db.test.ts`
+- **Description**:
+  1. Search Vietnamese unaccent: Address the issue where searching unaccented queries (e.g. `?q=ao`) fails to match accented database records (e.g. `Áo Dài`). Utilize Postgres `unaccent(lower(...))` or normalization helper so both accented and unaccented inputs match predictably.
+  2. SQL safety audit: Refactor `src/orpc/router/inventory.ts:141-150` where `imageUrlSql` embeds external table definitions in raw SQL fragments. Align with parameterized Drizzle `sql` expressions to eliminate regression risks similar to bug #199.
+- **Acceptance Criteria**:
+  - `products.listProducts({ q: "ao" })` returns records with title `Áo Dài Cách Tân`.
+  - Collections, customers, and orders search endpoints handle unaccented queries consistently.
+  - `imageUrlSql` in inventory router uses safe parameterized expressions with no raw table string interpolations.
+- **Gate**: `bun run verify` (Exit 0) + `bun run test:db` (unaccent tests pass on real Postgres scratch DB).
+
+### [x] TASK-15.2: Media reference-check hardening, 409 conflict detail & orphan cleanup [COMPLETED 2026-11-13]
+
+- **Owner**: Backend & Frontend
+- **Size**: M (1 slot)
+- **Dependencies**: TASK-15.1
+- **Files**:
+  - Modify: `src/orpc/media-references.ts`, `src/orpc/media-storage.ts`, `src/components/media/image-select-dialog.tsx`, `src/components/media/image-library-grid.tsx`
+  - Create: `scripts/sweep-orphan-media.ts`, `src/orpc/__test__/media-hardening.test.ts`
+- **Description**:
+  1. Remaining media guard gaps (the key-based comparison and the `buildMediaUrl` throw already shipped in #192 — do **not** rebuild them): block a **bare key + percent-encoded** value (`products/.../photo%2E.webp`, no scheme), which parses to `null` today and therefore escapes the guard; keep the existing behaviour for canonical/raw/parsed-key matches.
+  2. Conflict details in 409 response: The `409 MEDIA_IN_USE` error panel currently only renders `label`, making identical titles across different entities indistinguishable. Enhance response payload to include `entityType` (`product`, `collection`, `banner`) and format UI dialog accordingly.
+  3. Orphan media cleanup utility: Implement script `scripts/sweep-orphan-media.ts` (dry-run & execute) to scan S3 bucket for objects without DB references older than 7 days.
+- **Acceptance Criteria**:
+  - Deleting an image in use returns detailed 409 containing both entity type and title.
+  - S3 key comparison handles custom endpoint/CDN domains without false negative reference checks.
+  - Sweep script correctly identifies unreferenced objects on dry-run without deleting active files.
+- **Gate**: `bun run verify` (Exit 0) + unit test covering key parsing variations and conflict formatting.
+- **Verification Evidence (2026-11-13, BE Dev — part 1 / TASK-15.2a only)**:
+  - Gap: a stored value that is a **bare key, percent-encoded, without a scheme** (`products/<id>/<uuid>-photo%2Ewebp`, and the fully encoded `products%2F<id>%2F...`) failed `MEDIA_KEY_PATTERN` because of the `%`, so `mediaKeyFromStoredUrl` returned `null`, the row never matched the parsed delete key, and the 409 guard let the delete through while the image was still attached. Reproduced by removing the decode pass: the DB test drops from 4 references to 3.
+  - Fix (`src/orpc/media-storage.ts`): `mediaKeyFromStoredUrl` now runs one decode pass (`decodeUriOrNull`, the same single pass `parseMediaKeyFromUrl` applies to the delete URL) over the bare candidate before the strict shape check, keeping the raw candidate first so canonical/raw/parsed-key matches behave exactly as in #192. A malformed escape (`%2`, `%zz`) decodes to `null` and stays unmatched; a double-encoded `%252E` is a different object key and also stays unmatched, so the decode cannot invent a key across a traversal (`%2E%2E` after the folder still fails the shape).
+  - No behaviour change for the delete URL itself: the caller must still send a full URL inside the configured bucket, so a bare encoded value remains `BAD_REQUEST` (pinned in the new unit test).
+  - Key comparison vs custom endpoint/CDN stays false-negative-free: base is ignored (path-style, virtual-host, custom port + path prefix, legacy proxy) and the decoded folder segment is recognised (`%70roducts` → `products`).
+  - Tests: `src/orpc/__test__/media-hardening.test.ts` (created — 24 tests: 10 spellings that must parse to the same key, 5 that must stay unmatched, 5 CDN/custom-endpoint regressions, and 4 delete-planner cases proving `deleteObject` is never called and the 409 names the entity); `src/orpc/__test__/media-references.db.test.ts` now stores the bare encoded key in `campaign_banners.mobile_image_url` and still finds all 4 references against real PostgreSQL (3 without the fix). Existing `media.test.ts` (86) untouched and green.
+  - Gate measured in the worktree from `origin/dev` `0698bc5`: `prettier --check` clean, `eslint` 0 errors, `tsc --noEmit` clean, `vite build` ok, `scan-secrets` PASSED, `vitest run` all green; `test:db` (media-references) 1/1 against a scratch Postgres.
+  - **Not done in part 1 (bands 3/4)**: part 2 (409 `entityType` payload + dialog formatting) and part 3 (`scripts/sweep-orphan-media.ts`); they shipped later as TASK-15.2b (part 2) and TASK-15.2c (part 3).
+
+- **Verification Evidence (2026-11-13, BE Dev — part 3 / TASK-15.2c only)**:
+  - Script: `scripts/sweep-orphan-media.ts` (`bun run media:sweep`). Defaults to **dry-run**; `--execute` is required before any `DeleteObject`. Flags: `--execute` / `--dry-run`, `--age-days=<n>` (default 7), `--prefix=products|collections|banners` (normalised, anything else refused), `--limit=<n>` (hard stop so a wrong bucket costs one page), `--json`, `--help`. Unknown flags are rejected, never ignored.
+  - Planning lives in `src/orpc/media-sweep.ts` with injected `listObjects` / `deleteObject` / `loadReferencedUrls`, so the whole matrix runs offline. An object is deleted only when **all three** hold: (1) `isStrictMediaKey` — a stray `private/`, folder marker or hand-made name is `outside_scope`; (2) no stored value parses to the same key via `mediaKeyFromStoredUrl` — the same function the 409 guard uses, so a `%2E` / `%2F` / legacy-CDN row protects its object; (3) it has `LastModified` and is strictly older than the threshold — `unknown_age` and `too_recent` keep the object. Listing is paginated (`MaxKeys` 1000) and stops at `--limit` without reading further pages.
+  - Reference set: `createDrizzleReferencedUrlLoader` / `loadReferencedMediaUrls` added to `src/orpc/media-references.ts` — one pass over the four media columns (`product_media.url`, `collections.image_url`, both banner columns, `NULL` filtered), returning the stored spellings untouched so parsing stays in one place. No reference logic was re-written.
+  - Tests: `src/orpc/__test__/media-sweep.test.ts` (18) — orphan >7d deleted, orphan <7d kept, exactly-at-threshold kept, referenced kept via canonical / bare `%2E` / `%2F` / legacy-CDN spellings, `unknown_age`, `outside_scope`, prefix + limit forwarding, pagination across two pages, dry-run never calls `deleteObject`, execute deletes exactly the dry-run subset, one failed delete does not stop the rest, and the CLI parser (default dry-run, `--execute`, `--dry-run`, prefix validation, positive age/limit, unknown flag, `--help`). `src/orpc/__test__/media-sweep.db.test.ts` (1, real PostgreSQL) — seeds the three tables (encoded collection, legacy-base banner, `NULL` mobile), asserts the loader returns every spelling and the planner protects all three while offering only the true orphan.
+  - CLI probe against a stub S3 endpoint (signed `ListObjectsV2`/`DeleteObject`, no real bucket): bucket of 4 objects → dry-run `scanned 4, orphan 1, kept outside_scope=1 referenced=1 too_recent=1`, **zero** DELETE requests; `--execute` on the same listing produced exactly **one** DELETE, for the orphan key and nothing else; `--prefix=private/` exits 1 with the allowed folders; `--help` exits 0; `--json` prints the full plan. Stub server, temp files and probe rows removed afterwards.
+  - Gate in the worktree from `origin/dev` `d0c5a35`: `bun run verify` **exit 0** — prettier clean, eslint 0 errors, `tsc --noEmit` clean, `vite build` ok, `scan-secrets` PASSED, **138 files / 1404 tests passed** (21 db files skipped without `QC_TEST_DATABASE_URL`); `bun run test:db` **22 files / 108 tests passed** against a scratch Postgres.
+  - **Not done in part 3 (band 4)**: part 2 (409 `entityType` payload + dialog formatting), closed in TASK-15.2b.
+
+- **Verification Evidence (2026-11-13, FE Dev — part 2 / TASK-15.2b, closes the umbrella)**:
+  - The payload already carried the kind: `MediaReference` has `type` (`product | collection | banner`), `table`, `field`, `id` and `label`, and the 409 body is `data.usage` (`src/orpc/media-delete.ts:55`). The client mapping never dropped it — `MediaUsageReference.type` is required and `isUsageReference` rejects an entry without a string `type` — so **no server logic was rebuilt** and the wire contract is unchanged.
+  - UI (`src/components/media/image-select-dialog.tsx`, `image-delete-in-use`): each row is now `{localized kind} {label}` (kind in the medium weight, label secondary) plus `(desktop)`/`(mobile)` for the two banner columns. Two entities with the same title are distinguishable by kind instead of looking like duplicates; the raw enum is never printed. Rows carry `data-testid="image-delete-usage"` so a test can pin each one.
+  - i18n: `media.entity.product|collection|banner` and `media.delete.slot_desktop|slot_mobile` in **vi + en** (`Sản phẩm`/`Danh mục`/`Banner`, `máy tính`/`điện thoại`); `locales.test.ts` parity is green.
+  - Grep confirms `image-select-dialog.tsx` is the **only** place that renders `deleteFailure.usage` — no other site leaked the label-only rendering.
+  - Tests (`src/components/__test__/image-select.test.tsx`): the product case now asserts `Product · <title>` and that the physical table name is not shown; the banner case asserts both slots (`desktop`/`mobile`); a new case feeds the **same title** as `product`, `collection` and `banner` and asserts three rows, each naming its kind, so a duplicate title cannot be conflated.
+  - Gate in this worktree from `origin/dev` `5c8491c`: `prettier --check` clean, `eslint` 0 errors (1 pre-existing warning in `src/features/orders/__test__/model.test.ts`), `tsc --noEmit` clean, `vite build` ok, `scan-secrets` PASSED, `vitest run` **138 files / 1407 passed / 102 skipped / 0 failed**.
+  - Umbrella closed: part 1 (TASK-15.2a, #219) + part 3 (TASK-15.2c, #221) are already on `dev`; this PR ships part 2 and flips `TASK-15.2` to `[x]`.
+
+### [x] TASK-15.3: UI Polish: Dynamic DragOverlay dimensions & Focus restoration [COMPLETED 2026-11-14]
+
+- **Owner**: Frontend
+- **Size**: M (1 slot)
+- **Dependencies**: none
+- **Files**:
+  - Modify: `src/components/media/image-multi-select.tsx`, `src/components/media/image-select.tsx`
+  - Test: `src/components/__test__/image-multi-select.test.tsx`
+- **Description**:
+  1. DragOverlay dimensions: In `image-multi-select.tsx`, replace the hardcoded `w-24` style on `DragOverlay` with dynamic dimension matching the active tile's actual bounding box or responsive layout token.
+  2. Accessible focus restoration: After a user deletes an image via the ✕ button in the multi-select gallery, focus is currently dropped to `document.body`. Implement focus management to shift focus to the nearest adjacent tile or the dropzone button.
+  3. Empty & loading states: Verify consistent skeleton and alert styling across light/dark modes.
+- **Acceptance Criteria**:
+  - DragOverlay preview matches tile aspect ratio and width during drag interactions.
+  - Keyboard users retain focus on the previous/next image tile after removing a tile via ✕.
+- **Gate**: `bun run verify` (Exit 0) + `src/components/__test__/image-multi-select.test.tsx` passing.
+- **Verification Evidence (2026-11-14, FE Dev)**:
+  - DragOverlay: the overlay no longer hardcodes `w-24`. On `onDragStart` the field measures the dragged tile (`[data-testid="image-multi-tile-<index>"]`) with `tileBounds` (`getBoundingClientRect`, positive width/height only) and passes that width/height to the overlay `style`; the 1.03 scale and square aspect stay as the design had them. `null` (no layout, e.g. jsdom) keeps the previous responsive fallback, so the overlay never collapses. Measured in a real browser on the product editor with 3 tiles (probe, temp DB): tile `175.6 × 175.6` → overlay `180.9 × 180.9` = exactly the 1.03 scale, instead of the old fixed 96px.
+  - Focus restoration: `removeAt` records where focus should go before it calls `onChange` (`-1` when the last tile is removed), and a post-commit effect moves focus there: the tile that slid into the removed slot's drag handle (`image-multi-drag-<index>`, clamped to the new last index) or the add dropzone (`image-multi-add`) when nothing is left. Removing a tile therefore never drops focus to `document.body`; keyboard users continue from the neighbouring tile. Unit tests cover both the remaining-tiles and last-tile cases (asserted with `toHaveFocus`); the browser probe on the same 3-tile product showed `image-multi-drag-1` → `image-multi-drag-0` → `image-multi-add` as tiles were removed.
+  - Empty/loading states audited, no change needed: the multi field's empty state is the dashed `image-multi-empty` tile, the picker reuses `Skeleton` / `Empty` / `InlineAlert`, and both components style with the theme tokens (`bg-surface`, `text-fg-secondary`, `border-border`). The only literal colours (`bg-black/25`, `text-white` in `image-select.tsx`) are the hover scrim drawn _over a photo_, which is correct in both themes — no light/dark drift found, so `image-select.tsx` is unchanged.
+  - Files: `src/components/media/image-multi-select.tsx` + `src/components/__test__/image-multi-select.test.tsx` (4 new tests: 2 focus, 2 `tileBounds`). Scope stayed inside the task's file list.
+  - Gate measured in this worktree from `origin/dev` `7e195d1`: `prettier --check` clean, `eslint` 0 errors (1 pre-existing warning in `src/features/orders/__test__/model.test.ts`), `tsc --noEmit` clean, `vite build` ok, `scan-secrets` PASSED, `vitest run` **138 files / 1411 passed / 102 skipped / 0 failed**; `image-multi-select.test.tsx` 21/21.
+  - `TASK-15.3` flipped `[x]` in this PR.
+
+### [x] TASK-15.4: Mobile Responsiveness (390px) & Touch Gestures e2e [COMPLETED 2026-11-14]
+
+- **Owner**: Frontend & QC
+- **Size**: M (1 slot)
+- **Dependencies**: TASK-15.3
+- **Files**:
+  - Modify: `src/components/media/image-multi-select.tsx`, `src/features/products/editor.tsx`
+  - Create: `e2e/mobile-gallery.spec.ts`
+- **Description**:
+  1. Touch reordering: the long-press touch path is already the default of `@dnd-kit/react` (see the comment at `src/components/media/image-multi-select.tsx:160`), so this task covers it with an e2e spec rather than wiring a sensor. Only change app code if the spec proves the behaviour is broken.
+  2. Responsive audit (390px): Sweep the 19 admin routes and ensure no horizontal overflow, truncated buttons, or unusable dialog drawers at 390px viewport width (iPhone 12/13/14 baseline).
+  3. Client-only route documentation: Ensure client-only form routes (`products_.new`, `campaigns`) carry explicit architecture comments confirming intentional omission of SSR loader.
+- **Acceptance Criteria**:
+  - Mobile drag-and-drop reorders tiles via long-press without triggering native scroll interference.
+  - 19 routes load cleanly at 390x844 viewport with 0 horizontal scrollbar.
+  - Playwright mobile e2e spec passes consistently.
+- **Gate**: `bun run verify` (Exit 0) + `npx playwright test e2e/mobile-gallery.spec.ts` passes (`playwright.config.ts` defines a single `chromium` project, so the spec sets its own mobile viewport — do not add a project name that does not exist).
+- **Verification Evidence (2026-11-14, QC)**:
+  - `e2e/mobile-gallery.spec.ts` (new, mobile viewport 390×844, `hasTouch`, `isMobile`, own viewport — no extra Playwright project): **4 passed** on `migrate`d PostgreSQL 16 + `seed-real-data.sql` + 3 `product_media` rows for the fixture product.
+  - Responsive audit: **19 admin routes** (17 list/form + `orders/$id` + `discounts/$id`) at 390×844 — `document.documentElement.scrollWidth === clientWidth === 390` on **all 19**; no interactive control clipped outside the viewport (controls inside a horizontally scrollable strip are excluded on purpose, e.g. the settings tab strip). Zero deviations, nothing needed fixing.
+  - Long-press touch reorder: real CDP touch events on the drag handle (touch hold past the 250ms `@dnd-kit/react` activation delay, then a drag onto the last tile) reorder the gallery for real — `[a,b,c] → [b,c,a]` — with **0 `pointercancel`** during the sequence (pinned in the test). No app code was changed: the behaviour was already correct.
+  - Two things the first version of the spec got wrong, fixed here: (1) it dragged before React hydrated (`toHaveCount(3)` matches the SSR markup, so dnd-kit had no listener yet) — `openGallery` now opens/closes the picker once as a reliable hydration probe; (2) it asserted `scrollY` did not change, which conflicts with `dnd-kit`'s autoscroll while a tile is held near the viewport edge — that assertion is gone, and "native scroll is not hijacked" is covered by its own swipe test.
+  - Dialog: the media picker at 390×844 stays inside the viewport (x ≥ -1, right edge ≤ 391, height ≤ 844) and Cancel closes it.
+  - Native scroll: a quick CDP touch swipe over the gallery **scrolls the page and does not reorder** the tiles.
+  - Client-only route documentation: `products_.new` now states what the loader prefetches (warehouse list) and what is deliberately client-only (the whole create draft); `campaigns` already carried that comment for `campaigns.get`.
+  - Gate: `bun run verify` exit 0 (prettier/eslint/tsc/build/scan-secrets, unit suite) — see PR.
+
+- **Verification Evidence (2026-11-14, QC — re-verify pass, umbrella stays open)**:
+  - Re-verified on `dev` `79c020a` with a real PostgreSQL 16 + `seed-real-data.sql`, default `bun run e2e` and the audit-relevant opt-in specs.
+  - **PASS**: default Playwright suite **15 passed / 59 skipped, exit 0**.
+  - **PASS** (opt-in, individually, warm server): `headings` 4/4 (15.11), `mobile-overflow` 2/2 (15.6), `mobile-gallery` 4/4 (15.4/15.6 audit + touch), `settings-tabs` 3/3 (15.12), `dialog-focus` 4/4 (15.13), `locale-persistence` 3/3 (15.7/15.8) — 20 of 21 tests green.
+  - **PASS** (HTTP probes against the real DB): `createCustomer` `{}` / whitespace-only / `email:""` → `400 BAD_REQUEST` with a field issue and no row; only-email payload → `201/200` created; duplicate email → `409`; `updateCustomer` padding trimmed on write (`"  Nguyễn  "` → `Nguyễn`); clearing the last identifier → `400` and the row unchanged; `addCustomerAddress` trims (`"  123 Lê Lợi  "` → `123 Lê Lợi`); whitespace-only `addressLine1`/`city` → `400` with both field paths and no row (15.9/15.14).
+  - **PASS** (HTTP probes): manager `payments/updateMethod` → `403 FORBIDDEN` and the `payment_methods` row hash unchanged; manager `listMethods` → `200`; owner update → `200` (15.10).
+  - **FAIL — blockers filed, so the umbrella is NOT closed**:
+    - `e2e/real-data.spec.ts` expects a client RPC `200 collections/listCollections` after `page.goto("/admin/collections")`; with the SSR loader prefetch shipped in Phase 14 the list is rendered from the server-prefetched query, so that client call never fires — the assertion is stale (filed as TASK-15.15).
+    - The opt-in flow specs (`customers`, `discounts`, `orders`, `inventory`, `menu-actions`) still fail on assertions made immediately after `fill()`/navigation (URL/dialog unchanged) — the known pre-hydration race, not the app behaviour (filed as TASK-15.15).
+    - One full `bun run verify` run failed on a flaky unit test (`target-picker.test.tsx` `findByText("Mùa hè")`, 1 s default timeout under 4-worker load); the single file passes 3/3 and a full `vitest run` rerun passed 1411 tests (filed as TASK-15.16).
+
+### [x] TASK-15.5: QC Audit Backlog Remediation [COMPLETED 2026-11-14]
+
+- **Owner**: Frontend & QC
+- **Size**: M (1 slot)
+- **Dependencies**: TASK-15.1, TASK-15.2, TASK-15.3, TASK-15.4
+- **Files**: various across `src/features/` and `src/i18n/`
+- **Description**:
+  Umbrella for the QC audit. First pass (2026-11-12) loaded all 19 routes at 1440x900 and 390x844 in vi and en on a production build with a scratch DB; the defects it found are filed as **TASK-15.6 … TASK-15.12** and this task now tracks the remainder: dialog focus trap, double-submit, empty/error states under failure injection, and the retest after 15.6–15.12 land.
+- **Acceptance Criteria**:
+  - TASK-15.6 … TASK-15.12 are closed and re-verified by QC on `dev`.
+  - The remaining sweep areas (dialogs, focus trap, double-submit, failure states) are either fixed or filed as new tasks.
+- **Gate**: `bun run verify` (Exit 0) + full Playwright test suite passes.
+
+- **Verification Evidence (2026-11-14, QC — band 8, `dev` `b40f6e4`)**:
+  - **15.6–15.12 re-verified on `dev`, not trusted from their flags** (band 6, 2026-11-14): the specs behind them are green in the run below, and the behaviour was probed independently — 15.9 `createCustomer` with `{}`, whitespace-only names and `email: ""` → `400` with a field and **no row** (only-email still creates, duplicate email still `409`); 15.14 names trimmed (`"  Nguyễn  "` → `Nguyễn`), address trim, `addressLine1`/`city` whitespace-only → `400` on both paths with the row unchanged; 15.10 a manager calling `updatePaymentMethod` → `403` with the row hash unchanged (manager read 200, owner 200).
+  - **Both band 6 blockers landed in band 7**: `TASK-15.15` (opt-in specs vs SSR prefetch) merged as `b40f6e4`, `TASK-15.16` (`target-picker` flake) merged as `50a49c9`.
+  - **Gate re-run on this head**: `bun run verify` **exit 0** — 138 files / **1411 passed** / 102 skipped; `bun run test:db` **exit 0** — 22 files / **108 tests** against a scratch PostgreSQL 16 (`QC_TEST_DATABASE_URL`).
+  - **Full Playwright suite**, Docker `mcr.microsoft.com/playwright:v1.62.0-noble`, scratch PostgreSQL 16 rebuilt with the agreed recipe (`db:migrate` → sign-up `qc-review@filixer.test` + `probe-menu@filixer.test` → `e2e/fixtures/seed-real-data.sql` → `e2e/fixtures/seed-menu-actions.sql` → three `product_media` rows for product `…501`): `E2E_REAL_DATA=1 … npx playwright test --workers=1` → **63 passed / 11 skipped, exit 0 (5.2m)** over 16 spec files. Per file: smoke 13, customers 11, orders 8, phase-3-shots 5, media 5, discounts 5, mobile-gallery 4, headings 4, dialog-focus 4, settings-tabs 3, locale-persistence 3, inventory 3, mobile-overflow 2, menu-actions 2, real-data 1, backend-error 1. The 12 audit opt-in specs are **50** of those — the same 50 the `TASK-15.15` PR recorded, so the two runs agree.
+  - **The 11 skips are opt-in gates, not failures**: each is declared by its own flag (`E2E_BACKEND_ERROR` 1, `E2E_MEDIA` 4, `E2E_FIXTURE`/`E2E_STAFF_STUB` 6); none is a `fixme` left behind by this work.
+  - **Failure states under injection**: `E2E_BACKEND_ERROR=1` → `e2e/backend-error.spec.ts` **1/1 pass** — an outage after auth shows the `backend-error` card (not `auth-required`), no flash of an empty shell, and Retry really issues a second `staff/me` probe.
+  - **Double submit**: a rapid second Save on the discount editor (forced second click while the first mutation is in flight) produced **one** `discounts/create` request and **one** row in Postgres; `discount-save` is already `disabled` after the first click.
+  - **Remaining sweep area filed as a follow-up, not fixed here**: `TASK-15.17` — `e2e/inventory.spec.ts` compares the grid with an API call at `limit: 50` while the UI defaults to `pageSize: 20`, so a dataset that also ran `bun run db:seed` fails `expected 40 / received 20`. The product is right; the spec compares two page sizes. Filing it satisfies the "fixed or filed" clause.
+  - **Acceptance criteria**: 15.6–15.12 closed and re-verified on `dev`; dialogs and the focus trap fixed in `TASK-15.13`; double submit and failure states verified above; the one remaining test-only gap filed as `TASK-15.17`.
+  - No application code was changed by this task.
+
+### [x] TASK-15.6: Mobile overflow on the product editor at 390px (QC BUG-01) [COMPLETED 2026-11-12]
+
+- **Owner**: Frontend
+- **Severity**: High
+- **Route**: `/admin/products/$id` (product editor)
+- **Repro**: sign in as owner → open any product at 390x844 → the page scrolls horizontally; `document.documentElement.scrollWidth` is **520px** against a 390px viewport. The widest box is a `div.flex.flex-col.gap-4` measured at **504px** inside `div.grid.gap-4.md:grid-cols-[65%_1fr]` (358px) — a variant/field row keeps its desktop width below `md`.
+- **Expected**: no horizontal scrolling on any admin route at 390px; the editor rows collapse to one column and inputs shrink to the viewport.
+- **Acceptance Criteria**:
+  - At 390x844, `/admin/products/$id` has `scrollWidth === clientWidth` (0 horizontal scrollbar).
+  - Every root of overflow measured in the QC sweep (`div.flex.flex-col.gap-4`, its `section`, the field `div.group/field`, `label`, `input`) stays inside the viewport.
+  - No regression at 1440px: the two-column layout is unchanged.
+- **Gate**: `bun run verify` (Exit 0) + a Playwright check that asserts `scrollWidth === clientWidth` on `/admin/products/$id` at 390x844.
+- **Evidence (QC, 2026-11-12)**: build production + scratch DB, owner session; measured with `document.documentElement.scrollWidth` and `getBoundingClientRect()` on the widest elements.
+
+### [x] TASK-15.7: Document language is hard-coded to `en` (QC BUG-02) [COMPLETED 2026-11-13]
+
+- **Owner**: Frontend
+- **Severity**: Medium (accessibility / SEO)
+- **Route**: all pages (`src/routes/__root.tsx:45`)
+- **Repro**: request any page — the server renders `<html lang="en">` while the default locale is `vi` (`src/i18n/locale.ts:9`) and the visible content is Vietnamese. Screen readers therefore pronounce Vietnamese text with English phonetics; `document.documentElement.lang` only changes after clicking the VI/EN toggle.
+- **Expected**: the document language reflects the active locale (default `vi`), both in SSR output and after a client-side toggle.
+- **Acceptance Criteria**:
+  - SSR HTML for the default locale has `<html lang="vi">`.
+  - Switching to EN updates `document.documentElement.lang` to `en` (already done in the provider) and keeps it after navigation.
+  - A test asserts the rendered document language for the default locale.
+- **Gate**: `bun run verify` (Exit 0) + a test asserting the server-rendered `lang` attribute.
+
+### [x] TASK-15.8: Language choice resets on reload and full navigation (QC BUG-03) [COMPLETED 2026-11-13]
+
+- **Owner**: Frontend
+- **Severity**: Medium
+- **Route**: all pages (`src/i18n/context.tsx:33`)
+- **Repro**: open `/admin`, click **EN** (header pill) → UI switches to English → reload the page (or follow a full page navigation): the UI is Vietnamese again. Locale lives only in React state (`useState(DEFAULT_LOCALE)`), nothing is persisted, so every SSR document starts as `vi`.
+- **Expected**: the chosen language survives reloads, full navigations and new tabs, the same way a normal locale preference does.
+- **Acceptance Criteria**:
+  - Choosing EN and reloading keeps the UI in English.
+  - The preference is stored in a cookie or `localStorage` and read on the server so SSR renders in the chosen language (no flash of Vietnamese).
+  - A test covers persistence (storage read/write) and the SSR default when no preference exists.
+- **Gate**: `bun run verify` (Exit 0) + unit test for the persistence path.
+
+### [x] TASK-15.9: `createCustomer` accepts an empty payload and creates a blank customer (QC BUG-04) [COMPLETED 2026-11-12]
+
+- **Owner**: Backend
+- **Severity**: Medium (data quality)
+- **Procedure**: `createCustomer` (`src/orpc/router/customers.ts:230`, schema `src/orpc/schema/customer.ts:96`)
+- **Repro**: `POST /api/rpc/createCustomer` with `{"json":{}}` as an owner → **200**, a customer row is created with `firstName`, `lastName`, `email` and `phone` all `null`. Repeating the call creates more blank rows. Whitespace-only names pass as well because the schema only enforces `max()`.
+- **Expected**: reject the request unless at least one of `firstName`/`lastName`/`email`/`phone` is non-empty after trimming (`BAD_REQUEST` with a field-level issue), matching the shop-admin rule that a customer is reachable or identifiable.
+- **Acceptance Criteria**:
+  - `createCustomer({})`, `{ firstName: "   " }` and `{ email: "" }` return `400 BAD_REQUEST` with a field pointing at the requirement.
+  - A payload with only `email` (or only a name, or only a phone) still succeeds — the rule is "at least one", not "all".
+  - An existing duplicate-email path still returns `409 CONFLICT` (verified today).
+- **Gate**: `bun run verify` (Exit 0) + a unit test for the "at least one identifier" rule.
+
+### [x] TASK-15.10: Enforce owner-only server-side guard for payment gateway settings (QC BUG-05, decided by BA) [COMPLETED 2026-11-13]
+
+- **Owner**: Backend & BA
+- **Severity**: Low (security review — behaviour may be intended)
+- **Procedure**: `updatePaymentMethod` (`src/orpc/router/payments.ts:176`)
+- **Repro**: the procedure is guarded only by `requireModule("settings")`, which admits `owner` **and** `manager`. Meanwhile `ROLE_PERMISSIONS.manager` grants `settings:partial` (not `settings:write`) and `canManageStoreFinancials()` (owner-only) exists in `src/orpc/rbac.ts:96` but is not used by any server procedure. A manager can therefore change payment-gateway configuration (the same surface that stores credentials).
+- **Decision (BA, 2026-11-12)**: payment configuration is **owner-only** — it is store-financial data, a stricter surface than general settings, so a manager must not touch it even though `ROLE_PERMISSIONS.manager` grants `settings:partial`.
+- **Expected**: gate the write procedures (payment config, gateway credentials) with `canManageStoreFinancials` on the server; a non-owner gets `403 FORBIDDEN` and nothing is written. The UI also disables the payment form and its Save button for non-owners so the rejection is not the first feedback the user sees.
+- **Acceptance Criteria**:
+  - The decision is recorded next to `ROLE_PERMISSIONS` (comment or BRD link).
+  - A `manager` calling `updatePaymentMethod` gets `403 FORBIDDEN` and the DB row is unchanged; covered by a test.
+  - `settings:partial` keeps working for non-financial settings (store name, timezone, etc.).
+  - The payment settings form and Save button are disabled for roles other than `owner` (FE half, may ship as its own PR).
+- **Gate**: `bun run verify` (Exit 0) + RBAC test for the confirmed rule.
+- **Verification Evidence (2026-11-13, BE Dev)**:
+  - Server: `updatePaymentMethod` now runs on `requireStoreFinancialsWrite` (`src/orpc/procedure.ts`), which calls `canManageStoreFinancials(context.staff.role)`; the manager rejection is `FORBIDDEN` before the handler, so nothing is written. `listMethods`/`getConfig` stay on `requireModule("settings")`, and their lazy default-provider seeding is now owner-only too (reading must not create a row).
+  - `settings:partial` unchanged: every other `settings` procedure (shipping, tax) keeps `requireModule("settings")`; a manager still writes a shipping zone in the db test.
+  - FE: `PaymentProviders` takes a `readOnly` prop derived from the same predicate (`canManageStoreFinancials(useStaff().role)`); every input, the enabled switch, the sandbox switch and the Save button are disabled for a non-owner, with an explanatory note (`settings.payment_owner_only`, vi + en). The IPN copy button stays usable.
+  - Tests: `src/orpc/__test__/payment-procedures.test.ts` (manager/fulfillment/marketing rejected, no `db.insert`; manager read does not seed), `src/orpc/__test__/payment-rbac.db.test.ts` (real PostgreSQL: owner writes, manager gets 403 with the row byte-identical, manager reads, manager still renames a shipping zone, unauthenticated call still 401), `payment-providers.test.tsx` + `settings.test.tsx` (read-only wiring).
+  - Gate measured in the worktree: `prettier --check` clean, `eslint` 0 errors (1 pre-existing warning in `src/features/orders/__test__/model.test.ts`), `tsc --noEmit` clean, `vite build` ok, `scan-secrets` PASSED (284 files), `vitest run` 1351 passed / 2 failed only in `src/test/timezone.test.ts` (`spawnSync bun ENOENT` — bun is not installed in this container), db suite 5/5 passed against a throwaway Postgres (`QC_TEST_DATABASE_URL`).
+
+### [x] TASK-15.11: Pages without an `h1` (QC BUG-06) [COMPLETED 2026-11-13]
+
+- **Owner**: Frontend
+- **Severity**: Low (accessibility)
+- **Route**: `/admin/products`, `/admin/products/new`, `/admin/products/$id`, `/admin/collections/new`, `/admin/collections/$id`, `/admin/products?q=…`, `/admin/settings`
+- **Repro**: load each route at 1440x900 and 390x844 (vi and en) and count headings — `document.querySelectorAll("h1").length === 0`; the page title is rendered as a non-heading element. Screen-reader users get no page heading, and the document outline is flat.
+- **Expected**: each page exposes exactly one `h1` naming the screen (list title, "New product", product title, "Settings", …).
+- **Acceptance Criteria**:
+  - All 19 admin routes have exactly one visible `h1` in both locales.
+  - Existing visual style is preserved (the heading may be styled down, but must remain an `h1`).
+- **Gate**: `bun run verify` (Exit 0) + a sweep assertion `h1 === 1` per route.
+- **Verification Evidence (2026-11-13, FE Dev)**:
+  - Screens fixed: `/admin/products` (+ `?q=…`), `/admin/products/new`, `/admin/products/$id`, `/admin/collections/new`, `/admin/collections/$id`, `/admin/settings` now render a real `h1` (products title / "New product" / saved product title / "New collection" / saved collection title / "Settings"); new copy keys `products.title`, `products.new_title`, `collections.new_title`, `settings.title` exist in both `vi` and `en`. The other 14 admin routes already had an `h1`; style is unchanged (the heading is styled down, not restyled).
+  - Sweep: `e2e/headings.spec.ts` counts `h1` in the live DOM with the same visibility filter as QC (`rect > 0`, not `display:none`/`visibility:hidden`) on a throwaway Postgres + `e2e/fixtures/seed-real-data.sql`; **4/4 passed** for 17 routes × `vi`/`en` × 1440×900 / 390×844, on the rebased head (after #217). It waits for `domcontentloaded`: the heading is in the SSR document, while a fixture thumbnail from `picsum.photos` stalls `load` when that host is unreachable; the count is unaffected.
+  - 2 detail routes outside the fixture: `orders/$id` unit test renders the real `OrderDetailPage` with a row (`h1 === "#1001"`); `discounts/$id` is pinned only through `DiscountEditorForm` in **`mode="create"`**, and QC independently probed **`mode="edit"`** (exactly one `h1`, `discounts.edit_title`). The AC holds, but the edit-mode minute is QC's probe, not an FE test.
+  - Tests added: `products.test.tsx` (list), `products/__test__/editor.test.tsx` (create + edit), `collections/__test__/editor.test.tsx` (create + edit), `settings.test.tsx`, `discounts/__test__/editor-form.test.tsx` (create), `orders/__test__/detail.test.tsx` — each asserts exactly one heading level 1.
+  - Gate measured on the rebased head in `/tmp/fe-15-11` (bun 1.4.4): `bun run verify` **exit 0** — `prettier --check` clean, `eslint` 0 errors (1 pre-existing warning in `src/features/orders/__test__/model.test.ts`), `tsc --noEmit` clean, `vite build` ok, `scan-secrets` PASSED (284 files), `vitest run` **136 files / 1361 passed / 101 skipped / 0 failed**; sweep re-run after rebase 4/4.
+  - `TASK-15.11` flipped `[x]` in this PR; `TASK-15.10` `[x]` from #217 is retained in `TASK.md`.
+
+### [x] TASK-15.12: Settings tab strip overflows at 390px (QC BUG-07) [COMPLETED 2026-11-13]
+
+- **Owner**: Frontend
+- **Severity**: Low
+- **Route**: `/admin/settings`
+- **Repro**: at 390x844, the tab strip (`div.group/tabs-list`) measures **389px** with its last tab ending at **405px**, so the page scrolls horizontally by ~15px (measured `scrollWidth` 405 vs 390). At 1440 there is no overflow.
+- **Expected**: tabs fit the viewport — either scroll within the strip or wrap to a second row — without widening the page.
+- **Acceptance Criteria**:
+  - `scrollWidth === clientWidth` on `/admin/settings` at 390x844.
+  - All settings tabs remain reachable by touch and keyboard.
+- **Gate**: `bun run verify` (Exit 0) + sweep assertion for `/admin/settings` at 390x844.
+- **Verification Evidence (2026-11-13, FE Dev)**:
+  - Fix: the settings `TabsList` now caps itself at its parent (`max-w-full`) and scrolls inside itself (`overflow-x-auto`), starting at the first tab (`justify-start`). Centered overflow would push the first tabs out of reach; with `justify-start` they stay scrollable. The shared `TabsList` primitive is untouched, and at desktop the strip keeps its `w-fit` width, so the 1440 layout is unchanged.
+  - Root cause: the strip is `inline-flex w-fit` and the six triggers are `whitespace-nowrap`, so at 390px the 405px content stretched the document instead of being clipped by a container.
+  - Sweep `e2e/settings-tabs.spec.ts` (opt-in `E2E_REAL_DATA=1`, throwaway Postgres + `seed-real-data.sql`, Playwright in `mcr.microsoft.com/playwright:v1.62.0`): **3/3 passed**. `vi` and `en` at 390×844 assert document `scrollWidth === clientWidth === 390` (was 405 vs 390), the strip is ≤390 and overflows internally (`scrollWidth > clientWidth`), `scrollLeft` can reach the end, all six tabs activate on click, and `ArrowRight` walks tabs 1→6 with the last one inside the viewport. 1440×900 asserts the page fits and the strip does not overflow (`w-fit`, unchanged).
+  - Unit: `settings.test.tsx` pins the strip wiring (`max-w-full`/`justify-start`/`overflow-x-auto`) and that all six tabs are rendered. A jsdom keyboard test was dropped: Base UI's roving tabindex needs layout, so the keyboard AC is proven in the browser sweep instead.
+  - Gate measured in this worktree: `bun run verify` **exit 0** — `prettier --check` clean, `eslint` 0 errors (1 pre-existing warning in `src/features/orders/__test__/model.test.ts`), `tsc --noEmit` clean, `vite build` ok, `scan-secrets` PASSED, `vitest run` **136 files / 1362 passed / 101 skipped / 0 failed**.
+  - `TASK-15.12` flipped `[x]` in this PR; no shared UI primitive changed.
+
+### [x] TASK-15.13: Modal dialogs do not trap focus and do not restore it (QC BUG-08) [COMPLETED 2026-11-13]
+
+- **Owner**: Frontend
+- **Severity**: Medium (keyboard / screen-reader accessibility)
+- **Route**: any page with a dialog — verified on `/admin/products/new` (image picker), `/admin/discounts/$id` (delete confirm), `/admin/settings` (invite member)
+- **Repro**:
+  1. Sign in as owner and open the dialog (e.g. product editor → "Thêm ảnh", or a discount → "Xoá").
+  2. Press `Tab` repeatedly (12–16 times).
+  3. Focus leaves the dialog: the sequence goes `dialog → span → body → nav-item-dashboard → nav-item-orders → nav-item-products …`, i.e. the sidebar behind the overlay becomes reachable and can be activated while the modal is open.
+  4. Close the image picker with `Esc`: focus lands on `body` (and after the escape sequence, on `nav-item-products`) instead of returning to the "Thêm ảnh" trigger. The delete confirm does restore focus to its trigger, so the behaviour is inconsistent.
+- **Measured (2026-11-12, production build, owner session)**: image picker — 11 of 16 tab presses outside the dialog; delete confirm — 9 of 12; invite dialog — 5 of 12. Only one visible `[role="dialog"]` existed during the measurement, so this is not a probe artefact.
+- **Expected**: `Tab`/`Shift+Tab` cycle inside the modal (focus trap), the page behind stays unreachable, and closing the dialog returns focus to the element that opened it.
+- **Notes for the fix**: the dialogs use `DialogPrimitive.Root` from `@base-ui/react` without a `modal` prop, and Base UI's documented and installed default is `modal: true` (docs: base-ui.com/react/components/dialog; installed `@base-ui/react/dialog/store/DialogStore.js` sets `modal: true`). So the trap should already be on — investigate what defeats it here (e.g. portal/`inert` interaction, the custom `FocusOnMount`/autoFocus in the picker, or the controlled `open` without `Dialog.Trigger`), then add the missing focus restore for the picker.
+- **Acceptance Criteria**:
+  - With any of the three dialogs open, 20 `Tab` presses never move focus outside the dialog.
+  - `Esc` (and Cancel/Close) returns focus to the trigger; for the image picker that is `image-multi-add` / `image-select-trigger`.
+  - Unit or e2e coverage for the trap + restore on at least the image picker.
+- **Gate**: `bun run verify` (Exit 0) + a Playwright check asserting focus stays inside `[role="dialog"]` for 20 tabs and returns to the trigger after `Esc`.
+- **Verification Evidence (2026-11-13, FE Dev)**:
+  - Root cause of the leak: Base UI 1.9.0 traps with visually hidden focus guards, and a guard moves focus back on the **next animation frame**. A fast Tab (key repeat, automation — the way the bug was measured) steps past the guard to `body` and then the sidebar before that frame runs. That is why the same three dialogs all leaked, and why the delete confirm leaked too even though its restore worked.
+  - Fix (trap): new `useModalInert` hook in `src/components/ui/use-modal-inert.ts`, used by `DialogContent` and `AlertDialogContent`. It (1) marks every top-level node outside the dialog's own portal as `inert` (ref-counted per element, so stacked dialogs layer: the picker's delete confirm inerts the picker behind it and restoring only un-inerts when the last dialog closes; elements already `inert` are left alone), and (2) adds a capture-phase `Tab` handler that wraps focus at the first/last focusable element synchronously, before the browser can move it. Only the topmost dialog (`[role=dialog]`/`[role=alertdialog]` last in DOM order) listens. The shared `Dialog`/`AlertDialog` API is unchanged, no `modal` prop was added, and Sheet was not touched.
+  - Root cause of the lost restore: the picker's custom `FocusOnMount` focused the search input during the mount commit, so Base UI recorded the **input** as the previously focused element; on close that node was gone and focus fell back to `body`. Fix: `ImageSelectDialog` takes the trigger's DOM id (`image-multi-add`'s `id={addId}`, `image-select-trigger`'s `id={triggerId}`) and passes `finalFocus={() => document.getElementById(triggerId)}`, so the return target is explicit instead of inferred. `FocusOnMount` is kept (the input still receives focus on open).
+  - Sweep `e2e/dialog-focus.spec.ts` (opt-in `E2E_REAL_DATA=1`, throwaway Postgres + `seed-real-data.sql`, Playwright in `mcr.microsoft.com/playwright:v1.62.0`): **4/4 passed**. For each of the four surfaces — multi picker, single picker, invite dialog, delete confirm — the test presses **Tab ×20 and Shift+Tab ×20 with no delay** and asserts the active element stays inside the dialog every time, then closes with `Esc` and asserts focus returns to `image-multi-add` / `image-select-trigger` / the invite button / `batch-delete`; the multi picker is also closed with Cancel and restores to `image-multi-add`. Delete confirm keeps its existing restore behaviour.
+  - Unit: `image-select.test.tsx` + `image-multi-select.test.tsx` each get a restore test (open → `Esc` → trigger is `document.activeElement`); the pre-existing "focuses the search box when the picker opens" test still passes (50 tests in the two files).
+  - Gate measured in this worktree: `bun run verify` **exit 0** — `prettier --check` clean, `eslint` 0 errors (1 pre-existing warning in `src/features/orders/__test__/model.test.ts`), `tsc --noEmit` clean, `vite build` ok, `scan-secrets` PASSED, `vitest run` **137 files / 1388 passed / 101 skipped / 0 failed**.
+  - `TASK-15.13` flipped `[x]` in this PR. No DB, schema or deploy change.
+- **Not a bug (verified, no ticket)**: double-submit is blocked — the discount Save disables while the mutation is pending and two rapid clicks produce exactly **1** request. Failure states behave correctly — a 500 shows "Thay đổi bị từ chối. Chưa có gì được lưu — thử lại." and keeps the form; an aborted connection (net::ERR_CONNECTION_FAILED) shows the same error, re-enables Save and the retry succeeds.
+
+### [x] TASK-15.14: Customer write paths still accept whitespace-only and untrimmed values (QC BUG-09) [COMPLETED 2026-11-13]
+
+- **Owner**: Backend
+- **Severity**: Low (data quality; same family as TASK-15.9, reported while fixing it)
+- **Procedure**: `updateCustomer`, `addCustomerAddress`, and the nested `address` of `createCustomer` (`src/orpc/router/customers.ts`); schemas `UpdateCustomerInputSchema`, `CreateCustomerAddressInputSchema` (`src/orpc/schema/customer.ts`). There is **no** address-update procedure — `customersRouter` exposes only `addAddress`; both address write paths share `CreateCustomerAddressInputSchema`.
+- **Repro (baseline measured by BE Dev on `dev` @ `3519e1b`, schema unchanged)**:
+  - `updateCustomer {firstName: "   ", lastName: "  "}` → accepted, stores `"   "`.
+  - `updateCustomer {firstName: "  Nguyễn  "}` → stores `"  Nguyễn  "` (padding kept).
+  - `addCustomerAddress {addressLine1: "  123 Lê Lợi  "}` → stores the padding verbatim.
+  - `addCustomerAddress {addressLine1: "   ", city: "  "}` → **accepted**: `.min(1)` counts spaces, so the two required address fields take whitespace only. Most severe item in this task.
+- **Expected**: the TASK-15.9 rule extended to these paths — trim at the schema boundary, persist trimmed values, reject required fields that are empty after trim.
+- **Real address fields** (no `label` / `recipientName` exist in the schema or in `customer_addresses`): `firstName`, `lastName`, `company`, `addressLine1`, `addressLine2`, `city`, `province`, `country`, `postalCode`, `phone`.
+- **Acceptance Criteria**:
+  - **Schema**: `UpdateCustomerInputSchema` trims `firstName`, `lastName`, `phone` (email keeps `.email()`); `CreateCustomerAddressInputSchema` trims every string field listed above; `addressLine1` and `city` reject a value that is empty **after** trim (`400 BAD_REQUEST`, path on the field). Optional fields trimmed to `""` are stored as `null`, matching TASK-15.9.
+  - **Handler, not schema** (the rule depends on the stored row): `updateCustomer` merges the input over the loaded `existing` row and re-runs `hasCustomerIdentifier()` from TASK-15.9; if the result has no name, email or phone it returns `400 BAD_REQUEST` and writes nothing. Clearing the name of a customer who still has an email or phone is **allowed**.
+  - Duplicate-email `409` on `updateCustomer` is unchanged (`conflict-mapping.db.test.ts` stays green).
+  - Tests: unit tests for the schema trim/reject cases; DB tests asserting the **persisted** values (`"  Nguyễn  "` → `Nguyễn`, `"  123 Lê Lợi  "` → `123 Lê Lợi`), the whitespace-only `addressLine1`/`city` rejection creating no row, and the identifier-loss rejection leaving the row unchanged. Each new test must fail on `3519e1b` and pass on the PR head.
+- **Dependencies**: TASK-15.9 (PR #208) merged first — same files; rebase onto it, do not branch in parallel.
+- **Gate**: `bun run verify` (Exit 0) + `bun run test:db` (new DB tests green) + QC re-runs the 4 baseline repros above against the PR head and gets the expected results.
+
+---
+
+### [x] TASK-15.15: Opt-in Playwright specs are stale/flaky against the SSR-prefetch architecture [COMPLETED 2026-11-14]
+
+- **Owner**: QC
+- **Severity**: Low (test contract, not product behaviour)
+- **Files**: `e2e/real-data.spec.ts`, `e2e/customers.spec.ts`, `e2e/discounts.spec.ts`, `e2e/orders.spec.ts`, `e2e/inventory.spec.ts`, `e2e/menu-actions.spec.ts`
+- **Repro** (2026-11-14, QC on `dev` `79c020a`, fresh Postgres 16 + `seed-real-data.sql`, warm dev server, `E2E_REAL_DATA=1`, Playwright `v1.62.0`):
+  - `real-data.spec.ts` → fails `expect(rpc).toContain("200 collections/listCollections")`: after the Phase 14 SSR loader prefetch, `/admin/collections` renders from the server-prefetched query and the client never issues that RPC. The rows assertion passes; only the trace expectation is stale.
+  - `customers` / `discounts` / `orders` / `inventory` / `menu-actions` → assertions made immediately after `fill()` or `goto()` fail with the URL/dialog unchanged (e.g. `toHaveURL(/tag=VIP/)` stayed `/admin/customers`), i.e. the input was filled before React hydrated. The default suite is unaffected (15 passed / 59 skipped).
+- **Expected**: each opt-in spec passes on a fresh fixture in this harness, using the hydration-wait pattern already adopted by the newer specs (`headings`, `settings-tabs`, `dialog-focus`, `mobile-gallery`).
+- **Acceptance Criteria**:
+  - `real-data.spec.ts` asserts the SSR-prefetched render (row visible) and proves client RPC on a **client-side navigation**, not on a full `goto`.
+  - The five flow specs wait for hydration before interacting (open/close a dialog or assert a handler-driven effect), and pass sequentially on a clean fixture.
+  - All opt-in specs pass in one `--workers=1` run against a freshly seeded database.
+- **Gate**: `bun run verify` (Exit 0) + the opt-in suite green.
+- **Verification Evidence (2026-11-14, QC)**:
+  - `real-data.spec.ts`: a full `goto` now asserts the **SSR-prefetched render** (list rows visible) and no longer demands a client `collections/listCollections`; the client RPC is proven on a **client-side navigation** (fresh `/admin`, click the sidebar link, then assert the RPC appeared after that point). The smart-editor assertions (`getCollection`, `previewCollectionRule`) are proven the same way, by opening the row from the list instead of a full load.
+  - Hydration: the five flow specs route every admin navigation through `gotoAdmin`, which waits for a React-managed node (`__reactFiber$…` on the shell) — a side-effect-free "handlers are live" signal — and dismisses a transient Vite HMR overlay so it cannot swallow clicks. No assertion was weakened: the same rows/dialogs/URLs are checked, just after hydration.
+  - Stale expectations updated to the current product: the discounts list accepts the empty state (a fresh fixture has no discounts); the scoped-discount test now proves the target picker is available and that saving a scoped discount with no targets is refused by the validator (`discount-scope-error`) with no row written; `orders/create` gets a shipping zone + flat rate in the fixture (it refuses a destination with no rate, `no_rate`); the menu-archive test resets the shared product to `active` first; the discount instant test pins the browser to `Asia/Ho_Chi_Minh`, the zone the `datetime-local` conversion assumes.
+  - `orders`/`customers` detail specs assert no per-card fan-out (the payload still carries the cards) instead of a client `…/get` that the SSR prefetch no longer issues.
+  - Full opt-in suite, one `--workers=1` run on a freshly migrated + seeded PostgreSQL 16 (12 spec files): **50 passed, exit 0**.
+  - `bun run verify` exit 0 (see PR).
+
+### [x] TASK-15.16: Flaky unit test — `target-picker` `findByText` under full-suite load [COMPLETED 2026-11-14]
+
+- **Owner**: Frontend (test flake, filed by QC; band 7)
+- **Severity**: Low (test flake; `bun run verify` is not reliably green)
+- **File**: `src/features/discounts/__test__/target-picker.test.tsx:79`
+- **Repro** (2026-11-14, `dev` `79c020a`): `bun run verify` failed once with `TestingLibraryElementError: Unable to find an element with the text: Mùa hè` (assertion took ~2 s, `findByText` default timeout 1 s) while 156 test files ran across 4 workers. The same file passes 3/3 in isolation, and a full `vitest run` rerun passed 1411 tests.
+- **Expected**: the test does not depend on wall-clock headroom under parallel load — give the async query a realistic timeout or assert with `findBy`/`waitFor` plus an explicit timeout, then assert content.
+- **Acceptance Criteria**:
+  - The test keeps proving the same thing (procedure rows rendered).
+  - 5 consecutive full `vitest run` executions are green.
+- **Gate**: `bun run verify` (Exit 0) ×5 consecutive runs.
+- **Verification Evidence (2026-11-14, FE Dev)**:
+  - Root cause: nothing in `TargetPicker` is timed — rows arrive from TanStack Query and are published through `useDeferredValue` — so the failure was the assertion's **budget**, not the component. Testing Library's `findBy*` defaults to 1 s, and on a 4-worker run that already saturates the CPU the deferred commit took ~2 s, so the row was correct but late.
+  - Fix (`src/features/discounts/__test__/target-picker.test.tsx`): one `FIND_OPTIONS = { timeout: 5_000 }` is applied to **all four** async `findBy*` calls in the file (the collections row, both checkbox clicks, the product row), so every interaction in this concrete test has the same headroom instead of only fixing the one line QC saw. No `skip`, no retry loop, no swallowed rejection: the assertions are unchanged (row text, product count, checkbox → `onChange`) and still fail on a wrong or missing row.
+  - Gate: **5 consecutive** `bun run verify` runs on this worktree — **all exit 0**, each `138 files / 1411 passed / 102 skipped / 0 failed`, plus a sixth run after this `TASK.md` flip (also exit 0) — logs kept locally as `/tmp/verify-1516-1..6.log`. The earlier flake needed several full runs to reproduce, so five green runs is the evidence this task asks for.
+  - No source change, no test skipped and no other file touched; `TASK-15.16` flipped `[x]` in this PR.
+
+### [x] TASK-15.17: Opt-in `inventory` spec assumes a dataset smaller than the UI page size [COMPLETED 2026-11-14]
+
+- **Owner**: QC
+- **Severity**: Low (the spec couples to the dataset; `bun run verify` is unaffected because the spec is opt-in)
+- **File**: `e2e/inventory.spec.ts` (the `limit: 50` query and the row-count assertions around it)
+- **Repro** (2026-11-14, `dev` `50a49c9`, filed during the PR #230 review): the spec asks `inventory.list` for `limit: 50` and then asserts the grid row count equals that payload length, but the UI defaults to `pageSize: 20` (`src/features/inventory/schema.ts:53`). On the fixture-only dataset used by the suite (4 stock rows) both sides are under 20, so it passes; on a dataset that also ran `bun run db:seed` (more than 20 levels) the grid renders 20 rows while the API returns 40 — measured `expected 40 / received 20`. Nothing in the product is wrong: the spec compares two different page sizes.
+- **Expected**: the spec proves the in-place refresh and the rejected adjustment without depending on how many rows the dataset happens to hold.
+- **Acceptance Criteria**:
+  - The expectation matches the page size the grid actually renders (derive it from the effective `pageSize`, or issue the API call with the same `limit` the UI uses).
+  - Green on both datasets: fixture-only (`seed-real-data.sql`) and fixture + `bun run db:seed`.
+  - No `waitForTimeout`, no dataset-specific skip, and the two behaviours the spec exists for stay asserted.
+- **Gate**: `bun run verify` (Exit 0) + `e2e/inventory.spec.ts` green with `E2E_REAL_DATA=1` and `--workers=1` on both datasets.
+- **Verification Evidence (2026-11-14, QC — rescue run on `fix/15-17-inventory-spec`; the first two bullets are the Dev one shot fix, re-measured here)**:
+  - The spec no longer asks for a wider window than the grid renders: `PAGE_SIZE` is imported from the URL contract (`INVENTORY_SEARCH_DEFAULTS.pageSize`, `src/features/inventory/schema.ts:53`) and one `listLevels()` helper sends every comparison as page 1 + `limit: PAGE_SIZE` + the same server-side filter, so a future default change cannot quietly reintroduce the mismatch.
+  - The `low`/`out` counts now come from **filtered** API calls instead of filtering page 1 of an unfiltered 50-row slice (that derivation was wrong on any dataset larger than one page); the adjustment test reads the same page window, so `targetIndex` indexes the row the grid actually shows; the footer `inventory-total` is asserted against the API's `total` as an independent filter/count check; the leftover `waitForTimeout(800)` is replaced by a real URL + empty-state assertion. No `skip`, no dataset-specific branch, no relaxed assertion.
+  - Finished from the abandoned worktree: the adjustment test now locates its row by **content** (`sku` + location) instead of by index — the grid sorts by `updatedAt desc`, so after an adjustment the row jumps to the top and an index points elsewhere. It also snapshots the row's real `quantity` from Postgres before mutating and restores it in `finally`; the half-finished version only stored the value (never restored it) and stored the derived `available` number instead of `quantity`. Without the restore a seeded dataset drifts, because `resetStock` only knows the four rows `seed-real-data.sql` ships.
+  - Measured with `E2E_REAL_DATA=1 --workers=1` in `mcr.microsoft.com/playwright:v1.62.0-noble` against a scratch PostgreSQL 16, server warm: **fixture-only (4 stock rows) 3/3 passed**; **fixture + `bun run db:seed` (40 stock rows) 3/3 passed**, run twice on the same database. The whole `inventory_levels` snapshot (`sku|location|quantity`, 40 rows) is **identical before and after each run**, so the restore returns the dataset to its starting numbers.
+  - Negative control: the pre-fix spec (from `origin/dev`) on that same seeded dataset fails exactly `expect(locator).toHaveCount(expected) failed — Expected: 40 / Received: 20` (**1 of 3 failed**), so the assertion this task changed is the one that was wrong.
+  - Both behaviours the file exists for stay asserted: in-place refresh (+3 reached the row, zero main-frame navigations) and the refused `-5` (`/không đủ tồn kho/` in the dialog that stays open).
+  - Gate: `bun run verify` **EXIT 0** — 138 files / **1411 passed** / 102 skipped; `prettier --check` clean, `eslint` clean on the spec, `tsc --noEmit` clean.
+
+### [x] TASK-15.18: Stray vertical divider in the admin header [COMPLETED 2026-11-16]
+
+- **Owner**: Frontend (fixed by Dev one shot)
+- **Severity**: Low (cosmetic, but visible on every admin screen)
+- **Route**: all admin routes — `src/features/shell/components/header.tsx:113`
+- **Repro** (2026-11-16, user report "có 1 đường dọc đang nằm lệch, không biết border hay divider thừa"): at 1440x900, the header draws a 1×24px `bg-border` line at `x=268, y=0` — 12px inside the content column with nothing on its left, hanging from the header's top border. It is the `Separator` that exists to divide the mobile hamburger from the breadcrumb trail, rendered with `hidden h-6 md:block`: shown exactly where `SidebarTrigger` is hidden (`md:hidden`). Below `md` the line was hidden, so mobile had no divider at all, and on desktop it was a stray tick.
+- **Expected**: the divider appears only beside the hamburger (below `md`), 24px tall and vertically centred in the 56px header; desktop draws none, matching spec §3.2 (Left: mobile toggle + breadcrumb trail, no divider) and `01-layout-shell.svg` (breadcrumbs start at the sidebar border + padding).
+- **Acceptance Criteria**:
+  - At 1440x900 the header renders no `[data-slot="separator"]` (computed `display: none`).
+  - At 390x844 the divider is 1×24px, lies between the trigger and the breadcrumb trail, and its centre is within 1px of the header's centre.
+- **Gate**: `bun run verify` (Exit 0) + `e2e/header-divider.spec.ts` green under `bun run e2e:stubbed`.
+- **Verification Evidence (2026-11-16, Dev one shot, branch `fix/header-stray-divider`)**:
+  - Fix: `className="hidden h-6 md:block"` → `"my-auto h-6 md:hidden"`. The breakpoint now matches the trigger it divides, and auto block margins replace the primitive's `data-vertical:self-stretch` (which pinned the 24px line to the top border; `self-center` cannot override that variant, auto margins do).
+  - Measured in Chromium (Playwright 1.62.0, deviceScaleFactor 2) against the dev server: **desktop** `display: none`, breadcrumbs start at `x=268`; **mobile** box `{x:48, y:16, w:1, h:24}` inside a 56px header — centred, between trigger (`right=40`) and trail (`left=57`). Before the fix the same probe measured `{x:268, y:0, w:1, h:24}` on desktop and no divider on mobile.
+  - Guard: new `e2e/header-divider.spec.ts` (2 cases, geometry in the live DOM). **2/2 passed** on the fix; **2/2 failed** on the pre-fix class (`Expected: hidden / Received: visible` on desktop, `Expected: visible / Received: hidden` on mobile), so the spec pins the bug rather than the implementation.
+  - Gate: `bun run verify` **EXIT 0** — 138 files / 1411 passed / 102 skipped (the new guard is Playwright, so the Vitest count is unchanged); `prettier --check` clean, `eslint` clean (only the known pre-existing `orders/__test__/model.test.ts:439` `no-shadow` warning), `tsc --noEmit` clean, build ok, `scan-secrets` PASSED.
+
+## Pre-release QA Sweep — Per-page E2E [IN PROGRESS 2026-11-20]
+
+> Release gate set by the user on 2026-11-20: nothing is released and the team does not move on to the next project until every admin page has been QA'd end to end and every defect found is fixed and re-verified. Task numbers continue Phase 15 (`TASK-15.19`, `15.20`) because these are the findings of that sweep; they live in their own section so the completed Phase 15 block is not rewritten.
+
+- **Sweep evidence (2026-11-20, QC, `dev` `176c883`)**: `e2e/pages.spec.ts` loads all **19 admin routes** at **1440×900 and 390×844 in vi and en** (76 page loads) against a scratch PostgreSQL 16 seeded by `e2e/fixtures/seed-real-data.sql` + `bun run db:seed` (7 products, 3 collections, 3 customers, 40 stock rows), plus one discount and one order that the seeds do not ship (the spec provisions those and removes them again). Every load is checked for: not bounced to `/sign-in`, no `auth-required`/`backend-error` card, exactly one visible non-empty `h1`, the route's key surface mounted, `scrollWidth === clientWidth`, no loading surface still up after 15 s, no console error / `pageerror` / failed request, and the page's own interaction (list → create → `/new`, the four inventory stock tabs, the six settings tabs, the orders search).
+  - Result: **74 of 76 loads pass**; **2 fail**, both `/admin/orders/$orderId` at 390 (vi `scrollWidth 479`, en `486`, against 390) — filed as `TASK-15.19`. Every other route holds at both viewports and both locales. Screenshots: `playwright-shots/{vi,en}-{1440,390}-<route>.png` (76 files), plus a browser-MCP capture of the failing screen.
+  - One console message was **not** counted as a page defect: React's dev-build "tree hydrated but some attributes … didn't match" on the product and discount editors. It only appears inside the full 76-load sweep — a targeted probe over the same list → editor sequences (six attempts, with and without `fullPage` screenshots) never reproduced it, and the production bundle never runs that warning. It is allowlisted in the spec with that reasoning written next to it, so it stays visible when someone picks it up.
+
+- **Verification Evidence — band 11 release re-verify (2026-11-20, QC, `dev` `c2a820a`)**: both fixes and the fixture are merged (`TASK-15.19` → `f350e0f`, `TASK-15.20` → `c2a820a`); everything below was re-run from a fresh worktree and a fresh database, not carried over from the PRs.
+  - Dataset rebuilt from scratch on PostgreSQL 16: `db:migrate` → sign-up `qc-review@filixer.test` + `probe-menu@filixer.test` → `seed-real-data.sql` (now shipping 1 order with 2 items + 1 discount) → `bun run db:seed`. Result: 7 products, 1 order / 2 items, 1 discount, 40 stock rows, 1 staff member. A second `pages.spec.ts` provisioning pass is no longer needed — the spec finds those rows and creates nothing.
+  - `bun run verify` **EXIT 0** — 138 files / **1412 passed** / 102 skipped (the +1 over the 1411 recorded before band 10 is the new `min-w-0` unit guard).
+  - `bun run test:db` (`QC_TEST_DATABASE_URL`, separate scratch database) **EXIT 0** — 22 files / **108 tests**.
+  - Default `bun run e2e` (no opt-in env) **EXIT 0** — **15 passed / 67 skipped** in 41 s; the opt-in specs gate themselves off, as designed.
+  - Opt-in run, one `--workers=1` pass over the three release specs (`playwright:v1.62.0-noble`, warm server): **12/12 passed (2.8 m)** — `pages.spec.ts` **4/4** (76 page loads, all 19 routes × 1440/390 × vi/en), `mobile-overflow.spec.ts` **4/4** (product editor, order detail, discount editor at 390, desktop layout), `headings.spec.ts` **4/4** (19 routes, both locales, both viewports).
+  - **The defect is closed end to end**: the `mobile-overflow` order-detail assertion that failed at `expected 390 / received 536` on the same dataset before the fix now passes; measured again in a real browser on `dev` at 390×844 — document `scrollWidth === clientWidth === 390`, the three cards are **310px**, the items table wrapper is **278px** with `scrollWidth 493` and `scrollLeft` reaching **120** (the table scrolls inside its card, not the page), and the grid item carries `min-w-0`. Screenshot: `playwright-shots/band11-order-detail-390-fixed.png`.
+  - Remaining release blocker is not code: `TASK-16.1` stays `[~]` until the four Coolify keys (`VNPAY_TMN_CODE`, `VNPAY_HASH_SECRET`, `VNPAY_URL`, `STOREFRONT_API_KEY`) are set and the app redeployed.
+
+- **Full-suite verification (2026-11-21, QC, `dev` `89dbbd3`)** — the last gate before release, run per flag group on a fresh PostgreSQL 16 (`db:migrate` → 2 users → `seed-real-data.sql` → `seed-menu-actions.sql` → `db:seed` → 3 `product_media` rows for product 501):
+  - default `bun run e2e`: **15 passed / 67 skipped**, 43 s.
+  - `E2E_REAL_DATA=1 --workers=1` (whole suite, clean database): **69 passed / 13 skipped, 0 failed**, 6.8 m. The 13 skips are each declared by their own flag (`E2E_BACKEND_ERROR` 1, `E2E_STAFF_STUB` 2 header-divider, `E2E_MEDIA` 5, `E2E_FIXTURE` 5).
+  - `E2E_BACKEND_ERROR=1`: **1/1 passed**; `E2E_MEDIA=1`: **5/5 passed** after the fix below; `E2E_FIXTURE=1`: **1 passed / 4 skipped**.
+  - Two spec defects surfaced and are fixed in the same PR (no application code touched): **(1)** every `E2E_MEDIA=1` test failed waiting for `image-picker` / `banner-add` because the spec clicked SSR markup before React hydrated — adding the `TASK-15.15` hydration signal made **5/5** pass (probe: without it the picker never opens, with it 7.5 s green); **(2)** `pages.spec.ts` reported `Failed to load resource: … 404` as a page console error, but that message carries no URL — the filter now checks `message.location().url` and ignores failed image/font assets while still reporting failed API calls.
+  - **Dataset hygiene matters**: a first full pass ran on a database already touched by `E2E_MEDIA`/`E2E_REAL_DATA` specs and produced 7 failures that were not product defects (the media spec's gallery test had removed one of product 501's three media rows, so `mobile-gallery` saw 2 tiles). Re-run on a clean database: 0 failures. Treat the groups as separate pipelines.
+  - **Not caused by 15.19/15.20, filed as `TASK-15.21`**: the staff-stub group (`E2E_STAFF_STUB=owner`) cannot render the shell at all, because `GET /admin/*` without a session now answers **307 → /sign-in** from the route guard while the stub only applies client-side. This is pre-existing (the spec dates from #49) and covers screenshot/header-divider specs, not product behaviour.
+
+### [x] TASK-15.21: Staff-stub e2e specs cannot run — `/admin` redirects on the server [COMPLETED 2026-11-21]
+
+- **Owner**: QC
+- **Severity**: Low (test infrastructure; no product impact, but 6 tests are unrunnable)
+- **Files**: `e2e/header-divider.spec.ts`, `e2e/phase-3-shots.spec.ts`, `src/features/shell/staff-stub.ts`
+- **Repro** (2026-11-21, `dev` `89dbbd3`): start the dev server with `VITE_STAFF_STUB=owner` (or run Playwright with `E2E_STAFF_STUB=owner`) and request `/admin/collections` with no session cookie → **307 → `/sign-in`**, so `collections-table` / `collection-editor` never render and the four phase-3 owner shots fail at `toBeVisible`. `header-divider.spec.ts` skips its two tests for the same reason (`E2E_STAFF_STUB !== "owner"` can never be satisfied usefully).
+- **Expected**: a decision either way — (a) give the stub specs a real session (sign in as the seeded owner and drop the stub requirement), or (b) add a server-side stub behind `import.meta.env.DEV` + the env flag so the guard renders the shell, or (c) retire those specs and say what replaces their coverage.
+- **Acceptance Criteria**:
+  - `E2E_STAFF_STUB=owner` run renders the admin shell without a session (or the specs are removed with a note in `e2e/README.md`).
+  - The four phase-3 owner shots and the two header-divider tests either pass or are explicitly retired — no silent skip.
+- **Gate**: `bun run verify` + the affected specs green (or removed with the replacement coverage named).
+- **Verification Evidence (2026-11-21, QC, branch `qc/15-21-stub`)**:
+  - **Decision (a) with a documented (c) for the two shots that cannot work**: every affected spec now signs in as the seeded owner like the other opt-in specs. No server-side stub was added — the app change would be bigger than the problem, and a stub would weaken the auth path the suite exercises.
+  - `e2e/header-divider.spec.ts`: the `E2E_STAFF_STUB` skip is gone, replaced by the opt-in `E2E_REAL_DATA=1` + `DATABASE_URL` gate, and both tests sign in first. **2/2 pass** on the seeded database (desktop: no separator when the hamburger is hidden; mobile: 1×24px separator between the trigger and the breadcrumb trail, centred in the 56px bar).
+  - `e2e/phase-3-shots.spec.ts`: the curated `page.route` fixtures and the stub dependency are gone — after the Phase 14 prefetch a client intercept can never decide what the screenshot shows anyway. The three shots now run against the seeded records and assert real content: **3/3 pass** — `collections-list.png` (both seeded collections), `collection-editor-smart.png` (`Hàng mới về` with its `price > 500000` rule and a live `rule-preview` count), `collection-editor-manual-picker.png` (`Bộ sưu tập Thu Đông` + product picker showing `Áo thun Cotton`). Images now land in `e2e/screenshots/phase-3/`; the retired `phase-3-stubbed/` set and the orphaned `collections-real-error-state.png` are deleted.
+  - **Retired on purpose, written in the spec**: the "honest error state" shot (it documented the unreachable Coolify `DATABASE_URL`; the three guard states live in `e2e/smoke.spec.ts`) and the marketing read-only shot (it needs a marketing-role session; role gating is covered by the RBAC unit tests and `TASK-15.10`'s server `403` test). So 3 of the 4 owner shots run, 1 owner shot and 1 marketing shot are retired with named replacement coverage — no silent skip.
+  - `src/features/shell/staff-stub.ts` **stays**: `src/routes/_authed.tsx` still calls `readStaffStubRole()`, so deleting it is not part of this task. What changed is that no spec depends on it any more.
+  - Residual (out of this task's AC, noted so it does not surprise anyone): `package.json`'s `bun run e2e:stubbed` and `smoke.spec.ts`'s stub screenshot mode still rely on the same dead stub path; they are screenshot modes, not gates, and would need either a seeded session or retirement if anyone wants them back. `e2e/README.md` now says the stub is not a supported e2e mode and documents how to run the converted specs.
+  - Gate: `bun run verify` **EXIT 0** — 138 files / **1412 passed** / 102 skipped; prettier/eslint/`tsc --noEmit` clean. Both specs measured with `E2E_REAL_DATA=1 --workers=1` in `mcr.microsoft.com/playwright:v1.62.0-noble` on a scratch PostgreSQL 16 (`seed-real-data.sql` + `db:seed`).
+  - No application code changed.
+
+### [x] TASK-15.19: Order detail overflows horizontally at 390px (QC sweep) [COMPLETED 2026-11-20]
+
+- **Owner**: Frontend
+- **Severity**: High (unusable on a phone — content is cut off; the release gate is "every page complete")
+- **Route**: `/admin/orders/$orderId`
+- **Repro** (2026-11-20, `dev` `176c883`; PostgreSQL 16 + `seed-real-data.sql` + `db:seed`; the fixture ships **no order**, so create one first — `e2e/pages.spec.ts` provisions it):
+  1. Sign in as owner and open any order that has items at 390×844.
+  2. `document.documentElement.scrollWidth` is **478–486px** against a 390px viewport: the page scrolls horizontally and the right edge of every card is cut off.
+  3. Widest boxes measured: `div.flex.flex-col.gap-4.lg:col-span-2` **438px**, the "Mặt hàng" card **438px**, its header title **406px**, and the table wrapper `div.relative.w-full.overflow-x-auto` **406px** — the wrapper's `overflow-x-auto` never becomes the scroller because the grid item above it is sized to the table's min-content.
+- **Expected**: no page-level horizontal scroll at 390 (`scrollWidth === clientWidth`); the items table scrolls inside its card (or its columns wrap), and the header actions stay inside the viewport.
+- **Acceptance Criteria**:
+  - `/admin/orders/$id` at 390×844 reports `scrollWidth === clientWidth` (±1px) with an order that has items.
+  - The items table stays readable: horizontal scrolling happens inside the card, not on the page.
+  - No regression at 1440×900.
+  - `e2e/pages.spec.ts` order-detail case passes at 390 in vi and en.
+- **Suspected cause** (a hint for the fixer, not a prescription): the grid item is missing `min-w-0`, so `min-width: auto` sizes it to the table's min-content and the inner `overflow-x-auto` cannot shrink.
+- **Gate**: `bun run verify` (Exit 0) + `e2e/pages.spec.ts` green (both viewports, vi + en) on a dataset that includes an order.
+- **Evidence**: `playwright-shots/vi-390-order-detail.png`, `en-390-order-detail.png`, and the browser-MCP full-page capture `qc-t1519-order-detail-390-overflow.png` (478×966).
+- **Verification Evidence (2026-11-20, FE Dev, branch `fix/fe-15-19`)**:
+  - Root cause confirmed on a scratch PostgreSQL 16 (`seed-real-data.sql` + `db:seed`) with a real 2-item order: the grid item `div.flex.flex-col.gap-4.lg:col-span-2` kept the default `min-width: auto`, so it sized to the items table's min-content — **524.8px** at a 390px viewport — and the page reported `document.documentElement.scrollWidth 565` vs `clientWidth 390`. The table wrapper did have `overflow-x: auto`, but it was already 492.8px wide inside that oversized column, so it could never become the scroller.
+  - Fix (one class in `src/features/orders/detail.tsx`): `flex flex-col gap-4 lg:col-span-2` → `flex min-w-0 flex-col gap-4 lg:col-span-2`. No change to the `Table` primitive or the card.
+  - Measured after, 390×844 with the order open: document `scrollWidth === clientWidth === 390` in vi and en; the column and both cards are **310px** (the page content width); the table wrapper is **278px** with `scrollWidth 493` (vi) / **503** (en), so the table scrolls inside the card (a probe set `scrollLeft` to 120); the header actions end at **x=339** (< 390) and the h1 at **x=229**.
+  - At 1440×900: document `1440/1440`, the grid stays `352px 352px 352px`, the items column is **720px** and the table fits (wrapper `688/688`), so the desktop layout is unchanged.
+  - Unit guard: `detail.test.tsx` now asserts the items column carries `min-w-0` (jsdom cannot measure layout, so the 390px geometry guard stays in `e2e/pages.spec.ts`).
+  - Gate: `e2e/pages.spec.ts` **4/4 passed (2.5m, 76 page loads)** on the same dataset — order detail holds at 1440 and 390 in vi and en. `bun run verify` **EXIT 0** — 138 files / **1412 passed** / 102 skipped; prettier/eslint/`tsc`/build/`scan-secrets` clean (the +1 over 1411 is the new unit guard).
+  - Screenshots: `playwright-shots/fe-1519-order-detail-390-vi.png` (390×1017), `-390-en.png` (390×985), `-1440-vi.png` (1440×900).
+
+### [x] TASK-15.20: The detail screens are only ever swept in their empty state [COMPLETED 2026-11-20]
+
+- **Owner**: QC
+- **Severity**: Low (coverage gap — it is how `TASK-15.19` escaped the earlier sweeps)
+- **Files**: `e2e/fixtures/seed-real-data.sql`, `e2e/mobile-overflow.spec.ts`, `e2e/headings.spec.ts`
+- **Repro** (2026-11-20): the fixture ships no order and no discount, so `headings.spec.ts` (`TASK-15.11`) loaded `/admin/orders/$id` and `/admin/discounts/$id` into their **empty** states — and `mobile-overflow.spec.ts` (`TASK-15.6`/`15.12`) only covered the product editor, so no spec rendered the order-detail items table at all. That table is the widest surface of the page, which is why its 390px overflow passed every sweep that claimed "all 19 routes". (Corrected 2026-11-20: an earlier version of this task said `mobile-overflow.spec.ts` swept those two routes; it did not.)
+- **Expected**: every spec that claims to cover the 19 admin routes sees a row on the detail screens.
+- **Acceptance Criteria**:
+  - `seed-real-data.sql` ships one order (with two items) and one discount, so `/admin/orders/$id` and `/admin/discounts/$id` render data as soon as the seed is applied.
+  - `mobile-overflow.spec.ts` and `headings.spec.ts` cover those two screens with the seeded rows — no skip, no empty-state-only path.
+  - `e2e/pages.spec.ts` keeps provisioning its own rows so it does not depend on spec order.
+- **Gate**: `bun run verify` + both specs green on the seeded dataset.
+- **Verification Evidence (2026-11-20, QC)**:
+  - `e2e/fixtures/seed-real-data.sql` now ships the two missing rows with fixed ids: order `72000000-0000-4000-a000-000000000701` (customer An Phạm, VND 1,720,000, `cod`, two items — `AT-001-S` ×2 @550,000 and `AT-001-M` ×1 @620,000) and discount `74000000-0000-4000-a000-000000000701` (`SEED-SUMMER-10`, 10 %). Every insert is guarded on its id, so applying the fixture twice is a no-op — measured: the second run reports `INSERT 0 0` for all three blocks and the counts stay 1 order / 2 items / 1 discount.
+  - `e2e/headings.spec.ts` runs all **19** routes now (the two detail routes were added, and the docblock explaining why they were excluded is gone): **4/4 pass** (vi/en × 1440/390), each `h1` present and non-empty on the seeded order and discount.
+  - `e2e/mobile-overflow.spec.ts` gained the two detail screens at 390. The **discount editor passes**; the **order detail fails exactly as `TASK-15.19` describes** — `expect(scrollWidth).toBe(clientWidth)` → expected 390, received **536** on this dataset — so the new assertion is the regression guard for that fix and goes green with it. The three pre-existing mobile-overflow tests still pass.
+  - Measured with `E2E_REAL_DATA=1 --workers=1` in `mcr.microsoft.com/playwright:v1.62.0-noble` against a scratch PostgreSQL 16 seeded by this fixture; the dev server ran on its own port (4342) because another slot held 4340.
+  - Gate: `bun run verify` **EXIT 0** — 138 files / **1411 passed** / 102 skipped; prettier/eslint/`tsc --noEmit` clean.
+  - **Merge note**: this PR's order-detail assertion is red until `TASK-15.19` lands. Merge order: 15.19 first, then this one — the sweep goes green without touching this spec.
+
+## Phase 16: Production Readiness, Migration & Launch Verification [IN PROGRESS 2026-11-14]
+
+> **Working agreement (2026-11-12)**: Production release is controlled exclusively by the User merging PR #188.
+
+### [~] TASK-16.1: Production Environment & Secret Configuration Audit
+
+- **Owner**: DevOps
+- **Size**: S (1 slot)
+- **Dependencies**: Phase 15 completed
+- **Files**: `devops/coolify-deploy.md`, `.env.example`
+- **Description**:
+  Audit and confirm all required production secrets and environment variables in Coolify project `Shop` (application `shop-admin`):
+  1. Mandatory boot: `DATABASE_URL`, `BETTER_AUTH_SECRET` (≥32 chars), `BETTER_AUTH_URL` (custom production domain).
+  2. Storage: `S3_BUCKET`, `S3_REGION`, `S3_ENDPOINT`, `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY`.
+  3. Gateways & APIs: `VNPAY_TMN_CODE`, `VNPAY_HASH_SECRET`, `VNPAY_URL`, `STOREFRONT_API_KEY`.
+  4. Buildpack controls: `NIXPACKS_NODE_VERSION=22`.
+- **Acceptance Criteria**:
+  - DevOps checklist confirms 100% required production env keys set on Coolify without crash-loop risks.
+  - Storage connectivity and bucket permissions (`s3:ListBucket`, `s3:PutObject`, `s3:DeleteObject`) verified on live bucket.
+- **Gate**: Pre-deploy env checklist sign-off in `devops/coolify-deploy.md`.
+- **Status 2026-11-14 (band 9, DevOps)**: `[~]` — audit chạy thật trên Coolify 4.7.5 / app `shop-admin`
+  (`38domklpfqz7uvz1raveqvxk`, `running:healthy`, restart 0). Deliverable đã có:
+  `devops/coolify-deploy.md` (checklist + evidence) và `.env.example` parity (`NIXPACKS_NODE_VERSION`).
+  - **PASS**: 4 boot-critical (đo `BETTER_AUTH_SECRET len>=32=true`, `BETTER_AUTH_URL` = `https://shop-admin.filixer.uk`),
+    5 key `S3_*` + quyền bucket thật đo bằng probe `_env-audit/` (`ListBucket`, `PutObject`, `HeadObject`,
+    `DeleteObject` đều PASS, object probe đã xoá — HEAD lại 404).
+  - **BLOCKED**: thiếu `VNPAY_TMN_CODE`, `VNPAY_HASH_SECRET`, `VNPAY_URL`, `STOREFRONT_API_KEY`.
+    Production đo được: `POST /api/rpc/storefront/catalog/list` → 401 "Storefront API key is not configured
+    on server" (route sống, không phải 405), và `assertVnpayEnv()` sẽ ném lỗi ở IPN thanh toán.
+    ⇒ AC "100% required keys" chưa đạt.
+  - **Ghi chú buildpack**: app dùng `railpack`, nên `NIXPACKS_NODE_VERSION=22` là no-op; node 22 đến từ
+    `engines.node >=22.12.0` (đo trong container: v22.23.4). Muốn pin cứng thì thêm `RAILPACK_NODE_VERSION=22`.
+  - **Điều kiện lật `[x]`**: user thêm 4 key ở trên (STOREFRONT_API_KEY ≥32 ký tự) + deploy lại + chạy lại
+    §4 trong `devops/coolify-deploy.md`. Sau đó `TASK-16.2` mới có thể smoke test storefront.
+
+### [ ] TASK-16.2: Master Release Execution, Database Migration & Live Smoke Test
+
+- **Owner**: Chief & User
+- **Size**: M (1 slot)
+- **Dependencies**: TASK-16.1, PR #188
+- **Files**: none (Release & Verification)
+- **Description**:
+  1. User merges release PR #188 (`dev` → `master`).
+  2. Run database migrations: `bun run db:migrate` against the production `DATABASE_URL`.
+  3. Trigger deployment in Coolify console for `shop-admin`.
+  4. Perform post-deployment smoke test across core workflows: auth sign-in, product catalog listing with images, SSR HTML rendering, and storefront API health.
+- **Acceptance Criteria**:
+  - PR #188 merged cleanly into `master`.
+  - Migrations complete with 0 errors.
+  - Production URL responds HTTP 200 with live database content.
+- **Gate**: Production smoke test checklist passed (HTTP 200 on `/` and `/sign-in`; a real **POST** to `/api/rpc` returns a result rather than 405; the storefront endpoint answers with the API key).

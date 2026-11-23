@@ -318,6 +318,15 @@ describe("ProductsPage", () => {
     expect(screen.getByText("Áo thun cotton")).toBeInTheDocument();
   });
 
+  it("names the screen with exactly one h1 (TASK-15.11)", () => {
+    renderPage();
+
+    const headings = screen.getAllByRole("heading", { level: 1 });
+
+    expect(headings).toHaveLength(1);
+    expect(headings[0]).toHaveTextContent(label("products.title"));
+  });
+
   it("selects a row and deletes it only after the second confirm step", async () => {
     renderPage();
 

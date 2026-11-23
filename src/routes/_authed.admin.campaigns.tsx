@@ -38,8 +38,8 @@ import type {
   CampaignFormValues,
   CampaignSearch,
 } from "@/features/campaigns/schema";
-import { useMediaUpload } from "@/hooks/use-media-upload";
 import { useLocale } from "@/i18n/context";
+import { prefetchRouteQuery } from "@/lib/route-prefetch";
 import type { CampaignBanner, CampaignListItem } from "@/orpc/schema/campaign";
 
 /**
@@ -69,7 +69,6 @@ const Page = (): ReactNode => {
   const { t, locale } = useLocale();
 
   const queryClient = useQueryClient();
-  const { upload: bannerUpload } = useMediaUpload("banner");
 
   const [campaignTarget, setCampaignTarget] = useState<
     CampaignListItem | "new" | null
@@ -243,7 +242,6 @@ const Page = (): ReactNode => {
       // Banner assets share the storage contract with product media: while the
       // status is unknown or a key is missing there is no seam at all, and the
       // uploader disables itself with the reason (BUG-1).
-      onUploadBannerImage={bannerUpload}
       onRetryCampaignDetail={() => {
         void detail.refetch();
       }}
@@ -267,6 +265,30 @@ export const Route = createFileRoute("/_authed/admin/campaigns")({
   validateSearch: campaignSearchFrom,
   search: {
     middlewares: [stripSearchParams(CAMPAIGN_SEARCH_DEFAULTS)],
+  },
+  loaderDeps: ({ search }) => search,
+  /**
+   * The list always; the banners only on their tab, because
+   * `campaignBannersQueryOptions` is `enabled` on `tab === "banners"` and
+   * `ensureQueryData` ignores `enabled` — prefetching it unconditionally would
+   * fetch exactly what the component is written not to ask for.
+   *
+   * `campaigns.get` stays client-only on purpose: its `enabled` flag is a dialog
+   * target (`campaignTarget`), which is local state, so there is nothing for a
+   * loader to know before the operator clicks a row.
+   */
+  loader: async ({ context, deps }) => {
+    await prefetchRouteQuery(
+      context.queryClient,
+      campaignsListQueryOptions(deps),
+    );
+
+    if (deps.tab === "banners") {
+      await prefetchRouteQuery(
+        context.queryClient,
+        campaignBannersQueryOptions(deps),
+      );
+    }
   },
   component: Page,
 });

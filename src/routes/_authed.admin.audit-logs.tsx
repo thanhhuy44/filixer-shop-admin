@@ -15,6 +15,7 @@ import {
 } from "@/features/audit-logs/schema";
 import type { AuditSearch } from "@/features/audit-logs/schema";
 import { useLocale } from "@/i18n/context";
+import { prefetchRouteQuery } from "@/lib/route-prefetch";
 
 /**
  * `/admin/audit-logs` — Screen 18. Thin route: URL contract, one query, and the
@@ -90,5 +91,10 @@ export const Route = createFileRoute("/_authed/admin/audit-logs")({
   search: {
     middlewares: [stripSearchParams(AUDIT_SEARCH_DEFAULTS)],
   },
+  // Every filter, the page and the page size are part of the input the factory
+  // builds, so the whole search is the dependency.
+  loaderDeps: ({ search }) => search,
+  loader: ({ context, deps }) =>
+    prefetchRouteQuery(context.queryClient, auditLogsQueryOptions(deps)),
   component: Page,
 });

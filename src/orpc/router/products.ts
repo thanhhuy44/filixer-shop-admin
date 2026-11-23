@@ -1,5 +1,6 @@
 import { ORPCError } from "@orpc/server";
-import { and, asc, count, eq, ilike, inArray, or, sql } from "drizzle-orm";
+import { and, asc, count, eq, exists, inArray, or, sql } from "drizzle-orm";
+import type { SQL } from "drizzle-orm";
 
 import { db } from "@/db/index.ts";
 import {
@@ -22,7 +23,10 @@ import {
 } from "@/orpc/audit-helper.ts";
 import { handleProductDbError } from "@/orpc/db-error.ts";
 import { requireCatalogWrite, staffProcedure } from "@/orpc/procedure.ts";
-import type { GeneratedVariant } from "@/orpc/schema/product.ts";
+import type {
+  GeneratedVariant,
+  ListProductsInput,
+} from "@/orpc/schema/product.ts";
 import {
   ArchiveProductInputSchema,
   CreateProductInputSchema,
@@ -36,6 +40,7 @@ import {
   ProductMutationOutputSchema,
   UpdateProductInputSchema,
 } from "@/orpc/schema/product.ts";
+import { unaccentIlike } from "@/orpc/search.ts";
 
 export const slugify = (text: string): string =>
   text
@@ -52,6 +57,57 @@ export const slugify = (text: string): string =>
 export const handleDatabaseError = (error: unknown): never =>
   handleProductDbError(error);
 
+export type ProductListDatabase = Omit<typeof db, "$client">;
+
+export interface ProductListConditionsInput {
+  readonly status: ListProductsInput["status"];
+  readonly q?: string;
+}
+
+/**
+ * WHERE conditions for `listProducts`, exported so the DB test can execute the
+ * exact SQL against a scratch database — a mocked query cannot catch a column
+ * that does not exist.
+ */
+export const buildProductListConditions = (
+  { status, q = "" }: ProductListConditionsInput,
+  database: ProductListDatabase = db,
+): SQL[] => {
+  const conditions: SQL[] = [];
+
+  if (status !== "all") {
+    conditions.push(eq(products.status, status));
+  }
+
+  const trimmedQuery = q.trim();
+  if (trimmedQuery) {
+    const pattern = `%${trimmedQuery}%`;
+    // `exists()` builds the subquery through the query builder, so its columns
+    // keep their own table alias. A raw `sql` fragment here was re-rendered by
+    // `db.query.products.findMany` as `"products"."product_id"` (the main table
+    // alias), which made any non-empty `q` a 500 (TASK-14 gate, pre-existing
+    // since TASK-2.2).
+    conditions.push(
+      or(
+        unaccentIlike(products.title, pattern),
+        exists(
+          database
+            .select({ matched: sql`1` })
+            .from(productVariants)
+            .where(
+              and(
+                eq(productVariants.productId, products.id),
+                unaccentIlike(productVariants.sku, pattern),
+              ),
+            ),
+        ),
+      )!,
+    );
+  }
+
+  return conditions;
+};
+
 export const listProducts = staffProcedure
   .input(ListProductsInputSchema)
   .output(ListProductsOutputSchema)
@@ -59,26 +115,7 @@ export const listProducts = staffProcedure
     const { page, limit, status, q } = input;
     const offset = (page - 1) * limit;
 
-    const conditions = [];
-
-    if (status !== "all") {
-      conditions.push(eq(products.status, status));
-    }
-
-    const trimmedQuery = q.trim();
-    if (trimmedQuery) {
-      const pattern = `%${trimmedQuery}%`;
-      conditions.push(
-        or(
-          ilike(products.title, pattern),
-          sql`EXISTS (
-            SELECT 1 FROM ${productVariants}
-            WHERE ${productVariants.productId} = ${products.id}
-            AND ${productVariants.sku} ILIKE ${pattern}
-          )`,
-        ),
-      );
-    }
+    const conditions = buildProductListConditions({ status, q });
 
     const whereClause = conditions.length > 0 ? and(...conditions) : undefined;
 

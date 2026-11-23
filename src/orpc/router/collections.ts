@@ -32,6 +32,7 @@ import {
   ReorderCollectionProductsInputSchema,
   UpdateCollectionInputSchema,
 } from "@/orpc/schema/collection.ts";
+import { unaccentIlike } from "@/orpc/search.ts";
 
 export const slugify = (text: string): string =>
   text
@@ -146,8 +147,8 @@ export const listCollections = requireModule("collections")
       const pattern = `%${escapeLikePattern(trimmedQuery)}%`;
       conditions.push(
         or(
-          sql`lower(${collections.title}) LIKE lower(${pattern}) ESCAPE '\\'`,
-          sql`lower(${collections.slug}) LIKE lower(${pattern}) ESCAPE '\\'`,
+          unaccentIlike(collections.title, pattern),
+          unaccentIlike(collections.slug, pattern),
         ),
       );
     }

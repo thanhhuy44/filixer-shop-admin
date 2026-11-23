@@ -4,9 +4,13 @@ import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 
 import { DestructiveConfirm } from "@/components/destructive-confirm";
+import { StaffProvider } from "@/features/shell/context";
 import { LocaleProvider } from "@/i18n/context";
 import { translate } from "@/i18n/dictionaries";
 import { DEFAULT_LOCALE } from "@/i18n/locale";
+import { getRolePermissions } from "@/orpc/rbac";
+import type { StaffRole } from "@/orpc/rbac";
+import type { PaymentMethodOutput } from "@/orpc/schema/payment";
 
 import { InviteDialog } from "../components/invite-dialog";
 import { StaffTable } from "../components/staff-table";
@@ -19,6 +23,7 @@ import {
   shippingZonesQueryKey,
   taxRatesQueryKey,
 } from "../query";
+import type { SettingsSearch } from "../schema";
 
 const t = (key: string): string => key;
 
@@ -202,11 +207,29 @@ describe("DestructiveConfirm", () => {
   });
 });
 
+const PAYMENT_METHOD: PaymentMethodOutput = {
+  id: "2d3e4f5a-6b70-4372-8495-c6d7e8f9a0b1",
+  provider: "vnpay",
+  title: "VNPay",
+  description: null,
+  isEnabled: false,
+  settingsJson: { tmnCode: "FILIXER01", isSandbox: true },
+  updatedAt: "2026-11-01T00:00:00.000Z",
+};
+
 describe("SettingsPage", () => {
   // The Phase 8 tabs read four server lists. Seeding them empty with
   // `staleTime: Infinity` keeps this a page test: no fetch, no retry, and the
   // tables render their honest empty state.
-  const renderPage = (): void => {
+  const renderPage = ({
+    role = "owner",
+    tab = "staff",
+    paymentMethods = [],
+  }: {
+    role?: StaffRole;
+    tab?: SettingsSearch["tab"];
+    paymentMethods?: readonly PaymentMethodOutput[];
+  } = {}): void => {
     const client = new QueryClient({
       defaultOptions: { queries: { staleTime: Infinity, retry: false } },
     });
@@ -214,14 +237,22 @@ describe("SettingsPage", () => {
     client.setQueryData(shippingZonesQueryKey(), []);
     client.setQueryData(shippingRatesQueryKey(), []);
     client.setQueryData(taxRatesQueryKey(), []);
-    client.setQueryData(paymentMethodsQueryKey(), []);
+    client.setQueryData(paymentMethodsQueryKey(), [...paymentMethods]);
 
     render(
       <QueryClientProvider client={client}>
         <LocaleProvider>
-          <SettingsProvider initialMembers={MEMBERS}>
-            <SettingsPage search={{ tab: "staff" }} onTabChange={() => {}} />
-          </SettingsProvider>
+          <StaffProvider
+            value={{
+              role,
+              permissions: getRolePermissions(role),
+              isStub: true,
+            }}
+          >
+            <SettingsProvider initialMembers={MEMBERS}>
+              <SettingsPage search={{ tab }} onTabChange={() => {}} />
+            </SettingsProvider>
+          </StaffProvider>
         </LocaleProvider>
       </QueryClientProvider>,
     );
@@ -242,6 +273,53 @@ describe("SettingsPage", () => {
       expect(screen.getByRole("tab", { name: label(key) })).toBeInTheDocument();
     }
     expect(screen.getByTestId("staff-table")).toBeInTheDocument();
+  });
+
+  it("keeps the six-tab strip inside its parent and scrollable (TASK-15.12)", () => {
+    renderPage();
+
+    const list = screen.getByRole("tablist");
+
+    // jsdom does not lay out, so the measurable part here is the wiring: the
+    // strip is capped at its parent, scrolls inside itself and starts at the
+    // first tab (centered overflow would put the first tabs out of reach).
+    expect(list).toHaveClass("max-w-full", "justify-start", "overflow-x-auto");
+    expect(within(list).getAllByRole("tab")).toHaveLength(6);
+  });
+
+  it("offers the payment form read-only to a manager (TASK-15.10)", () => {
+    renderPage({
+      role: "manager",
+      tab: "payments",
+      paymentMethods: [PAYMENT_METHOD],
+    });
+
+    expect(screen.getByTestId("payments-readonly-note")).toBeInTheDocument();
+    expect(screen.getByTestId("payment-save-vnpay")).toBeDisabled();
+    expect(screen.getByTestId("payment-title-vnpay")).toBeDisabled();
+  });
+
+  it("keeps the payment form editable for the owner", () => {
+    renderPage({
+      role: "owner",
+      tab: "payments",
+      paymentMethods: [PAYMENT_METHOD],
+    });
+
+    expect(
+      screen.queryByTestId("payments-readonly-note"),
+    ).not.toBeInTheDocument();
+    expect(screen.getByTestId("payment-save-vnpay")).toBeEnabled();
+    expect(screen.getByTestId("payment-title-vnpay")).toBeEnabled();
+  });
+
+  it("names the screen with exactly one h1 (TASK-15.11)", () => {
+    renderPage();
+
+    const headings = screen.getAllByRole("heading", { level: 1 });
+
+    expect(headings).toHaveLength(1);
+    expect(headings[0]).toHaveTextContent(label("settings.title"));
   });
 
   it("adds an invited member through the dialog", async () => {

@@ -8,6 +8,31 @@ import { CollectionEditor } from "../editor-form";
 import type { CollectionDraft } from "../editor-model";
 import { emptyCollectionDraft, makeRule, withTitle } from "../editor-model";
 
+vi.mock("@/hooks/use-media-upload", () => ({
+  useMediaUpload: () => ({
+    upload: async () => "https://cdn.example.com/uploaded.webp",
+    storageConfigured: true,
+    missingStorageKeys: [],
+  }),
+}));
+
+vi.mock("@/hooks/use-media-library", () => ({
+  useMediaLibrary: () => ({
+    items: [],
+    isLoading: false,
+    isError: false,
+    refetch: () => {},
+    hasNextPage: false,
+    isFetchingNextPage: false,
+    fetchNextPage: () => {},
+    deleteImage: () => {},
+    isDeleting: false,
+    deletingUrl: null,
+    deleteFailure: null,
+    clearDeleteFailure: () => {},
+  }),
+}));
+
 const draftOf = (
   overrides: Partial<CollectionDraft> = {},
 ): CollectionDraft => ({
@@ -54,6 +79,24 @@ const renderEditor = (
 };
 
 describe("CollectionEditor", () => {
+  it("names the create screen with exactly one h1 (TASK-15.11)", () => {
+    renderEditor();
+
+    const headings = screen.getAllByRole("heading", { level: 1 });
+
+    expect(headings).toHaveLength(1);
+    expect(headings[0]).toHaveTextContent("New collection");
+  });
+
+  it("names the edit screen after the saved collection (TASK-15.11)", () => {
+    renderEditor({ isNew: false });
+
+    const headings = screen.getAllByRole("heading", { level: 1 });
+
+    expect(headings).toHaveLength(1);
+    expect(headings[0]).toHaveTextContent("Áo thun mùa hè");
+  });
+
   it("renders the identity fields from the draft", () => {
     renderEditor();
 

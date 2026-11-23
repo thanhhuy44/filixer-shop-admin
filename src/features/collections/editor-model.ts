@@ -231,10 +231,6 @@ export const validateDraft = (draft: CollectionDraft): DraftErrors => {
     }
   }
 
-  if (draft.imageUrl !== "" && !/^https?:\/\//.test(draft.imageUrl)) {
-    errors.imageUrl = "collections.error_image_url";
-  }
-
   return errors;
 };
 

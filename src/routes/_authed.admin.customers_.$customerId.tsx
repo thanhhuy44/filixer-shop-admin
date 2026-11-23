@@ -12,6 +12,7 @@ import {
 } from "@/features/customers/query";
 import { BackendErrorCard } from "@/features/shell/components/backend-error-card";
 import { useLocale } from "@/i18n/context";
+import { prefetchRouteQuery } from "@/lib/route-prefetch";
 import { orpc } from "@/orpc/client";
 
 /**
@@ -90,5 +91,10 @@ const Page = (): ReactNode => {
 };
 
 export const Route = createFileRoute("/_authed/admin/customers_/$customerId")({
+  loader: ({ context, params }) =>
+    prefetchRouteQuery(
+      context.queryClient,
+      customerDetailQueryOptions(params.customerId),
+    ),
   component: Page,
 });

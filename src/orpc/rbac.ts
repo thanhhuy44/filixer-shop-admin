@@ -42,6 +42,16 @@ export const ROLE_MODULES: Record<StaffRole, readonly ModuleId[]> = {
   ],
 };
 
+/**
+ * Permission strings per role. `*` is the owner wildcard.
+ *
+ * `settings:partial` (manager) covers **non-financial** store settings only —
+ * name, timezone, locales and the like. Payment methods and gateway credentials
+ * are store-financial data and are therefore **owner-only** on the server
+ * (`canManageStoreFinancials`, enforced by `requireStoreFinancialsWrite`).
+ * Decision: BA, 2026-11-12, TASK-15.10 (QC BUG-05) — recorded here so the
+ * permission table and the guard cannot drift apart.
+ */
 export const ROLE_PERMISSIONS: Record<StaffRole, readonly string[]> = {
   owner: ["*"],
   manager: [
@@ -108,6 +118,11 @@ export const canAccessSettings = (role: StaffRole): boolean =>
 export const canViewFinancials = (role: StaffRole): boolean =>
   role === "owner" || role === "manager";
 
+/**
+ * Owner-only: payment methods and gateway credentials (TASK-15.10). Note the
+ * deliberate gap with `canViewFinancials`, which also admits a manager — viewing
+ * the configuration is fine, changing the surface that holds credentials is not.
+ */
 export const canManageStoreFinancials = (role: StaffRole): boolean =>
   role === "owner";
 

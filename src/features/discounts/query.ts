@@ -30,3 +30,13 @@ export const discountsListQueryOptions = (search: DiscountSearch) => ({
   // only delay the state the user should see immediately.
   retry: false,
 });
+
+/**
+ * The editor's single row query, shared by the route's `useQuery` and its
+ * loader. The editor seeds its draft from this data once, so a second, slightly
+ * different input would leave it waiting for a request the loader already made.
+ */
+export const discountDetailQueryOptions = (id: string) => ({
+  ...orpc.discounts.get.queryOptions({ input: { id } }),
+  retry: false,
+});

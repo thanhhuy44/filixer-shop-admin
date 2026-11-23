@@ -1,14 +1,20 @@
-import type { Page } from "@playwright/test";
+import type { Locator, Page } from "@playwright/test";
 import { expect, test } from "@playwright/test";
 import { Client } from "pg";
+
+import { INVENTORY_SEARCH_DEFAULTS } from "../src/features/inventory/schema";
 
 /**
  * Phase 4 inventory proof — opt-in, gated on `E2E_REAL_DATA=1` plus a reachable
  * `DATABASE_URL`, exactly like `e2e/real-data.spec.ts`.
  *
- * The dataset comes from `e2e/fixtures/seed-real-data.sql`: two locations and
- * four stock rows (two variants x two locations, one of them low), so the
- * assertions are about fixed numbers instead of "some rows exist".
+ * The fixture-only dataset comes from `e2e/fixtures/seed-real-data.sql`: two
+ * locations and four stock rows (two variants x two locations, one of them
+ * low). A larger dataset (`bun run db:seed`, more rows than one page) must pass
+ * too, so the grid is compared with the API **at the page window the grid
+ * renders** — `INVENTORY_SEARCH_DEFAULTS.pageSize` — never a wider `limit`: a
+ * `limit: 50` call compared two different page sizes and failed
+ * `expected 40 / received 20` on the seeded dataset (TASK-15.17).
  *
  * Two things here can only be proven end to end: the grid refreshes **in place**
  * after a mutation (no reload), and a rejected adjustment tells the user why
@@ -19,6 +25,14 @@ import { Client } from "pg";
 const DATABASE_URL = process.env.DATABASE_URL;
 const EMAIL = process.env.E2E_EMAIL ?? "qc-review@filixer.test";
 const PASSWORD = process.env.E2E_PASSWORD ?? "QcReview-2026!";
+
+/**
+ * The grid's first page holds `INVENTORY_SEARCH_DEFAULTS.pageSize` rows, so the
+ * API comparison must ask for the same window. Taken from the URL contract
+ * instead of a literal here: a page-size default change must not silently turn
+ * this spec into the same wrong comparison again.
+ */
+const PAGE_SIZE = INVENTORY_SEARCH_DEFAULTS.pageSize;
 
 test.skip(
   process.env.E2E_REAL_DATA !== "1" || !DATABASE_URL,
@@ -72,12 +86,74 @@ test.beforeEach(async () => {
   await resetStock();
 });
 
+interface InventoryListPayload {
+  items: { available: number }[];
+  total: number;
+}
+
+/**
+ * Ask the API exactly what the grid asks for: page 1 at the default page size,
+ * with the same server-side filters. The response's `total` is the count of
+ * every matching row, while `items` is the page the grid is showing.
+ */
+const listLevels = async (
+  page: Page,
+  input: { stockStatus?: "all" | "low" | "out" | "in" } = {},
+): Promise<InventoryListPayload> => {
+  const response = await page.request.post("/api/rpc/inventory/listLevels", {
+    data: { json: { page: 1, limit: PAGE_SIZE, ...input } },
+  });
+  expect(response.ok()).toBe(true);
+
+  const payload = (await response.json()) as { json: InventoryListPayload };
+  return payload.json;
+};
+
 const signIn = async (page: Page): Promise<void> => {
   await page.goto("/sign-in");
   await page.getByTestId("sign-in-email").fill(EMAIL);
   await page.getByTestId("sign-in-password").fill(PASSWORD);
   await page.getByTestId("sign-in-submit").click();
   await expect(page).toHaveURL(/\/admin$/);
+};
+
+/**
+ * SSR ships the page markup before React hydrates; a fill/click in that window
+ * touches the DOM but no handler runs (the URL or dialog stays unchanged).
+ * React stamps the nodes it owns with a `__reactFiber$<id>` key while
+ * hydrating, so waiting for that key inside the shell is a side-effect-free
+ * "handlers are live" signal: there is no probe interaction and no retried
+ * click.
+ */
+const waitForHydration = async (page: Page): Promise<void> => {
+  // SSR markup is in the document before React hydrates, and a fill/click in
+  // that window only touches the DOM (no handler runs). React stamps the nodes
+  // it manages with a `__reactFiber$<id>` key during hydration, so waiting for
+  // one inside the shell is a side-effect-free "handlers are live" signal.
+  await page.waitForFunction(
+    () => {
+      const nodes = Array.from(
+        document.querySelectorAll("main, [data-testid='admin-sidebar']"),
+      );
+
+      return nodes.some((node) =>
+        Object.keys(node).some((key) => key.startsWith("__reactFiber$")),
+      );
+    },
+    null,
+    { timeout: 30_000 },
+  );
+
+  // A dev-server HMR error overlay (transient "aborted" socket) would swallow
+  // clicks; the specs are a browser contract, not an HMR test.
+  await page.evaluate(() => {
+    document.querySelector("vite-error-overlay")?.remove();
+  });
+};
+
+const gotoAdmin = async (page: Page, path: string): Promise<void> => {
+  await page.goto(path, { waitUntil: "domcontentloaded" });
+  await waitForHydration(page);
 };
 
 const quantities = async (page: Page): Promise<number[]> => {
@@ -95,36 +171,40 @@ test("inventory overview renders what the API returned and filters server-side",
   page,
 }) => {
   await signIn(page);
-  await page.goto("/admin/inventory");
+  await gotoAdmin(page, "/admin/inventory");
   await page.waitForSelector('[data-testid="inventory-table"]');
 
   // Compare the grid to the server's own answer instead of to hard-coded
   // numbers: the point of the screen is that it renders the database, so a
   // neighbour suite mutating stock must not turn this into a red herring.
-  const response = await page.request.post("/api/rpc/inventory/listLevels", {
-    data: { json: { page: 1, limit: 50 } },
-  });
-  const payload = (await response.json()) as {
-    json: { items: { available: number }[] };
-  };
-  const fromApi = payload.json.items.map((item) => item.available);
+  // Same page window as the grid (default `pageSize`); a wider `limit` here
+  // compared two different page sizes (TASK-15.17).
+  const firstPage = await listLevels(page);
+  const fromApi = firstPage.items.map((item) => item.available);
 
   const rows = page.locator('[data-testid="inventory-table"] tbody tr');
   await expect(rows).toHaveCount(fromApi.length);
   expect(await quantities(page)).toEqual(fromApi);
 
-  const low = fromApi.filter((available) => available > 0 && available <= 5);
+  // The footer counts every row matching the filter, not just the page window,
+  // so it is an independent check that the API and the grid share filters.
+  await expect(page.getByTestId("inventory-total")).toHaveText(
+    new RegExp(`:\\s*${firstPage.total}$`),
+  );
+
+  const low = await listLevels(page, { stockStatus: "low" });
   await page.getByText("Sắp hết hàng", { exact: true }).first().click();
   await expect(page).toHaveURL(/stockStatus=low/);
-  await expect(rows).toHaveCount(low.length);
+  await expect(rows).toHaveCount(low.items.length);
 
+  const out = await listLevels(page, { stockStatus: "out" });
   await page.getByText("Hết hàng", { exact: true }).first().click();
   await expect(page).toHaveURL(/stockStatus=out/);
-  await expect(rows).toHaveCount(fromApi.filter((a) => a <= 0).length);
+  await expect(rows).toHaveCount(out.items.length);
 
   // A search that matches nothing must show the empty state, not an empty grid.
-  await page.goto("/admin/inventory?q=zzz-no-such-sku");
-  await page.waitForTimeout(800);
+  await gotoAdmin(page, "/admin/inventory?q=zzz-no-such-sku");
+  await expect(page).toHaveURL(/q=zzz-no-such-sku/);
   await expect(page.getByTestId("inventory-empty")).toBeVisible();
 });
 
@@ -133,10 +213,11 @@ test("an adjustment refreshes the grid in place and a refused one explains itsel
 }) => {
   const sql = new Client({ connectionString: DATABASE_URL });
   await sql.connect();
+  const restore: { sku: string; locationName: string; quantity: number }[] = [];
 
   try {
     await signIn(page);
-    await page.goto("/admin/inventory");
+    await gotoAdmin(page, "/admin/inventory");
     await page.waitForSelector('[data-testid="inventory-table"]');
 
     let navigations = 0;
@@ -146,14 +227,11 @@ test("an adjustment refreshes the grid in place and a refused one explains itsel
 
     // --- the happy path: +3 must show up without a reload -------------------
     // Pick a row with real stock: a refused -5 only reaches the server if the
-    // dialog's own check (result >= 0) passes first.
-    const listing = await page.request.post("/api/rpc/inventory/listLevels", {
-      data: { json: { page: 1, limit: 50 } },
-    });
-    const { json } = (await listing.json()) as {
-      json: { items: { available: number }[] };
-    };
-    const targetIndex = json.items.findIndex((item) => item.available >= 5);
+    // dialog's own check (result >= 0) passes first. Read the same page window
+    // the grid shows, so `targetIndex` indexes the rendered row, not a wider
+    // API page (TASK-15.17).
+    const listing = await listLevels(page);
+    const targetIndex = listing.items.findIndex((item) => item.available >= 5);
     expect(targetIndex).toBeGreaterThanOrEqual(0);
 
     const row = page
@@ -165,14 +243,38 @@ test("an adjustment refreshes the grid in place and a refused one explains itsel
     const before = lastNumber(cells);
     const navigationsBefore = navigations;
 
-    const quantityOfRow = async (): Promise<number> => {
-      const target = page
+    // The grid is ordered by `updatedAt desc`, so the adjusted row jumps to the
+    // top and an index would point at a different row afterwards. Locate this
+    // row by its content instead, and put its quantity back in `finally` so a
+    // second run starts from the same numbers (the seeded dataset has rows
+    // outside `SEEDED_STOCK`, which `resetStock` cannot restore).
+    const rowOfTarget = (): Locator =>
+      page
         .locator('[data-testid="inventory-table"] tbody tr')
         .filter({ hasText: sku })
         .filter({ hasText: locationName })
         .first();
-      return lastNumber(await target.locator("td").allInnerTexts());
-    };
+
+    const quantityOfRow = async (): Promise<number> =>
+      lastNumber(await rowOfTarget().locator("td").allInnerTexts());
+
+    // Capture the row's real quantity, not the derived number the grid shows
+    // (`available = quantity - committed`), so `finally` can put back exactly
+    // what this test takes.
+    const started = await sql.query<{ quantity: number }>(
+      `select quantity from inventory_levels
+        where variant_id = (select id from product_variants where sku = $1)
+          and location_id = (select id from locations where name = $2)`,
+      [sku, locationName],
+    );
+    expect(started.rows, "the target row exists in the database").toHaveLength(
+      1,
+    );
+    restore.push({
+      sku,
+      locationName,
+      quantity: started.rows[0].quantity,
+    });
 
     await row.locator("button").last().click();
     await page
@@ -216,6 +318,20 @@ test("an adjustment refreshes the grid in place and a refused one explains itsel
     await expect(retry).toContainText(/không đủ tồn kho/i);
     await expect(retry).toBeVisible();
   } finally {
+    // `resetStock` only knows the four rows `seed-real-data.sql` ships, and the
+    // grid sorts by `updatedAt desc`, so on a seeded dataset this test can land
+    // on a row of its own — which the refused path then leaves at 1. Put every
+    // row this run touched back so the next run starts from the dataset's
+    // numbers instead of drifting downwards.
+    for (const target of restore) {
+      await sql.query(
+        `update inventory_levels set quantity = $3
+          where variant_id = (select id from product_variants where sku = $1)
+            and location_id = (select id from locations where name = $2)`,
+        [target.sku, target.locationName, target.quantity],
+      );
+    }
+
     await sql.end();
   }
 });
@@ -224,7 +340,7 @@ test("the transfer dialog keeps the source out of the destination list", async (
   page,
 }) => {
   await signIn(page);
-  await page.goto("/admin/inventory");
+  await gotoAdmin(page, "/admin/inventory");
   await page.waitForSelector('[data-testid="inventory-table"]');
 
   const row = page.locator('[data-testid="inventory-table"] tbody tr').first();

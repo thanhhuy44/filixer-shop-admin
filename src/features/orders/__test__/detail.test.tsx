@@ -113,6 +113,15 @@ const renderDetail = (
 ) => render(renderPage(overrides, page));
 
 describe("OrderDetailPage", () => {
+  it("names the screen with exactly one h1 (TASK-15.11)", () => {
+    renderDetail();
+
+    const headings = screen.getAllByRole("heading", { level: 1 });
+
+    expect(headings).toHaveLength(1);
+    expect(headings[0]).toHaveTextContent("#1001");
+  });
+
   it("shows the three statuses as three separate badges", () => {
     renderDetail();
 
@@ -351,5 +360,20 @@ describe("OrderDetailPage", () => {
     await userEvent.click(screen.getByTestId("order-refund-open"));
 
     expect(onOpenRefund).toHaveBeenCalledTimes(1);
+  });
+
+  it("lets the items column shrink so the table scrolls inside the card", () => {
+    const { container } = renderDetail();
+
+    // jsdom has no layout engine, so the 390px geometry is guarded by
+    // `e2e/pages.spec.ts`. This pins the one class that geometry depends on:
+    // with the default `min-width: auto` the grid item sizes to the items
+    // table's min-content (~493px) and drags the whole page past 390
+    // (TASK-15.19).
+    const grid = container.querySelector(
+      'main[data-testid="order-detail"] > div.grid',
+    );
+
+    expect(grid?.firstElementChild?.className).toContain("min-w-0");
   });
 });

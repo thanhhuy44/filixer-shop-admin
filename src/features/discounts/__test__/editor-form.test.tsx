@@ -36,6 +36,15 @@ const renderForm = (
 };
 
 describe("DiscountEditorForm", () => {
+  it("names the screen with exactly one h1 (TASK-15.11)", () => {
+    renderForm();
+
+    const headings = screen.getAllByRole("heading", { level: 1 });
+
+    expect(headings).toHaveLength(1);
+    expect(headings[0]).toHaveTextContent("discounts.new_title");
+  });
+
   it("renders the four cards and the live summary", () => {
     renderForm();
 

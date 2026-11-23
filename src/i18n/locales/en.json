@@ -84,6 +84,7 @@
     "retrying": "Retrying…"
   },
   "settings": {
+    "title": "Settings",
     "tab_general": "General",
     "tab_locations": "Locations",
     "tab_shipping": "Shipping",
@@ -189,6 +190,7 @@
     "payment_ipn": "IPN URL",
     "payment_ipn_copy": "Copy",
     "payment_secret_note": "The hash secret stays in the server environment and is never stored here.",
+    "payment_owner_only": "Payment configuration is store-financial data — only the owner can change it. You can read it here, but not save changes.",
     "delete_title": "Delete this row?",
     "delete_body_rate": "The shipping rate is removed from the zone. Orders already priced keep their fee.",
     "delete_body_tax": "The tax rate stops applying to new orders. Past orders keep the tax they were charged.",
@@ -204,6 +206,8 @@
     }
   },
   "products": {
+    "title": "Products",
+    "new_title": "New product",
     "search_label": "Search products",
     "search_placeholder": "Search title or SKU…",
     "category": "Category",
@@ -296,6 +300,7 @@
     "stock_location_hint": "Stock you type here is written to the inventory ledger as received. Leave a row at 0 to start it empty."
   },
   "collections": {
+    "new_title": "New collection",
     "title": "Collections",
     "subtitle": "Group products to shape storefront navigation and promotion targeting.",
     "search_placeholder": "Search by title or slug",
@@ -1109,6 +1114,87 @@
     "move_left": "Move left",
     "move_right": "Move right",
     "upload_failed": "Upload failed. The image was not saved — try again.",
-    "dismiss": "Dismiss"
+    "dismiss": "Dismiss",
+    "select": {
+      "add": "Add image",
+      "change": "Change image",
+      "remove": "Remove image",
+      "removed": "Image removed from this field.",
+      "undo": "Undo",
+      "empty_hint": "JPEG, PNG or WebP · ≤10MB",
+      "missing": "Image no longer available",
+      "trigger_label": "Image for {label} — click to change"
+    },
+    "library": {
+      "title": "Image library",
+      "tab_library": "Library",
+      "tab_upload": "Upload",
+      "search": "Search by file name…",
+      "count_suffix": "images",
+      "empty_title": "No images yet",
+      "empty_body": "Upload your first image to use it for products, collections and banners.",
+      "empty_cta": "Upload an image",
+      "no_results": "No images match that search.",
+      "clear_search": "Clear search",
+      "load_more": "Load more",
+      "loading_more": "Loading more…",
+      "end": "End of library",
+      "load_failed": "Could not load the library.",
+      "retry": "Retry",
+      "selected_none": "No image selected",
+      "selected_one": "1 image selected",
+      "cancel": "Cancel",
+      "confirm": "Use this image",
+      "current": "In use",
+      "delete_tile": "Delete permanently",
+      "broken": "Broken image",
+      "close": "Close",
+      "search_more": "Search more",
+      "confirm_many": "Use {count} images",
+      "selected_prefix": "Selected"
+    },
+    "delete": {
+      "title": "Delete image permanently?",
+      "body": "The image will be deleted from storage and cannot be recovered. Images still in use cannot be deleted.",
+      "confirm": "Delete permanently",
+      "deleting": "Deleting…",
+      "in_use_title": "Image is in use",
+      "in_use_body": "Remove the image from the places below, then try again.",
+      "forbidden": "You do not have permission to delete this image.",
+      "failed": "Could not delete the image. Try again.",
+      "success": "Image deleted from storage.",
+      "slot_desktop": "desktop",
+      "slot_mobile": "mobile"
+    },
+    "upload": {
+      "file_too_large": "Image is larger than 10MB",
+      "file_type": "Unsupported format — JPEG, PNG, WebP only",
+      "file_failed": "Upload failed",
+      "retry": "Retry",
+      "done": "Uploaded",
+      "sequential": "Uploading images one at a time…",
+      "loading": "Uploading…",
+      "skipped": "Skipped {count} images (maximum 20)"
+    },
+    "multi": {
+      "add": "Add image",
+      "remove": "Remove image from the list",
+      "primary": "Primary image",
+      "make_primary": "Make primary image",
+      "undo": "Image removed from the list.",
+      "hint": "Hold the handle and drag to reorder. The first image is the primary one.",
+      "limit_reached": "Maximum of 20 images reached.",
+      "empty": "No images",
+      "drag": "Drag to reorder",
+      "dragging": "Moving image {index}",
+      "dropped": "Image placed at position {position}",
+      "cancelled": "Drag cancelled, order unchanged",
+      "is_primary": "This image is the primary one"
+    },
+    "entity": {
+      "product": "Product",
+      "collection": "Collection",
+      "banner": "Banner"
+    }
   }
 }

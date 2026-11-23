@@ -25,3 +25,14 @@ export const productsListQueryOptions = (search: ProductsSearch) => ({
   // retries only delay the empty state the user ends up seeing.
   retry: false,
 });
+
+/**
+ * The editor's single row query, for both the route's `useQuery` and the loader
+ * that prefills it. Built here for the same reason as the list: the editor seeds
+ * its draft from this key, so a second copy of the input would leave the screen
+ * waiting on a fetch the loader already made.
+ */
+export const productDetailQueryOptions = (id: string) => ({
+  ...orpc.products.get.queryOptions({ input: { id } }),
+  retry: false,
+});

@@ -84,6 +84,7 @@
     "retrying": "Đang thử lại…"
   },
   "settings": {
+    "title": "Cài đặt",
     "tab_general": "Chung",
     "tab_locations": "Địa điểm",
     "tab_shipping": "Vận chuyển",
@@ -189,6 +190,7 @@
     "payment_ipn": "URL IPN",
     "payment_ipn_copy": "Sao chép",
     "payment_secret_note": "Hash secret chỉ nằm trong biến môi trường của server, không lưu ở đây.",
+    "payment_owner_only": "Cấu hình thanh toán là dữ liệu tài chính của cửa hàng — chỉ chủ cửa hàng được sửa. Bạn xem được nhưng không lưu được thay đổi.",
     "delete_title": "Xoá dòng này?",
     "delete_body_rate": "Biểu phí bị xoá khỏi khu vực. Đơn đã tính tiền giữ nguyên cước cũ.",
     "delete_body_tax": "Thuế suất không áp dụng cho đơn mới. Đơn cũ giữ nguyên thuế đã thu.",
@@ -204,6 +206,8 @@
     }
   },
   "products": {
+    "title": "Sản phẩm",
+    "new_title": "Thêm sản phẩm",
     "search_label": "Tìm sản phẩm",
     "search_placeholder": "Tìm theo tên hoặc SKU…",
     "category": "Danh mục",
@@ -296,6 +300,7 @@
     "stock_location_hint": "Tồn kho nhập ở đây được ghi vào sổ kho với lý do nhập hàng. Để 0 nếu chưa có hàng."
   },
   "collections": {
+    "new_title": "Thêm danh mục",
     "title": "Danh mục sản phẩm",
     "subtitle": "Nhóm sản phẩm để định hình điều hướng cửa hàng và nhắm khuyến mãi.",
     "search_placeholder": "Tìm theo tên hoặc đường dẫn",
@@ -1109,6 +1114,87 @@
     "move_left": "Chuyển sang trái",
     "move_right": "Chuyển sang phải",
     "upload_failed": "Tải ảnh lên thất bại. Ảnh chưa được lưu — thử lại.",
-    "dismiss": "Bỏ qua"
+    "dismiss": "Bỏ qua",
+    "select": {
+      "add": "Thêm ảnh",
+      "change": "Thay ảnh",
+      "remove": "Gỡ ảnh",
+      "removed": "Đã gỡ ảnh khỏi mục này.",
+      "undo": "Hoàn tác",
+      "empty_hint": "JPEG, PNG hoặc WebP · ≤10MB",
+      "missing": "Ảnh không còn tồn tại",
+      "trigger_label": "Ảnh cho {label} — bấm để thay"
+    },
+    "library": {
+      "title": "Thư viện ảnh",
+      "tab_library": "Thư viện",
+      "tab_upload": "Tải ảnh lên",
+      "search": "Tìm theo tên tệp…",
+      "count_suffix": "ảnh",
+      "empty_title": "Chưa có ảnh nào",
+      "empty_body": "Tải ảnh đầu tiên lên để dùng cho sản phẩm, bộ sưu tập và banner.",
+      "empty_cta": "Tải ảnh lên",
+      "no_results": "Không tìm thấy ảnh khớp từ khoá.",
+      "clear_search": "Xoá từ khoá",
+      "load_more": "Tải thêm",
+      "loading_more": "Đang tải thêm…",
+      "end": "Đã hết ảnh",
+      "load_failed": "Không tải được thư viện.",
+      "retry": "Thử lại",
+      "selected_none": "Chưa chọn ảnh",
+      "selected_one": "Đã chọn 1 ảnh",
+      "cancel": "Huỷ",
+      "confirm": "Dùng ảnh này",
+      "current": "Đang dùng",
+      "delete_tile": "Xoá vĩnh viễn",
+      "broken": "Ảnh lỗi",
+      "close": "Đóng",
+      "search_more": "Tìm thêm",
+      "confirm_many": "Dùng {count} ảnh",
+      "selected_prefix": "Đã chọn"
+    },
+    "delete": {
+      "title": "Xoá ảnh vĩnh viễn?",
+      "body": "Ảnh sẽ bị xoá khỏi kho lưu trữ và không thể hoàn tác. Ảnh đang được dùng ở nơi khác sẽ không xoá được.",
+      "confirm": "Xoá vĩnh viễn",
+      "deleting": "Đang xoá…",
+      "in_use_title": "Ảnh đang được dùng",
+      "in_use_body": "Gỡ ảnh khỏi các nơi dưới đây rồi thử lại.",
+      "forbidden": "Bạn không có quyền xoá ảnh này.",
+      "failed": "Không xoá được ảnh. Thử lại.",
+      "success": "Đã xoá ảnh khỏi kho lưu trữ.",
+      "slot_desktop": "máy tính",
+      "slot_mobile": "điện thoại"
+    },
+    "upload": {
+      "file_too_large": "Ảnh vượt quá 10MB",
+      "file_type": "Định dạng không hỗ trợ — chỉ JPEG, PNG, WebP",
+      "file_failed": "Tải lên thất bại",
+      "retry": "Thử lại",
+      "done": "Đã tải lên",
+      "sequential": "Đang tải lần lượt từng ảnh…",
+      "loading": "Đang tải…",
+      "skipped": "Đã bỏ qua {count} ảnh (tối đa 20)"
+    },
+    "multi": {
+      "add": "Thêm ảnh",
+      "remove": "Xoá ảnh khỏi danh sách",
+      "primary": "Ảnh chính",
+      "make_primary": "Đặt làm ảnh chính",
+      "undo": "Đã gỡ ảnh khỏi danh sách.",
+      "hint": "Giữ tay cầm và kéo để sắp thứ tự. Ảnh đầu tiên là ảnh chính.",
+      "limit_reached": "Đã đạt tối đa 20 ảnh.",
+      "empty": "Chưa có ảnh",
+      "drag": "Kéo để sắp thứ tự",
+      "dragging": "Đang kéo ảnh {index}",
+      "dropped": "Đã đặt ảnh vào vị trí {position}",
+      "cancelled": "Đã huỷ kéo, thứ tự giữ nguyên",
+      "is_primary": "Ảnh này là ảnh chính"
+    },
+    "entity": {
+      "product": "Sản phẩm",
+      "collection": "Danh mục",
+      "banner": "Banner"
+    }
   }
 }

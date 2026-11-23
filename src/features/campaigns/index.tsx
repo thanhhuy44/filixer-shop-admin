@@ -84,7 +84,6 @@ export interface CampaignsPageProps {
    * work, then quietly undoes itself.
    */
   readonly toggleError?: string | null;
-  readonly onUploadBannerImage?: (file: File) => Promise<string>;
   readonly onRetryCampaignDetail: () => void;
   readonly onOpenCreateCampaign: () => void;
   readonly onOpenEditCampaign: (campaign: CampaignListItem) => void;
@@ -117,7 +116,6 @@ export const CampaignsPage = ({
   onDismissToggleError,
   pendingToggleId = null,
   toggleError = null,
-  onUploadBannerImage,
   onRetryCampaignDetail,
   onOpenCreateCampaign,
   onOpenEditCampaign,
@@ -240,7 +238,6 @@ export const CampaignsPage = ({
         initial={bannerDialog.initial}
         formKey={bannerDialog.formKey}
         campaigns={items}
-        onUploadImage={onUploadBannerImage}
         submitting={bannerDialog.saving}
         submitError={bannerDialog.submitError}
         onSubmit={onSubmitBanner}

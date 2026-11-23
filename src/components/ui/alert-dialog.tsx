@@ -7,6 +7,8 @@ import { cn } from "cn";
 
 import { Button } from "@/components/ui/button";
 
+import { useModalInert } from "./use-modal-inert";
+
 function AlertDialog({ ...props }: AlertDialogPrimitive.Root.Props) {
   return <AlertDialogPrimitive.Root data-slot="alert-dialog" {...props} />;
 }
@@ -46,10 +48,17 @@ function AlertDialogContent({
 }: AlertDialogPrimitive.Popup.Props & {
   size?: "default" | "sm";
 }) {
+  const [popupElement, setPopupElement] = React.useState<HTMLDivElement | null>(
+    null,
+  );
+
+  useModalInert(popupElement);
+
   return (
     <AlertDialogPortal>
       <AlertDialogOverlay />
       <AlertDialogPrimitive.Popup
+        ref={setPopupElement}
         data-slot="alert-dialog-content"
         data-size={size}
         className={cn(

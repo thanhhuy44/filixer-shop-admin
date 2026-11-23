@@ -153,17 +153,6 @@ describe("validation", () => {
       "collections.error_condition",
     );
   });
-
-  it("rejects a featured image that is not an http(s) URL", () => {
-    expect(
-      validateDraft({ ...validDraft(), imageUrl: "javascript:alert(1)" })
-        .imageUrl,
-    ).toBe("collections.error_image_url");
-    expect(
-      validateDraft({ ...validDraft(), imageUrl: "https://cdn.test/a.webp" })
-        .imageUrl,
-    ).toBeUndefined();
-  });
 });
 
 describe("toMutationInput", () => {

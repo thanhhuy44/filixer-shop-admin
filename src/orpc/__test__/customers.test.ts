@@ -13,6 +13,7 @@ import {
   updateCustomer,
 } from "@/orpc/router/customers.ts";
 import {
+  CreateCustomerAddressInputSchema,
   CreateCustomerInputSchema,
   ListCustomersInputSchema,
   UpdateCustomerInputSchema,
@@ -378,5 +379,165 @@ describe("Customer CRUD Procedures (TASK-5.1)", () => {
 
     findSpy.mockRestore();
     insertSpy.mockRestore();
+  });
+});
+
+describe("createCustomer requires at least one identifier (TASK-15.9)", () => {
+  const ownerContext = () => ({
+    user: mockUser,
+    staff: createMockStaff("owner"),
+    store: mockStore,
+  });
+
+  // Every one of these used to reach the insert and create a row nobody could
+  // find again; the schema only enforced `max()`, so blank payloads passed.
+  // `{ email: "" }` is caught by the format check before the cross-field rule
+  // can speak, which is the better message for that case — hence the per-case
+  // expectation of which field the issue is attributed to.
+  it.each([
+    ["an empty payload", {}, ["firstName"], /at least one/i],
+    [
+      "a whitespace-only first name",
+      { firstName: "   " },
+      ["firstName"],
+      /at least one/i,
+    ],
+    [
+      "a whitespace-only last name",
+      { lastName: "\t \n" },
+      ["firstName"],
+      /at least one/i,
+    ],
+    ["an empty email", { email: "" }, ["email"], /invalid email/i],
+    [
+      "every identifier explicitly null",
+      { firstName: null, lastName: null, email: null, phone: null },
+      ["firstName"],
+      /at least one/i,
+    ],
+    [
+      "only tags and a note",
+      { tags: ["VIP"], note: "walk-in on Sundays" },
+      ["firstName"],
+      /at least one/i,
+    ],
+  ])("rejects %s", (_label, payload, expectedPath, expectedMessage) => {
+    const parsed = CreateCustomerInputSchema.safeParse(payload);
+
+    expect(parsed.success).toBe(false);
+    if (parsed.success) return;
+
+    const [issue] = parsed.error.issues;
+    expect(issue.path).toEqual(expectedPath);
+    expect(issue.message).toMatch(expectedMessage);
+  });
+
+  // The rule is "at least one", not "all" — each identifier on its own is a
+  // legitimate customer (walk-in with a phone, online with an email only).
+  it.each([
+    ["a first name", { firstName: "An" }],
+    ["a last name", { lastName: "Nguyễn" }],
+    ["an email", { email: "an@example.com" }],
+    ["a phone", { phone: "0901234567" }],
+  ])("still accepts a payload with only %s", (_label, payload) => {
+    expect(CreateCustomerInputSchema.safeParse(payload).success).toBe(true);
+  });
+
+  it("trims identifiers so padding alone never satisfies the rule", () => {
+    const parsed = CreateCustomerInputSchema.parse({
+      firstName: "  An  ",
+      email: "  an@example.com  ",
+    });
+
+    expect(parsed.firstName).toBe("An");
+    expect(parsed.email).toBe("an@example.com");
+  });
+
+  it("returns BAD_REQUEST and never opens a transaction for an empty payload", async () => {
+    const client = createProcedureClient(createCustomer, {
+      context: ownerContext,
+    });
+    const transactionSpy = vi.spyOn(db, "transaction");
+    const insertSpy = vi.spyOn(db, "insert");
+
+    await expect(client({})).rejects.toMatchObject({ code: "BAD_REQUEST" });
+
+    expect(transactionSpy).not.toHaveBeenCalled();
+    expect(insertSpy).not.toHaveBeenCalled();
+
+    transactionSpy.mockRestore();
+    insertSpy.mockRestore();
+  });
+});
+
+describe("customer write paths trim at the schema boundary (TASK-15.14)", () => {
+  // `.min(1)` alone counts "   " as a three-character value, so a blank street
+  // line used to be accepted and padded values were stored verbatim.
+  it.each([
+    [
+      "a whitespace-only street line",
+      { addressLine1: "   ", city: "HCM" },
+      ["addressLine1"],
+    ],
+    [
+      "a whitespace-only city",
+      { addressLine1: "1 Lê Lợi", city: "  " },
+      ["city"],
+    ],
+  ])("rejects %s", (_label, payload, expectedPath) => {
+    const parsed = CreateCustomerAddressInputSchema.safeParse(payload);
+
+    expect(parsed.success).toBe(false);
+    if (parsed.success) return;
+    expect(parsed.error.issues[0].path).toEqual(expectedPath);
+  });
+
+  it("trims every address field and defaults the country", () => {
+    const parsed = CreateCustomerAddressInputSchema.parse({
+      firstName: "  An  ",
+      lastName: "  Nguyễn  ",
+      company: "  Filixer  ",
+      addressLine1: "  123 Lê Lợi  ",
+      addressLine2: "  Tầng 2  ",
+      city: "  HCM  ",
+      province: "  ",
+      postalCode: "  70000  ",
+      phone: "  0901234567  ",
+    });
+
+    expect(parsed).toMatchObject({
+      firstName: "An",
+      lastName: "Nguyễn",
+      company: "Filixer",
+      addressLine1: "123 Lê Lợi",
+      addressLine2: "Tầng 2",
+      city: "HCM",
+      province: "",
+      country: "VN",
+      postalCode: "70000",
+      phone: "0901234567",
+    });
+  });
+
+  it("trims update identifiers but leaves the last-identifier rule to the handler", () => {
+    const id = "70000000-0000-4000-a000-000000000001";
+
+    const parsed = UpdateCustomerInputSchema.parse({
+      id,
+      firstName: "  Nguyễn  ",
+      email: "  an@example.com  ",
+      phone: "  0901234567  ",
+    });
+    expect(parsed).toMatchObject({
+      firstName: "Nguyễn",
+      email: "an@example.com",
+      phone: "0901234567",
+    });
+
+    // Deliberately accepted here: whether clearing a name is legal depends on
+    // the stored row, so `updateCustomer` decides after loading the customer.
+    expect(
+      UpdateCustomerInputSchema.parse({ id, firstName: "   " }).firstName,
+    ).toBe("");
   });
 });

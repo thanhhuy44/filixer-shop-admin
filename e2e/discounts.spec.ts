@@ -14,6 +14,11 @@ const EMAIL = process.env.E2E_EMAIL ?? "qc-review@filixer.test";
 const PASSWORD = process.env.E2E_PASSWORD ?? "QcReview-2026!";
 const PREFIX = "QC-E2E";
 
+// The editor turns `datetime-local` wall time into an instant with the runtime
+// zone, so pin the browser to the store's zone — otherwise a UTC CI container
+// proves UTC semantics and the 23:59-local assertion cannot be deterministic.
+test.use({ timezoneId: "Asia/Ho_Chi_Minh" });
+
 test.skip(
   process.env.E2E_REAL_DATA !== "1" || !DATABASE_URL,
   "opt-in: needs E2E_REAL_DATA=1 and a reachable DATABASE_URL",
@@ -39,6 +44,45 @@ const signIn = async (page: Page): Promise<void> => {
       if (attempt === 2) throw error;
     }
   }
+};
+
+/**
+ * SSR ships the page markup before React hydrates; a fill/click in that window
+ * touches the DOM but no handler runs (the URL or dialog stays unchanged).
+ * React stamps the nodes it owns with a `__reactFiber$<id>` key while
+ * hydrating, so waiting for that key inside the shell is a side-effect-free
+ * "handlers are live" signal: there is no probe interaction and no retried
+ * click.
+ */
+const waitForHydration = async (page: Page): Promise<void> => {
+  // SSR markup is in the document before React hydrates, and a fill/click in
+  // that window only touches the DOM (no handler runs). React stamps the nodes
+  // it manages with a `__reactFiber$<id>` key during hydration, so waiting for
+  // one inside the shell is a side-effect-free "handlers are live" signal.
+  await page.waitForFunction(
+    () => {
+      const nodes = Array.from(
+        document.querySelectorAll("main, [data-testid='admin-sidebar']"),
+      );
+
+      return nodes.some((node) =>
+        Object.keys(node).some((key) => key.startsWith("__reactFiber$")),
+      );
+    },
+    null,
+    { timeout: 30_000 },
+  );
+
+  // A dev-server HMR error overlay (transient "aborted" socket) would swallow
+  // clicks; the specs are a browser contract, not an HMR test.
+  await page.evaluate(() => {
+    document.querySelector("vite-error-overlay")?.remove();
+  });
+};
+
+const gotoAdmin = async (page: Page, path: string): Promise<void> => {
+  await page.goto(path, { waitUntil: "domcontentloaded" });
+  await waitForHydration(page);
 };
 
 const listFromApi = async (page: Page, input: Record<string, unknown> = {}) => {
@@ -79,7 +123,7 @@ test("list renders the API rows and derives the badge from the dates", async ({
   await insert("OPEN", null, null);
   await sql.end();
 
-  await page.goto("/admin/discounts");
+  await gotoAdmin(page, "/admin/discounts");
   await page.waitForSelector('[data-testid="discounts-table"]');
 
   // The table paginates at 50, so the API call must use the same window.
@@ -108,7 +152,7 @@ test("status filter is carried in the URL and matches the badge", async ({
   page,
 }) => {
   await signIn(page);
-  await page.goto("/admin/discounts?status=expired");
+  await gotoAdmin(page, "/admin/discounts?status=expired");
   await page.waitForSelector(
     '[data-testid="discounts-table"], [data-testid="discounts-empty"]',
   );
@@ -136,8 +180,10 @@ test("a discount created in the editor stores the instant the operator picked", 
   const stamp = String(Date.now()).slice(-6);
   const code = `${PREFIX}-NEW-${stamp}`;
 
-  await page.goto("/admin/discounts");
-  await page.waitForSelector('[data-testid="discounts-table"]');
+  await gotoAdmin(page, "/admin/discounts");
+  await page.waitForSelector(
+    '[data-testid="discounts-table"], [data-testid="discounts-empty"]',
+  );
   await page.getByTestId("discounts-create").click();
   await expect(page).toHaveURL(/\/admin\/discounts\/new$/);
   await page.waitForSelector('[data-testid="discount-editor"]');
@@ -181,20 +227,24 @@ test("a discount created in the editor stores the instant the operator picked", 
 
 test("a scoped discount cannot be saved without targets", async ({ page }) => {
   await signIn(page);
-  await page.goto("/admin/discounts/new");
+  await gotoAdmin(page, "/admin/discounts/new");
   await page.waitForSelector('[data-testid="discount-editor"]');
 
-  // The two scoped options are disabled until the picker exists, and the reason
-  // is on screen: choosing them would silently apply to every product.
-  const collections = page.getByTestId("discount-scope-specific_collections");
+  // The target picker exists now, so the two scoped options are selectable. The
+  // guard that matters is the draft validator: a scoped discount with no
+  // targets must be refused instead of silently applying to every product.
   const products = page.getByTestId("discount-scope-specific_products");
-  await expect(collections).toBeDisabled();
-  await expect(products).toBeDisabled();
+  await expect(products).toBeEnabled();
+  await products.click();
 
-  // The guard also exists in the draft validator, not only in the UI.
   await page.getByTestId("discount-title").fill(`${PREFIX} scope`);
   await page.getByTestId("discount-code-input").fill(`${PREFIX}-SCOPE`);
+  await page.getByTestId("discount-value").fill("10");
   await page.getByTestId("discount-save").click();
+
+  await expect(page.getByTestId("discount-scope-error")).toBeVisible({
+    timeout: 15_000,
+  });
 
   // Nothing was written for a scoped discount with no targets.
   const sql = new Client({ connectionString: DATABASE_URL });
@@ -212,7 +262,7 @@ test("a duplicate code is explained instead of denied", async ({ page }) => {
   const stamp = String(Date.now()).slice(-6);
   const code = `${PREFIX}-DUP-${stamp}`;
 
-  await page.goto("/admin/discounts/new");
+  await gotoAdmin(page, "/admin/discounts/new");
   await page.waitForSelector('[data-testid="discount-editor"]');
   await page.getByTestId("discount-title").fill(`${PREFIX} dup ${stamp}`);
   await page.getByTestId("discount-code-input").fill(code);
@@ -223,7 +273,7 @@ test("a duplicate code is explained instead of denied", async ({ page }) => {
   // keep the operator on a screen whose write already succeeded.
   await expect(page).toHaveURL(/\/admin\/discounts$/, { timeout: 20_000 });
 
-  await page.goto("/admin/discounts/new");
+  await gotoAdmin(page, "/admin/discounts/new");
   await page.waitForSelector('[data-testid="discount-editor"]');
   await page.getByTestId("discount-title").fill(`${PREFIX} dup again ${stamp}`);
   await page.getByTestId("discount-code-input").fill(code.toLowerCase());

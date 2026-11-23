@@ -14,6 +14,7 @@ import { inventoryErrorKey } from "@/features/inventory/model";
 import {
   inventoryListQueryKey,
   inventoryListQueryOptions,
+  inventoryLocationsQueryOptions,
 } from "@/features/inventory/query";
 import type { InventorySearch } from "@/features/inventory/schema";
 import {
@@ -23,6 +24,7 @@ import {
 import { BackendErrorCard } from "@/features/shell/components/backend-error-card";
 import { useStaff } from "@/features/shell/context";
 import { useLocale } from "@/i18n/context";
+import { prefetchRouteQuery } from "@/lib/route-prefetch";
 import { orpc } from "@/orpc/client";
 import type { InventoryLevelItem as InventoryItem } from "@/orpc/schema/inventory";
 
@@ -47,7 +49,7 @@ const Page = (): ReactNode => {
   const [transferring, setTransferring] = useState<InventoryItem | null>(null);
 
   const list = useQuery(inventoryListQueryOptions(search));
-  const locations = useQuery(orpc.inventory.listLocations.queryOptions());
+  const locations = useQuery(inventoryLocationsQueryOptions());
 
   // One invalidation for both mutations: the grid is the only view of the
   // ledger, so refreshing the visible page's key is enough to show the new
@@ -186,5 +188,14 @@ export const Route = createFileRoute("/_authed/admin/inventory")({
   search: {
     middlewares: [stripSearchParams(INVENTORY_SEARCH_DEFAULTS)],
   },
+  // The grid query reads the filters and the page window; the location list does
+  // not depend on the URL but is prefetched alongside it because the filter
+  // select and both dialogs need it on first paint.
+  loaderDeps: ({ search }) => search,
+  loader: ({ context, deps }) =>
+    Promise.all([
+      prefetchRouteQuery(context.queryClient, inventoryListQueryOptions(deps)),
+      prefetchRouteQuery(context.queryClient, inventoryLocationsQueryOptions()),
+    ]),
   component: Page,
 });

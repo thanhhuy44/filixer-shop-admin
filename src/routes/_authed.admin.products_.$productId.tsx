@@ -9,9 +9,10 @@ import {
 } from "@/features/products/adapters";
 import { ProductEditor } from "@/features/products/editor";
 import type { EditorDraft } from "@/features/products/editor";
+import { productDetailQueryOptions } from "@/features/products/query";
 import { BackendErrorCard } from "@/features/shell/components/backend-error-card";
-import { useMediaUpload } from "@/hooks/use-media-upload";
 import { useLocale } from "@/i18n/context";
+import { prefetchRouteQuery } from "@/lib/route-prefetch";
 import { orpc } from "@/orpc/client";
 
 /**
@@ -29,10 +30,7 @@ const Page = (): ReactNode => {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
 
-  const detail = useQuery({
-    ...orpc.products.get.queryOptions({ input: { id: productId } }),
-    retry: false,
-  });
+  const detail = useQuery(productDetailQueryOptions(productId));
 
   const update = useMutation(
     orpc.products.update.mutationOptions({
@@ -47,11 +45,6 @@ const Page = (): ReactNode => {
       },
     }),
   );
-
-  // Same rule as /new: no upload seam while storage is unknown or unconfigured,
-  // so the uploader disables itself with an explanation instead of failing at
-  // submit with a 500 (BUG-1).
-  const { upload } = useMediaUpload();
 
   if (detail.isError) {
     return (
@@ -84,7 +77,7 @@ const Page = (): ReactNode => {
   return (
     <ProductEditor
       initial={toEditorDraft(detail.data)}
-      onUpload={upload}
+      productId={productId}
       // The editor turns a variant-scoped refusal into a row message; anything
       // else becomes one line above the action bar.
       saveError={update.error}
@@ -100,5 +93,10 @@ const Page = (): ReactNode => {
 };
 
 export const Route = createFileRoute("/_authed/admin/products_/$productId")({
+  loader: ({ context, params }) =>
+    prefetchRouteQuery(
+      context.queryClient,
+      productDetailQueryOptions(params.productId),
+    ),
   component: Page,
 });

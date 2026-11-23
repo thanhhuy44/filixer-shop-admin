@@ -1,0 +1,9 @@
+[
+  {
+    "AllowedOrigins": ["REPLACE_WITH_APP_ORIGIN"],
+    "AllowedMethods": ["GET", "HEAD", "POST"],
+    "AllowedHeaders": ["*"],
+    "ExposeHeaders": ["ETag"],
+    "MaxAgeSeconds": 3000
+  }
+]
