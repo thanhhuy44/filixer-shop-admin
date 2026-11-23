@@ -8,6 +8,12 @@
  * title/version, both real security schemes, the paths that must be there, and
  * the template leftovers that must not.
  *
+ * TASK-16.4: security is asserted **per operation**, not just at the top level.
+ * The generator writes an operation's own `security` over the top-level array
+ * (measured, not assumed), so a per-procedure annotation is what makes Scalar
+ * preselect the one scheme that path accepts. The invariant below is the guard:
+ * every operation states exactly one scheme and none inherits the OR pair.
+ *
  * Response **bodies** are not asserted here. The reference plugin answers with a
  * `File` body, and jsdom (the test environment the repo runs in) cannot consume
  * a `File` through its `Response` — it yields "[object File]". The real HTTP
@@ -31,6 +37,45 @@ const generateSpec = (): Promise<Record<string, unknown>> =>
   new OpenAPIGenerator({
     schemaConverters: [new ZodToJsonSchemaConverter()],
   }).generate(router, openApiSpecGenerateOptions);
+
+/** One operation as the generator emits it; `security` is per operation. */
+type OperationObject = {
+  readonly security?: ReadonlyArray<Record<string, readonly string[]>>;
+};
+
+type SpecOperation = {
+  readonly path: string;
+  readonly method: string;
+  readonly security: OperationObject["security"];
+};
+
+const STOREFRONT_PATHS = [
+  "/storefront/catalog/list",
+  "/storefront/catalog/bySlug",
+  "/storefront/collections/list",
+  "/storefront/collections/bySlug",
+] as const;
+
+/**
+ * Every procedure the router exposes over REST. A deliberate canary: adding or
+ * removing a procedure updates this number, so the security invariant below
+ * cannot quietly stop covering a path.
+ */
+const EXPECTED_OPERATION_COUNT = 161;
+
+/** The band 12 shape: one array that let a caller send either scheme. */
+const SECURITY_OR_PAIR = [{ sessionCookie: [] }, { storefrontKey: [] }];
+
+const specOperations = (spec: Spec): ReadonlyArray<SpecOperation> =>
+  Object.entries(spec.paths).flatMap(([path, item]) =>
+    Object.entries(item as Record<string, OperationObject>).map(
+      ([method, operation]) => ({
+        path,
+        method,
+        security: operation.security,
+      }),
+    ),
+  );
 
 type Spec = {
   readonly openapi: string;
@@ -100,11 +145,9 @@ describe("OpenAPI document (/api/spec.json)", () => {
       "not accepted by admin procedures",
     );
 
-    // A caller sends one or the other; there is no dummy bearer token.
-    expect(spec.security).toEqual([
-      { sessionCookie: [] },
-      { storefrontKey: [] },
-    ]);
+    // No top-level OR: each operation names the single scheme it accepts, so
+    // Scalar preselects the right one (TASK-16.4). There is no dummy token.
+    expect(spec.security).toBeUndefined();
   });
 
   it("documents the real procedures and none of the template leftovers", async () => {
@@ -138,6 +181,68 @@ describe("OpenAPI document (/api/spec.json)", () => {
     ]) {
       expect(serialized).not.toContain(leftover);
     }
+  });
+});
+
+describe("per-operation security (TASK-16.4)", () => {
+  it("states exactly one scheme on every operation and never the OR pair", async () => {
+    const spec = (await generateSpec()) as unknown as Spec;
+    const operations = specOperations(spec);
+
+    // Same document size as TASK-16.3 measured: this task changes the shape of
+    // `security`, not the set of procedures.
+    expect(operations).toHaveLength(EXPECTED_OPERATION_COUNT);
+
+    for (const { path, method, security } of operations) {
+      const label = `${method.toUpperCase()} ${path}`;
+
+      expect(security, label).toBeDefined();
+
+      const [first, ...rest] = security ?? [];
+      // One scheme, never the `[{sessionCookie},{storefrontKey}]` pair that let
+      // Scalar preselect the wrong one on storefront paths.
+      expect(rest, label).toHaveLength(0);
+      expect(first, label).toBeDefined();
+      expect(Object.keys(first), label).toHaveLength(1);
+      expect(security, label).not.toEqual(SECURITY_OR_PAIR);
+    }
+  });
+
+  it("gives the four storefront paths the storefront key", async () => {
+    const spec = (await generateSpec()) as unknown as Spec;
+    const operations = specOperations(spec);
+
+    for (const path of STOREFRONT_PATHS) {
+      const operation = operations.find((entry) => entry.path === path);
+      expect(operation, path).toBeDefined();
+      expect(operation?.security, path).toEqual([{ storefrontKey: [] }]);
+    }
+  });
+
+  it("gives admin paths the session cookie", async () => {
+    const spec = (await generateSpec()) as unknown as Spec;
+    const operations = specOperations(spec);
+
+    for (const path of [
+      "/staff/me",
+      "/products/list",
+      "/orders/list",
+      "/dashboard/summary",
+    ]) {
+      const operation = operations.find((entry) => entry.path === path);
+      expect(operation, path).toBeDefined();
+      expect(operation?.security, path).toEqual([{ sessionCookie: [] }]);
+    }
+  });
+
+  it("names only error codes the API really returns", async () => {
+    const spec = (await generateSpec()) as unknown as Spec;
+
+    // A schema failure answers `BAD_REQUEST` (measured on `/api/rpc/listTodos`
+    // with a wrong body). The old text advertised `VALIDATION_FAILED`, which
+    // oRPC does not map to an HTTP status at all.
+    expect(spec.info.description).toContain("BAD_REQUEST");
+    expect(spec.info.description).not.toContain("VALIDATION_FAILED");
   });
 });
 
