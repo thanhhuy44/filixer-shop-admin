@@ -342,14 +342,21 @@ export const updateShippingRate = requireModule("settings")
           ? Number(existing.maxValue)
           : null;
 
+    // `VALIDATION_FAILED` is a documented code, but it is not in oRPC's own
+    // status table: without an explicit `status` the client would receive 500
+    // for what is a user-input error (TASK-16.5). The input schema's `refine`
+    // only sees the request body, so these two checks are what catch a merged
+    // state that contradicts the stored row.
     if (nextType === "flat") {
       if (nextMin != null || nextMax != null) {
         throw new ORPCError("VALIDATION_FAILED", {
+          status: 400,
           message: "Flat shipping rate cannot have min or max thresholds",
         });
       }
     } else if (nextMin != null && nextMax != null && nextMax < nextMin) {
       throw new ORPCError("VALIDATION_FAILED", {
+        status: 400,
         message:
           "Maximum threshold must be greater than or equal to minimum threshold",
       });

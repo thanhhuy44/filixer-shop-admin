@@ -16,6 +16,7 @@ describe.skipIf(!TEST_URL)("shipping & tax (real PostgreSQL)", () => {
   let createZoneProc: (input: any) => Promise<any>;
   let listZonesProc: (input: any) => Promise<any>;
   let createRateProc: (input: any) => Promise<any>;
+  let updateRateProc: (input: any) => Promise<any>;
   let calculateShippingProc: (input: any) => Promise<any>;
   let deleteZoneProc: (input: any) => Promise<any>;
   let createTaxProc: (input: any) => Promise<any>;
@@ -66,6 +67,9 @@ describe.skipIf(!TEST_URL)("shipping & tax (real PostgreSQL)", () => {
       context,
     });
     createRateProc = createProcedureClient(shippingModule.createShippingRate, {
+      context,
+    });
+    updateRateProc = createProcedureClient(shippingModule.updateShippingRate, {
       context,
     });
     calculateShippingProc = createProcedureClient(
@@ -186,6 +190,56 @@ describe.skipIf(!TEST_URL)("shipping & tax (real PostgreSQL)", () => {
     // 3. Delete tax rate
     const del = await deleteTaxProc({ id: tax.id });
     expect(del.success).toBe(true);
+  });
+
+  it("answers 400 VALIDATION_FAILED (not 500) when the merged rate contradicts itself", async () => {
+    const zoneRes = await sql!.query(
+      `insert into shipping_zones (name, countries) values ('Validation Zone', ARRAY['VN']) returning id`,
+    );
+    const zoneId = zoneRes.rows[0].id;
+
+    // Branch 1 — a stored price_based rate switched to `flat` keeps its stored
+    // threshold, so the request body alone looks valid (the schema `refine`
+    // passes: type flat with no thresholds in the payload) and only the handler
+    // sees the contradiction with the existing row.
+    const tieredRate = await createRateProc({
+      zoneId,
+      name: "Tiered",
+      type: "price_based",
+      price: 15000,
+      minValue: 1000,
+      maxValue: 5000,
+    });
+
+    await expect(
+      updateRateProc({ id: tieredRate.id, type: "flat" }),
+    ).rejects.toMatchObject({
+      code: "VALIDATION_FAILED",
+      status: 400,
+      message: "Flat shipping rate cannot have min or max thresholds",
+    });
+
+    // Branch 2 — only `maxValue` is sent, so the schema cannot compare the pair;
+    // the handler compares it with the stored `minValue` (1000) and rejects.
+    await expect(
+      updateRateProc({ id: tieredRate.id, maxValue: 500 }),
+    ).rejects.toMatchObject({
+      code: "VALIDATION_FAILED",
+      status: 400,
+      message:
+        "Maximum threshold must be greater than or equal to minimum threshold",
+    });
+
+    // Both throws happen before the UPDATE: the row is byte-for-byte unchanged.
+    const after = await sql!.query(
+      `select type, min_value, max_value from shipping_rates where id = $1`,
+      [tieredRate.id],
+    );
+    expect(after.rows[0].type).toBe("price_based");
+    expect(Number(after.rows[0].min_value)).toBe(1000);
+    expect(Number(after.rows[0].max_value)).toBe(5000);
+
+    await sql!.query(`delete from shipping_zones where id = $1`, [zoneId]);
   });
 
   it("enforces database check constraints on shipping rates (rejects invalid intervals with 23514)", async () => {

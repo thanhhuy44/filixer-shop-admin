@@ -2790,7 +2790,7 @@ Rules that keep the bands honest:
 
 - **Follow-up (2026-11-23, band 13 gate)**: `TASK-16.5` — the two `VALIDATION_FAILED` throws in `src/orpc/router/shipping.ts` answer 500 because that code is missing from oRPC's status table; filed as its own task.
 
-### [ ] TASK-16.5: Shipping rate validation answers 500 instead of a 4xx code
+### [x] TASK-16.5: Shipping rate validation answers 500 instead of a 4xx code [COMPLETED 2026-11-23]
 
 - **Owner**: Backend
 - **Size**: S (1 slot)
@@ -2809,4 +2809,12 @@ Rules that keep the bands honest:
   - Both new tests fail if the `status` is removed (negative control shown in the PR).
   - `bun run verify` exit 0; `bun run test:db` green with `QC_TEST_DATABASE_URL`.
 - **Gate**: `bun run verify` (Exit 0) + `bun run test:db` + a real RPC probe with a signed-in session showing `status: 400` and the code.
+- **Verification Evidence (2026-11-23, BE Dev)**:
+  - Files: `src/orpc/router/shipping.ts` (the two throws keep the documented `VALIDATION_FAILED` code and message, now with an explicit `status: 400` and a comment saying why) and `src/orpc/__test__/shipping-tax.db.test.ts` (new test, `updateShippingRate` had none). Nothing else touched.
+  - The two branches are only reachable when the **merged** state contradicts the stored row, and the test drives exactly that: `UpdateShippingRateInputSchema.refine` already rejects a body that carries both thresholds or `type: "flat"` with thresholds (that path answers `BAD_REQUEST` at input validation), so the handler's checks exist for the state it computes from the existing row. Test setup: a stored `price_based` rate (`minValue: 1000`, `maxValue: 5000`), then (a) `{ type: "flat" }` — payload passes the schema, the handler sees the stored 1000; (b) `{ maxValue: 500 }` — the schema cannot compare the pair, the handler compares with the stored 1000. Both assert `code: "VALIDATION_FAILED"`, `status: 400` and the unchanged human message, and the row is verified untouched afterwards (`price_based`, min 1000, max 5000).
+  - **Negative control**: with the two `status: 400` lines removed the new test fails with `"status": 500` (the exact defect this task files); restoring them → 5/5 green in `shipping-tax.db.test.ts`.
+  - **Production RPC probe** (`bun run build`, then `node --env-file=<scratch env> .output/server/index.mjs` on `:3104`): database was a **scratch Postgres 16 in Docker** (port 55434) migrated with `bun run db:migrate` (36 tables) — **no production DB was touched**. Signed up a real owner through `POST /api/auth/sign-up/email` (`200`, session `200`) and verified the user row existed **in the scratch DB** before seeding `staff_members` (`role: owner`, `status: active`) for it. Then over `/api/rpc`: `shipping/createZone` `200` → `shipping/createRate` `200` → `shipping/updateRate {"type":"flat"}` → **HTTP 400** `{"code":"VALIDATION_FAILED","status":400,"message":"Flat shipping rate cannot have min or max thresholds"}` → `shipping/updateRate {"maxValue":500}` → **HTTP 400** `{"code":"VALIDATION_FAILED","status":400,"message":"Maximum threshold must be greater than or equal to minimum threshold"}` → positive control (valid rename) `200` → the stored row was still `price_based | min=1000.00 | max=5000.00`. Probe rows removed afterwards.
+  - Rule for later work: a custom code that is not in oRPC's `COMMON_ORPC_ERROR_DEFS` must pass `status` explicitly — `status ?? defs[code]?.status ?? 500`, so omitting it silently turns a user-input error into a 500. The other three custom codes in this codebase already do it (`INVALID_STATE_TRANSITION`/`INSUFFICIENT_STOCK` → 400, `MEDIA_IN_USE` → 409).
+  - Gate: `bun run verify` **exit 0** — prettier/eslint/tsc/build/scan-secrets clean, **139 files / 1423 tests passed** (103 skipped without `QC_TEST_DATABASE_URL`; the db file's 5 tests skip). `bun run test:db` with `QC_TEST_DATABASE_URL` on the scratch DB: **exit 0 — 22 files / 109 tests passed**, including `shipping-tax.db.test.ts` 5/5.
+
 - **Reference**: QC's band 13 measurement (`status ?? defs[code]?.status ?? 500`) and BE Dev's sweep of all 11 thrown codes, both on `origin/dev` `f089a95`.
