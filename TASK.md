@@ -14,26 +14,26 @@
 
 ## Summary Overview
 
-| Phase         | Description                                               | Tasks Count | Owners Involved                         | Status                                                                 |
-| ------------- | --------------------------------------------------------- | ----------- | --------------------------------------- | ---------------------------------------------------------------------- |
-| **Phase 0.5** | UI/UX Design System & Vector Wireframe Blueprint          | 2           | Designer                                | `[x] completed (2026-10-29)`                                           |
-| **Phase 0**   | Engineering Foundation, Git Strategy & Baseline Gate      | 7           | Backend, DevOps, QC                     | `[x] completed (2026-10-29)`                                           |
-| **Phase 1**   | Store Setup, Staff RBAC & Layout Shell                    | 6           | Backend, Frontend, Designer             | `[x] completed (2026-10-29)`                                           |
-| **Phase 2**   | Catalog Management (Products, Options, Variants, Media)   | 6           | Backend, Frontend, Designer, QC         | `[x] completed (2026-11-03) (6/6 completed)`                           |
-| **Phase 3**   | Collections & Smart Categorization                        | 3           | Backend, Frontend, QC, Designer         | `[x] completed (2026-10-30)`                                           |
-| **Phase 4**   | Multi-Location Inventory & Stock Adjustments              | 4           | Backend, Frontend, QC                   | `[x] completed (2026-10-31)`                                           |
-| **Phase 5**   | Customers & Address Book Management                       | 3           | Backend, Frontend, QC                   | `[x] completed (2026-11-01)`                                           |
-| **Phase 6**   | Discounts & Vouchers Engine                               | 5           | Backend, Frontend, QC, Designer         | `[x] completed (2026-11-05) (5/5 completed)`                           |
-| **Phase 7**   | Orders & Fulfillment State Machine                        | 5           | Backend, Frontend, QC, BA               | `[x] completed (2026-11-02)`                                           |
-| **Phase 8**   | Shipping Zones, Regional Tax & Payment Gateways           | 3           | Backend, Frontend, QC                   | `[x] completed (2026-11-02)`                                           |
-| **Phase 9**   | Marketing Campaigns & Promotional Banners                 | 9           | Backend, Frontend, Designer, QC         | `[x] completed (8/8 delivered; TASK-9.5 handed to the user)`           |
-| **Phase 10**  | Store Dashboard Analytics & Administrative Audit Trail    | 5           | Backend, Frontend, QC                   | `[x] completed (2026-11-05) (5/5 completed)`                           |
-| **Phase 11**  | Production Hardening, Performance Gate & Launch Readiness | 3           | QC, Frontend, Backend                   | `[x] completed (2026-11-06) (3/3 completed)`                           |
-| **Phase 12**  | Storefront Public API (Contract-First oRPC 1.15.0)        | 7           | Backend, QC, DevOps                     | `[x] completed (2026-11-03)`                                           |
-| **Phase 13**  | Shared Image Select & Product Gallery Rework              | 5           | Backend, Frontend, Designer, QC, DevOps | `[~] in progress (4/5; release waits on user)`                         |
-| **Phase 14**  | Full SSR Data Loading (route loader prefetch)             | 1           | Frontend, QC                            | `[x] completed (2026-11-12) (1/1 completed)`                           |
-| **Phase 15**  | Quality Hardening, Edge-Case Safety & Bug Backlog         | 18          | Backend, Frontend, QC, BA               | `[x] completed (2026-11-16) (18/18; TASK-15.18 header fix)`            |
-| **Phase 16**  | Production Readiness, Migration & Launch Verification     | 4           | DevOps, Chief, User                     | `[~] in progress (2/4; 16.3 done; 16.4 band 13; 16.1 blocked: 4 keys)` |
+| Phase         | Description                                               | Tasks Count | Owners Involved                         | Status                                                                                 |
+| ------------- | --------------------------------------------------------- | ----------- | --------------------------------------- | -------------------------------------------------------------------------------------- |
+| **Phase 0.5** | UI/UX Design System & Vector Wireframe Blueprint          | 2           | Designer                                | `[x] completed (2026-10-29)`                                                           |
+| **Phase 0**   | Engineering Foundation, Git Strategy & Baseline Gate      | 7           | Backend, DevOps, QC                     | `[x] completed (2026-10-29)`                                                           |
+| **Phase 1**   | Store Setup, Staff RBAC & Layout Shell                    | 6           | Backend, Frontend, Designer             | `[x] completed (2026-10-29)`                                                           |
+| **Phase 2**   | Catalog Management (Products, Options, Variants, Media)   | 6           | Backend, Frontend, Designer, QC         | `[x] completed (2026-11-03) (6/6 completed)`                                           |
+| **Phase 3**   | Collections & Smart Categorization                        | 3           | Backend, Frontend, QC, Designer         | `[x] completed (2026-10-30)`                                                           |
+| **Phase 4**   | Multi-Location Inventory & Stock Adjustments              | 4           | Backend, Frontend, QC                   | `[x] completed (2026-10-31)`                                                           |
+| **Phase 5**   | Customers & Address Book Management                       | 3           | Backend, Frontend, QC                   | `[x] completed (2026-11-01)`                                                           |
+| **Phase 6**   | Discounts & Vouchers Engine                               | 5           | Backend, Frontend, QC, Designer         | `[x] completed (2026-11-05) (5/5 completed)`                                           |
+| **Phase 7**   | Orders & Fulfillment State Machine                        | 5           | Backend, Frontend, QC, BA               | `[x] completed (2026-11-02)`                                                           |
+| **Phase 8**   | Shipping Zones, Regional Tax & Payment Gateways           | 3           | Backend, Frontend, QC                   | `[x] completed (2026-11-02)`                                                           |
+| **Phase 9**   | Marketing Campaigns & Promotional Banners                 | 9           | Backend, Frontend, Designer, QC         | `[x] completed (8/8 delivered; TASK-9.5 handed to the user)`                           |
+| **Phase 10**  | Store Dashboard Analytics & Administrative Audit Trail    | 5           | Backend, Frontend, QC                   | `[x] completed (2026-11-05) (5/5 completed)`                                           |
+| **Phase 11**  | Production Hardening, Performance Gate & Launch Readiness | 3           | QC, Frontend, Backend                   | `[x] completed (2026-11-06) (3/3 completed)`                                           |
+| **Phase 12**  | Storefront Public API (Contract-First oRPC 1.15.0)        | 7           | Backend, QC, DevOps                     | `[x] completed (2026-11-03)`                                                           |
+| **Phase 13**  | Shared Image Select & Product Gallery Rework              | 5           | Backend, Frontend, Designer, QC, DevOps | `[~] in progress (4/5; release waits on user)`                                         |
+| **Phase 14**  | Full SSR Data Loading (route loader prefetch)             | 1           | Frontend, QC                            | `[x] completed (2026-11-12) (1/1 completed)`                                           |
+| **Phase 15**  | Quality Hardening, Edge-Case Safety & Bug Backlog         | 18          | Backend, Frontend, QC, BA               | `[x] completed (2026-11-16) (18/18; TASK-15.18 header fix)`                            |
+| **Phase 16**  | Production Readiness, Migration & Launch Verification     | 5           | DevOps, Chief, User                     | `[~] in progress (2/5; 16.1 blocked: 4 env keys; 16.2 waits on user; 16.5 in band 14)` |
 
 ---
 
@@ -2170,6 +2170,7 @@ Each scheduler slot closes **one band of work**, not the whole phase. Work in fl
 | 11   | —                                            | —                                         | re-run `pages.spec.ts` + full gate, release readiness |
 | 12   | —                                            | 16.3 (oRPC OpenAPI + Scalar)              | gate 16.3                                             |
 | 13   | —                                            | 16.4 (per-path OpenAPI security)          | gate 16.4                                             |
+| 14   | —                                            | 16.5 (shipping validation status)         | gate 16.5                                             |
 
 Rules that keep the bands honest:
 
@@ -2181,6 +2182,7 @@ Rules that keep the bands honest:
 - Bands 10–11 are the pre-release QA gate requested on 2026-11-20: band 10 fixes the one defect the per-page sweep found (`15.19`) and closes its coverage gap (`15.20`); band 11 re-runs `e2e/pages.spec.ts` plus the full gate. The release PR (`#188`) merges only after band 11 is green and `TASK-16.1` is `[x]`.
 - Band 12 was added 2026-11-23 for the user's oRPC OpenAPI/Scalar request; `#188` merged before it landed, so it ships in the next release, and it does not block the release gate by itself.
 - Band 13 was added 2026-11-23 from the band 12 gate: QC's one Low finding on `#245` is a docs-usability defect (Scalar preselects the wrong auth scheme on storefront paths), not a release blocker. It is filed as `TASK-16.4` and runs in the next slot.
+- Band 14 was added 2026-11-23 from the band 13 gate: `VALIDATION_FAILED` is missing from oRPC's status table, so the two shipping-rate validation throws reach the client as 500. Filed as `TASK-16.5` (Low, Backend); not a release blocker.
 
 ### [x] TASK-15.1: Backend search unaccent & SQL safety hardening [COMPLETED 2026-11-12]
 
@@ -2785,3 +2787,26 @@ Rules that keep the bands honest:
   - Gate: `bun run verify` **exit 0** — prettier clean, eslint 0 errors (1 pre-existing warning in `src/features/orders/__test__/model.test.ts`), `tsc --noEmit` clean, `vite build` ok, `scan-secrets` PASSED, **139 files / 1423 tests passed** (21 db files skipped without `QC_TEST_DATABASE_URL`). No database code touched, so `test:db` is unchanged.
 
 - **Reference**: https://orpc.dev/docs/openapi/scalar (`@orpc/openapi` `^1.13.6` → 1.15.0 per `bun.lock`; the per-operation hooks are `oo.spec` on a middleware and `route.spec` on a contract — see the corrected description above).
+
+- **Follow-up (2026-11-23, band 13 gate)**: `TASK-16.5` — the two `VALIDATION_FAILED` throws in `src/orpc/router/shipping.ts` answer 500 because that code is missing from oRPC's status table; filed as its own task.
+
+### [ ] TASK-16.5: Shipping rate validation answers 500 instead of a 4xx code
+
+- **Owner**: Backend
+- **Size**: S (1 slot)
+- **Dependencies**: none
+- **Files**:
+  - Modify: `src/orpc/router/shipping.ts`
+  - Modify: `src/orpc/__test__/shipping-tax.db.test.ts` (it already builds `createProcedureClient` against a seeded Postgres store/staff, so both branches can be exercised there)
+- **Description**:
+  1. `updateShippingRate` throws `ORPCError("VALIDATION_FAILED", ...)` on two user-input branches: a `flat` rate given `minValue`/`maxValue`, and `maxValue < minValue`. oRPC derives the HTTP status as `status ?? defs[code]?.status ?? 500`, and `VALIDATION_FAILED` is not in its status table, so both reach the client as **500 INTERNAL_SERVER_ERROR** with a code the client cannot act on (measured during the `#247` gate on the installed 1.15.0 bundle).
+  2. Keep the `VALIDATION_FAILED` code (it is the documented error code) and pass **`status: 400` explicitly** on both throws, the same way the other custom codes in this codebase do (`INVALID_STATE_TRANSITION`, `INSUFFICIENT_STOCK`, `MEDIA_IN_USE` all pass their status). A sweep of `src/` at band 13 found 11 thrown codes, 4 outside oRPC's own table, and **only these two throws omit the status** — this is a two-line fix, not a sweep.
+  3. `updateShippingRate` has **no test at all** today (grep), which is why the 500 was invisible. Add the two cases to `shipping-tax.db.test.ts`: flat rate with a threshold, and `maxValue < minValue`; assert the wire `code` **and** `status` rather than only that the call rejects.
+  4. Record the rule in the task evidence/PR: a custom code outside oRPC's status table must always carry an explicit `status`, or it silently becomes 500.
+- **Acceptance Criteria**:
+  - Both branches answer **400** with `code: "VALIDATION_FAILED"` through `/api/rpc`, never 500.
+  - The rejection condition and its human message are unchanged.
+  - Both new tests fail if the `status` is removed (negative control shown in the PR).
+  - `bun run verify` exit 0; `bun run test:db` green with `QC_TEST_DATABASE_URL`.
+- **Gate**: `bun run verify` (Exit 0) + `bun run test:db` + a real RPC probe with a signed-in session showing `status: 400` and the code.
+- **Reference**: QC's band 13 measurement (`status ?? defs[code]?.status ?? 500`) and BE Dev's sweep of all 11 thrown codes, both on `origin/dev` `f089a95`.
