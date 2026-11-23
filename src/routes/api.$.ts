@@ -37,9 +37,16 @@ const ADMIN_GROUPS = [
  *
  * Auth here is documentation only — the procedures keep enforcing their own
  * guards (`staffProcedure` + RBAC for admin, `storefrontMiddleware` for the
- * public API). The two schemes are an OR because a caller sends exactly one:
- * the browser cookie for admin paths, the shared key header for storefront
- * paths; each scheme says which groups it covers.
+ * public API). Each operation declares the one scheme it accepts, annotated on
+ * the middleware that enforces it (`oo.spec` in `src/orpc/procedure.ts`), so
+ * Scalar preselects the right one per path instead of offering the OR pair.
+ *
+ * There is deliberately **no** top-level `security`: it would be inherited by
+ * any operation that forgets to declare its own, and the generator does not
+ * merge the two (measured on `@orpc/openapi` 1.15.0 — an operation's own array
+ * replaces the top-level one). `openapi.test.ts` holds the invariant that all
+ * operations declare exactly one scheme, so a new procedure cannot slip through
+ * unauthenticated-by-accident.
  */
 export const openApiSpecGenerateOptions: OpenAPIGeneratorGenerateOptions = {
   info: {
@@ -50,7 +57,7 @@ export const openApiSpecGenerateOptions: OpenAPIGeneratorGenerateOptions = {
       "",
       "Every procedure is also callable as JSON-RPC at `POST /api/rpc` with the same input/output schemas; this document describes the same router as REST paths so a non-RPC client can read it.",
       "",
-      "Authentication is one scheme per path: admin paths use the better-auth session cookie (`sessionCookie`), public storefront paths use the `x-storefront-key` header (`storefrontKey`). Errors are returned as oRPC error bodies with the BRD error codes (`UNAUTHORIZED`, `FORBIDDEN`, `NOT_FOUND`, `CONFLICT`, `VALIDATION_FAILED`, …).",
+      "Authentication is one scheme per path, and every operation below declares the single scheme it accepts: admin paths use the better-auth session cookie (`sessionCookie`), public storefront paths use the `x-storefront-key` header (`storefrontKey`). Errors are returned as oRPC error bodies with the mapped codes — `BAD_REQUEST` for invalid input, `UNAUTHORIZED`, `FORBIDDEN`, `NOT_FOUND`, `CONFLICT`, and so on.",
     ].join("\n"),
   },
   servers: [
@@ -63,7 +70,6 @@ export const openApiSpecGenerateOptions: OpenAPIGeneratorGenerateOptions = {
       description: "Production",
     },
   ],
-  security: [{ sessionCookie: [] }, { storefrontKey: [] }],
   components: {
     securitySchemes: {
       sessionCookie: {
