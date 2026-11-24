@@ -1,7 +1,7 @@
 # Coolify — Pre-deploy Environment & Secret Checklist
 
 Owner: DevOps · Task: TASK-16.1 (Production Environment & Secret Configuration Audit)
-Last run: **2026-11-14** (band 9) · Coolify **4.7.5** · server `localhost` · project `Shop` / env `production` / app `shop-admin` (`38domklpfqz7uvz1raveqvxk`)
+Last run: **2026-11-14** (env audit, band 9) · **deploy/rollback runbook cập nhật 2026-11-24** (release #252) · Coolify **4.7.6** · server `localhost` · project `Shop` / env `production` / app `shop-admin` (`38domklpfqz7uvz1raveqvxk`)
 
 > Không ghi secret/token/giá trị biến vào file này hay chat. Mọi kiểm tra bên dưới dùng
 > **tên biến** hoặc **cờ boolean** (`set`/`MISSING`, `len>=32`), không đọc/echo giá trị.
@@ -10,12 +10,13 @@ Last run: **2026-11-14** (band 9) · Coolify **4.7.5** · server `localhost` · 
 
 | Mục                    | Giá trị đo được                                                                                                 |
 | ---------------------- | --------------------------------------------------------------------------------------------------------------- |
-| App                    | `shop-admin` — `running:healthy`, `restart_count=0`, container chạy 3 ngày                                      |
+| App                    | `shop-admin` — `running:healthy`, `restart_count=0` (container hiện tại từ deploy #252, 2026-11-24)             |
 | Domain (public)        | `https://shop-admin.filixer.uk` (+ `www`; Coolify `redirect=both`)                                              |
 | Build pack             | `railpack` (ảnh build: install `bun install --frozen-lockfile`, build `NITRO_PRESET=node-server bun run build`) |
 | Node runtime trong ảnh | **v22.23.4** (đo trong container)                                                                               |
 | Git                    | repo `thanhhuy44/filixer-shop-admin`, branch `master`, `git_commit_sha=HEAD`                                    |
 | Health check           | HTTP GET `/` → 200, interval 5s, retries 10                                                                     |
+| Auto-deploy            | ❌ **OFF** — `is_webhook=false`; 5/5 deployment trong lịch sử đều trigger tay (xem §6)                          |
 
 ## 2. Checklist sign-off (pre-deploy)
 
@@ -129,3 +130,72 @@ curl -s -o /dev/null -w 'storefront=%{http_code}\n' -X POST \
 | **Tổng**                            | ❌ **NOT SIGNED OFF** — TASK-16.1 giữ `[~]` tới khi §3 hoàn tất                                 |
 
 Không thay đổi env nào trên Coolify trong lần audit này; không deploy, không restart.
+
+## 6. Deploy production — "merge ≠ live"
+
+**Hiện trạng (đo 2026-11-24):** app `shop-admin` **không có auto-deploy**. Webhook/deploy-on-push đang tắt
+(`is_webhook=false`; toàn bộ deployment trong lịch sử đều được trigger tay). Hệ quả: merge PR release vào
+`master` **không** làm production đổi bản — đo được đúng ca này: #252 merged `ddbc551` lúc 2026-11-24T13:36Z,
+đến 20:00Z prod vẫn trả spec cũ (163 path, `bearerAuth`, title "TanStack ORPC Playground") vì không có
+deployment nào chạy sau merge.
+
+### 6.1 Quy trình chuẩn (dùng mỗi lần release)
+
+1. **Trigger deploy** — Coolify UI (app `shop-admin` → Deploy) hoặc qua MCP:
+   `deploy { uuid: "38domklpfqz7uvz1raveqvxk" }` → trả `deployment_uuid`.
+2. **Xác nhận đúng commit**: `get_deployment { uuid }` → `commit` phải bằng head `master` mong muốn
+   (lần #252: `ddbc551825d4a7e4cb04bcb0b9ff70548508435f`), `status: finished`.
+3. **Container**: `get_application` → `status: running:healthy`, `restart_count: 0`, `last_online_at` mới.
+   `get_logs` chỉ nên có dòng `Listening on: http://localhost:4333/`.
+4. **Smoke** (bắt buộc trước khi báo "live"):
+
+   ```bash
+   B=https://shop-admin.filixer.uk
+   curl -s -o /dev/null -w '/ -> %{http_code}\n'        "$B/"          # 307 -> /sign-in
+   curl -s -o /dev/null -w '/sign-in -> %{http_code}\n' "$B/sign-in"   # 200
+   curl -s -o /dev/null -w '/api -> %{http_code}\n'     "$B/api"       # 200
+   curl -s "$B/api/spec.json" -o /tmp/spec.json && node -e 'const s=require("/tmp/spec.json");/* đếm path + security */'
+   curl -s -o /dev/null -w 'rpc -> %{http_code}\n' -X POST "$B/api/rpc/products/listProducts" \
+     -H 'content-type: application/json' -d '{"json":{"page":1,"limit":1}}'   # 401, không 405/500
+   ```
+
+   Số kỳ vọng của spec từ release #252 trở đi: `openapi 3.1.1`, title **"Shop Admin API"**, **161 path**,
+   `157` operation `sessionCookie` + `4` operation `storefrontKey`, **0** operation không `security`,
+   **không** top-level `security`, không còn `bearerAuth`. Storefront vẫn `401 "Storefront API key is not
+configured on server"` chừng nào 4 key ở §2.3 còn thiếu — đó là trạng thái đã biết, **không phải lỗi deploy**.
+
+5. Chỉ báo "live" khi 4 bước trên cùng khớp. Lệch số ⇒ coi như deploy sai bản, đọc log rồi rollback (§7),
+   **không retry mù**.
+
+### 6.2 Migration
+
+Release #252 (`dev`→`master`) **không có migration DB** nên deploy không cần `db:migrate` (chạy cũng là no-op).
+Với range có migration: chạy `bun run db:migrate` với production `DATABASE_URL` **trước** bước smoke, và ghi
+kết quả vào PR release.
+
+## 7. Rollback
+
+Image cũ được giữ lại sau mỗi deploy (`list_rollback_images`). Cặp rollback gần nhất (2026-11-24):
+
+| Bản                                        | Vai trò  | Ghi chú                                |
+| ------------------------------------------ | -------- | -------------------------------------- |
+| `ddbc551825d4a7e4cb04bcb0b9ff70548508435f` | **live** | release #252 (OpenAPI per-op security) |
+| `1336cb3e1c4cbdae695dac06eccf19e1e045e74f` | rollback | release #188 (spec cũ 163 path/bearer) |
+| `4d31a98c048977d4cefeb406688d480998c1a0d8` | cũ hơn   | 2026-11-11                             |
+
+**Khi nào rollback:** container không lên `healthy` / restart loop; smoke sai commit hoặc spec lệch số kỳ vọng;
+endpoint lõi (`/sign-in`, `/api/rpc`) trả 5xx sau deploy. **Không** rollback khi chỉ thiếu env key (thêm key ở
+§3 rồi deploy lại là đủ) hoặc khi một endpoint opt-in trả 401 đúng thiết kế.
+
+Cách chạy: MCP `rollback_application { uuid, action: "rollback", commit: "<tag>", confirm: true }` hoặc UI →
+app → Deployments → chọn image → Rollback. Sau rollback vẫn phải smoke lại đúng §6.1 bước 3–4.
+
+## 8. Trạng thái live gần nhất
+
+| Mục             | Giá trị (2026-11-24)                                                                |
+| --------------- | ----------------------------------------------------------------------------------- |
+| Deployed commit | `ddbc551` (release #252), deployment `eijtg9frfzaak7pnqxstqpsy`, finished 20:05:24Z |
+| Container       | `running:healthy`, `restart_count=0`, log `Listening on: http://localhost:4333/`    |
+| Spec production | 161 path · 157 `sessionCookie` + 4 `storefrontKey` · title "Shop Admin API"         |
+| Storefront      | ❌ 401 "not configured" — chờ `STOREFRONT_API_KEY` (§2.3)                           |
+| VNPay           | ❌ IPN sẽ 500 — chờ `VNPAY_TMN_CODE`, `VNPAY_HASH_SECRET`, `VNPAY_URL` (§2.3)       |
