@@ -14,26 +14,26 @@
 
 ## Summary Overview
 
-| Phase         | Description                                               | Tasks Count | Owners Involved                         | Status                                                                |
-| ------------- | --------------------------------------------------------- | ----------- | --------------------------------------- | --------------------------------------------------------------------- |
-| **Phase 0.5** | UI/UX Design System & Vector Wireframe Blueprint          | 2           | Designer                                | `[x] completed (2026-10-29)`                                          |
-| **Phase 0**   | Engineering Foundation, Git Strategy & Baseline Gate      | 7           | Backend, DevOps, QC                     | `[x] completed (2026-10-29)`                                          |
-| **Phase 1**   | Store Setup, Staff RBAC & Layout Shell                    | 6           | Backend, Frontend, Designer             | `[x] completed (2026-10-29)`                                          |
-| **Phase 2**   | Catalog Management (Products, Options, Variants, Media)   | 6           | Backend, Frontend, Designer, QC         | `[x] completed (2026-11-03) (6/6 completed)`                          |
-| **Phase 3**   | Collections & Smart Categorization                        | 3           | Backend, Frontend, QC, Designer         | `[x] completed (2026-10-30)`                                          |
-| **Phase 4**   | Multi-Location Inventory & Stock Adjustments              | 4           | Backend, Frontend, QC                   | `[x] completed (2026-10-31)`                                          |
-| **Phase 5**   | Customers & Address Book Management                       | 3           | Backend, Frontend, QC                   | `[x] completed (2026-11-01)`                                          |
-| **Phase 6**   | Discounts & Vouchers Engine                               | 5           | Backend, Frontend, QC, Designer         | `[x] completed (2026-11-05) (5/5 completed)`                          |
-| **Phase 7**   | Orders & Fulfillment State Machine                        | 5           | Backend, Frontend, QC, BA               | `[x] completed (2026-11-02)`                                          |
-| **Phase 8**   | Shipping Zones, Regional Tax & Payment Gateways           | 3           | Backend, Frontend, QC                   | `[x] completed (2026-11-02)`                                          |
-| **Phase 9**   | Marketing Campaigns & Promotional Banners                 | 9           | Backend, Frontend, Designer, QC         | `[x] completed (8/8 delivered; TASK-9.5 handed to the user)`          |
-| **Phase 10**  | Store Dashboard Analytics & Administrative Audit Trail    | 5           | Backend, Frontend, QC                   | `[x] completed (2026-11-05) (5/5 completed)`                          |
-| **Phase 11**  | Production Hardening, Performance Gate & Launch Readiness | 3           | QC, Frontend, Backend                   | `[x] completed (2026-11-06) (3/3 completed)`                          |
-| **Phase 12**  | Storefront Public API (Contract-First oRPC 1.15.0)        | 7           | Backend, QC, DevOps                     | `[x] completed (2026-11-03)`                                          |
-| **Phase 13**  | Shared Image Select & Product Gallery Rework              | 5           | Backend, Frontend, Designer, QC, DevOps | `[~] in progress (4/5; release waits on user)`                        |
-| **Phase 14**  | Full SSR Data Loading (route loader prefetch)             | 1           | Frontend, QC                            | `[x] completed (2026-11-12) (1/1 completed)`                          |
-| **Phase 15**  | Quality Hardening, Edge-Case Safety & Bug Backlog         | 18          | Backend, Frontend, QC, BA               | `[x] completed (2026-11-16) (18/18; TASK-15.18 header fix)`           |
-| **Phase 16**  | Production Readiness, Migration & Launch Verification     | 5           | DevOps, Chief, User                     | `[~] in progress (3/5; 16.1 blocked: 4 env keys; 16.2 waits on user)` |
+| Phase         | Description                                               | Tasks Count | Owners Involved                         | Status                                                                                             |
+| ------------- | --------------------------------------------------------- | ----------- | --------------------------------------- | -------------------------------------------------------------------------------------------------- |
+| **Phase 0.5** | UI/UX Design System & Vector Wireframe Blueprint          | 2           | Designer                                | `[x] completed (2026-10-29)`                                                                       |
+| **Phase 0**   | Engineering Foundation, Git Strategy & Baseline Gate      | 7           | Backend, DevOps, QC                     | `[x] completed (2026-10-29)`                                                                       |
+| **Phase 1**   | Store Setup, Staff RBAC & Layout Shell                    | 6           | Backend, Frontend, Designer             | `[x] completed (2026-10-29)`                                                                       |
+| **Phase 2**   | Catalog Management (Products, Options, Variants, Media)   | 6           | Backend, Frontend, Designer, QC         | `[x] completed (2026-11-03) (6/6 completed)`                                                       |
+| **Phase 3**   | Collections & Smart Categorization                        | 3           | Backend, Frontend, QC, Designer         | `[x] completed (2026-10-30)`                                                                       |
+| **Phase 4**   | Multi-Location Inventory & Stock Adjustments              | 4           | Backend, Frontend, QC                   | `[x] completed (2026-10-31)`                                                                       |
+| **Phase 5**   | Customers & Address Book Management                       | 3           | Backend, Frontend, QC                   | `[x] completed (2026-11-01)`                                                                       |
+| **Phase 6**   | Discounts & Vouchers Engine                               | 5           | Backend, Frontend, QC, Designer         | `[x] completed (2026-11-05) (5/5 completed)`                                                       |
+| **Phase 7**   | Orders & Fulfillment State Machine                        | 5           | Backend, Frontend, QC, BA               | `[x] completed (2026-11-02)`                                                                       |
+| **Phase 8**   | Shipping Zones, Regional Tax & Payment Gateways           | 3           | Backend, Frontend, QC                   | `[x] completed (2026-11-02)`                                                                       |
+| **Phase 9**   | Marketing Campaigns & Promotional Banners                 | 9           | Backend, Frontend, Designer, QC         | `[x] completed (8/8 delivered; TASK-9.5 handed to the user)`                                       |
+| **Phase 10**  | Store Dashboard Analytics & Administrative Audit Trail    | 5           | Backend, Frontend, QC                   | `[x] completed (2026-11-05) (5/5 completed)`                                                       |
+| **Phase 11**  | Production Hardening, Performance Gate & Launch Readiness | 3           | QC, Frontend, Backend                   | `[x] completed (2026-11-06) (3/3 completed)`                                                       |
+| **Phase 12**  | Storefront Public API (Contract-First oRPC 1.15.0)        | 7           | Backend, QC, DevOps                     | `[x] completed (2026-11-03)`                                                                       |
+| **Phase 13**  | Shared Image Select & Product Gallery Rework              | 5           | Backend, Frontend, Designer, QC, DevOps | `[x] completed (5/5; release #188 merged 2026-11-23)`                                              |
+| **Phase 14**  | Full SSR Data Loading (route loader prefetch)             | 1           | Frontend, QC                            | `[x] completed (2026-11-12) (1/1 completed)`                                                       |
+| **Phase 15**  | Quality Hardening, Edge-Case Safety & Bug Backlog         | 18          | Backend, Frontend, QC, BA               | `[x] completed (2026-11-16) (18/18; TASK-15.18 header fix)`                                        |
+| **Phase 16**  | Production Readiness, Migration & Launch Verification     | 5           | DevOps, Chief, User                     | `[~] in progress (3/5; 16.1 blocked: 4 env keys; 16.2 partial: deploy done, storefront leg waits)` |
 
 ---
 
@@ -2093,7 +2093,7 @@
 - **Gate**: `bun run verify` (Exit 0), `tsc --noEmit` (Exit 0), e2e gallery green twice on the same scratch DB.
 - **Verification Evidence (2026-11-12)**: PR #190 squashed as `7cc428a` after QC signed head `7ab3865`. The gallery e2e passed 5/5 twice in a row on the same scratch DB (the keyboard step needs a 500 ms settle after a pointer drag — dnd-kit's `KeyboardSensor` will not start before the drag feedback finishes), `tsc` 0, full unit 1315+ pass. The merged `dev` tree was re-verified afterwards (verify + `test:db` + e2e). Non-blocking follow-ups kept for Phase 15: `DragOverlay` hard-codes `w-24` instead of measuring `source.shape`, and the mobile long-press path has no e2e.
 
-### [ ] TASK-13.5: Release `dev` → `master` and deploy [BLOCKED ON USER]
+### [x] TASK-13.5: Release `dev` → `master` and deploy [COMPLETED 2026-11-23]
 
 - **Owner**: Chief (opens PR) / **user (merges)**
 - **Size**: M
@@ -2104,6 +2104,10 @@
   - The release PR is `CLEAN/MERGEABLE` and is merged **by the user**.
   - After merge: `bun run db:migrate` against the production `DATABASE_URL`, then deploy `shop-admin` on Coolify manually (webhook auto-deploy is off because the repo uses a deploy key).
 - **Gate**: production app answers `HTTP 200` after deploy and migrations report nothing pending.
+- **Verification Evidence (2026-11-23/24)**:
+  - `#188` merged **by the user** on 2026-11-23T00:37Z → `master` `1336cb3`; the release build was live on Coolify and prod answered `/sign-in` **200** and `/api` **200** (that build still served the pre-16.3 spec — the 163-path `bearerAuth` document — which is exactly what `#252` later replaced).
+  - Production `db:migrate` is the operator's step: the bot environment has no production `DATABASE_URL`, so it is **not asserted** here; the release range carried migration `0018_enable-unaccent.sql`.
+  - The follow-up release (`#252`, 2026-11-24) delivered TASK-16.3–16.5 to prod; the deploy + smoke evidence lives in TASK-16.2.
 - **Post-release follow-ups**:
   - Open the PR for the QC e2e spec (`qc/media-e2e` @ `ace5cf5`) and rebase the S3 IAM/CORS docs PR #184.
   - `media.delete.success` is never shown; no focus move after a delete.
@@ -2177,7 +2181,7 @@ Rules that keep the bands honest:
 - A task leaves `[~]` only when its PR is merged **and** the flag flips in the same PR (this file drifted three times: TASK-13.4, TASK-15.1/15.6/15.9 and TASK-15.7/15.8/15.14).
 - If a band's task is not finished, the next slot finishes it — it does not start the following band.
 - `TASK-15.5` is the umbrella; it closes when 15.2a/b/c, 15.3, 15.4 and 15.6–15.14 are all merged.
-- `TASK-13.5` (release, #188) and `TASK-16.2` stay blocked on the user; the scheduler never picks them up.
+- `TASK-16.2` stays blocked on the user (its storefront leg needs the `TASK-16.1` keys); the scheduler never picks it up. `TASK-13.5` closed with `#188`.
 - Bands 7–9 were reordered 2026-11-14 after the band 6 re-verify filed two blockers: band 7 fixes them (`15.16` flaky unit test, `15.15` opt-in specs against the SSR-prefetch architecture), band 8 re-runs the opt-in suite and closes `TASK-15.5`, and band 9 runs the `TASK-16.1` env audit only once Phase 15 is complete (its declared dependency).
 - Bands 10–11 are the pre-release QA gate requested on 2026-11-20: band 10 fixes the one defect the per-page sweep found (`15.19`) and closes its coverage gap (`15.20`); band 11 re-runs `e2e/pages.spec.ts` plus the full gate. The release PR (`#188`) merges only after band 11 is green and `TASK-16.1` is `[x]`.
 - Band 12 was added 2026-11-23 for the user's oRPC OpenAPI/Scalar request; `#188` merged before it landed, so it ships in the next release, and it does not block the release gate by itself.
@@ -2699,7 +2703,7 @@ Rules that keep the bands honest:
   - **Điều kiện lật `[x]`**: user thêm 4 key ở trên (STOREFRONT_API_KEY ≥32 ký tự) + deploy lại + chạy lại
     §4 trong `devops/coolify-deploy.md`. Sau đó `TASK-16.2` mới có thể smoke test storefront.
 
-### [ ] TASK-16.2: Master Release Execution, Database Migration & Live Smoke Test
+### [~] TASK-16.2: Master Release Execution, Database Migration & Live Smoke Test [PARTIAL 2026-11-24]
 
 - **Owner**: Chief & User
 - **Size**: M (1 slot)
@@ -2715,6 +2719,13 @@ Rules that keep the bands honest:
   - Migrations complete with 0 errors.
   - Production URL responds HTTP 200 with live database content.
 - **Gate**: Production smoke test checklist passed (HTTP 200 on `/` and `/sign-in`; a real **POST** to `/api/rpc` returns a result rather than 405; the storefront endpoint answers with the API key).
+
+- **Status 2026-11-24 (partial — everything except the storefront leg)**:
+  - Two releases landed: `#188` (2026-11-23, `master` `1336cb3`) and the follow-up `#252` (merged 2026-11-24T13:36Z, `master` `ddbc551`) carrying TASK-16.3/16.4/16.5.
+  - Deployed on Coolify: deployment `eijtg9frfzaak7pnqxstqpsy`, commit **`ddbc551`** (matches `master`), finished **20:05:24Z**, container `running:healthy`, **restart_count 0**, log only `Listening on: http://localhost:4333/`; the previous image `1336cb3` stayed available for rollback.
+  - **Smoke on production, measured independently (DevOps and Chief)**: `/api/spec.json` **200** — OpenAPI 3.1.1, title "Shop Admin API", **161 paths**, **157 operations `sessionCookie` + 4 `storefrontKey`**, no top-level `security`, no `bearerAuth` (the pre-release build served 163 paths with a top-level `bearerAuth` and 0 per-operation security); `/api` **200**; `/sign-in` **200**; `/` **307** → sign-in; `POST /api/rpc/products/listProducts` without a session → **401 "Authentication required"** (not 405/500).
+  - No migration in the `#252` range, so `db:migrate` is a no-op for this deploy; `TASK-16.1`'s missing keys are unchanged.
+  - **Still open**: `POST /api/rpc/storefront/catalog/list` answers **401 "Storefront API key is not configured on server"**. The storefront leg — and therefore this task — closes only after `TASK-16.1` supplies `STOREFRONT_API_KEY` and the keyed calls pass.
 
 ### [x] TASK-16.3: oRPC OpenAPI + Scalar API reference, production-correct [COMPLETED 2026-11-23]
 
