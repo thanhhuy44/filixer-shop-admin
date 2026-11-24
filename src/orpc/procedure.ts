@@ -1,3 +1,4 @@
+import { oo } from "@orpc/openapi";
 import { ORPCError, os } from "@orpc/server";
 import { createHash, timingSafeEqual } from "node:crypto";
 
@@ -38,7 +39,7 @@ export const publicProcedure = os.$context<ORPCContext>();
  * Server-to-server authentication middleware for Storefront Public API (S-3 / TASK-12.3).
  * Verifies the `x-storefront-key` header using constant-time SHA-256 digest comparison.
  */
-export const storefrontMiddleware = os
+const storefrontAuthMiddleware = os
   .$context<ORPCContext>()
   .middleware(async ({ context, next }) => {
     const configuredKey = (
@@ -73,6 +74,8 @@ export const storefrontMiddleware = os
 
     return next();
   });
+
+export const storefrontMiddleware = storefrontAuthMiddleware;
 
 export const storefrontProcedure = publicProcedure.use(storefrontMiddleware);
 
@@ -113,8 +116,14 @@ export const protectedProcedure = publicProcedure.use(
   },
 );
 
-export const staffProcedure = protectedProcedure.use(
-  async ({ context, next }) => {
+/**
+ * Resolves the signed-in user's staff row and store, and rejects a suspended
+ * account. Split out of the `staffProcedure` chain only so `oo.spec` can carry
+ * the OpenAPI annotation below; the body is unchanged.
+ */
+const staffMembershipMiddleware = os
+  .$context<ORPCContext & { user: AuthenticatedUser }>()
+  .middleware(async ({ context, next }) => {
     let staffRecord = context.staff;
     let storeRecord = context.store;
 
@@ -151,7 +160,29 @@ export const staffProcedure = protectedProcedure.use(
         permissions: getRolePermissions(staffRecord.role),
       },
     });
-  },
+  });
+
+/**
+ * OpenAPI only (TASK-16.4). `oo.spec` wraps a middleware in a proxy carrying
+ * extra operation fields; the generator reads them off the procedure's
+ * middleware chain (`applyCustomOpenAPIOperation` over
+ * `contract["~orpc"].middlewares`) and an operation's own `security` replaces
+ * the document's top-level array instead of merging with it — both measured on
+ * `@orpc/openapi` 1.15.0. The middleware itself runs unchanged.
+ *
+ * Annotating this one middleware covers every admin path, because all of them
+ * are built from `staffProcedure` (directly, or through `requireModule` /
+ * `requireCatalogWrite` / …) and a flattened alias such as `/listOrders` is the
+ * same procedure object as its nested `/orders/list`.
+ *
+ * Contract-first procedures cannot use this hook: the generator reads their
+ * `route.spec` off the contract, so the four storefront paths declare their
+ * scheme in `src/orpc/contract/storefront.ts` instead.
+ */
+export const staffProcedure = protectedProcedure.use(
+  oo.spec(staffMembershipMiddleware, {
+    security: [{ sessionCookie: [] }],
+  }),
 );
 
 export const requireModule = (module: ModuleId) =>

@@ -14,26 +14,26 @@
 
 ## Summary Overview
 
-| Phase         | Description                                               | Tasks Count | Owners Involved                         | Status                                                         |
-| ------------- | --------------------------------------------------------- | ----------- | --------------------------------------- | -------------------------------------------------------------- |
-| **Phase 0.5** | UI/UX Design System & Vector Wireframe Blueprint          | 2           | Designer                                | `[x] completed (2026-10-29)`                                   |
-| **Phase 0**   | Engineering Foundation, Git Strategy & Baseline Gate      | 7           | Backend, DevOps, QC                     | `[x] completed (2026-10-29)`                                   |
-| **Phase 1**   | Store Setup, Staff RBAC & Layout Shell                    | 6           | Backend, Frontend, Designer             | `[x] completed (2026-10-29)`                                   |
-| **Phase 2**   | Catalog Management (Products, Options, Variants, Media)   | 6           | Backend, Frontend, Designer, QC         | `[x] completed (2026-11-03) (6/6 completed)`                   |
-| **Phase 3**   | Collections & Smart Categorization                        | 3           | Backend, Frontend, QC, Designer         | `[x] completed (2026-10-30)`                                   |
-| **Phase 4**   | Multi-Location Inventory & Stock Adjustments              | 4           | Backend, Frontend, QC                   | `[x] completed (2026-10-31)`                                   |
-| **Phase 5**   | Customers & Address Book Management                       | 3           | Backend, Frontend, QC                   | `[x] completed (2026-11-01)`                                   |
-| **Phase 6**   | Discounts & Vouchers Engine                               | 5           | Backend, Frontend, QC, Designer         | `[x] completed (2026-11-05) (5/5 completed)`                   |
-| **Phase 7**   | Orders & Fulfillment State Machine                        | 5           | Backend, Frontend, QC, BA               | `[x] completed (2026-11-02)`                                   |
-| **Phase 8**   | Shipping Zones, Regional Tax & Payment Gateways           | 3           | Backend, Frontend, QC                   | `[x] completed (2026-11-02)`                                   |
-| **Phase 9**   | Marketing Campaigns & Promotional Banners                 | 9           | Backend, Frontend, Designer, QC         | `[x] completed (8/8 delivered; TASK-9.5 handed to the user)`   |
-| **Phase 10**  | Store Dashboard Analytics & Administrative Audit Trail    | 5           | Backend, Frontend, QC                   | `[x] completed (2026-11-05) (5/5 completed)`                   |
-| **Phase 11**  | Production Hardening, Performance Gate & Launch Readiness | 3           | QC, Frontend, Backend                   | `[x] completed (2026-11-06) (3/3 completed)`                   |
-| **Phase 12**  | Storefront Public API (Contract-First oRPC 1.15.0)        | 7           | Backend, QC, DevOps                     | `[x] completed (2026-11-03)`                                   |
-| **Phase 13**  | Shared Image Select & Product Gallery Rework              | 5           | Backend, Frontend, Designer, QC, DevOps | `[~] in progress (4/5; release waits on user)`                 |
-| **Phase 14**  | Full SSR Data Loading (route loader prefetch)             | 1           | Frontend, QC                            | `[x] completed (2026-11-12) (1/1 completed)`                   |
-| **Phase 15**  | Quality Hardening, Edge-Case Safety & Bug Backlog         | 18          | Backend, Frontend, QC, BA               | `[x] completed (2026-11-16) (18/18; TASK-15.18 header fix)`    |
-| **Phase 16**  | Production Readiness, Migration & Launch Verification     | 2           | DevOps, Chief, User                     | `[~] in progress (1/2; TASK-16.1 blocked: 4 env keys missing)` |
+| Phase         | Description                                               | Tasks Count | Owners Involved                         | Status                                                                |
+| ------------- | --------------------------------------------------------- | ----------- | --------------------------------------- | --------------------------------------------------------------------- |
+| **Phase 0.5** | UI/UX Design System & Vector Wireframe Blueprint          | 2           | Designer                                | `[x] completed (2026-10-29)`                                          |
+| **Phase 0**   | Engineering Foundation, Git Strategy & Baseline Gate      | 7           | Backend, DevOps, QC                     | `[x] completed (2026-10-29)`                                          |
+| **Phase 1**   | Store Setup, Staff RBAC & Layout Shell                    | 6           | Backend, Frontend, Designer             | `[x] completed (2026-10-29)`                                          |
+| **Phase 2**   | Catalog Management (Products, Options, Variants, Media)   | 6           | Backend, Frontend, Designer, QC         | `[x] completed (2026-11-03) (6/6 completed)`                          |
+| **Phase 3**   | Collections & Smart Categorization                        | 3           | Backend, Frontend, QC, Designer         | `[x] completed (2026-10-30)`                                          |
+| **Phase 4**   | Multi-Location Inventory & Stock Adjustments              | 4           | Backend, Frontend, QC                   | `[x] completed (2026-10-31)`                                          |
+| **Phase 5**   | Customers & Address Book Management                       | 3           | Backend, Frontend, QC                   | `[x] completed (2026-11-01)`                                          |
+| **Phase 6**   | Discounts & Vouchers Engine                               | 5           | Backend, Frontend, QC, Designer         | `[x] completed (2026-11-05) (5/5 completed)`                          |
+| **Phase 7**   | Orders & Fulfillment State Machine                        | 5           | Backend, Frontend, QC, BA               | `[x] completed (2026-11-02)`                                          |
+| **Phase 8**   | Shipping Zones, Regional Tax & Payment Gateways           | 3           | Backend, Frontend, QC                   | `[x] completed (2026-11-02)`                                          |
+| **Phase 9**   | Marketing Campaigns & Promotional Banners                 | 9           | Backend, Frontend, Designer, QC         | `[x] completed (8/8 delivered; TASK-9.5 handed to the user)`          |
+| **Phase 10**  | Store Dashboard Analytics & Administrative Audit Trail    | 5           | Backend, Frontend, QC                   | `[x] completed (2026-11-05) (5/5 completed)`                          |
+| **Phase 11**  | Production Hardening, Performance Gate & Launch Readiness | 3           | QC, Frontend, Backend                   | `[x] completed (2026-11-06) (3/3 completed)`                          |
+| **Phase 12**  | Storefront Public API (Contract-First oRPC 1.15.0)        | 7           | Backend, QC, DevOps                     | `[x] completed (2026-11-03)`                                          |
+| **Phase 13**  | Shared Image Select & Product Gallery Rework              | 5           | Backend, Frontend, Designer, QC, DevOps | `[~] in progress (4/5; release waits on user)`                        |
+| **Phase 14**  | Full SSR Data Loading (route loader prefetch)             | 1           | Frontend, QC                            | `[x] completed (2026-11-12) (1/1 completed)`                          |
+| **Phase 15**  | Quality Hardening, Edge-Case Safety & Bug Backlog         | 18          | Backend, Frontend, QC, BA               | `[x] completed (2026-11-16) (18/18; TASK-15.18 header fix)`           |
+| **Phase 16**  | Production Readiness, Migration & Launch Verification     | 5           | DevOps, Chief, User                     | `[~] in progress (3/5; 16.1 blocked: 4 env keys; 16.2 waits on user)` |
 
 ---
 
@@ -2168,6 +2168,9 @@ Each scheduler slot closes **one band of work**, not the whole phase. Work in fl
 | 9    | —                                            | —                                         | DevOps: 16.1 env audit (after Phase 15)               |
 | 10   | 15.19 (order detail @390 overflow)           | —                                         | 15.20 (detail screens swept with data)                |
 | 11   | —                                            | —                                         | re-run `pages.spec.ts` + full gate, release readiness |
+| 12   | —                                            | 16.3 (oRPC OpenAPI + Scalar)              | gate 16.3                                             |
+| 13   | —                                            | 16.4 (per-path OpenAPI security)          | gate 16.4                                             |
+| 14   | —                                            | 16.5 (shipping validation status)         | gate 16.5                                             |
 
 Rules that keep the bands honest:
 
@@ -2177,6 +2180,9 @@ Rules that keep the bands honest:
 - `TASK-13.5` (release, #188) and `TASK-16.2` stay blocked on the user; the scheduler never picks them up.
 - Bands 7–9 were reordered 2026-11-14 after the band 6 re-verify filed two blockers: band 7 fixes them (`15.16` flaky unit test, `15.15` opt-in specs against the SSR-prefetch architecture), band 8 re-runs the opt-in suite and closes `TASK-15.5`, and band 9 runs the `TASK-16.1` env audit only once Phase 15 is complete (its declared dependency).
 - Bands 10–11 are the pre-release QA gate requested on 2026-11-20: band 10 fixes the one defect the per-page sweep found (`15.19`) and closes its coverage gap (`15.20`); band 11 re-runs `e2e/pages.spec.ts` plus the full gate. The release PR (`#188`) merges only after band 11 is green and `TASK-16.1` is `[x]`.
+- Band 12 was added 2026-11-23 for the user's oRPC OpenAPI/Scalar request; `#188` merged before it landed, so it ships in the next release, and it does not block the release gate by itself.
+- Band 13 was added 2026-11-23 from the band 12 gate: QC's one Low finding on `#245` is a docs-usability defect (Scalar preselects the wrong auth scheme on storefront paths), not a release blocker. It is filed as `TASK-16.4` and runs in the next slot.
+- Band 14 was added 2026-11-23 from the band 13 gate: `VALIDATION_FAILED` is missing from oRPC's status table, so the two shipping-rate validation throws reach the client as 500. Filed as `TASK-16.5` (Low, Backend) and delivered 2026-11-23 in `#249`; it was not a release blocker.
 
 ### [x] TASK-15.1: Backend search unaccent & SQL safety hardening [COMPLETED 2026-11-12]
 
@@ -2709,3 +2715,106 @@ Rules that keep the bands honest:
   - Migrations complete with 0 errors.
   - Production URL responds HTTP 200 with live database content.
 - **Gate**: Production smoke test checklist passed (HTTP 200 on `/` and `/sign-in`; a real **POST** to `/api/rpc` returns a result rather than 405; the storefront endpoint answers with the API key).
+
+### [x] TASK-16.3: oRPC OpenAPI + Scalar API reference, production-correct [COMPLETED 2026-11-23]
+
+- **Owner**: Backend (Frontend only if a docs link is added)
+- **Size**: S (1 slot)
+- **Dependencies**: none
+- **Files**:
+  - Modify: `src/routes/api.$.ts`
+  - Create: `src/orpc/__test__/openapi.test.ts`
+- **Description**:
+  1. The route already wires `OpenAPIHandler` + `OpenAPIReferencePlugin` (`@orpc/openapi`) with `prefix: "/api"`; the plugin defaults to `docsProvider: "scalar"`, `docsPath: "/"`, `specPath: "/spec.json"`, so the reference should already render at `/api` with the spec at `/api/spec.json`. Verify that first in dev **and** in a production build — do not add a second docs route if the existing one works.
+  2. Replace the template leftovers in `specGenerateOptions`: title `"TanStack ORPC Playground"` → `"Shop Admin API"`, version from `package.json`, a real description, and `servers` for the dev and production origins. Drop `TodoSchema`/`UndefinedError` from `commonSchemas` (the app has no Todo).
+  3. Make the documented security match the real auth: admin procedures authenticate with the better-auth **session cookie**; storefront procedures require the **`x-storefront-key`** header. Remove the dummy `bearerAuth` token `"default-token"` (and its `docsConfig.authentication` block) or replace it with the real schemes, and say in each scheme's description which procedure groups it covers.
+  4. Keep `/api/rpc` (the RPC catch-all) untouched; the OpenAPI handler must keep returning 404 for unknown non-API paths.
+  5. Leave the reference publicly reachable at `/api` (as today) unless the user asks to protect it — it exposes no secrets.
+- **Acceptance Criteria**:
+  - `GET /api` returns HTTP 200 HTML that renders Scalar with the title "Shop Admin API".
+  - `GET /api/spec.json` returns valid OpenAPI 3.1 JSON: expected procedure paths present, both security schemes documented, and no "Playground"/"Todo"/"default-token" leftovers.
+  - `/api/rpc` keeps working (existing unit tests + a real POST probe).
+  - The same two endpoints answer on the production build (`bun run build` + preview server), not just the dev server.
+  - `bun run verify` (Exit 0) + the new route test green.
+- **Gate**: `bun run verify` (Exit 0) + `openapi.test.ts` + curl probes (`/api` 200, `/api/spec.json` valid JSON) on the production build.
+- **Verification Evidence (2026-11-23, BE Dev)**:
+  - Route kept as-is: `src/routes/api.$.ts` still wires `OpenAPIHandler` + `OpenAPIReferencePlugin` (plugin defaults: `docsProvider: "scalar"`, `docsPath: "/"`, `specPath: "/spec.json"`), so the existing `/api` + `/api/spec.json` pair is used — no second docs route. `specPath`/`docsPath` left at their defaults.
+  - `specGenerateOptions`: `info.title` "Shop Admin API", `info.version` from `package.json` (**that file had no `version` field — added `"version": "1.0.0"`**, and the test asserts it stays a real semver), a real description (what the API covers, that every procedure is also callable at `POST /api/rpc`, and the one-scheme-per-path auth rule), and `servers` for `http://localhost:3000/api` (dev) + `https://shop-admin.filixer.uk/api` (production).
+  - Security now matches the code: `sessionCookie` (`apiKey`, `in: cookie`, `name: better-auth.session_token`) covering the admin groups (`staff`, `products`, `media`, `collections`, `inventory`, `customers`, `discounts`, `campaigns`, `orders`, `shipping`, `tax`, `payments`, `dashboard`, `audit`) and `storefrontKey` (`apiKey`, `in: header`, `name: x-storefront-key`) covering the four `storefront.*` procedures; each scheme's description says the other side's scheme is not accepted, and `security` is the OR of the two (superseded by `TASK-16.4`, which moved the scheme onto each operation). The dummy `bearerAuth` ("default-token") and its `docsConfig.authentication` block are gone; `TodoSchema`/`UndefinedError` are gone from `commonSchemas`.
+  - Template `todos` router is still mounted on `/api/rpc` but is filtered out of the document (`filter`: `listTodos`/`addTodo`) — removing it from the router is a router change, so the docs simply stop advertising an API this product does not have. `docsTitle` is set so the Scalar page itself reads "Shop Admin API".
+  - Test: `src/orpc/__test__/openapi.test.ts` (7 tests, generated from the route's exported `openApiSpecGenerateOptions` + the real router, so it cannot drift from what is served): OpenAPI 3.1 + title/version/description · dev + production servers under `/api` · exactly the two real schemes with their coverage text and the OR `security` array · expected paths present (`/products/list`, `/collections/list`, `/orders/list`, `/staff/me`, both storefront groups) · `/listTodos` and `/addTodo` absent · no `Playground`/`Todo`/`UndefinedError`/`default-token`/`bearerAuth` in the serialized document · `/api` + `/api/spec.json` 200 on the route handler, `/api/nope` 404, `/api/rpc/*` left to its own catch-all which still dispatches.
+  - Production build probe (`bun run build`, then `node .output/server/index.mjs` on `:3100`): `GET /api` → **200**, HTML **300,529 bytes**, contains "Shop Admin API" and the `@scalar/api-reference` script; `GET /api/spec.json` → **200**, OpenAPI **3.1.1**, **161 paths**, title/version correct, schemes `sessionCookie` + `storefrontKey`, both servers, all 4 storefront paths, zero leftover strings; `POST /api/rpc/listTodos {"json":{}}` → **200** with data (bad body → 400 validation), `GET /api/nope` and `/api/not-a-procedure` → **404**.
+  - Gate: `bun run verify` **exit 0** — prettier clean, eslint 0 errors, `tsc --noEmit` clean, `vite build` ok, `scan-secrets` PASSED, **139 files / 1419 tests passed** (21 db files skipped without `QC_TEST_DATABASE_URL`). No database code touched, so `test:db` is unchanged.
+- **Reference**: https://orpc.dev/docs/openapi/scalar (`@orpc/openapi` `^1.13.6` → **1.15.0** per `bun.lock`; `docsProvider` defaults to `scalar`; the UI bundle loads from the jsDelivr CDN unless `docsScriptUrl` is set). **Corrected 2026-11-23**: this line said "installed 1.13.6" — that is the semver range in `package.json`; the resolved package is 1.15.0.
+
+- **Follow-up (2026-11-23, band 12 gate)**: `TASK-16.4` — `#245` documents both schemes and the one-scheme-per-path rule in prose, but every operation inherits the top-level OR, so Scalar preselects `sessionCookie` on storefront paths.
+
+### [x] TASK-16.4: Per-path OpenAPI security so Scalar preselects the right scheme [COMPLETED 2026-11-23]
+
+- **Owner**: Backend
+- **Size**: S (1 slot)
+- **Dependencies**: TASK-16.3 (`#245`, merged 2026-11-23)
+- **Files**:
+  - Modify: `src/routes/api.$.ts`, `src/orpc/__test__/openapi.test.ts`
+  - Modify only if the field belongs there: `src/orpc/router/*`
+- **Description**:
+  1. The band 12 gate measured that the document's `security` is a single top-level OR (`[{sessionCookie},{storefrontKey}]`) and **0 of 161 operations** declares its own. Scalar therefore preselected `sessionCookie` in the auth panel when QC opened `#POST/storefront/catalog/list`, so a storefront reader following the UI sends a cookie and gets 401 (DOM measurement, screenshot `playwright-shots/qc-163-scalar-storefront-auth.png`).
+  2. Declare security per operation. **Corrected 2026-11-23 (band 13 research, verified in the installed bundle)**: there is no per-procedure `spec.security` field, and the version is `^1.13.6` → **1.15.0** (`bun.lock`), not 1.13.6. The two hooks the generator actually reads are:
+     - admin (`os`-built procedures): `oo.spec(middleware, { security })` from `@orpc/openapi` wraps a middleware in a proxy carrying extra operation fields; `applyCustomOpenAPIOperation` reads them off `contract["~orpc"].middlewares`, so annotating the one middleware every admin procedure is built from covers all of them.
+     - storefront (contract-first, `implement(storefrontContract)`): the generator reads `route.spec` off the **contract** — a `.route()` on the implementation side is ignored — so the four `storefront.*` routes declare `spec: (operation) => ({ ...operation, security: [{ storefrontKey: [] }] })` (function form keeps operationId/parameters/responses; the object form replaces the whole operation).
+       Targets: the four `storefront.*` procedures → `[{ storefrontKey: [] }]`; admin procedures → `[{ sessionCookie: [] }]`. A genuinely public procedure declares `[]` instead of inheriting a fallback.
+  3. Keep both scheme definitions and their coverage descriptions. Decide from what the generator actually emits whether the top-level OR stays as a fallback or is removed, and state the choice in the PR.
+  4. Fix the description nit from the same gate: it names `VALIDATION_FAILED` among the error codes, but a schema failure answers `BAD_REQUEST` (measured on `/api/rpc/listTodos` with a wrong body). List only codes the API really returns.
+- **Acceptance Criteria**:
+  - `/api/spec.json` from a production build carries per-operation `security`: all four storefront paths `[{storefrontKey: []}]`, admin paths `[{sessionCookie: []}]`, and none of them the OR pair.
+  - Scalar at `/api` selects `storefrontKey` in the auth panel for `#POST/storefront/catalog/list` and `sessionCookie` for an admin path (DOM check + two screenshots).
+  - The document is still OpenAPI 3.1.x with the same 161 paths, both schemes, both servers, and zero leftover template strings.
+  - `openapi.test.ts` asserts per-path security for the four storefront paths and a sample of admin paths, and fails when an operation inherits the OR pair; negative control shown.
+  - The description names no error code the API does not return.
+  - `bun run verify` exit 0; `/api/rpc` untouched.
+- **Gate**: `bun run verify` (Exit 0) + `openapi.test.ts` + production-build curl against `/api/spec.json` + Scalar DOM probe (2 screenshots).
+- **Verification Evidence (2026-11-23, BE Dev)**:
+  - Files: `src/routes/api.$.ts` (top-level `security` removed, description corrected) and `src/orpc/__test__/openapi.test.ts`, plus the two places the annotation has to live — `src/orpc/procedure.ts` (the shared builder every admin procedure is built from) and `src/orpc/contract/storefront.ts` (the generator reads `route.spec` off the contract). No `src/orpc/router/*` file was edited and none of the 161 procedures changed.
+  - Mechanism, measured against the installed package (`@orpc/openapi` **1.15.0**, resolved from `^1.13.6` by `bun.lock`): there is **no** `spec.security` on a procedure. Admin paths are annotated with `oo.spec(staffMembershipMiddleware, { security: [{ sessionCookie: [] }] })`; `customOpenAPIOperation` proxies the middleware and `applyCustomOpenAPIOperation` reads the marker off `contract["~orpc"].middlewares`, so every procedure built from `staffProcedure` is covered (also through `requireModule`/`requireCatalogWrite`/…), and a flattened alias such as `/listOrders` is the same procedure object as its nested `/orders/list`. The staff middleware body was moved into a named constant so it can carry the marker; behaviour is unchanged.
+  - Storefront paths cannot use that hook: `implement(storefrontContract)` exposes its chain to the generator only as the base contract, so a middleware marker is invisible there (probe: the chain had 1 middleware carrying the marker, the document still emitted `security: undefined`). They declare `route({ spec: withStorefrontKey })` on the **contract** instead; an implementation-side `.route()` is ignored (probed both ways). Function form keeps operationId/parameters/responses — the object form would replace the whole operation.
+  - Merge behaviour, measured with a throwaway probe (top-level OR + one annotated and one unannotated procedure): the annotated operations carried **only** their own array and the unannotated one carried none — an operation's own `security` **replaces** the top-level array for that operation instead of accumulating, while anything undeclared still inherits the fallback.
+  - Decision: **top-level `security` removed** from `openApiSpecGenerateOptions`. With all 161 operations declaring their own scheme the OR was dead weight, and as a fallback it would silently let a future unannotated procedure accept either scheme; the invariant test now fails instead, so no fallback is needed for safety.
+  - Document (generated from the route's exported options + the real router): **OpenAPI 3.1.1**, **161 paths / 161 operations**, **no** top-level `security`, distribution **157 × `[{sessionCookie:[]}]` + 4 × `[{storefrontKey:[]}]`**, **0** operations without a scheme and **0** carrying the OR pair; the four storefront paths are exactly `/storefront/catalog/list`, `/storefront/catalog/bySlug`, `/storefront/collections/list`, `/storefront/collections/bySlug`; `/listTodos` and `/addTodo` are still filtered out.
+  - Test `openapi.test.ts` is now **11 tests**: every operation declares exactly one scheme and never the OR pair (161-operation canary), the four storefront paths → `storefrontKey`, an admin sample (`/staff/me`, `/products/list`, `/orders/list`, `/dashboard/summary`) → `sessionCookie`, no top-level `security`, and the description names `BAD_REQUEST` instead of `VALIDATION_FAILED`. **Negative control: new tests against unmodified code → 5 failed / 6 passed** (invariant, both path groups, description nit); after the change **11/11 pass**.
+  - Description nit: a schema failure answers **400 `BAD_REQUEST`** ("Input validation failed", measured on `POST /api/rpc/listTodos` with `{"json":"not-an-object"}`), so the text no longer advertises `VALIDATION_FAILED`. Out of scope, worth a follow-up: `VALIDATION_FAILED` is not in oRPC's `COMMON_ORPC_ERROR_DEFS`, so the two deliberate throws in `src/orpc/router/shipping.ts` fall back to **HTTP 500**.
+  - Production build (`bun run build` + `node .output/server/index.mjs` on `:3100`): `GET /api` → **200**, HTML **306,668 bytes**, "Shop Admin API" + `@scalar/api-reference`; `GET /api/spec.json` → **200**, **256,223 bytes**, OpenAPI **3.1.1**, **161 paths**, per-operation `security` as above (157/4, no OR, no top-level), both schemes, both servers, zero leftover strings. Scalar DOM probe (Playwright 1.62.0 / chromium, 1440×900) on the rendered operation cards: `#POST/storefront/catalog/list` → Shell Curl `--header 'x-storefront-key: YOUR_SECRET_TOKEN'` and no `better-auth.session_token`; `#POST/products/list` → `--cookie 'better-auth.session_token=YOUR_SECRET_TOKEN'` and no `x-storefront-key`. Screenshots: `e2e/screenshots/task-16-4/be-164-scalar-storefront-auth.png` and `…/be-164-scalar-admin-auth.png`.
+  - `/api/rpc` untouched: `POST /api/rpc/listTodos {"json":{}}` → **200** with data; `GET /api/nope` → **404**.
+  - Gate: `bun run verify` **exit 0** — prettier clean, eslint 0 errors (1 pre-existing warning in `src/features/orders/__test__/model.test.ts`), `tsc --noEmit` clean, `vite build` ok, `scan-secrets` PASSED, **139 files / 1423 tests passed** (21 db files skipped without `QC_TEST_DATABASE_URL`). No database code touched, so `test:db` is unchanged.
+
+- **Reference**: https://orpc.dev/docs/openapi/scalar (`@orpc/openapi` `^1.13.6` → 1.15.0 per `bun.lock`; the per-operation hooks are `oo.spec` on a middleware and `route.spec` on a contract — see the corrected description above).
+
+- **Follow-up (2026-11-23, band 13 gate)**: `TASK-16.5` — the two `VALIDATION_FAILED` throws in `src/orpc/router/shipping.ts` answer 500 because that code is missing from oRPC's status table; filed as its own task.
+
+### [x] TASK-16.5: Shipping rate validation answers 500 instead of a 4xx code [COMPLETED 2026-11-23]
+
+- **Owner**: Backend
+- **Size**: S (1 slot)
+- **Dependencies**: none
+- **Files**:
+  - Modify: `src/orpc/router/shipping.ts`
+  - Modify: `src/orpc/__test__/shipping-tax.db.test.ts` (it already builds `createProcedureClient` against a seeded Postgres store/staff, so both branches can be exercised there)
+- **Description**:
+  1. `updateShippingRate` throws `ORPCError("VALIDATION_FAILED", ...)` on two user-input branches: a `flat` rate given `minValue`/`maxValue`, and `maxValue < minValue`. oRPC derives the HTTP status as `status ?? defs[code]?.status ?? 500`, and `VALIDATION_FAILED` is not in its status table, so both reach the client as **500 INTERNAL_SERVER_ERROR** with a code the client cannot act on (measured during the `#247` gate on the installed 1.15.0 bundle).
+  2. Keep the `VALIDATION_FAILED` code (it is the documented error code) and pass **`status: 400` explicitly** on both throws, the same way the other custom codes in this codebase do (`INVALID_STATE_TRANSITION`, `INSUFFICIENT_STOCK`, `MEDIA_IN_USE` all pass their status). A sweep of `src/` at band 13 found 11 thrown codes, 4 outside oRPC's own table, and **only these two throws omit the status** — this is a two-line fix, not a sweep.
+  3. `updateShippingRate` has **no test at all** today (grep), which is why the 500 was invisible. Add the two cases to `shipping-tax.db.test.ts`: flat rate with a threshold, and `maxValue < minValue`; assert the wire `code` **and** `status` rather than only that the call rejects.
+  4. Record the rule in the task evidence/PR: a custom code outside oRPC's status table must always carry an explicit `status`, or it silently becomes 500.
+- **Acceptance Criteria**:
+  - Both branches answer **400** with `code: "VALIDATION_FAILED"` through `/api/rpc`, never 500.
+  - The rejection condition and its human message are unchanged.
+  - Both new tests fail if the `status` is removed (negative control shown in the PR).
+  - `bun run verify` exit 0; `bun run test:db` green with `QC_TEST_DATABASE_URL`.
+- **Gate**: `bun run verify` (Exit 0) + `bun run test:db` + a real RPC probe with a signed-in session showing `status: 400` and the code.
+- **Verification Evidence (2026-11-23, BE Dev)**:
+  - Files: `src/orpc/router/shipping.ts` (the two throws keep the documented `VALIDATION_FAILED` code and message, now with an explicit `status: 400` and a comment saying why) and `src/orpc/__test__/shipping-tax.db.test.ts` (new test, `updateShippingRate` had none). Nothing else touched.
+  - The two branches are only reachable when the **merged** state contradicts the stored row, and the test drives exactly that: `UpdateShippingRateInputSchema.refine` already rejects a body that carries both thresholds or `type: "flat"` with thresholds (that path answers `BAD_REQUEST` at input validation), so the handler's checks exist for the state it computes from the existing row. Test setup: a stored `price_based` rate (`minValue: 1000`, `maxValue: 5000`), then (a) `{ type: "flat" }` — payload passes the schema, the handler sees the stored 1000; (b) `{ maxValue: 500 }` — the schema cannot compare the pair, the handler compares with the stored 1000. Both assert `code: "VALIDATION_FAILED"`, `status: 400` and the unchanged human message, and the row is verified untouched afterwards (`price_based`, min 1000, max 5000).
+  - **Negative control**: with the two `status: 400` lines removed the new test fails with `"status": 500` (the exact defect this task files); restoring them → 5/5 green in `shipping-tax.db.test.ts`.
+  - **Production RPC probe** (`bun run build`, then `node --env-file=<scratch env> .output/server/index.mjs` on `:3104`): database was a **scratch Postgres 16 in Docker** (port 55434) migrated with `bun run db:migrate` (36 tables) — **no production DB was touched**. Signed up a real owner through `POST /api/auth/sign-up/email` (`200`, session `200`) and verified the user row existed **in the scratch DB** before seeding `staff_members` (`role: owner`, `status: active`) for it. Then over `/api/rpc`: `shipping/createZone` `200` → `shipping/createRate` `200` → `shipping/updateRate {"type":"flat"}` → **HTTP 400** `{"code":"VALIDATION_FAILED","status":400,"message":"Flat shipping rate cannot have min or max thresholds"}` → `shipping/updateRate {"maxValue":500}` → **HTTP 400** `{"code":"VALIDATION_FAILED","status":400,"message":"Maximum threshold must be greater than or equal to minimum threshold"}` → positive control (valid rename) `200` → the stored row was still `price_based | min=1000.00 | max=5000.00`. Probe rows removed afterwards.
+  - Rule for later work: a custom code that is not in oRPC's `COMMON_ORPC_ERROR_DEFS` must pass `status` explicitly — `status ?? defs[code]?.status ?? 500`, so omitting it silently turns a user-input error into a 500. The other three custom codes in this codebase already do it (`INVALID_STATE_TRANSITION`/`INSUFFICIENT_STOCK` → 400, `MEDIA_IN_USE` → 409).
+  - Gate: `bun run verify` **exit 0** — prettier/eslint/tsc/build/scan-secrets clean, **139 files / 1423 tests passed** (103 skipped without `QC_TEST_DATABASE_URL`; the db file's 5 tests skip). `bun run test:db` with `QC_TEST_DATABASE_URL` on the scratch DB: **exit 0 — 22 files / 109 tests passed**, including `shipping-tax.db.test.ts` 5/5.
+
+- **Reference**: QC's band 13 measurement (`status ?? defs[code]?.status ?? 500`) and BE Dev's sweep of all 11 thrown codes, both on `origin/dev` `f089a95`.

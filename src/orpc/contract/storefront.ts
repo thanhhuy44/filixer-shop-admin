@@ -68,6 +68,18 @@ export const StorefrontPageSchema = <T extends z.ZodTypeAny>(item: T) =>
     totalPages: z.number().int(),
   });
 
+/**
+ * OpenAPI-only metadata (TASK-16.4). The generator reads `route.spec` off the
+ * **contract** — a `.route()` on the `implement(...)` side is ignored, measured
+ * on `@orpc/openapi` 1.15.0 — so the storefront scheme is declared next to the
+ * paths it applies to. The function form receives the generated operation and
+ * adds one field, keeping the operationId, parameters and responses intact.
+ */
+const withStorefrontKey = <T extends object>(operation: T): T => ({
+  ...operation,
+  security: [{ storefrontKey: [] }],
+});
+
 export const storefrontContract = {
   catalog: {
     list: oc
@@ -80,17 +92,21 @@ export const storefrontContract = {
           sort: z.enum(["newest", "price-asc", "price-desc"]).default("newest"),
         }),
       )
-      .output(StorefrontPageSchema(StorefrontProductCard)),
+      .output(StorefrontPageSchema(StorefrontProductCard))
+      .route({ spec: withStorefrontKey }),
     bySlug: oc
       .input(
         z.object({
           slug: z.string().min(1),
         }),
       )
-      .output(StorefrontProductDetail),
+      .output(StorefrontProductDetail)
+      .route({ spec: withStorefrontKey }),
   },
   collections: {
-    list: oc.output(z.array(StorefrontCollection)),
+    list: oc
+      .output(z.array(StorefrontCollection))
+      .route({ spec: withStorefrontKey }),
     bySlug: oc
       .input(
         z.object({
@@ -103,6 +119,7 @@ export const storefrontContract = {
         StorefrontCollection.extend({
           products: StorefrontPageSchema(StorefrontProductCard),
         }),
-      ),
+      )
+      .route({ spec: withStorefrontKey }),
   },
 };
