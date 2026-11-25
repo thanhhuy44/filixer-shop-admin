@@ -67,6 +67,10 @@ trên bucket (giới hạn 3 prefix `products/ collections/ banners/` do **code*
 | 12  | `VNPAY_URL`          | ❌ **MISSING**  | như trên (thiếu cả URL gateway sandbox/production)                                                                                                               |
 | 13  | `STOREFRONT_API_KEY` | ❌ **MISSING**  | `storefrontMiddleware` trả `UNAUTHORIZED: Storefront API key is not configured on server` ⇒ **storefront API chết 100%**; cũng làm fail smoke test của TASK-16.2 |
 
+> **2026-11-25 (quyết định user)**: 3 key VNPay **tạm hoãn** — không còn là điều kiện đóng `TASK-16.1`;
+> chỉ `STOREFRONT_API_KEY` chặn. Hệ quả chấp nhận: `assertVnpayEnv()` vẫn ném lỗi nên IPN thanh toán
+> trả 500 và VNPay chưa dùng được cho tới khi thêm 3 key này.
+
 Đo trực tiếp trên production (2026-11-14):
 
 ```bash
@@ -120,14 +124,14 @@ curl -s -o /dev/null -w 'storefront=%{http_code}\n' -X POST \
 
 ## 5. Sign-off
 
-| Hạng mục                            | Trạng thái                                                                                      |
-| ----------------------------------- | ----------------------------------------------------------------------------------------------- |
-| Boot-critical (4 key)               | ✅ PASS                                                                                         |
-| Storage key (5) + quyền bucket live | ✅ PASS                                                                                         |
-| Gateways & APIs (4 key)             | ❌ **BLOCKED** — thiếu `VNPAY_TMN_CODE`, `VNPAY_HASH_SECRET`, `VNPAY_URL`, `STOREFRONT_API_KEY` |
-| Buildpack node control              | ✅ PASS (qua `engines.node`; `NIXPACKS_NODE_VERSION` là no-op)                                  |
-| Domain + TLS + health               | ✅ PASS (`/sign-in` 200, `/` 307 → `/sign-in`)                                                  |
-| **Tổng**                            | ❌ **NOT SIGNED OFF** — TASK-16.1 giữ `[~]` tới khi §3 hoàn tất                                 |
+| Hạng mục                            | Trạng thái                                                                                          |
+| ----------------------------------- | --------------------------------------------------------------------------------------------------- |
+| Boot-critical (4 key)               | ✅ PASS                                                                                             |
+| Storage key (5) + quyền bucket live | ✅ PASS                                                                                             |
+| Gateways & APIs (4 key)             | ❌ **BLOCKED** — chỉ còn `STOREFRONT_API_KEY`; 3 key VNPay tạm hoãn theo quyết định user 2026-11-25 |
+| Buildpack node control              | ✅ PASS (qua `engines.node`; `NIXPACKS_NODE_VERSION` là no-op)                                      |
+| Domain + TLS + health               | ✅ PASS (`/sign-in` 200, `/` 307 → `/sign-in`)                                                      |
+| **Tổng**                            | ❌ **NOT SIGNED OFF** — TASK-16.1 giữ `[~]` tới khi §3 hoàn tất                                     |
 
 Không thay đổi env nào trên Coolify trong lần audit này; không deploy, không restart.
 
