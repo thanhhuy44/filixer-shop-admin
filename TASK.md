@@ -14,27 +14,27 @@
 
 ## Summary Overview
 
-| Phase         | Description                                               | Tasks Count | Owners Involved                         | Status                                                                                                                                           |
-| ------------- | --------------------------------------------------------- | ----------- | --------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------ |
-| **Phase 0.5** | UI/UX Design System & Vector Wireframe Blueprint          | 2           | Designer                                | `[x] completed (2026-10-29)`                                                                                                                     |
-| **Phase 0**   | Engineering Foundation, Git Strategy & Baseline Gate      | 7           | Backend, DevOps, QC                     | `[x] completed (2026-10-29)`                                                                                                                     |
-| **Phase 1**   | Store Setup, Staff RBAC & Layout Shell                    | 6           | Backend, Frontend, Designer             | `[x] completed (2026-10-29)`                                                                                                                     |
-| **Phase 2**   | Catalog Management (Products, Options, Variants, Media)   | 6           | Backend, Frontend, Designer, QC         | `[x] completed (2026-11-03) (6/6 completed)`                                                                                                     |
-| **Phase 3**   | Collections & Smart Categorization                        | 3           | Backend, Frontend, QC, Designer         | `[x] completed (2026-10-30)`                                                                                                                     |
-| **Phase 4**   | Multi-Location Inventory & Stock Adjustments              | 4           | Backend, Frontend, QC                   | `[x] completed (2026-10-31)`                                                                                                                     |
-| **Phase 5**   | Customers & Address Book Management                       | 3           | Backend, Frontend, QC                   | `[x] completed (2026-11-01)`                                                                                                                     |
-| **Phase 6**   | Discounts & Vouchers Engine                               | 5           | Backend, Frontend, QC, Designer         | `[x] completed (2026-11-05) (5/5 completed)`                                                                                                     |
-| **Phase 7**   | Orders & Fulfillment State Machine                        | 5           | Backend, Frontend, QC, BA               | `[x] completed (2026-11-02)`                                                                                                                     |
-| **Phase 8**   | Shipping Zones, Regional Tax & Payment Gateways           | 3           | Backend, Frontend, QC                   | `[x] completed (2026-11-02)`                                                                                                                     |
-| **Phase 9**   | Marketing Campaigns & Promotional Banners                 | 9           | Backend, Frontend, Designer, QC         | `[x] completed (8/8 delivered; TASK-9.5 handed to the user)`                                                                                     |
-| **Phase 10**  | Store Dashboard Analytics & Administrative Audit Trail    | 5           | Backend, Frontend, QC                   | `[x] completed (2026-11-05) (5/5 completed)`                                                                                                     |
-| **Phase 11**  | Production Hardening, Performance Gate & Launch Readiness | 3           | QC, Frontend, Backend                   | `[x] completed (2026-11-06) (3/3 completed)`                                                                                                     |
-| **Phase 12**  | Storefront Public API (Contract-First oRPC 1.15.0)        | 7           | Backend, QC, DevOps                     | `[x] completed (2026-11-03)`                                                                                                                     |
-| **Phase 13**  | Shared Image Select & Product Gallery Rework              | 5           | Backend, Frontend, Designer, QC, DevOps | `[x] completed (5/5; release #188 merged 2026-11-23)`                                                                                            |
-| **Phase 14**  | Full SSR Data Loading (route loader prefetch)             | 1           | Frontend, QC                            | `[x] completed (2026-11-12) (1/1 completed)`                                                                                                     |
-| **Phase 15**  | Quality Hardening, Edge-Case Safety & Bug Backlog         | 18          | Backend, Frontend, QC, BA               | `[x] completed (2026-11-16) (18/18; TASK-15.18 header fix)`                                                                                      |
-| **Phase 16**  | Production Readiness, Migration & Launch Verification     | 5           | DevOps, Chief, User                     | `[~] in progress (3/5; 16.1 blocked: STOREFRONT_API_KEY only — VNPAY keys deferred 2026-11-25; 16.2 partial: deploy done, storefront leg waits)` |
-| **Phase 17**  | Classic Swagger UI for the Storefront API                 | 1           | Backend, QC                             | `[ ] planned (band 15)`                                                                                                                          |
+| Phase         | Description                                               | Tasks Count | Owners Involved                         | Status                                                                                                                                   |
+| ------------- | --------------------------------------------------------- | ----------- | --------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
+| **Phase 0.5** | UI/UX Design System & Vector Wireframe Blueprint          | 2           | Designer                                | `[x] completed (2026-10-29)`                                                                                                             |
+| **Phase 0**   | Engineering Foundation, Git Strategy & Baseline Gate      | 7           | Backend, DevOps, QC                     | `[x] completed (2026-10-29)`                                                                                                             |
+| **Phase 1**   | Store Setup, Staff RBAC & Layout Shell                    | 6           | Backend, Frontend, Designer             | `[x] completed (2026-10-29)`                                                                                                             |
+| **Phase 2**   | Catalog Management (Products, Options, Variants, Media)   | 6           | Backend, Frontend, Designer, QC         | `[x] completed (2026-11-03) (6/6 completed)`                                                                                             |
+| **Phase 3**   | Collections & Smart Categorization                        | 3           | Backend, Frontend, QC, Designer         | `[x] completed (2026-10-30)`                                                                                                             |
+| **Phase 4**   | Multi-Location Inventory & Stock Adjustments              | 4           | Backend, Frontend, QC                   | `[x] completed (2026-10-31)`                                                                                                             |
+| **Phase 5**   | Customers & Address Book Management                       | 3           | Backend, Frontend, QC                   | `[x] completed (2026-11-01)`                                                                                                             |
+| **Phase 6**   | Discounts & Vouchers Engine                               | 5           | Backend, Frontend, QC, Designer         | `[x] completed (2026-11-05) (5/5 completed)`                                                                                             |
+| **Phase 7**   | Orders & Fulfillment State Machine                        | 5           | Backend, Frontend, QC, BA               | `[x] completed (2026-11-02)`                                                                                                             |
+| **Phase 8**   | Shipping Zones, Regional Tax & Payment Gateways           | 3           | Backend, Frontend, QC                   | `[x] completed (2026-11-02)`                                                                                                             |
+| **Phase 9**   | Marketing Campaigns & Promotional Banners                 | 9           | Backend, Frontend, Designer, QC         | `[x] completed (8/8 delivered; TASK-9.5 handed to the user)`                                                                             |
+| **Phase 10**  | Store Dashboard Analytics & Administrative Audit Trail    | 5           | Backend, Frontend, QC                   | `[x] completed (2026-11-05) (5/5 completed)`                                                                                             |
+| **Phase 11**  | Production Hardening, Performance Gate & Launch Readiness | 3           | QC, Frontend, Backend                   | `[x] completed (2026-11-06) (3/3 completed)`                                                                                             |
+| **Phase 12**  | Storefront Public API (Contract-First oRPC 1.15.0)        | 7           | Backend, QC, DevOps                     | `[x] completed (2026-11-03)`                                                                                                             |
+| **Phase 13**  | Shared Image Select & Product Gallery Rework              | 5           | Backend, Frontend, Designer, QC, DevOps | `[x] completed (5/5; release #188 merged 2026-11-23)`                                                                                    |
+| **Phase 14**  | Full SSR Data Loading (route loader prefetch)             | 1           | Frontend, QC                            | `[x] completed (2026-11-12) (1/1 completed)`                                                                                             |
+| **Phase 15**  | Quality Hardening, Edge-Case Safety & Bug Backlog         | 18          | Backend, Frontend, QC, BA               | `[x] completed (2026-11-16) (18/18; TASK-15.18 header fix)`                                                                              |
+| **Phase 16**  | Production Readiness, Migration & Launch Verification     | 5           | DevOps, Chief, User                     | `[~] in progress (4/5; 16.1 [x] 2026-11-26; 16.2 partial: deploy + core smoke done — storefront leg now unblocked, waits on 16.2 close)` |
+| **Phase 17**  | Classic Swagger UI for the Storefront API                 | 1           | Backend, QC                             | `[ ] planned (band 15)`                                                                                                                  |
 
 ---
 
@@ -2593,7 +2593,7 @@ Rules that keep the bands honest:
   - Default `bun run e2e` (no opt-in env) **EXIT 0** — **15 passed / 67 skipped** in 41 s; the opt-in specs gate themselves off, as designed.
   - Opt-in run, one `--workers=1` pass over the three release specs (`playwright:v1.62.0-noble`, warm server): **12/12 passed (2.8 m)** — `pages.spec.ts` **4/4** (76 page loads, all 19 routes × 1440/390 × vi/en), `mobile-overflow.spec.ts` **4/4** (product editor, order detail, discount editor at 390, desktop layout), `headings.spec.ts` **4/4** (19 routes, both locales, both viewports).
   - **The defect is closed end to end**: the `mobile-overflow` order-detail assertion that failed at `expected 390 / received 536` on the same dataset before the fix now passes; measured again in a real browser on `dev` at 390×844 — document `scrollWidth === clientWidth === 390`, the three cards are **310px**, the items table wrapper is **278px** with `scrollWidth 493` and `scrollLeft` reaching **120** (the table scrolls inside its card, not the page), and the grid item carries `min-w-0`. Screenshot: `playwright-shots/band11-order-detail-390-fixed.png`.
-  - Remaining release blocker is not code: `TASK-16.1` stays `[~]` until the four Coolify keys (`VNPAY_TMN_CODE`, `VNPAY_HASH_SECRET`, `VNPAY_URL`, `STOREFRONT_API_KEY`) are set and the app redeployed.
+  - Remaining release blocker is not code: `TASK-16.1` stays `[~]` until the four Coolify keys (`VNPAY_TMN_CODE`, `VNPAY_HASH_SECRET`, `VNPAY_URL`, `STOREFRONT_API_KEY`) are set and the app redeployed. _(Updated 2026-11-26: `STOREFRONT_API_KEY` set + redeploy + §4 PASS → `TASK-16.1` `[x]`; the 3 VNPay keys were deferred by the user on 2026-11-25.)_
 
 - **Full-suite verification (2026-11-21, QC, `dev` `89dbbd3`)** — the last gate before release, run per flag group on a fresh PostgreSQL 16 (`db:migrate` → 2 users → `seed-real-data.sql` → `seed-menu-actions.sql` → `db:seed` → 3 `product_media` rows for product 501):
   - default `bun run e2e`: **15 passed / 67 skipped**, 43 s.
@@ -2675,7 +2675,7 @@ Rules that keep the bands honest:
 
 > **Working agreement (2026-11-12)**: Production release is controlled exclusively by the User merging PR #188.
 
-### [~] TASK-16.1: Production Environment & Secret Configuration Audit
+### [x] TASK-16.1: Production Environment & Secret Configuration Audit [COMPLETED 2026-11-26]
 
 - **Owner**: DevOps
 - **Size**: S (1 slot)
@@ -2711,6 +2711,24 @@ Rules that keep the bands honest:
     until those keys are added; that is accepted for now (the runbook §3 already covers "not enabling VNPay
     this release"). The only key left blocking `[x]` is `STOREFRONT_API_KEY` (≥32 characters) + redeploy +
     re-running §4.
+- **Verification Evidence — 2026-11-26 (DevOps, §4 re-run after the key landed)**: `[x]` signed off on the live app
+  (`shop-admin`, container `…-20261126T021739`, `running:healthy`, `restart_count=0`, redeploy 02:17Z at `ddbc551`).
+  All measurements are value-free: key **names** and boolean **flags** only, nothing printed.
+  - **Keys (11 runtime, đo trong container)**: `DATABASE_URL`, `BETTER_AUTH_SECRET`, `BETTER_AUTH_URL`,
+    `S3_BUCKET`, `S3_REGION`, `S3_ENDPOINT`, `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY`, `PORT`,
+    **`STOREFRONT_API_KEY`**, `NIXPACKS_NODE_VERSION` (buildtime, không vào runtime — đúng thiết kế).
+    `BETTER_AUTH_SECRET`: `len>=32=true`, `len>=64=true`; `STOREFRONT_API_KEY`: `len>=32=true`;
+    `BETTER_AUTH_URL` = `https://shop-admin.filixer.uk`. `VNPAY_*` = MISSING (deferred, xem scope change ở trên).
+  - **Bucket thật (Neon S3-compatible, bucket `uploads`)** — probe `_env-audit/probe-<ts>.txt`, object đã xoá:
+    `ListBucket` **PASS** (200), `PutObject` **PASS** (200), `HeadObject` sau PUT **PASS** (200),
+    `DeleteObject` **PASS**, HEAD lại sau DELETE **PASS** (`NotFound:404`).
+  - **Storefront key leg (đo trong container, chỉ lấy status)**: key đúng → **200** (`items=0,total=0` — catalog prod rỗng);
+    không header → **401 `Missing x-storefront-key header`**; key sai → **401 `Invalid x-storefront-key`**.
+    Bản ngoài production khớp: không key → 401 `Missing x-storefront-key header` (hết hẳn "not configured").
+  - **App ngoài**: `/` 307 → `/sign-in`; `/sign-in` 200; `/api` 200; `/api/spec.json` 161 path
+    (157 `sessionCookie` + 4 `storefrontKey`), title "Shop Admin API".
+  - **Ghi chú**: `NIXPACKS_NODE_VERSION` vẫn là no-op (build pack `railpack`, node 22 đến từ `engines.node`).
+    Keyed storefront **data** assertions và `/api/swagger` thuộc smoke của `TASK-16.2`, không phải AC của task này.
 
 ### [~] TASK-16.2: Master Release Execution, Database Migration & Live Smoke Test [PARTIAL 2026-11-24]
 
