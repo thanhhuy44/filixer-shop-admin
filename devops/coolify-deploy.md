@@ -20,7 +20,7 @@ Last run: **2026-11-14** (env audit, band 9) · **deploy/rollback runbook cập 
 
 ## 2. Checklist sign-off (pre-deploy)
 
-Điều kiện pass: **toàn bộ 13 mục dưới đây `PASS`**. Trạng thái hiện tại: **BLOCKED** (4 mục §2.3 chưa đạt).
+Điều kiện pass: **toàn bộ 13 mục dưới đây `PASS`**. Trạng thái hiện tại: **PASS — signed off 2026-11-26** (11 key runtime đủ cho launch; 3 key VNPay tạm hoãn theo quyết định user 2026-11-25, xem §2.3).
 
 ### 2.1 Boot-critical
 
@@ -60,26 +60,28 @@ trên bucket (giới hạn 3 prefix `products/ collections/ banners/` do **code*
 
 ### 2.3 Gateways & APIs
 
-| #   | Key                  | Có trên Coolify | Ảnh hưởng khi thiếu                                                                                                                                              |
-| --- | -------------------- | --------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 10  | `VNPAY_TMN_CODE`     | ❌ **MISSING**  | `assertVnpayEnv()` ném lỗi khi IPN thanh toán chạy ⇒ VNPay IPN trả 500, đơn không được xác nhận                                                                  |
-| 11  | `VNPAY_HASH_SECRET`  | ❌ **MISSING**  | như trên                                                                                                                                                         |
-| 12  | `VNPAY_URL`          | ❌ **MISSING**  | như trên (thiếu cả URL gateway sandbox/production)                                                                                                               |
-| 13  | `STOREFRONT_API_KEY` | ❌ **MISSING**  | `storefrontMiddleware` trả `UNAUTHORIZED: Storefront API key is not configured on server` ⇒ **storefront API chết 100%**; cũng làm fail smoke test của TASK-16.2 |
+| #   | Key                  | Có trên Coolify       | Ảnh hưởng khi thiếu                                                                                                                                                                    |
+| --- | -------------------- | --------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 10  | `VNPAY_TMN_CODE`     | ⚠️ MISSING (tạm hoãn) | `assertVnpayEnv()` ném lỗi khi IPN thanh toán chạy ⇒ VNPay IPN trả 500, đơn không được xác nhận                                                                                        |
+| 11  | `VNPAY_HASH_SECRET`  | ⚠️ MISSING (tạm hoãn) | như trên                                                                                                                                                                               |
+| 12  | `VNPAY_URL`          | ⚠️ MISSING (tạm hoãn) | như trên (thiếu cả URL gateway sandbox/production)                                                                                                                                     |
+| 13  | `STOREFRONT_API_KEY` | ✅ set (2026-11-25)   | Đo trong container: `len>=32=true` (không đọc giá trị). Trước khi có key: `401 "Storefront API key is not configured on server"` ⇒ storefront API chết 100% và smoke `TASK-16.2` fail. |
 
 > **2026-11-25 (quyết định user)**: 3 key VNPay **tạm hoãn** — không còn là điều kiện đóng `TASK-16.1`;
 > chỉ `STOREFRONT_API_KEY` chặn. Hệ quả chấp nhận: `assertVnpayEnv()` vẫn ném lỗi nên IPN thanh toán
 > trả 500 và VNPay chưa dùng được cho tới khi thêm 3 key này.
 
-Đo trực tiếp trên production (2026-11-14):
+Đo trực tiếp trên production (2026-11-26, sau khi key được nạp) — **chỉ lấy status code**, key đọc từ env
+trong container và không rời khỏi đó:
 
-```bash
-curl -s -X POST https://shop-admin.filixer.uk/api/rpc/storefront/catalog/list \
-  -H 'content-type: application/json' -d '{"json":{"page":1,"limit":1}}'
-# → HTTP 401 {"code":"UNAUTHORIZED","message":"Storefront API key is not configured on server"}
-```
+| Gọi `POST /api/rpc/storefront/catalog/list`     | Kết quả                                                                          |
+| ----------------------------------------------- | -------------------------------------------------------------------------------- |
+| Không gửi header                                | **401** `Missing x-storefront-key header` (từ ngoài, cũng đo được y hệt)         |
+| Key sai                                         | **401** `Invalid x-storefront-key`                                               |
+| Key đúng (đọc từ `process.env` trong container) | **200** — `items=0, total=0` (catalog prod đang rỗng), tức key đã được chấp nhận |
 
-Nghĩa là route RPC **sống** (trả 401 chứ không phải 405/404) — chỉ thiếu key.
+Trước 2026-11-25 (khi chưa có key) cả 3 trường hợp đều trả `401 "Storefront API key is not configured on server"`.
+Route RPC luôn **sống** (401/200, không phải 405/404).
 
 ### 2.4 Buildpack control
 
@@ -89,15 +91,13 @@ Nghĩa là route RPC **sống** (trả 401 chứ không phải 405/404) — ch�
 
 Tham chiếu: <https://railpack.com/languages/node> (mục Versions / Config Variables).
 
-## 3. Việc cần làm để gỡ chặn (user thực hiện, không in secret)
+## 3. Việc cần làm để gỡ chặn — **đã xong cho launch**
 
-1. Coolify → project `Shop` → app `shop-admin` → **Environment Variables**, thêm 4 biến của §2.3:
-   `VNPAY_TMN_CODE`, `VNPAY_HASH_SECRET`, `VNPAY_URL` (URL gateway VNPay), `STOREFRONT_API_KEY`
-   (**≥32 ký tự**, cùng giá trị với client storefront đang gọi `x-storefront-key`).
-2. Deploy lại app, rồi chạy lại checklist §4.
-
-Nếu chưa muốn bật VNPay ở lần release này: vẫn phải thêm `STOREFRONT_API_KEY` (chặn smoke test 16.2),
-và ghi rõ VNPay là "tắt có chủ đích" — khi đó TASK-16.1 giữ `[~]` cho tới khi cấu hình đủ.
+1. ~~Thêm 4 biến của §2.3~~ → `STOREFRONT_API_KEY` **đã thêm 2026-11-25**, app redeploy 2026-11-26T02:17Z,
+   key đã nạp (đo §2.3). Checklist §4 chạy lại **2026-11-26: PASS**, `TASK-16.1` đóng `[x]`.
+2. Còn treo **có chủ đích**: `VNPAY_TMN_CODE`, `VNPAY_HASH_SECRET`, `VNPAY_URL` — khi user muốn bật thanh toán
+   VNPay thì thêm 3 biến này rồi deploy lại và chạy §4 lần nữa. Cho tới lúc đó `assertVnpayEnv()` vẫn ném lỗi
+   nếu IPN được gọi, và VNPay checkout chưa dùng được — trạng thái đã biết, không phải sự cố.
 
 ## 4. Lệnh kiểm lại sau khi thêm biến (value-free)
 
@@ -124,16 +124,16 @@ curl -s -o /dev/null -w 'storefront=%{http_code}\n' -X POST \
 
 ## 5. Sign-off
 
-| Hạng mục                            | Trạng thái                                                                                          |
-| ----------------------------------- | --------------------------------------------------------------------------------------------------- |
-| Boot-critical (4 key)               | ✅ PASS                                                                                             |
-| Storage key (5) + quyền bucket live | ✅ PASS                                                                                             |
-| Gateways & APIs (4 key)             | ❌ **BLOCKED** — chỉ còn `STOREFRONT_API_KEY`; 3 key VNPay tạm hoãn theo quyết định user 2026-11-25 |
-| Buildpack node control              | ✅ PASS (qua `engines.node`; `NIXPACKS_NODE_VERSION` là no-op)                                      |
-| Domain + TLS + health               | ✅ PASS (`/sign-in` 200, `/` 307 → `/sign-in`)                                                      |
-| **Tổng**                            | ❌ **NOT SIGNED OFF** — TASK-16.1 giữ `[~]` tới khi §3 hoàn tất                                     |
+| Hạng mục                            | Trạng thái                                                                                                   |
+| ----------------------------------- | ------------------------------------------------------------------------------------------------------------ |
+| Boot-critical (4 key)               | ✅ PASS                                                                                                      |
+| Storage key (5) + quyền bucket live | ✅ PASS                                                                                                      |
+| Gateways & APIs (4 key)             | ✅ PASS cho launch — `STOREFRONT_API_KEY` set (≥32) + keyed call 200; 3 key VNPay tạm hoãn (user 2026-11-25) |
+| Buildpack node control              | ✅ PASS (qua `engines.node`; `NIXPACKS_NODE_VERSION` là no-op)                                               |
+| Domain + TLS + health               | ✅ PASS (`/sign-in` 200, `/` 307 → `/sign-in`)                                                               |
+| **Tổng**                            | ✅ **SIGNED OFF 2026-11-26** — TASK-16.1 `[x]`; VNPay leg deferred by user (documented)                      |
 
-Không thay đổi env nào trên Coolify trong lần audit này; không deploy, không restart.
+Lần audit 2026-11-26 không thay đổi env/biến nào trên Coolify và không deploy (deploy 02:17Z do user thực hiện).
 
 ## 6. Deploy production — "merge ≠ live"
 
@@ -196,10 +196,10 @@ app → Deployments → chọn image → Rollback. Sau rollback vẫn phải smo
 
 ## 8. Trạng thái live gần nhất
 
-| Mục             | Giá trị (2026-11-24)                                                                |
-| --------------- | ----------------------------------------------------------------------------------- |
-| Deployed commit | `ddbc551` (release #252), deployment `eijtg9frfzaak7pnqxstqpsy`, finished 20:05:24Z |
-| Container       | `running:healthy`, `restart_count=0`, log `Listening on: http://localhost:4333/`    |
-| Spec production | 161 path · 157 `sessionCookie` + 4 `storefrontKey` · title "Shop Admin API"         |
-| Storefront      | ❌ 401 "not configured" — chờ `STOREFRONT_API_KEY` (§2.3)                           |
-| VNPay           | ❌ IPN sẽ 500 — chờ `VNPAY_TMN_CODE`, `VNPAY_HASH_SECRET`, `VNPAY_URL` (§2.3)       |
+| Mục             | Giá trị (đo 2026-11-26)                                                                              |
+| --------------- | ---------------------------------------------------------------------------------------------------- |
+| Deployed commit | `ddbc551` — redeploy 2026-11-26T02:17Z (container `…-20261126T021739`), `running:healthy`, restart 0 |
+| Spec production | 161 path · 157 `sessionCookie` + 4 `storefrontKey` · title "Shop Admin API"                          |
+| Pages           | `/` 307 → `/sign-in`; `/sign-in` 200; `/api` 200                                                     |
+| Storefront      | ✅ key đúng → **200**; không key → 401 `Missing x-storefront-key header`; key sai → 401 `Invalid…`   |
+| VNPay           | ⚠️ tạm hoãn — IPN sẽ 500 tới khi thêm `VNPAY_TMN_CODE`, `VNPAY_HASH_SECRET`, `VNPAY_URL`             |
