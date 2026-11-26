@@ -2024,7 +2024,7 @@
 
 ---
 
-## Phase 13: Shared Image Select & Product Gallery Rework [4/5 — TASK-13.5 waits on the user]
+## Phase 13: Shared Image Select & Product Gallery Rework [COMPLETED — 5/5; TASK-13.5 merged #188 2026-11-23]
 
 > **Working agreement (2026-11-11)**: only the user merges into `master`. The team opens PRs into `dev` and leaves release PRs for the user.
 > **Storage constraint**: the object-storage key is full-bucket (DevOps verified with real credentials: `ListBucket` / `PutObject` / `DeleteObject` all succeed outside the three prefixes). Prefix scoping and delete authorisation therefore live **only** in app code — there is no IAM safety net.
@@ -2714,9 +2714,10 @@ Rules that keep the bands honest:
 - **Verification Evidence — 2026-11-26 (DevOps, §4 re-run after the key landed)**: `[x]` signed off on the live app
   (`shop-admin`, container `…-20261126T021739`, `running:healthy`, `restart_count=0`, redeploy 02:17Z at `ddbc551`).
   All measurements are value-free: key **names** and boolean **flags** only, nothing printed.
-  - **Keys (11 runtime, đo trong container)**: `DATABASE_URL`, `BETTER_AUTH_SECRET`, `BETTER_AUTH_URL`,
+  - **Keys (10 runtime + 1 buildtime, đo trong container)**: `DATABASE_URL`, `BETTER_AUTH_SECRET`, `BETTER_AUTH_URL`,
     `S3_BUCKET`, `S3_REGION`, `S3_ENDPOINT`, `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY`, `PORT`,
-    **`STOREFRONT_API_KEY`**, `NIXPACKS_NODE_VERSION` (buildtime, không vào runtime — đúng thiết kế).
+    **`STOREFRONT_API_KEY`** = 10 runtime key, cộng `NIXPACKS_NODE_VERSION` là biến **buildtime** (đo trong runtime
+    container = `MISSING`, đúng thiết kế — build pack `railpack` không đưa nó vào runtime).
     `BETTER_AUTH_SECRET`: `len>=32=true`, `len>=64=true`; `STOREFRONT_API_KEY`: `len>=32=true`;
     `BETTER_AUTH_URL` = `https://shop-admin.filixer.uk`. `VNPAY_*` = MISSING (deferred, xem scope change ở trên).
   - **Bucket thật (Neon S3-compatible, bucket `uploads`)** — probe `_env-audit/probe-<ts>.txt`, object đã xoá:
@@ -2857,7 +2858,7 @@ Rules that keep the bands honest:
 
 - **Reference**: QC's band 13 measurement (`status ?? defs[code]?.status ?? 500`) and BE Dev's sweep of all 11 thrown codes, both on `origin/dev` `f089a95`.
 
-## Phase 17: Classic Swagger UI for the Storefront API [PLANNED 2026-11-25]
+## Phase 17: Classic Swagger UI for the Storefront API [COMPLETED 2026-11-25]
 
 > **Requested by the user 2026-11-25**: "tạo 1 phase task dựng 1 bản swagger cổ điển, cho các route storefront" — a classic Swagger UI page for the four public storefront routes, built in a scheduler slot. `/api` keeps the full Scalar reference for all 161 operations; this phase adds a second, storefront-only page.
 

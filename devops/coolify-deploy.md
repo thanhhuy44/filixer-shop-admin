@@ -1,26 +1,26 @@
 # Coolify — Pre-deploy Environment & Secret Checklist
 
 Owner: DevOps · Task: TASK-16.1 (Production Environment & Secret Configuration Audit)
-Last run: **2026-11-14** (env audit, band 9) · **deploy/rollback runbook cập nhật 2026-11-24** (release #252) · Coolify **4.7.6** · server `localhost` · project `Shop` / env `production` / app `shop-admin` (`38domklpfqz7uvz1raveqvxk`)
+Last run: **2026-11-26** (env audit + sign-off, `TASK-16.1`) · **deploy/rollback runbook cập nhật 2026-11-24** (release #252) · Coolify **4.7.6** · server `localhost` · project `Shop` / env `production` / app `shop-admin` (`38domklpfqz7uvz1raveqvxk`)
 
 > Không ghi secret/token/giá trị biến vào file này hay chat. Mọi kiểm tra bên dưới dùng
 > **tên biến** hoặc **cờ boolean** (`set`/`MISSING`, `len>=32`), không đọc/echo giá trị.
 
 ## 1. Trạng thái app tại thời điểm audit
 
-| Mục                    | Giá trị đo được                                                                                                 |
-| ---------------------- | --------------------------------------------------------------------------------------------------------------- |
-| App                    | `shop-admin` — `running:healthy`, `restart_count=0` (container hiện tại từ deploy #252, 2026-11-24)             |
-| Domain (public)        | `https://shop-admin.filixer.uk` (+ `www`; Coolify `redirect=both`)                                              |
-| Build pack             | `railpack` (ảnh build: install `bun install --frozen-lockfile`, build `NITRO_PRESET=node-server bun run build`) |
-| Node runtime trong ảnh | **v22.23.4** (đo trong container)                                                                               |
-| Git                    | repo `thanhhuy44/filixer-shop-admin`, branch `master`, `git_commit_sha=HEAD`                                    |
-| Health check           | HTTP GET `/` → 200, interval 5s, retries 10                                                                     |
-| Auto-deploy            | ❌ **OFF** — `is_webhook=false`; 5/5 deployment trong lịch sử đều trigger tay (xem §6)                          |
+| Mục                    | Giá trị đo được                                                                                                             |
+| ---------------------- | --------------------------------------------------------------------------------------------------------------------------- |
+| App                    | `shop-admin` — `running:healthy`, `restart_count=0` (redeploy 2026-11-26T02:17Z @ `ddbc551`, container `…-20261126T021739`) |
+| Domain (public)        | `https://shop-admin.filixer.uk` (+ `www`; Coolify `redirect=both`)                                                          |
+| Build pack             | `railpack` (ảnh build: install `bun install --frozen-lockfile`, build `NITRO_PRESET=node-server bun run build`)             |
+| Node runtime trong ảnh | **v22.23.4** (đo trong container)                                                                                           |
+| Git                    | repo `thanhhuy44/filixer-shop-admin`, branch `master`, `git_commit_sha=HEAD`                                                |
+| Health check           | HTTP GET `/` → 200, interval 5s, retries 10                                                                                 |
+| Auto-deploy            | ❌ **OFF** — `is_webhook=false`; 5/5 deployment trong lịch sử đều trigger tay (xem §6)                                      |
 
 ## 2. Checklist sign-off (pre-deploy)
 
-Điều kiện pass: **toàn bộ 13 mục dưới đây `PASS`**. Trạng thái hiện tại: **PASS — signed off 2026-11-26** (11 key runtime đủ cho launch; 3 key VNPay tạm hoãn theo quyết định user 2026-11-25, xem §2.3).
+Điều kiện pass: **toàn bộ 13 mục dưới đây `PASS`**. Trạng thái hiện tại: **PASS — signed off 2026-11-26** (10 runtime key đủ cho launch + `NIXPACKS_NODE_VERSION` là biến buildtime, không vào runtime; 3 key VNPay tạm hoãn theo quyết định user 2026-11-25, xem §2.3).
 
 ### 2.1 Boot-critical
 
@@ -101,22 +101,25 @@ Tham chiếu: <https://railpack.com/languages/node> (mục Versions / Config Var
 
 ## 4. Lệnh kiểm lại sau khi thêm biến (value-free)
 
+Tên container đổi sau **mỗi** lần deploy → luôn lấy lại bằng bước 0, đừng hard-code (hard-code sẽ ra
+`No such container`). Dùng `docker exec … node -e '…'` trực tiếp (không bọc `sh -c`) để dấu `"` của JS
+không phải escape: copy-paste cả khối là chạy đúng, đã chạy lại nguyên văn ngày 2026-11-26.
+
 ```bash
+# 0) Lấy tên container đang chạy
+CONTAINER=$(docker ps --filter name=38domklpfqz7uvz1raveqvxk- --format '{{.Names}}' | head -1)
+echo "$CONTAINER"
+
 # 1) Đủ tên biến trong container đang chạy (không đọc giá trị)
-docker exec 38domklpfqz7uvz1raveqvxk-20261111T025333 sh -c 'node -e "
-const keys=[\"DATABASE_URL\",\"BETTER_AUTH_SECRET\",\"BETTER_AUTH_URL\",\"S3_BUCKET\",\"S3_REGION\",\"S3_ENDPOINT\",\"S3_ACCESS_KEY_ID\",\"S3_SECRET_ACCESS_KEY\",\"VNPAY_TMN_CODE\",\"VNPAY_HASH_SECRET\",\"VNPAY_URL\",\"STOREFRONT_API_KEY\"];
-for (const k of keys) console.log(k+\"=\"+(process.env[k]?\"set\":\"MISSING\"));"'
+docker exec "$CONTAINER" node -e 'const keys=["DATABASE_URL","BETTER_AUTH_SECRET","BETTER_AUTH_URL","S3_BUCKET","S3_REGION","S3_ENDPOINT","S3_ACCESS_KEY_ID","S3_SECRET_ACCESS_KEY","PORT","STOREFRONT_API_KEY","VNPAY_TMN_CODE","VNPAY_HASH_SECRET","VNPAY_URL","NIXPACKS_NODE_VERSION"]; for (const k of keys) console.log(k+"="+(process.env[k]?"set":"MISSING"));'
 
 # 2) Độ dài secret (chỉ in cờ boolean)
-docker exec 38domklpfqz7uvz1raveqvxk-20261111T025333 sh -c 'node -e "
-const s=process.env.BETTER_AUTH_SECRET||\"\";
-console.log(\"secret_len_ge_32=\"+(s.length>=32));"'
+docker exec "$CONTAINER" node -e 'const s=process.env.BETTER_AUTH_SECRET||"", k=process.env.STOREFRONT_API_KEY||""; console.log("secret_len_ge_32="+(s.length>=32)+" secret_len_ge_64="+(s.length>=64)+" storefront_len_ge_32="+(k.length>=32));'
 
 # 3) Storefront phải trả dữ liệu, không còn 401 "not configured"
-curl -s -o /dev/null -w 'storefront=%{http_code}\n' -X POST \
-  https://shop-admin.filixer.uk/api/rpc/storefront/catalog/list \
-  -H 'content-type: application/json' -H "x-storefront-key: $STOREFRONT_API_KEY" \
-  -d '{"json":{"page":1,"limit":1}}'
+#    Chạy TRONG container: key đọc từ process.env, không rời container, không vào shell history hay log.
+#    Kỳ vọng đo 2026-11-26: with_key -> 200 items=0 total=0 (catalog prod đang rỗng); no_key -> 401 UNAUTHORIZED.
+docker exec "$CONTAINER" node -e 'const p=process.env.PORT||3000, k=process.env.STOREFRONT_API_KEY, u="http://127.0.0.1:"+p+"/api/rpc/storefront/catalog/list", b=JSON.stringify({json:{page:1,limit:1}}); const show=(t)=>{try{const j=JSON.parse(t); if(j&&j.json&&Array.isArray(j.json.items)) return " items="+j.json.items.length+" total="+j.json.total;}catch(e){} return " body="+t.slice(0,100);}; const go=(h)=>fetch(u,{method:"POST",headers:Object.assign({"content-type":"application/json"},h),body:b}).then(async r=>console.log((h["x-storefront-key"]?"with_key":"no_key")+" -> "+r.status+show(await r.text()))); go({"x-storefront-key":k}).then(()=>go({}));'
 
 # 4) S3: ListBucket + Put + Delete (dùng credential trong container, không echo ra shell)
 #    Chạy script probe: devops/s3/README.md §4 (hoặc lặp lại probe _env-audit/ như §2.2).
