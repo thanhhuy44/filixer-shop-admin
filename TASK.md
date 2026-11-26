@@ -34,7 +34,7 @@
 | **Phase 14**  | Full SSR Data Loading (route loader prefetch)             | 1           | Frontend, QC                            | `[x] completed (2026-11-12) (1/1 completed)`                                                                                             |
 | **Phase 15**  | Quality Hardening, Edge-Case Safety & Bug Backlog         | 18          | Backend, Frontend, QC, BA               | `[x] completed (2026-11-16) (18/18; TASK-15.18 header fix)`                                                                              |
 | **Phase 16**  | Production Readiness, Migration & Launch Verification     | 5           | DevOps, Chief, User                     | `[~] in progress (4/5; 16.1 [x] 2026-11-26; 16.2 partial: deploy + core smoke done — storefront leg now unblocked, waits on 16.2 close)` |
-| **Phase 17**  | Classic Swagger UI for the Storefront API                 | 1           | Backend, QC                             | `[ ] planned (band 15)`                                                                                                                  |
+| **Phase 17**  | Classic Swagger UI for the Storefront API                 | 1           | Backend, QC                             | `[x] completed (2026-11-25) (1/1; band 15, release #258)`                                                                                |
 
 ---
 
