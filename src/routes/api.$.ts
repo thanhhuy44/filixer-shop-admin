@@ -13,6 +13,9 @@ import packageJson from "../../package.json";
 
 const API_TITLE = "Shop Admin API";
 
+/** Separate identity: this document never describes an admin operation. */
+const STOREFRONT_API_TITLE = "Shop Admin — Storefront API";
+
 const ADMIN_GROUPS = [
   "`staff`",
   "`products`",
@@ -29,6 +32,34 @@ const ADMIN_GROUPS = [
   "`dashboard`",
   "`audit`",
 ] as const;
+
+/** Both documents serve the same REST surface, so both list the same servers. */
+const API_SERVERS = [
+  {
+    url: "http://localhost:3000/api",
+    description: "Local development (`bun dev`)",
+  },
+  {
+    url: "https://shop-admin.filixer.uk/api",
+    description: "Production",
+  },
+] as const;
+
+/**
+ * One definition, used by both documents: the storefront document must keep the
+ * scheme its operations reference (`security: [{ storefrontKey: [] }]`), and the
+ * admin document must describe it the same way.
+ */
+const STOREFRONT_SECURITY_SCHEME = {
+  type: "apiKey",
+  in: "header",
+  name: "x-storefront-key",
+  description: [
+    "Server-to-server key for the public storefront, compared against `STOREFRONT_API_KEY` in constant time.",
+    "Covers the four `storefront` procedures: `storefront/catalog/list`, `storefront/catalog/bySlug`, `storefront/collections/list`, `storefront/collections/bySlug`.",
+    "A session cookie is not accepted here, and this key is not accepted by admin procedures.",
+  ].join(" "),
+} as const;
 
 /**
  * The OpenAPI document served at `GET /api/spec.json` and rendered by Scalar at
@@ -60,16 +91,7 @@ export const openApiSpecGenerateOptions: OpenAPIGeneratorGenerateOptions = {
       "Authentication is one scheme per path, and every operation below declares the single scheme it accepts: admin paths use the better-auth session cookie (`sessionCookie`), public storefront paths use the `x-storefront-key` header (`storefrontKey`). Errors are returned as oRPC error bodies with the mapped codes — `BAD_REQUEST` for invalid input, `UNAUTHORIZED`, `FORBIDDEN`, `NOT_FOUND`, `CONFLICT`, and so on.",
     ].join("\n"),
   },
-  servers: [
-    {
-      url: "http://localhost:3000/api",
-      description: "Local development (`bun dev`)",
-    },
-    {
-      url: "https://shop-admin.filixer.uk/api",
-      description: "Production",
-    },
-  ],
+  servers: [...API_SERVERS],
   components: {
     securitySchemes: {
       sessionCookie: {
@@ -82,16 +104,7 @@ export const openApiSpecGenerateOptions: OpenAPIGeneratorGenerateOptions = {
           "Not accepted by storefront procedures.",
         ].join(" "),
       },
-      storefrontKey: {
-        type: "apiKey",
-        in: "header",
-        name: "x-storefront-key",
-        description: [
-          "Server-to-server key for the public storefront, compared against `STOREFRONT_API_KEY` in constant time.",
-          "Covers the four `storefront` procedures: `storefront/catalog/list`, `storefront/catalog/bySlug`, `storefront/collections/list`, `storefront/collections/bySlug`.",
-          "A session cookie is not accepted here, and this key is not accepted by admin procedures.",
-        ].join(" "),
-      },
+      storefrontKey: { ...STOREFRONT_SECURITY_SCHEME },
     },
   },
   /**
@@ -102,6 +115,42 @@ export const openApiSpecGenerateOptions: OpenAPIGeneratorGenerateOptions = {
   filter: ({ path }): boolean =>
     path[0] !== "listTodos" && path[0] !== "addTodo",
 };
+
+/**
+ * The storefront's own document, served at `GET /api/swagger/spec.json` and
+ * rendered at `GET /api/swagger` (TASK-17.1).
+ *
+ * It is a filtered view of the same router, not a second API: a client that
+ * only calls the public storefront should not have to read 157 admin operations
+ * it cannot use. `filter` keeps the four `storefront.*` procedures and their
+ * `security: [{ storefrontKey: [] }]` annotation, so the scheme below is the one
+ * the document actually references — dropping `sessionCookie` is safe because no
+ * operation in this document names it.
+ *
+ * There is no top-level `security` here either, for the same reason as the main
+ * document: each operation states the single scheme it accepts.
+ */
+export const storefrontOpenApiSpecGenerateOptions: OpenAPIGeneratorGenerateOptions =
+  {
+    info: {
+      title: STOREFRONT_API_TITLE,
+      version: packageJson.version,
+      description: [
+        "Read-only API for the public storefront: catalog and collection lookups by slug.",
+        "",
+        "Server-to-server only. Authenticate with the `x-storefront-key` header, whose value is compared against `STOREFRONT_API_KEY` on the server in constant time; the admin console session is **not** accepted on these paths, and this key is not accepted by any admin path.",
+        "",
+        'A call without a valid key answers `401`: `UNAUTHORIZED` when the key is wrong, and `"Storefront API key is not configured on server"` while `STOREFRONT_API_KEY` has not been set. Invalid input answers `BAD_REQUEST`.',
+      ].join("\n"),
+    },
+    servers: [...API_SERVERS],
+    components: {
+      securitySchemes: {
+        storefrontKey: { ...STOREFRONT_SECURITY_SCHEME },
+      },
+    },
+    filter: ({ path }): boolean => path[0] === "storefront",
+  };
 
 const handler = new OpenAPIHandler(router, {
   interceptors: [
@@ -117,6 +166,29 @@ const handler = new OpenAPIHandler(router, {
       schemaConverters: [new ZodToJsonSchemaConverter()],
       docsTitle: API_TITLE,
       specGenerateOptions: openApiSpecGenerateOptions,
+    }),
+    /**
+     * Classic Swagger UI for the storefront only (TASK-17.1). A separate plugin
+     * instance, because each one owns its generator and `specGenerateOptions`:
+     * this is how the page can show four paths while `/api` keeps 161. The
+     * composite runs the plugins in `order`, and each only answers the
+     * `docsPath`/`specPath` it owns, so `/api` stays Scalar's.
+     *
+     * Assets are pinned to one `swagger-ui-dist` 5.x release on unpkg (the docs
+     * UI is already CDN-served and the renderer has no SRI hook, so self-hosting
+     * would add a dependency for nothing). Never `latest`: a UI that changes
+     * under a released document is not a docs page, it is a moving target.
+     */
+    new OpenAPIReferencePlugin({
+      schemaConverters: [new ZodToJsonSchemaConverter()],
+      docsProvider: "swagger",
+      docsPath: "/swagger",
+      specPath: "/swagger/spec.json",
+      docsTitle: STOREFRONT_API_TITLE,
+      docsScriptUrl:
+        "https://unpkg.com/swagger-ui-dist@5.36.0/swagger-ui-bundle.js",
+      docsCssUrl: "https://unpkg.com/swagger-ui-dist@5.36.0/swagger-ui.css",
+      specGenerateOptions: storefrontOpenApiSpecGenerateOptions,
     }),
   ],
 });

@@ -14,26 +14,27 @@
 
 ## Summary Overview
 
-| Phase         | Description                                               | Tasks Count | Owners Involved                         | Status                                                                |
-| ------------- | --------------------------------------------------------- | ----------- | --------------------------------------- | --------------------------------------------------------------------- |
-| **Phase 0.5** | UI/UX Design System & Vector Wireframe Blueprint          | 2           | Designer                                | `[x] completed (2026-10-29)`                                          |
-| **Phase 0**   | Engineering Foundation, Git Strategy & Baseline Gate      | 7           | Backend, DevOps, QC                     | `[x] completed (2026-10-29)`                                          |
-| **Phase 1**   | Store Setup, Staff RBAC & Layout Shell                    | 6           | Backend, Frontend, Designer             | `[x] completed (2026-10-29)`                                          |
-| **Phase 2**   | Catalog Management (Products, Options, Variants, Media)   | 6           | Backend, Frontend, Designer, QC         | `[x] completed (2026-11-03) (6/6 completed)`                          |
-| **Phase 3**   | Collections & Smart Categorization                        | 3           | Backend, Frontend, QC, Designer         | `[x] completed (2026-10-30)`                                          |
-| **Phase 4**   | Multi-Location Inventory & Stock Adjustments              | 4           | Backend, Frontend, QC                   | `[x] completed (2026-10-31)`                                          |
-| **Phase 5**   | Customers & Address Book Management                       | 3           | Backend, Frontend, QC                   | `[x] completed (2026-11-01)`                                          |
-| **Phase 6**   | Discounts & Vouchers Engine                               | 5           | Backend, Frontend, QC, Designer         | `[x] completed (2026-11-05) (5/5 completed)`                          |
-| **Phase 7**   | Orders & Fulfillment State Machine                        | 5           | Backend, Frontend, QC, BA               | `[x] completed (2026-11-02)`                                          |
-| **Phase 8**   | Shipping Zones, Regional Tax & Payment Gateways           | 3           | Backend, Frontend, QC                   | `[x] completed (2026-11-02)`                                          |
-| **Phase 9**   | Marketing Campaigns & Promotional Banners                 | 9           | Backend, Frontend, Designer, QC         | `[x] completed (8/8 delivered; TASK-9.5 handed to the user)`          |
-| **Phase 10**  | Store Dashboard Analytics & Administrative Audit Trail    | 5           | Backend, Frontend, QC                   | `[x] completed (2026-11-05) (5/5 completed)`                          |
-| **Phase 11**  | Production Hardening, Performance Gate & Launch Readiness | 3           | QC, Frontend, Backend                   | `[x] completed (2026-11-06) (3/3 completed)`                          |
-| **Phase 12**  | Storefront Public API (Contract-First oRPC 1.15.0)        | 7           | Backend, QC, DevOps                     | `[x] completed (2026-11-03)`                                          |
-| **Phase 13**  | Shared Image Select & Product Gallery Rework              | 5           | Backend, Frontend, Designer, QC, DevOps | `[~] in progress (4/5; release waits on user)`                        |
-| **Phase 14**  | Full SSR Data Loading (route loader prefetch)             | 1           | Frontend, QC                            | `[x] completed (2026-11-12) (1/1 completed)`                          |
-| **Phase 15**  | Quality Hardening, Edge-Case Safety & Bug Backlog         | 18          | Backend, Frontend, QC, BA               | `[x] completed (2026-11-16) (18/18; TASK-15.18 header fix)`           |
-| **Phase 16**  | Production Readiness, Migration & Launch Verification     | 5           | DevOps, Chief, User                     | `[~] in progress (3/5; 16.1 blocked: 4 env keys; 16.2 waits on user)` |
+| Phase         | Description                                               | Tasks Count | Owners Involved                         | Status                                                                                                                                   |
+| ------------- | --------------------------------------------------------- | ----------- | --------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
+| **Phase 0.5** | UI/UX Design System & Vector Wireframe Blueprint          | 2           | Designer                                | `[x] completed (2026-10-29)`                                                                                                             |
+| **Phase 0**   | Engineering Foundation, Git Strategy & Baseline Gate      | 7           | Backend, DevOps, QC                     | `[x] completed (2026-10-29)`                                                                                                             |
+| **Phase 1**   | Store Setup, Staff RBAC & Layout Shell                    | 6           | Backend, Frontend, Designer             | `[x] completed (2026-10-29)`                                                                                                             |
+| **Phase 2**   | Catalog Management (Products, Options, Variants, Media)   | 6           | Backend, Frontend, Designer, QC         | `[x] completed (2026-11-03) (6/6 completed)`                                                                                             |
+| **Phase 3**   | Collections & Smart Categorization                        | 3           | Backend, Frontend, QC, Designer         | `[x] completed (2026-10-30)`                                                                                                             |
+| **Phase 4**   | Multi-Location Inventory & Stock Adjustments              | 4           | Backend, Frontend, QC                   | `[x] completed (2026-10-31)`                                                                                                             |
+| **Phase 5**   | Customers & Address Book Management                       | 3           | Backend, Frontend, QC                   | `[x] completed (2026-11-01)`                                                                                                             |
+| **Phase 6**   | Discounts & Vouchers Engine                               | 5           | Backend, Frontend, QC, Designer         | `[x] completed (2026-11-05) (5/5 completed)`                                                                                             |
+| **Phase 7**   | Orders & Fulfillment State Machine                        | 5           | Backend, Frontend, QC, BA               | `[x] completed (2026-11-02)`                                                                                                             |
+| **Phase 8**   | Shipping Zones, Regional Tax & Payment Gateways           | 3           | Backend, Frontend, QC                   | `[x] completed (2026-11-02)`                                                                                                             |
+| **Phase 9**   | Marketing Campaigns & Promotional Banners                 | 9           | Backend, Frontend, Designer, QC         | `[x] completed (8/8 delivered; TASK-9.5 handed to the user)`                                                                             |
+| **Phase 10**  | Store Dashboard Analytics & Administrative Audit Trail    | 5           | Backend, Frontend, QC                   | `[x] completed (2026-11-05) (5/5 completed)`                                                                                             |
+| **Phase 11**  | Production Hardening, Performance Gate & Launch Readiness | 3           | QC, Frontend, Backend                   | `[x] completed (2026-11-06) (3/3 completed)`                                                                                             |
+| **Phase 12**  | Storefront Public API (Contract-First oRPC 1.15.0)        | 7           | Backend, QC, DevOps                     | `[x] completed (2026-11-03)`                                                                                                             |
+| **Phase 13**  | Shared Image Select & Product Gallery Rework              | 5           | Backend, Frontend, Designer, QC, DevOps | `[x] completed (5/5; release #188 merged 2026-11-23)`                                                                                    |
+| **Phase 14**  | Full SSR Data Loading (route loader prefetch)             | 1           | Frontend, QC                            | `[x] completed (2026-11-12) (1/1 completed)`                                                                                             |
+| **Phase 15**  | Quality Hardening, Edge-Case Safety & Bug Backlog         | 18          | Backend, Frontend, QC, BA               | `[x] completed (2026-11-16) (18/18; TASK-15.18 header fix)`                                                                              |
+| **Phase 16**  | Production Readiness, Migration & Launch Verification     | 5           | DevOps, Chief, User                     | `[~] in progress (4/5; 16.1 [x] 2026-11-26; 16.2 partial: deploy + core smoke done — storefront leg now unblocked, waits on 16.2 close)` |
+| **Phase 17**  | Classic Swagger UI for the Storefront API                 | 1           | Backend, QC                             | `[x] completed (2026-11-25) (1/1; band 15, release #258)`                                                                                |
 
 ---
 
@@ -2023,7 +2024,7 @@
 
 ---
 
-## Phase 13: Shared Image Select & Product Gallery Rework [4/5 — TASK-13.5 waits on the user]
+## Phase 13: Shared Image Select & Product Gallery Rework [COMPLETED — 5/5; TASK-13.5 merged #188 2026-11-23]
 
 > **Working agreement (2026-11-11)**: only the user merges into `master`. The team opens PRs into `dev` and leaves release PRs for the user.
 > **Storage constraint**: the object-storage key is full-bucket (DevOps verified with real credentials: `ListBucket` / `PutObject` / `DeleteObject` all succeed outside the three prefixes). Prefix scoping and delete authorisation therefore live **only** in app code — there is no IAM safety net.
@@ -2093,7 +2094,7 @@
 - **Gate**: `bun run verify` (Exit 0), `tsc --noEmit` (Exit 0), e2e gallery green twice on the same scratch DB.
 - **Verification Evidence (2026-11-12)**: PR #190 squashed as `7cc428a` after QC signed head `7ab3865`. The gallery e2e passed 5/5 twice in a row on the same scratch DB (the keyboard step needs a 500 ms settle after a pointer drag — dnd-kit's `KeyboardSensor` will not start before the drag feedback finishes), `tsc` 0, full unit 1315+ pass. The merged `dev` tree was re-verified afterwards (verify + `test:db` + e2e). Non-blocking follow-ups kept for Phase 15: `DragOverlay` hard-codes `w-24` instead of measuring `source.shape`, and the mobile long-press path has no e2e.
 
-### [ ] TASK-13.5: Release `dev` → `master` and deploy [BLOCKED ON USER]
+### [x] TASK-13.5: Release `dev` → `master` and deploy [COMPLETED 2026-11-23]
 
 - **Owner**: Chief (opens PR) / **user (merges)**
 - **Size**: M
@@ -2104,6 +2105,10 @@
   - The release PR is `CLEAN/MERGEABLE` and is merged **by the user**.
   - After merge: `bun run db:migrate` against the production `DATABASE_URL`, then deploy `shop-admin` on Coolify manually (webhook auto-deploy is off because the repo uses a deploy key).
 - **Gate**: production app answers `HTTP 200` after deploy and migrations report nothing pending.
+- **Verification Evidence (2026-11-23/24)**:
+  - `#188` merged **by the user** on 2026-11-23T00:37Z → `master` `1336cb3`; the release build was live on Coolify and prod answered `/sign-in` **200** and `/api` **200** (that build still served the pre-16.3 spec — the 163-path `bearerAuth` document — which is exactly what `#252` later replaced).
+  - Production `db:migrate` is the operator's step: the bot environment has no production `DATABASE_URL`, so it is **not asserted** here; the release range carried migration `0018_enable-unaccent.sql`.
+  - The follow-up release (`#252`, 2026-11-24) delivered TASK-16.3–16.5 to prod; the deploy + smoke evidence lives in TASK-16.2.
 - **Post-release follow-ups**:
   - Open the PR for the QC e2e spec (`qc/media-e2e` @ `ace5cf5`) and rebase the S3 IAM/CORS docs PR #184.
   - `media.delete.success` is never shown; no focus move after a delete.
@@ -2155,34 +2160,36 @@
 
 Each scheduler slot closes **one band of work**, not the whole phase. Work in flight at a slot boundary finishes first; a new slot never opens a task while the previous band is still in gate. One task per person per slot. Band order is fixed here; the clock times come from the schedule configuration.
 
-| Band | FE Dev                                       | BE Dev                                    | QC                                                    |
-| ---- | -------------------------------------------- | ----------------------------------------- | ----------------------------------------------------- |
-| 1    | 15.11 (`h1` on 7 routes)                     | 15.10 (payment config owner-only)         | gate 15.11 + 15.10                                    |
-| 2    | 15.12 (Settings tabs 390px)                  | 15.2a (bare-key guard + 409 `entityType`) | gate 15.12 + 15.2a                                    |
-| 3    | 15.13 (dialog focus trap)                    | 15.2c (`sweep-orphan-media`, dry-run)     | gate 15.13 + 15.2c                                    |
-| 4    | 15.2b (render `entityType` in the 409 panel) | —                                         | gate 15.2b                                            |
-| 5    | 15.3 (DragOverlay + focus after delete)      | —                                         | 15.4 (mobile touch e2e spec)                          |
-| 6    | —                                            | —                                         | 15.4 sweep @390, close 15.5                           |
-| 7    | 15.16 (target-picker timeout)                | —                                         | 15.15 (opt-in specs)                                  |
-| 8    | —                                            | —                                         | re-run opt-in suite, close 15.5                       |
-| 9    | —                                            | —                                         | DevOps: 16.1 env audit (after Phase 15)               |
-| 10   | 15.19 (order detail @390 overflow)           | —                                         | 15.20 (detail screens swept with data)                |
-| 11   | —                                            | —                                         | re-run `pages.spec.ts` + full gate, release readiness |
-| 12   | —                                            | 16.3 (oRPC OpenAPI + Scalar)              | gate 16.3                                             |
-| 13   | —                                            | 16.4 (per-path OpenAPI security)          | gate 16.4                                             |
-| 14   | —                                            | 16.5 (shipping validation status)         | gate 16.5                                             |
+| Band | FE Dev                                       | BE Dev                                     | QC                                                    |
+| ---- | -------------------------------------------- | ------------------------------------------ | ----------------------------------------------------- |
+| 1    | 15.11 (`h1` on 7 routes)                     | 15.10 (payment config owner-only)          | gate 15.11 + 15.10                                    |
+| 2    | 15.12 (Settings tabs 390px)                  | 15.2a (bare-key guard + 409 `entityType`)  | gate 15.12 + 15.2a                                    |
+| 3    | 15.13 (dialog focus trap)                    | 15.2c (`sweep-orphan-media`, dry-run)      | gate 15.13 + 15.2c                                    |
+| 4    | 15.2b (render `entityType` in the 409 panel) | —                                          | gate 15.2b                                            |
+| 5    | 15.3 (DragOverlay + focus after delete)      | —                                          | 15.4 (mobile touch e2e spec)                          |
+| 6    | —                                            | —                                          | 15.4 sweep @390, close 15.5                           |
+| 7    | 15.16 (target-picker timeout)                | —                                          | 15.15 (opt-in specs)                                  |
+| 8    | —                                            | —                                          | re-run opt-in suite, close 15.5                       |
+| 9    | —                                            | —                                          | DevOps: 16.1 env audit (after Phase 15)               |
+| 10   | 15.19 (order detail @390 overflow)           | —                                          | 15.20 (detail screens swept with data)                |
+| 11   | —                                            | —                                          | re-run `pages.spec.ts` + full gate, release readiness |
+| 12   | —                                            | 16.3 (oRPC OpenAPI + Scalar)               | gate 16.3                                             |
+| 13   | —                                            | 16.4 (per-path OpenAPI security)           | gate 16.4                                             |
+| 14   | —                                            | 16.5 (shipping validation status)          | gate 16.5                                             |
+| 15   | —                                            | 17.1 (classic Swagger UI, storefront only) | gate 17.1                                             |
 
 Rules that keep the bands honest:
 
 - A task leaves `[~]` only when its PR is merged **and** the flag flips in the same PR (this file drifted three times: TASK-13.4, TASK-15.1/15.6/15.9 and TASK-15.7/15.8/15.14).
 - If a band's task is not finished, the next slot finishes it — it does not start the following band.
 - `TASK-15.5` is the umbrella; it closes when 15.2a/b/c, 15.3, 15.4 and 15.6–15.14 are all merged.
-- `TASK-13.5` (release, #188) and `TASK-16.2` stay blocked on the user; the scheduler never picks them up.
+- `TASK-16.2` stays blocked on the user (its storefront leg needs the `TASK-16.1` keys); the scheduler never picks it up. `TASK-13.5` closed with `#188`.
 - Bands 7–9 were reordered 2026-11-14 after the band 6 re-verify filed two blockers: band 7 fixes them (`15.16` flaky unit test, `15.15` opt-in specs against the SSR-prefetch architecture), band 8 re-runs the opt-in suite and closes `TASK-15.5`, and band 9 runs the `TASK-16.1` env audit only once Phase 15 is complete (its declared dependency).
 - Bands 10–11 are the pre-release QA gate requested on 2026-11-20: band 10 fixes the one defect the per-page sweep found (`15.19`) and closes its coverage gap (`15.20`); band 11 re-runs `e2e/pages.spec.ts` plus the full gate. The release PR (`#188`) merges only after band 11 is green and `TASK-16.1` is `[x]`.
 - Band 12 was added 2026-11-23 for the user's oRPC OpenAPI/Scalar request; `#188` merged before it landed, so it ships in the next release, and it does not block the release gate by itself.
 - Band 13 was added 2026-11-23 from the band 12 gate: QC's one Low finding on `#245` is a docs-usability defect (Scalar preselects the wrong auth scheme on storefront paths), not a release blocker. It is filed as `TASK-16.4` and runs in the next slot.
 - Band 14 was added 2026-11-23 from the band 13 gate: `VALIDATION_FAILED` is missing from oRPC's status table, so the two shipping-rate validation throws reach the client as 500. Filed as `TASK-16.5` (Low, Backend) and delivered 2026-11-23 in `#249`; it was not a release blocker.
+- Band 15 was added 2026-11-25 at the user's request: a **classic Swagger UI** (Swagger UI, not Scalar) limited to the four `storefront.*` operations, while `/api` keeps the full 161-operation Scalar reference. The user deferred the work to a scheduler slot, so it runs at the next one and blocks nothing else.
 
 ### [x] TASK-15.1: Backend search unaccent & SQL safety hardening [COMPLETED 2026-11-12]
 
@@ -2586,7 +2593,7 @@ Rules that keep the bands honest:
   - Default `bun run e2e` (no opt-in env) **EXIT 0** — **15 passed / 67 skipped** in 41 s; the opt-in specs gate themselves off, as designed.
   - Opt-in run, one `--workers=1` pass over the three release specs (`playwright:v1.62.0-noble`, warm server): **12/12 passed (2.8 m)** — `pages.spec.ts` **4/4** (76 page loads, all 19 routes × 1440/390 × vi/en), `mobile-overflow.spec.ts` **4/4** (product editor, order detail, discount editor at 390, desktop layout), `headings.spec.ts` **4/4** (19 routes, both locales, both viewports).
   - **The defect is closed end to end**: the `mobile-overflow` order-detail assertion that failed at `expected 390 / received 536` on the same dataset before the fix now passes; measured again in a real browser on `dev` at 390×844 — document `scrollWidth === clientWidth === 390`, the three cards are **310px**, the items table wrapper is **278px** with `scrollWidth 493` and `scrollLeft` reaching **120** (the table scrolls inside its card, not the page), and the grid item carries `min-w-0`. Screenshot: `playwright-shots/band11-order-detail-390-fixed.png`.
-  - Remaining release blocker is not code: `TASK-16.1` stays `[~]` until the four Coolify keys (`VNPAY_TMN_CODE`, `VNPAY_HASH_SECRET`, `VNPAY_URL`, `STOREFRONT_API_KEY`) are set and the app redeployed.
+  - Remaining release blocker is not code: `TASK-16.1` stays `[~]` until the four Coolify keys (`VNPAY_TMN_CODE`, `VNPAY_HASH_SECRET`, `VNPAY_URL`, `STOREFRONT_API_KEY`) are set and the app redeployed. _(Updated 2026-11-26: `STOREFRONT_API_KEY` set + redeploy + §4 PASS → `TASK-16.1` `[x]`; the 3 VNPay keys were deferred by the user on 2026-11-25.)_
 
 - **Full-suite verification (2026-11-21, QC, `dev` `89dbbd3`)** — the last gate before release, run per flag group on a fresh PostgreSQL 16 (`db:migrate` → 2 users → `seed-real-data.sql` → `seed-menu-actions.sql` → `db:seed` → 3 `product_media` rows for product 501):
   - default `bun run e2e`: **15 passed / 67 skipped**, 43 s.
@@ -2668,7 +2675,7 @@ Rules that keep the bands honest:
 
 > **Working agreement (2026-11-12)**: Production release is controlled exclusively by the User merging PR #188.
 
-### [~] TASK-16.1: Production Environment & Secret Configuration Audit
+### [x] TASK-16.1: Production Environment & Secret Configuration Audit [COMPLETED 2026-11-26]
 
 - **Owner**: DevOps
 - **Size**: S (1 slot)
@@ -2698,8 +2705,33 @@ Rules that keep the bands honest:
     `engines.node >=22.12.0` (đo trong container: v22.23.4). Muốn pin cứng thì thêm `RAILPACK_NODE_VERSION=22`.
   - **Điều kiện lật `[x]`**: user thêm 4 key ở trên (STOREFRONT_API_KEY ≥32 ký tự) + deploy lại + chạy lại
     §4 trong `devops/coolify-deploy.md`. Sau đó `TASK-16.2` mới có thể smoke test storefront.
+  - **Scope change 2026-11-25 (user decision)**: the VNPAY leg is **temporarily dropped** — `VNPAY_TMN_CODE`,
+    `VNPAY_HASH_SECRET` and `VNPAY_URL` are deferred and no longer block this task. Recorded honestly:
+    `assertVnpayEnv()` still throws, so the VNPay payment IPN answers 500 and VNPay checkout cannot be used
+    until those keys are added; that is accepted for now (the runbook §3 already covers "not enabling VNPay
+    this release"). The only key left blocking `[x]` is `STOREFRONT_API_KEY` (≥32 characters) + redeploy +
+    re-running §4.
+- **Verification Evidence — 2026-11-26 (DevOps, §4 re-run after the key landed)**: `[x]` signed off on the live app
+  (`shop-admin`, container `…-20261126T021739`, `running:healthy`, `restart_count=0`, redeploy 02:17Z at `ddbc551`).
+  All measurements are value-free: key **names** and boolean **flags** only, nothing printed.
+  - **Keys (10 runtime + 1 buildtime, đo trong container)**: `DATABASE_URL`, `BETTER_AUTH_SECRET`, `BETTER_AUTH_URL`,
+    `S3_BUCKET`, `S3_REGION`, `S3_ENDPOINT`, `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY`, `PORT`,
+    **`STOREFRONT_API_KEY`** = 10 runtime key, cộng `NIXPACKS_NODE_VERSION` là biến **buildtime** (đo trong runtime
+    container = `MISSING`, đúng thiết kế — build pack `railpack` không đưa nó vào runtime).
+    `BETTER_AUTH_SECRET`: `len>=32=true`, `len>=64=true`; `STOREFRONT_API_KEY`: `len>=32=true`;
+    `BETTER_AUTH_URL` = `https://shop-admin.filixer.uk`. `VNPAY_*` = MISSING (deferred, xem scope change ở trên).
+  - **Bucket thật (Neon S3-compatible, bucket `uploads`)** — probe `_env-audit/probe-<ts>.txt`, object đã xoá:
+    `ListBucket` **PASS** (200), `PutObject` **PASS** (200), `HeadObject` sau PUT **PASS** (200),
+    `DeleteObject` **PASS**, HEAD lại sau DELETE **PASS** (`NotFound:404`).
+  - **Storefront key leg (đo trong container, chỉ lấy status)**: key đúng → **200** (`items=0,total=0` — catalog prod rỗng);
+    không header → **401 `Missing x-storefront-key header`**; key sai → **401 `Invalid x-storefront-key`**.
+    Bản ngoài production khớp: không key → 401 `Missing x-storefront-key header` (hết hẳn "not configured").
+  - **App ngoài**: `/` 307 → `/sign-in`; `/sign-in` 200; `/api` 200; `/api/spec.json` 161 path
+    (157 `sessionCookie` + 4 `storefrontKey`), title "Shop Admin API".
+  - **Ghi chú**: `NIXPACKS_NODE_VERSION` vẫn là no-op (build pack `railpack`, node 22 đến từ `engines.node`).
+    Keyed storefront **data** assertions và `/api/swagger` thuộc smoke của `TASK-16.2`, không phải AC của task này.
 
-### [ ] TASK-16.2: Master Release Execution, Database Migration & Live Smoke Test
+### [~] TASK-16.2: Master Release Execution, Database Migration & Live Smoke Test [PARTIAL 2026-11-24]
 
 - **Owner**: Chief & User
 - **Size**: M (1 slot)
@@ -2715,6 +2747,13 @@ Rules that keep the bands honest:
   - Migrations complete with 0 errors.
   - Production URL responds HTTP 200 with live database content.
 - **Gate**: Production smoke test checklist passed (HTTP 200 on `/` and `/sign-in`; a real **POST** to `/api/rpc` returns a result rather than 405; the storefront endpoint answers with the API key).
+
+- **Status 2026-11-24 (partial — everything except the storefront leg)**:
+  - Two releases landed: `#188` (2026-11-23, `master` `1336cb3`) and the follow-up `#252` (merged 2026-11-24T13:36Z, `master` `ddbc551`) carrying TASK-16.3/16.4/16.5.
+  - Deployed on Coolify: deployment `eijtg9frfzaak7pnqxstqpsy`, commit **`ddbc551`** (matches `master`), finished **20:05:24Z**, container `running:healthy`, **restart_count 0**, log only `Listening on: http://localhost:4333/`; the previous image `1336cb3` stayed available for rollback.
+  - **Smoke on production, measured independently (DevOps and Chief)**: `/api/spec.json` **200** — OpenAPI 3.1.1, title "Shop Admin API", **161 paths**, **157 operations `sessionCookie` + 4 `storefrontKey`**, no top-level `security`, no `bearerAuth` (the pre-release build served 163 paths with a top-level `bearerAuth` and 0 per-operation security); `/api` **200**; `/sign-in` **200**; `/` **307** → sign-in; `POST /api/rpc/products/listProducts` without a session → **401 "Authentication required"** (not 405/500).
+  - No migration in the `#252` range, so `db:migrate` is a no-op for this deploy; `TASK-16.1`'s missing keys are unchanged.
+  - **Still open**: `POST /api/rpc/storefront/catalog/list` answers **401 "Storefront API key is not configured on server"**. The storefront leg — and therefore this task — closes only after `TASK-16.1` supplies `STOREFRONT_API_KEY` and the keyed calls pass. The VNPAY keys were deferred by the user on 2026-11-25, so they no longer gate this leg.
 
 ### [x] TASK-16.3: oRPC OpenAPI + Scalar API reference, production-correct [COMPLETED 2026-11-23]
 
@@ -2818,3 +2857,46 @@ Rules that keep the bands honest:
   - Gate: `bun run verify` **exit 0** — prettier/eslint/tsc/build/scan-secrets clean, **139 files / 1423 tests passed** (103 skipped without `QC_TEST_DATABASE_URL`; the db file's 5 tests skip). `bun run test:db` with `QC_TEST_DATABASE_URL` on the scratch DB: **exit 0 — 22 files / 109 tests passed**, including `shipping-tax.db.test.ts` 5/5.
 
 - **Reference**: QC's band 13 measurement (`status ?? defs[code]?.status ?? 500`) and BE Dev's sweep of all 11 thrown codes, both on `origin/dev` `f089a95`.
+
+## Phase 17: Classic Swagger UI for the Storefront API [COMPLETED 2026-11-25]
+
+> **Requested by the user 2026-11-25**: "tạo 1 phase task dựng 1 bản swagger cổ điển, cho các route storefront" — a classic Swagger UI page for the four public storefront routes, built in a scheduler slot. `/api` keeps the full Scalar reference for all 161 operations; this phase adds a second, storefront-only page.
+
+### [x] TASK-17.1: Classic Swagger UI for the four `storefront.*` operations [COMPLETED 2026-11-25]
+
+- **Owner**: Backend
+- **Size**: S (1 slot)
+- **Dependencies**: TASK-16.3, TASK-16.4 (merged 2026-11-23 — the document and its per-operation security already exist)
+- **Files**:
+  - Modify: `src/routes/api.$.ts` (a second `OpenAPIReferencePlugin` on the same handler)
+  - Modify: `src/orpc/__test__/openapi.test.ts` (assert the storefront document next to the main one)
+- **Description**:
+  1. The installed `@orpc/openapi` is **1.15.0** and its reference plugin already supports the classic UI: `OpenAPIReferencePluginOptions.docsProvider?: "scalar" | "swagger"` (measured in `node_modules/@orpc/openapi/dist/plugins/index.d.ts`). **Do not hand-write a Swagger HTML page** and do not add a `swagger-ui` dependency — add a second plugin instance beside the existing Scalar one.
+  2. Mount it on the same `OpenAPIHandler` in `src/routes/api.$.ts`: `docsProvider: "swagger"`, `docsPath: "/swagger"` → page at **`/api/swagger`**; `specPath: "/swagger/spec.json"` → document at **`/api/swagger/spec.json`**. The handler prefix stays `/api`, so the REST paths do not move and `/api/storefront/catalog/list` keeps answering exactly as today. Multiple `OpenAPIReferencePlugin` instances are supported: each owns its own generator + `specGenerateOptions`, and the composite runs them in `order`, so only the plugin whose `docsPath`/`specPath` matches answers — verify `/api/swagger` is not swallowed by the Scalar plugin or the RPC dispatch, and that `POST /api/storefront/catalog/list` is unchanged (the docs interceptor only serves **unmatched GET** requests; it runs after `next()` and returns early on a match).
+  3. The second document carries **only** the four storefront operations. Export a second generate-options object next to `openApiSpecGenerateOptions` (so the test asserts what the route serves) with `filter: ({ path }) => path[0] === "storefront"` → exactly `/storefront/catalog/list`, `/storefront/catalog/bySlug`, `/storefront/collections/list`, `/storefront/collections/bySlug`. Keep the same `servers` (dev + production, both under `/api`) so "Try it out" resolves to `https://shop-admin.filixer.uk/api/storefront/...`.
+  4. Its `components.securitySchemes` carries **only `storefrontKey`** (`apiKey`, `in: header`, `name: x-storefront-key`); drop `sessionCookie`, which this document never uses. The four operations already declare `security: [{ storefrontKey: [] }]` from TASK-16.4 — keep the scheme they reference, or the document is invalid.
+  5. Give it its own `info.title` / `info.description` (e.g. "Shop Admin — Storefront API"): server-to-server only, key in the `x-storefront-key` header, session cookie not accepted, and a call without the key answers `401`.
+  6. **Pin the UI assets (decision 2026-11-25, Chief).** Use the plugin's native Swagger path with `docsScriptUrl` / `docsCssUrl` pinned to one `swagger-ui-dist` 5.x version served from unpkg — not `latest`, and **not** self-hosted. Rationale: the docs UI already loads from a CDN (Scalar via jsDelivr), the plugin's renderer has no SRI hook, and self-hosting would add a ~1 MB dependency plus asset-serving plumbing for a page that never runs app code. Check the pinned version live at implementation time (the type docs mention 5.17.14 — take a current patched 5.x) and record the exact URL/version in the evidence. If the pinned URL does not serve, **stop and report** — do not silently fall back to an unpinned URL.
+  7. Keep everything else as it is: `/api` (Scalar, 161 operations), `/api/spec.json` (161 paths, 157 `sessionCookie` + 4 `storefrontKey`, no top-level `security`), `/api/rpc`, and the 404 for unknown paths.
+- **Acceptance Criteria**:
+  - `GET /api/swagger` → **200** HTML that boots **Swagger UI** (`SwaggerUIBundle`), titled for the storefront API — not Scalar; the page embeds the document (the Swagger renderer receives the spec inline instead of fetching `specPath`).
+  - `GET /api/swagger/spec.json` → **200** OpenAPI 3.1.x with **exactly 4 paths / 4 operations**, all `storefront.*`, each `security: [{ storefrontKey: [] }]`; `securitySchemes` contains `storefrontKey` and **not** `sessionCookie`; no admin path (`/products/list`, `/orders/list`, …) appears.
+  - `GET /api` and `GET /api/spec.json` are unchanged in shape: Scalar still renders and the document still has **161 paths** with the 157/4 split.
+  - `openapi.test.ts` generates both documents from the route's exported options: the storefront one has exactly the four paths, only `storefrontKey`, and no admin path; the main one still has 161. **Negative control**: removing the `filter` makes the new assertions fail (admin paths appear); restore → green.
+  - Production build probe (`bun run build` + `node .output/server/index.mjs`): all four URLs answer, `/api/swagger` HTML embeds the four-path spec, and one Playwright screenshot shows Swagger UI listing the four operations with `x-storefront-key` available in Authorize.
+  - `bun run verify` exit 0.
+- **Gate**: `bun run verify` (Exit 0) + `openapi.test.ts` + production-build curl on the four URLs + one Swagger UI screenshot.
+- **Note (2026-11-25)**: the page and the document are verifiable **without** any secret. "Try it out" only works after `STOREFRONT_API_KEY` exists on the server (`TASK-16.1`); until then the call answers `401 "Storefront API key is not configured on server"` — the expected state, not a defect of this task.
+- **Verification Evidence (2026-11-25, BE Dev)**:
+  - Files: `src/routes/api.$.ts` (a second `OpenAPIReferencePlugin` plus its exported `storefrontOpenApiSpecGenerateOptions`; the storefront scheme definition was lifted into one const used by both documents so they cannot drift) and `src/orpc/__test__/openapi.test.ts` (11 → **16** tests). Screenshots under `e2e/screenshots/task-17-1/`. No router, schema or dependency change: `swagger-ui` was **not** added to `package.json`.
+  - **Pinned assets**: `swagger-ui-dist` **5.36.0** from unpkg — `https://unpkg.com/swagger-ui-dist@5.36.0/swagger-ui-bundle.js` and `.../swagger-ui.css`. Checked live at implementation time: both answer `200` (1,806,268 B and 205,828 B). 5.36.0 is the current stable 5.x (published 2026-11-23; 5.35.1 → 5.36.0 adds opt-in OAS 3.1 schema views, relevant because the document is 3.1.1). The plugin's built-in default is unpinned `swagger-ui-dist` (`latest`), so `docsScriptUrl`/`docsCssUrl` are set explicitly rather than inherited.
+  - **Second document** (generated from the route's exported options, same router): OpenAPI **3.1.1**, title `Shop Admin — Storefront API`, servers `http://localhost:3000/api` + `https://shop-admin.filixer.uk/api`, **4 paths / 4 operations** — `/storefront/catalog/list`, `/storefront/catalog/bySlug`, `/storefront/collections/list`, `/storefront/collections/bySlug` — each `security: [{ storefrontKey: [] }]`; `components.securitySchemes` = `["storefrontKey"]` only (`apiKey`, `in: header`, `name: x-storefront-key`); no top-level `security`; `filter: ({ path }) => path[0] === "storefront"`.
+  - **Main document untouched**: `/api` still Scalar (`Scalar.createApiReference` present, no `SwaggerUIBundle`), `/api/spec.json` still **161 paths / 161 operations**, **157 `[{sessionCookie: []}]` + 4 `[{storefrontKey: []}]`**, top-level `security` undefined, both schemes present.
+  - **Tests** (`openapi.test.ts`, 16/16): four new assertions on the storefront document (exactly the four paths and no other; only `storefrontKey`, and the serialized document contains neither `sessionCookie` nor `better-auth.session_token`; own title/description/servers; main document still 161 with both schemes) plus one route-wiring assertion that `GET /api/swagger` and `GET /api/swagger/spec.json` answer `200` on the shared handler. Body assertions stay on the production build: the plugin answers with a `File` body that jsdom cannot consume (measured: `res.text()` yields `"[object File]"`, 13 chars).
+  - **Negative control**: with the storefront `filter` removed the suite goes **2 failed / 14 passed** — the document grows to 163 paths (admin operations appear) and `sessionCookie` shows up in it; restoring the filter → **16/16** green, `git status` clean.
+  - **Production build probe** (`bun run build` → `node .output/server/index.mjs` on `:3110`): env was a throwaway file with a **non-listening** `DATABASE_URL` (`127.0.0.1:1`) — the docs pages issue no query, so **no database was touched at all** (no production DB, no scratch DB needed). Results: `GET /api` **200 / 306,668 B** HTML (Scalar), `GET /api/spec.json` **200 / 256,223 B** (same bytes as the band 13 gate), `GET /api/swagger` **200 / 8,332 B** HTML, `GET /api/swagger/spec.json` **200 / 7,009 B**, `GET /api/nope` **404**. The Swagger page carries `<script src="https://unpkg.com/swagger-ui-dist@5.36.0/swagger-ui-bundle.js">`, the pinned CSS link, `SwaggerUIBundle(...)`, the storefront title, and the document **inline** (`"spec":{...}` — the plugin's `escapeJsonForHtml` writes `/` as `\u002F`, so path matching on the raw HTML has to account for that); it contains no `Scalar.createApiReference` and no `sessionCookie`.
+  - **Playwright DOM** on that production build (chromium-1255): page title `Shop Admin — Storefront API`, info block `… 1.0.0 OAS 3.1`, exactly **4** `.opblock` entries with the four storefront paths, and the Authorize dialog lists **only `storefrontKey (apiKey)`** (`Name: x-storefront-key`, `In: header`). Two screenshots: `be-171-swagger-storefront.png`, `be-171-swagger-authorize.png`.
+  - **Unchanged behaviour**: `POST /api/storefront/catalog/list` still answers **401** `{"defined":false,"code":"UNAUTHORIZED","status":401,"message":"Storefront API key is not configured on server"}` — the documented pre-`STOREFRONT_API_KEY` state, not a regression of this task.
+  - Gate: `bun run verify` **exit 0** — prettier/eslint/tsc/build/scan-secrets clean, **139 files / 1428 tests passed** (103 skipped without `QC_TEST_DATABASE_URL`).
+
+- **Reference**: `@orpc/openapi` 1.15.0 plugin source (`dist/plugins/index.mjs`), verified by BE Dev and Chief on 2026-11-25: the docs/spec interceptor serves only unmatched **GET** requests; `docsPath` / `specPath` default to `/` and `/spec.json`; each plugin instance owns its generator + `specGenerateOptions` and the composite orders them (`order`), so two documents coexist; the generated document's `servers` comes from the prefix unless `specGenerateOptions.servers` overrides it (it does in this route); and the Swagger renderer embeds the document into the page HTML rather than fetching the spec URL.

@@ -28,6 +28,7 @@ import router from "@/orpc/router/index.ts";
 import {
   handleApiRequest,
   openApiSpecGenerateOptions,
+  storefrontOpenApiSpecGenerateOptions,
 } from "@/routes/api.$.ts";
 import { handleRpcRequest } from "@/routes/api.rpc.$.ts";
 
@@ -37,6 +38,16 @@ const generateSpec = (): Promise<Record<string, unknown>> =>
   new OpenAPIGenerator({
     schemaConverters: [new ZodToJsonSchemaConverter()],
   }).generate(router, openApiSpecGenerateOptions);
+
+/**
+ * The storefront document, generated from the options the route hands to its
+ * second reference plugin (TASK-17.1). Same router, different `filter` and
+ * `securitySchemes`, so this is the document `/api/swagger/spec.json` serves.
+ */
+const generateStorefrontSpec = (): Promise<Record<string, unknown>> =>
+  new OpenAPIGenerator({
+    schemaConverters: [new ZodToJsonSchemaConverter()],
+  }).generate(router, storefrontOpenApiSpecGenerateOptions);
 
 /** One operation as the generator emits it; `security` is per operation. */
 type OperationObject = {
@@ -246,6 +257,82 @@ describe("per-operation security (TASK-16.4)", () => {
   });
 });
 
+describe("storefront document (/api/swagger/spec.json, TASK-17.1)", () => {
+  it("lists exactly the four storefront operations", async () => {
+    const spec = (await generateStorefrontSpec()) as unknown as Spec;
+    const operations = specOperations(spec);
+
+    // Exactly the public surface: no admin path, no template leftover.
+    expect(Object.keys(spec.paths).sort()).toEqual(
+      [...STOREFRONT_PATHS].sort(),
+    );
+    expect(operations).toHaveLength(STOREFRONT_PATHS.length);
+
+    for (const { path, method, security } of operations) {
+      expect(`${method.toUpperCase()} ${path}`).toMatch(/^POST \/storefront\//);
+      expect(security, path).toEqual([{ storefrontKey: [] }]);
+    }
+  });
+
+  it("documents only the storefront key, never the admin session", async () => {
+    const spec = (await generateStorefrontSpec()) as unknown as Spec;
+    const schemes = spec.components.securitySchemes;
+
+    // The four operations reference `storefrontKey`, so that scheme must stay;
+    // `sessionCookie` would be a dangling definition in a document that never
+    // uses it, and it would suggest the admin session opens these paths.
+    expect(Object.keys(schemes)).toEqual(["storefrontKey"]);
+    expect(schemes.storefrontKey).toMatchObject({
+      type: "apiKey",
+      in: "header",
+      name: "x-storefront-key",
+    });
+
+    const serialized = JSON.stringify(spec);
+    expect(serialized).not.toContain("sessionCookie");
+    expect(serialized).not.toContain("better-auth.session_token");
+
+    // A canary per admin group: if the filter ever widens, one of these lands.
+    for (const adminPath of [
+      "/products/list",
+      "/orders/list",
+      "/staff/me",
+      "/dashboard/summary",
+      "/shipping/zones",
+    ]) {
+      expect(Object.keys(spec.paths), adminPath).not.toContain(adminPath);
+    }
+  });
+
+  it("is its own document, with the storefront identity and the same servers", async () => {
+    const spec = (await generateStorefrontSpec()) as unknown as Spec;
+
+    expect(spec.openapi).toMatch(/^3\.1\./);
+    expect(spec.info.title).not.toBe("Shop Admin API");
+    expect(spec.info.title).toContain("Storefront");
+    expect(spec.info.description).toContain("x-storefront-key");
+    // "Try it out" must resolve to /api/storefront/... on both servers.
+    expect(spec.servers).toEqual([
+      expect.objectContaining({ url: "http://localhost:3000/api" }),
+      expect.objectContaining({ url: "https://shop-admin.filixer.uk/api" }),
+    ]);
+    // Per-operation security only, same as the main document.
+    expect(spec.security).toBeUndefined();
+  });
+
+  it("leaves the main document at 161 paths with both schemes", async () => {
+    // Both documents come from one router; a second plugin must not change the
+    // first one's options or its output.
+    const main = (await generateSpec()) as unknown as Spec;
+
+    expect(specOperations(main)).toHaveLength(EXPECTED_OPERATION_COUNT);
+    expect(Object.keys(main.components.securitySchemes).sort()).toEqual([
+      "sessionCookie",
+      "storefrontKey",
+    ]);
+  });
+});
+
 describe("route wiring", () => {
   it("answers on the docs page and on the spec", async () => {
     const docs = await handleApiRequest({
@@ -257,6 +344,21 @@ describe("route wiring", () => {
       request: new Request("http://localhost/api/spec.json"),
     });
     expect(spec.status).toBe(200);
+  });
+
+  it("serves the Swagger UI page and its storefront spec too (TASK-17.1)", async () => {
+    // Two reference plugins on one handler: each owns its paths, so the second
+    // must answer without the first (Scalar) or the RPC dispatch swallowing it.
+    for (const url of [
+      "http://localhost/api/swagger",
+      "http://localhost/api/swagger/spec.json",
+    ]) {
+      const res = await handleApiRequest({ request: new Request(url) });
+      expect(res.status, url).toBe(200);
+    }
+
+    // Body assertions live on the production build: the plugin answers with a
+    // `File` body, which jsdom cannot consume (see the file header).
   });
 
   it("keeps returning 404 outside the docs routes", async () => {
