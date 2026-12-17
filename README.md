@@ -1,270 +1,105 @@
-Welcome to your new TanStack Start app!
+# filixer-shop-admin
 
-# Getting Started
+A Shopify-style e-commerce admin built end to end on **TanStack Start** — catalog, collections, multi-warehouse inventory, orders, campaigns, discounts, customers, audit logs, dashboard and settings — with typed oRPC APIs, Drizzle ORM migrations on PostgreSQL, better-auth sessions and a full verification gate.
 
-To run this application:
+> Production-style portfolio project. This is the source repository, not a hosted store.
+
+## Tech stack
+
+| Layer | Choice |
+|---|---|
+| Framework | TanStack Start (SSR, file-based routing), TanStack Router, TanStack Query |
+| Language | TypeScript, React 19 |
+| API | oRPC with Zod v4 input/output schemas |
+| Database | PostgreSQL + Drizzle ORM / drizzle-kit migrations |
+| Auth | better-auth (owner bootstrap, sessions, role-aware admin access) |
+| UI | shadcn/ui on Base UI, Tailwind CSS v4, Lucide icons |
+| Payments | VNPay redirect + signed IPN callback route |
+| Tests | Vitest + Testing Library, Playwright e2e, sequential DB tests |
+| Runtime | Bun |
+
+## Feature domains
+
+- **Products** — CRUD, variants, pricing, media uploads and gallery.
+- **Collections** — curated groupings, product assignment and ordering.
+- **Inventory** — stock levels across multiple warehouse locations, adjustments and concurrency-aware updates.
+- **Orders** — order list, detail, status transitions and fulfilment flow.
+- **Campaigns** — marketing campaigns with scheduling and storefront placement.
+- **Discounts** — discount rules, conditions, usage limits and scheduling.
+- **Customers** — customer records and order history.
+- **Audit logs** — a traceable record of admin actions.
+- **Dashboard** — store overview and metrics.
+- **Settings** — store configuration and staff/access settings.
+- **Storefront API** — server-to-server catalog endpoints authenticated with a storefront API key.
+
+## Architecture
+
+```text
+Browser (TanStack Router routes, feature contexts, modals)
+   │  TanStack Query cache
+   ▼
+oRPC procedures (typed contracts, Zod validation)
+   │
+   ├─ better-auth sessions / access
+   ├─ Drizzle ORM schema + migrations
+   ▼
+PostgreSQL
+
+VNPay redirect ──▶ /api/payments/vnpay/ipn (signed callback route)
+```
+
+Source layout: `src/features/<domain>/` (context, components, modals, tests), `src/routes/` (file-based TanStack Router), `src/orpc/` (typed procedures), `src/db/` (Drizzle schema, migrations, seeds).
+
+## Getting started
+
+Requirements: Bun, PostgreSQL.
 
 ```bash
 bun install
+cp .env.example .env.local
+```
+
+Fill in at least:
+
+- `DATABASE_URL` — PostgreSQL connection string
+- `BETTER_AUTH_URL`, `BETTER_AUTH_SECRET`
+- `OWNER_EMAIL`, `OWNER_PASSWORD` — initial owner account for seeding
+- `S3_*`, `VNPAY_*`, `STOREFRONT_API_KEY` — needed from the related features onward
+
+Then migrate and bootstrap the first owner:
+
+```bash
+bun run db:migrate
+OWNER_EMAIL="owner@example.com" OWNER_PASSWORD="<your-password>" bun run db:seed
 bun dev
 ```
 
-## First-Time Setup & Database Bootstrap
-
-To initialize a new database and bootstrap the initial owner account without manual SQL commands:
+Open `http://localhost:4333` and sign in at `/sign-in`. Optional demo catalog (50 products, 10 collections, 100 orders, 3 warehouses, idempotent):
 
 ```bash
-# 1. Apply database migrations
-bun run db:migrate
-
-# 2. Seed initial store, warehouse location, and owner account (bootstrap, idempotent)
-OWNER_EMAIL="ban@example.com" OWNER_PASSWORD="MatKhau-2026!" bun run db:seed
-
-# Optional: Seed full demo catalog (50 products, 10 collections, 100 orders, 3 warehouses)
-# Run with --parity flag or set SEED_DEMO_PARITY=true (idempotent, safe on existing data)
 bun run db:seed --parity
-# or:
-SEED_DEMO_PARITY=true bun run db:seed
 ```
 
-Then start the server (default `PORT=4333`) and sign in at `/sign-in` with the seeded credentials.
-
-## Testing & Database Verification
-
-- Unit & UI tests: `bun run test` / `bun run ui:gate` (full gate: `bun run verify`).
-- Database tests: `QC_TEST_DATABASE_URL=... bun run test:db`. `test:db` runs sequentially (`--no-file-parallelism`) because database test files share the database schema and fixtures.
-
-# Building For Production
-
-To build this application for production:
-
-```bash
-bun run build
-bun run start
-```
-
-## Styling
-
-This project uses [Tailwind CSS](https://tailwindcss.com/) for styling.
-
-### Removing Tailwind CSS
-
-If you prefer not to use Tailwind CSS:
-
-1. Remove the demo pages in `src/routes/demo/`
-2. Replace the Tailwind import in `src/styles.css` with your own styles
-3. Remove `tailwindcss()` from the plugins array in `vite.config.ts`
-4. Remove `@tailwindcss/vite` and `tailwindcss` from `package.json`
-
-## Linting & Formatting
-
-This project uses [eslint](https://eslint.org/) and [prettier](https://prettier.io/) for linting and formatting. Eslint is configured using [tanstack/eslint-config](https://tanstack.com/config/latest/docs/eslint). The following scripts are available:
-
-```bash
-bun run lint
-bun run format
-bun run check
-```
-
-## Shadcn
-
-Add components using the latest version of [Shadcn](https://ui.shadcn.com/).
-
-```bash
-bunx shadcn@latest add button
-```
-
-## T3Env
-
-- You can use T3Env to add type safety to your environment variables.
-- Add Environment variables to the `src/env.mjs` file.
-- Use the environment variables in your code.
-
-### Usage
-
-```ts
-import { env } from "@/env";
-
-console.log(env.VITE_APP_TITLE);
-```
-
-## Setting up Better Auth
-
-1. Generate and set the `BETTER_AUTH_SECRET` environment variable in your `.env.local`:
-
-   ```bash
-   bunx @better-auth/cli secret
-   ```
-
-2. Visit the [Better Auth documentation](https://www.better-auth.com) to unlock the full potential of authentication in your app.
-
-### Adding a Database (Optional)
-
-Better Auth can work in stateless mode, but to persist user data, add a database:
-
-```typescript
-// src/lib/auth.ts
-import { betterAuth } from "better-auth";
-import { Pool } from "pg";
-
-export const auth = betterAuth({
-  database: new Pool({
-    connectionString: process.env.DATABASE_URL,
-  }),
-  // ... rest of config
-});
-```
-
-Then run migrations:
-
-```bash
-bunx @better-auth/cli migrate
-```
-
-## Routing
-
-This project uses [TanStack Router](https://tanstack.com/router) with file-based routing. Routes are managed as files in `src/routes`.
-
-### Adding A Route
-
-To add a new route to your application just add a new file in the `./src/routes` directory.
-
-TanStack will automatically generate the content of the route file for you.
-
-Now that you have two routes you can use a `Link` component to navigate between them.
-
-### Adding Links
-
-To use SPA (Single Page Application) navigation you will need to import the `Link` component from `@tanstack/react-router`.
-
-```tsx
-import { Link } from "@tanstack/react-router";
-```
-
-Then anywhere in your JSX you can use it like so:
-
-```tsx
-<Link to="/about">About</Link>
-```
-
-This will create a link that will navigate to the `/about` route.
-
-More information on the `Link` component can be found in the [Link documentation](https://tanstack.com/router/v1/docs/framework/react/api/router/linkComponent).
-
-### Using A Layout
-
-In the File Based Routing setup the layout is located in `src/routes/__root.tsx`. Anything you add to the root route will appear in all the routes. The route content will appear in the JSX where you render `{children}` in the `shellComponent`.
-
-Here is an example layout that includes a header:
-
-```tsx
-import { createRootRoute, HeadContent, Scripts } from "@tanstack/react-router";
-
-export const Route = createRootRoute({
-  head: () => ({
-    meta: [
-      { charSet: "utf-8" },
-      { name: "viewport", content: "width=device-width, initial-scale=1" },
-      { title: "My App" },
-    ],
-  }),
-  shellComponent: ({ children }) => (
-    <html lang="en">
-      <head>
-        <HeadContent />
-      </head>
-      <body>
-        <header>
-          <nav>
-            <Link to="/">Home</Link>
-            <Link to="/about">About</Link>
-          </nav>
-        </header>
-        {children}
-        <Scripts />
-      </body>
-    </html>
-  ),
-});
-```
-
-More information on layouts can be found in the [Layouts documentation](https://tanstack.com/router/latest/docs/framework/react/guide/routing-concepts#layouts).
-
-## Server Functions
-
-TanStack Start provides server functions that allow you to write server-side code that seamlessly integrates with your client components.
-
-```tsx
-import { createServerFn } from "@tanstack/react-start";
-
-const getServerTime = createServerFn({
-  method: "GET",
-}).handler(async () => {
-  return new Date().toISOString();
-});
-
-// Use in a component
-function MyComponent() {
-  const [time, setTime] = useState("");
-
-  useEffect(() => {
-    getServerTime().then(setTime);
-  }, []);
-
-  return <div>Server time: {time}</div>;
-}
-```
-
-## API Routes
-
-You can create API routes by using the `server` property in your route definitions:
-
-```tsx
-import { createFileRoute } from "@tanstack/react-router";
-import { json } from "@tanstack/react-start";
-
-export const Route = createFileRoute("/api/hello")({
-  server: {
-    handlers: {
-      GET: () => json({ message: "Hello, World!" }),
-    },
-  },
-});
-```
-
-## Data Fetching
-
-There are multiple ways to fetch data in your application. You can use TanStack Query to fetch data from a server. But you can also use the `loader` functionality built into TanStack Router to load the data for a route before it's rendered.
-
-For example:
-
-```tsx
-import { createFileRoute } from "@tanstack/react-router";
-
-export const Route = createFileRoute("/people")({
-  loader: async () => {
-    const response = await fetch("https://swapi.dev/api/people");
-    return response.json();
-  },
-  component: PeopleComponent,
-});
-
-function PeopleComponent() {
-  const data = Route.useLoaderData();
-  return (
-    <ul>
-      {data.results.map((person) => (
-        <li key={person.name}>{person.name}</li>
-      ))}
-    </ul>
-  );
-}
-```
-
-Loaders simplify your data fetching logic dramatically. Check out more information in the [Loader documentation](https://tanstack.com/router/latest/docs/framework/react/guide/data-loading#loader-parameters).
-
-# Learn More
-
-You can learn more about all of the offerings from TanStack in the [TanStack documentation](https://tanstack.com).
-
-For TanStack Start specific documentation, visit [TanStack Start](https://tanstack.com/start).
+## Scripts
+
+| Script | Purpose |
+|---|---|
+| `bun dev` | Dev server (port 4333) |
+| `bun run build` / `bun run start` | Production build / start |
+| `bun run test` | Vitest unit and UI tests |
+| `bun run ui:gate` | Feature UI tests |
+| `bun run test:db` | Sequential database tests (needs `QC_TEST_DATABASE_URL`) |
+| `bun run e2e` | Playwright e2e |
+| `bun run verify` | Format check, eslint, `tsc --noEmit`, build, secret scan, Vitest |
+| `bun run scan:secrets` | Repository secret scan |
+| `bun run db:generate` / `db:migrate` / `db:studio` | Drizzle migrations / studio |
+
+## Quality
+
+- **160 Vitest test files** across features and procedures, plus **68 Playwright e2e files**.
+- Sequential database tests for inventory concurrency, conflict mapping and address handling.
+- `bun run verify` is the single quality gate: format → lint → typecheck → build → secret scan → tests.
+
+## License
+
+No license file is included in this repository; all rights reserved by the author unless stated otherwise.
